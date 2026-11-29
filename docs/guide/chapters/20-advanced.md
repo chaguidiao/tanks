@@ -50,7 +50,7 @@ The whole plan is one radio order. Everything it says to do later happens withou
 
 | | Row | Contents |
 |---|---|---|
-| <span class="pinref">1</span> | **LEG TO CP** | Settings for the leg *arriving* at this CP: **SPEED**, **FORMATION**, **TECHNIQUE**, **WEAPONS**, **ON CONTACT**, **ON AMBUSH** (rockets or missiles from close range: **REVERSE OUT** by default, **DRIVE THROUGH**, or **HALT AND FIGHT**), **BUILT-UP** (tanks without dismounts **AVOID** villages and towns by default; **ENTER** drives through), **NO EFFECT** (rounds hit without effect: **SHIFT FIRE** to another target by default, or **STAY ON** it). **KEEP** = don't change. The card's **ON CONTACT** list holds ON AMBUSH, BUILT-UP and NO EFFECT too, for the platoon now. The settings take effect as the lead section passes the previous CP |
+| <span class="pinref">1</span> | **LEG TO CP** | Settings for the leg *arriving* at this CP: **SPEED**, **FORMATION**, **TECHNIQUE**, **WEAPONS**, **ON CONTACT**, **ON AMBUSH** (rockets or missiles from close range: **REVERSE OUT** by default, **DRIVE THROUGH**, or **HALT AND FIGHT**), **BUILT-UP** (tanks without dismounts **AVOID** villages and towns by default; **ENTER** drives through), **NO EFFECT** (rounds hit without effect: **SHIFT FIRE** to another target by default, or **STAY ON** it), **ON OBSTACLE** (**BYPASS**, **BREACH** or **HALT**, see {{ch:Obstacles and breaching}}). **KEEP** = don't change. The card's **ON CONTACT** list holds ON AMBUSH, BUILT-UP, NO EFFECT and ON OBSTACLE too, for the platoon now. The settings take effect as the lead section passes the previous CP |
 | <span class="pinref">2</span> | **AT CP** | Actions, in order, on arrival: **FACE…** (a bearing), **OCCUPY BP** (hull-down or turret-down, facing a direction; the plan holds until the BP is reported set), **SMOKE SCREEN**, **ENGINE SMOKE ON/OFF**, **FIRE SMOKE AT…** (tank smoke rounds), **CALL FOR FIRE AT** (HE or smoke), **REPORT**; for a platoon of carriers **DISMOUNT** and **MOUNT** (the plan holds until the squads are out or aboard); for a dismount platoon only **OCCUPY BUILDING** (the house at or next to the CP), **OCCUPY BUILDINGS FACING…** (one squad to each house within 200 m that sees the direction you click), **CALL FOR FIRE AT** and **REPORT** |
 | <span class="pinref">3</span> | **WAIT** | Hold at the CP until a condition is met (next table). A CP with no actions and no wait is a pass-through: the formation flows through it |
 | <span class="pinref">4</span> | **ON RELEASE** | Actions to run when the wait ends, before the next leg: the classic "on HAMMER: smoke, fire, go" |
@@ -72,7 +72,7 @@ Below these: **MOVE CP…**, **INSERT CP BEFORE**, **DELETE CP**, **START HERE**
 
 ### Branch conditions
 
-**IF CONTACT < 1 / 2 / 3 KM**, **IF UNDER FIRE**, **IF STRENGTH <= 3 / 2**, each followed by **GO TO CP n**. On the map a branch is a dotted arrow to the target CP, labelled with its condition.
+**IF CONTACT < 1 / 2 / 3 KM**, **IF UNDER FIRE**, **IF AMBUSHED**, **IF OBSTACLE**, **IF STRENGTH <= 3 / 2**, each followed by **GO TO CP n**. On the map a branch is a dotted arrow to the target CP, labelled with its condition.
 
 <div class="warn" markdown="1">
 Every condition reads *your* picture: what your crews have reported, never the truth. "Enemy crosses PL RED" fires when a contact is *reported* beyond the line. A well-hidden enemy can cross without triggering anything.
@@ -477,14 +477,15 @@ A replay file holds the scenario, the seed and your orders. `tanks-headless repl
 
 **SCENARIO EDITOR** on the main menu opens a scenario on its map. You can place, drag, rotate and remove units, make new platoons, choose vehicle types (only those in service at the date), place objectives, and set the date, time, weather, fire support and victory conditions.
 
-The panel on the left has four pages (<kbd>1</kbd>–<kbd>4</kbd> or click the tab). Each row is a value: click it or its **+** for the next value, **-** for the previous one. From the keyboard, <kbd>PgUp</kbd> / <kbd>PgDn</kbd> move the highlight over the rows and <kbd>-</kbd> / <kbd>=</kbd> step the highlighted one.
+The panel on the left has five pages (<kbd>1</kbd>–<kbd>5</kbd> or click the tab). Each row is a value: click it or its **+** for the next value, **-** for the previous one. From the keyboard, <kbd>PgUp</kbd> / <kbd>PgDn</kbd> move the highlight over the rows and <kbd>-</kbd> / <kbd>=</kbd> step the highlighted one.
 
 | Page | Rows |
 |---|---|
-| **1 UNITS** | Side, doctrine pack, tech year (pretend the side lives in another year), vehicle type, squad type, platoon; ammo and fuel of the selected vehicle at the start, in 10 % steps (`FULL` = a full load; for a unit that has already fought) |
+| **1 UNITS** | Side, doctrine pack, tech year (pretend the side lives in another year), vehicle type, squad type, platoon; ammo and fuel of the selected vehicle at the start, in 10 % steps (`FULL` = a full load; for a unit that has already fought); **KIT**: the selected tank's mine plough or roller (only kits that fit it and are in service at the side's year) |
 | **2 TIME / WX** | Year, month, day, start time (30 min steps), weather preset (clear, haze, overcast, rain, fog, dust), wind direction and speed (drifts smoke), latitude, moon. Below: visibility, sun elevation and light at the start |
 | **3 FIRES** | The side's batteries: <kbd>B</kbd> places one at the cursor, LMB selects and drags it, <kbd>Del</kbd> removes it; rows pick the battery, its type and its HE and smoke stock. The selected battery shows its minimum and maximum range |
 | **4 VICTORY** | On / off, time limit, the objective the attacker must seize (alone on it for 2 minutes), the attacking side, and the share of its vehicles at which a side loses |
+| **5 OBST** | The side's obstacles: <kbd>X</kbd> at one end and <kbd>X</kbd> again at the other places a band, LMB selects and drags it, <kbd>Del</kbd> removes it; rows set the **KIND** (ditch, wire, abatis, dragon's teeth, minefield), the **MINES** type and **DENSITY** of a minefield (mines per metre of front: about 0.5 disrupts, 1.0 turns, over 1.1 blocks) and the **WIDTH** of the band |
 
 ::fig g-scened-wx | crop=0,30,360,340 | w=45 | The TIME / WX page: fog at dawn, with the visibility and light it gives.
 
@@ -509,12 +510,13 @@ Anything that would stop the scenario from starting (a side with no units, a veh
 | <kbd>Y</kbd> / <kbd>U</kbd> | Year −/+ |
 | <kbd>T</kbd> | Start time +30 min |
 | <kbd>B</kbd> | Battery of the side at the cursor |
-| <kbd>1</kbd>–<kbd>4</kbd> | Panel page |
+| <kbd>X</kbd> | Obstacle: first end, then second end |
+| <kbd>1</kbd>–<kbd>5</kbd> | Panel page |
 | <kbd>PgUp</kbd> / <kbd>PgDn</kbd>, <kbd>-</kbd> / <kbd>=</kbd> | Highlight a row, step its value |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save as `data/scenarios/<id>-custom.ron` |
 | <kbd>F9</kbd> | Play test, and back |
 
-Enemy AI plans (the computer side's tasks), side and objective names and the briefing text are edited in the scenario file itself for now. Phase lines, TRPs and contingencies are not part of a scenario: you draw them in the game.
+Enemy AI plans (the computer side's tasks), bridge demolitions, supply truck cargo, side and objective names and the briefing text are edited in the scenario file itself for now. Phase lines, TRPs and contingencies are not part of a scenario: you draw them in the game.
 
 ## Terrain editor
 

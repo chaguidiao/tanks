@@ -5,7 +5,9 @@
 
 <dl class="glossary">
 <dt>AAR (after-action review)</dt><dd>A review of what happened and why, after an exercise or battle. In the game: the replay with ground truth (F8).</dd>
+<dt>Abatis</dt><dd>An obstacle of felled trees across a road or forest track. Stops vehicles until cleared; men climb through.</dd>
 <dt>Active infrared (IR)</dt><dd>An old night sight that lights the target with an infrared searchlight. Short range (about 900 m), and the light can itself be seen by the enemy.</dd>
+<dt>Anti-tank ditch (AT DITCH)</dt><dd>A ditch too wide and deep for a tank to cross. Stops vehicles; men get through slowly.</dd>
 <dt>APDS</dt><dd>Armour-piercing discarding sabot: an older kinetic round (a hard core in a light carrier). Used here by 25/30 mm cannons.</dd>
 <dt>APFSDS ("sabot")</dt><dd>Armour-piercing fin-stabilised discarding sabot: a long, thin, very dense dart fired at about 1.5–1.7 km/s. The main anti-tank round of modern tank guns.</dd>
 <dt>Assault</dt><dd>The final, fast move onto an objective.</dd>
@@ -15,9 +17,11 @@
 <dt>Battle position (BP)</dt><dd>A defensive location for a platoon, oriented on a threat.</dd>
 <dt>Bearing</dt><dd>Direction measured clockwise from north, in mils in this game.</dd>
 <dt>Bound / bounding overwatch</dt><dd>A move by one element while another watches over it, then they swap.</dd>
-<dt>Branch</dt><dd>A pre-planned alternative ("if contact, go to CP 4").</dd>
+<dt>Branch</dt><dd>A pre-planned alternative ("if contact, go to CP 4"). Carried out at once, even in the middle of a contact drill.</dd>
+<dt>Breach</dt><dd>Cutting a way through an obstacle under the enemy's eyes: a mine plough, a mine roller or engineers clear a <i>lane</i>, then the platoon goes through it in column. The manuals' order is suppress, obscure (smoke), secure, reduce.</dd>
 <dt>Break contact</dt><dd>The drill for getting out of a fight: smoke, then withdraw.</dd>
 <dt>Buttoned up</dt><dd>Hatches closed. Safer, but the crew sees less.</dd>
+<dt>Bypass</dt><dd>Going round an obstacle instead of breaching it. The default reaction when the way round is not too long.</dd>
 <dt>CALC</dt><dd>In the database: a value computed with the simulation's formulas, not read from a source.</dd>
 <dt>CE (chemical energy)</dt><dd>Penetration by a shaped-charge jet (HEAT, missiles), as opposed to KE.</dd>
 <dt>Checkpoint (CP)</dt><dd>A point on a route that the platoon must pass, and where a plan can give instructions.</dd>
@@ -33,59 +37,66 @@
 <dt>Dead ground</dt><dd>Ground that can't be seen from a given point.</dd>
 <dt>Defilade</dt><dd>Protection from enemy fire or observation by terrain.</dd>
 <dt>Delay</dt><dd>Trading space for time: fighting from successive positions and falling back before being fixed.</dd>
+<dt>Demolition (prepared)</dt><dd>A bridge wired with charges, blown at a set time, on a code word or when the enemy comes close. What is on the deck is lost, and the gap becomes an obstacle.</dd>
 <dt>Detection, recognition, identification</dt><dd>The levels of seeing a target: <i>something is there</i>, <i>it is a tank</i>, <i>it is a KURGAN-B</i>.</dd>
 <dt>Dismount</dt><dd>Infantry getting out of its carrier to fight on foot; mount is the reverse.</dd>
 <dt>Displace</dt><dd>Move from one position to another, usually to an alternate.</dd>
+<dt>Dragon's teeth</dt><dd>Rows of concrete blocks that stop vehicles. Men walk between them.</dd>
 <dt>Echelon</dt><dd>(1) A level of command (platoon, company …). (2) A diagonal formation (echelon left/right). (3) In Soviet-style doctrine, successive waves of an attack.</dd>
 <dt>ENDEX</dt><dd>End of exercise: the scenario is over.</dd>
 <dt>Engagement area (EA)</dt><dd>Where you plan to destroy the enemy with concentrated fire.</dd>
+<dt>Engineers</dt><dd>Troops who build and clear obstacles. Here: squads that cut lanes through wire, abatis and minefields by hand, slowly, and not while pinned down.</dd>
 <dt>ERA (explosive reactive armour)</dt><dd>Explosive tiles on the armour that disrupt incoming shaped charges (and, for heavy types, sabot rounds). Each tile works once.</dd>
 <dt>ETA</dt><dd>Estimated time of arrival.</dd>
 <dt>Exposed</dt><dd>Fully visible to the threat.</dd>
 <dt>FDC (fire direction centre)</dt><dd>The artillery cell that turns a call for fire into firing data.</dd>
 <dt>Fire for effect</dt><dd>Artillery firing for real on the target (as opposed to ranging).</dd>
-<dt>F-kill (firepower kill)</dt><dd>A vehicle that can't shoot any more.</dd>
 <dt>Fix</dt><dd>To pin an enemy in place so it can't move without being destroyed.</dd>
+<dt>F-kill (firepower kill)</dt><dd>A vehicle that can't shoot any more.</dd>
 <dt>Flank</dt><dd>The side of a unit or vehicle.</dd>
 <dt>Fording depth</dt><dd>The deepest water a vehicle can drive through.</dd>
 <dt>Formation</dt><dd>The arrangement of vehicles in a platoon (column, wedge, line …).</dd>
 <dt>Fratricide</dt><dd>Firing on your own forces. (Not modelled in this version.)</dd>
 <dt>GO / SLOW-GO / NO-GO</dt><dd>Terrain classes for mobility: easy, difficult, impassable.</dd>
 <dt>Grid reference</dt><dd>A position as easting then northing (6 digits = 100 m, 8 digits = 10 m).</dd>
-<dt>H-hour</dt><dd>The time an operation starts (here: the end of planning).</dd>
-<dt>HE / HE-FRAG</dt><dd>High-explosive (fragmentation) rounds, for soft and light targets.</dd>
 <dt>HEAT</dt><dd>High-explosive anti-tank: a shaped-charge round. Penetration doesn't drop with range.</dd>
+<dt>HE / HE-FRAG</dt><dd>High-explosive (fragmentation) rounds, for soft and light targets.</dd>
+<dt>H-hour</dt><dd>The time an operation starts (here: the end of planning).</dd>
 <dt>Hull-down</dt><dd>Only the turret is exposed over cover; the tank can fire.</dd>
 <dt>IFV (infantry fighting vehicle)</dt><dd>An armoured vehicle carrying infantry and a cannon, often a missile launcher (WARD M2, SKIF M1). Thin armour.</dd>
 <dt>Image intensifier</dt><dd>A night sight that amplifies starlight and moonlight.</dd>
 <dt>Intent</dt><dd>The commander's statement of purpose and desired end state.</dd>
-<dt>K-kill (catastrophic kill)</dt><dd>A vehicle destroyed outright.</dd>
 <dt>KE (kinetic energy)</dt><dd>Penetration by mass and velocity (sabot rounds).</dd>
+<dt>K-kill (catastrophic kill)</dt><dd>A vehicle destroyed outright.</dd>
+<dt>Lane</dt><dd>A cleared path through an obstacle, 4.5 m wide here: one vehicle at a time. Shown on the map with its edges marked.</dd>
 <dt>LKP (last known position)</dt><dd>Where a contact was last reported; shown with its age in seconds.</dd>
 <dt>Loader</dt><dd>The crew member who loads the main gun in Western tanks. Red tanks use an autoloader and have 3 crew.</dd>
-<dt>UMCP (unit maintenance collection point)</dt><dd>Where recovered vehicles are brought and repaired, normally with the combat trains; in the game, where the recovery platoon waited when ordered to recover.</dd>
 <dt>LOGPAC (logistics package)</dt><dd>A convoy that brings a unit ammunition, fuel and other supplies; in the game an instant refill at a set time.</dd>
 <dt>LOS (line of sight)</dt><dd>Whether two points can see each other.</dd>
 <dt>Masked</dt><dd>Here: a position where the hull is visible but the view towards the threat is blocked.</dd>
 <dt>MBT (main battle tank)</dt><dd>A tank designed for all combat roles: BULWARK, KURGAN.</dd>
 <dt>MGRS</dt><dd>Military grid reference system. The game uses a simplified local version.</dd>
-<dt>Military crest</dt><dd>The line just below the hilltop from which the whole forward slope can be seen.</dd>
 <dt>Mil</dt><dd>An angle unit: 6400 mils in a circle; one mil is about 1 m at 1 km.</dd>
+<dt>Military crest</dt><dd>The line just below the hilltop from which the whole forward slope can be seen.</dd>
+<dt>Minefield (MINES)</dt><dd>A band of buried anti-tank mines. Seen only from about 50 m; each metre driven through it risks a strike. Density (mines per metre of front) decides whether it disrupts, turns or blocks.</dd>
+<dt>Mine plough / mine roller</dt><dd>Kits fitted to the front of a tank (KIT on its status card). The plough lifts mines out of the tank's track path; the roller sets them off ahead of it and is wrecked after a couple of blasts.</dd>
 <dt>Mission command</dt><dd>Command by intent, with initiative left to subordinates.</dd>
 <dt>M-kill (mobility kill)</dt><dd>A vehicle that can't move but may still fire.</dd>
+<dt>MLC (military load class)</dt><dd>A bridge's or vehicle's weight class (for tracked vehicles about the weight in short tons). A tank heavier than a bridge's class does not plan over it.</dd>
 <dt>Multispectral smoke</dt><dd>Smoke that also blocks thermal sights.</dd>
 <dt>Objective (OBJ)</dt><dd>An area to seize, hold or watch.</dd>
+<dt>Obstacle</dt><dd>Anything built or placed to stop, slow or turn the enemy: ditches, wire, abatis, dragon's teeth, minefields, a blown bridge. Meant to be covered by fire.</dd>
 <dt>On order</dt><dd>A task prepared to be executed when ordered, usually by code word.</dd>
 <dt>OPFOR</dt><dd>Opposing force: the enemy (Red).</dd>
 <dt>Overwatch</dt><dd>Watching over a moving element, ready to fire.</dd>
 <dt>Phase line (PL)</dt><dd>A named line on the map for control and reporting.</dd>
-<dt>Platoon (PLT)</dt><dd>Three or four vehicles: the unit you order.</dd>
 <dt>Platoon leader (PL), platoon sergeant (PSG)</dt><dd>The platoon's commander (tank 1) and second-in-command (tank 4).</dd>
+<dt>Platoon (PLT)</dt><dd>Three or four vehicles: the unit you order.</dd>
 <dt>Reserve</dt><dd>A force held back to react to events.</dd>
 <dt>Reverse slope</dt><dd>The side of a hill away from the enemy.</dd>
 <dt>RHA</dt><dd>Rolled homogeneous armour: the steel used as the yardstick for penetration and protection (mm RHA).</dd>
-<dt>RPG</dt><dd>A shoulder-fired anti-tank rocket launcher carried by an infantry squad. Short range, deadly to a tank from the side.</dd>
 <dt>ROGER, OUT</dt><dd>"Received and understood; end of transmission."</dd>
+<dt>RPG</dt><dd>A shoulder-fired anti-tank rocket launcher carried by an infantry squad. Short range, deadly to a tank from the side.</dd>
 <dt>Sabot</dt><dd>See APFSDS.</dd>
 <dt>Section</dt><dd>Two vehicles: a leader and a wingman.</dd>
 <dt>Sector of fire</dt><dd>The area a weapon or unit is responsible for covering.</dd>
@@ -97,16 +108,18 @@
 <dt>Supply point (SP)</dt><dd>A place where platoons drive to be resupplied with ammunition and fuel.</dd>
 <dt>Support by fire / attack by fire</dt><dd>Engaging the enemy from a position so that another element can move (support) or to destroy it from there (attack by fire).</dd>
 <dt>Suppression</dt><dd>The effect of fire that makes a crew less effective even when it is not hit.</dd>
-<dt>TC (tank commander)</dt><dd>The crew member in charge of a vehicle.</dd>
-<dt>Thermal imager / thermal sight</dt><dd>A sight that sees heat; works in darkness, dust and most smoke, but not in fog.</dd>
-<dt>Thermal crossover</dt><dd>The time around sunrise and sunset when targets and background have similar temperatures and thermal sights lose contrast.</dd>
-<dt>Trains</dt><dd>The supply and maintenance vehicles behind a unit, where ammunition and fuel come from.</dd>
 <dt>Tailgate resupply</dt><dd>Supply trucks drive to the vehicles in their positions and hand over fuel and ammunition there (the opposite of the service station, where the vehicles drive to the supply point).</dd>
+<dt>TC (tank commander)</dt><dd>The crew member in charge of a vehicle.</dd>
+<dt>Thermal crossover</dt><dd>The time around sunrise and sunset when targets and background have similar temperatures and thermal sights lose contrast.</dd>
+<dt>Thermal imager / thermal sight</dt><dd>A sight that sees heat; works in darkness, dust and most smoke, but not in fog.</dd>
+<dt>Trains</dt><dd>The supply and maintenance vehicles behind a unit, where ammunition and fuel come from.</dd>
 <dt>TRP (target reference point)</dt><dd>A recognisable point used to describe targets and trigger actions.</dd>
 <dt>Turret-down</dt><dd>Only the commander's sight looks over the cover; the tank can watch but not fire.</dd>
+<dt>UMCP (unit maintenance collection point)</dt><dd>Where recovered vehicles are brought and repaired, normally with the combat trains; in the game, where the recovery platoon waited when ordered to recover.</dd>
 <dt>Weapons control status</dt><dd>FREE / TIGHT / HOLD: what crews may fire at.</dd>
 <dt>Wedge</dt><dd>A V-shaped formation pointing forward, the standard for moving in open ground.</dd>
 <dt>Wingman</dt><dd>The second vehicle in a section, which follows and supports the leader.</dd>
+<dt>Wire</dt><dd>Barbed or concertina wire. Stops men, slows tanks.</dd>
 </dl>
 
 # Keyboard and mouse reference
@@ -140,7 +153,7 @@
 | <kbd>Ctrl</kbd>+RMB on a contact | Engage it (selected vehicle) |
 | <kbd>M</kbd> <kbd>H</kbd> <kbd>B</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>Z</kbd> <kbd>P</kbd> | Move, halt/resume, battle position, engage, reverse, break contact, smoke, plan |
 | <kbd>[</kbd> <kbd>]</kbd> | Battle-position radius |
-| <kbd>F</kbd> <kbd>T</kbd> <kbd>S</kbd> <kbd>W</kbd> <kbd>C</kbd> <kbd>Q</kbd> <kbd>E</kbd> | Formation, technique, speed, weapons, on contact, ammunition, engine smoke (lists: <kbd>1</kbd>–<kbd>9</kbd> or arrows + <kbd>Enter</kbd>) |
+| <kbd>F</kbd> <kbd>T</kbd> <kbd>S</kbd> <kbd>W</kbd> <kbd>C</kbd> <kbd>Q</kbd> <kbd>E</kbd> | Formation, technique, speed, weapons, on contact, ammunition, engine smoke (lists: <kbd>1</kbd>–<kbd>9</kbd> or arrows + <kbd>Enter</kbd>). The ON CONTACT list also holds ON AMBUSH, BUILT-UP, NO EFFECT and ON OBSTACLE (<kbd>C</kbd> then <kbd>O</kbd>) |
 | <kbd>N</kbd> <kbd>Y</kbd> <kbd>J</kbd> | Smoke rounds, call for fire (again: HE/smoke), adjust fire |
 | <kbd>U</kbd> | Dismount / mount the carriers' squads |
 | <kbd>B</kbd> (squads), RMB on a house | Occupy a building |
@@ -216,6 +229,7 @@ All vehicles are fictional names for designs that mirror real ones. Numbers are 
 | CLEARING THE VILLAGE | `m8f-ambush` | 1987, 10:00 | demo | 4 BULWARK A1, 3 WARD M2 with rifle squads | Infantry with RPGs and a missile team in the houses |
 | THE MARKET TOWN | `m8h-town` | 1987, 09:00 | town | 4 BULWARK A1, 3 WARD M2 with rifle squads | 9 KURGAN-B, 6 SKIF M1 with squads |
 | LONG DEFENCE | `m8c-long-defence` | 1987, 05:30 | demo | 8 BULWARK A1 (10 rounds each), 2 supply trucks, 1 HAWSER A1, supply point | 36 KURGAN-A in three waves |
+| DELIBERATE BREACH | `m8d-deliberate-breach` | 1990, 07:00 | uplands | 8 BULWARK A1, one with a mine plough and one with a roller | 8 KURGAN-B, 2 SKIF M1 in a village behind a minefield and wire |
 
 # Troubleshooting
 
