@@ -52,7 +52,7 @@ pub fn briefing(
     site: &Site,
     length_min: u32,
 ) -> String {
-    let obj = def.objectives.first().map_or("THE OBJECTIVE".to_owned(), |o| o.name.clone());
+    let obj = def.objectives.first().map_or("THE OBJECTIVE".to_owned(), |o| format!("OBJ {}", o.name));
     let at = grid(site.objective);
     let enemy_from = compass(bearing_deg(site.objective, site.enemy_zone));
     let player_from = compass(bearing_deg(site.objective, site.player_zone));

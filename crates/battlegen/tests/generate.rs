@@ -33,7 +33,7 @@ fn params(map: &sim_data::MapRef, mission: BattleMission, seed: u64, year: i32, 
         PlatoonPick { template: "tank".into(), vehicle: None },
         PlatoonPick { template: "mech".into(), vehicle: None },
     ];
-    p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix });
+    p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix, tank: None, mech: None });
     p
 }
 
@@ -200,4 +200,29 @@ fn configured_vehicles_travel_with_the_scenario() {
     for _ in 0..(30 * sim::TICK_HZ) {
         sim.step();
     }
+}
+
+/// A played quick battle replays from its replay file alone (the scenario travels in it).
+#[test]
+fn a_generated_battle_replays_from_the_replay_alone() {
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let s = battlegen::generate(&params(m, BattleMission::Attack, 4, 1987, Mix::Combined), &ds, baked).unwrap();
+    let map = Arc::new(terragen::workflow::ensure_map(&root(), &ds, m, |_| {}).unwrap());
+    let mut sim = sim::Sim::new(&s, ds.clone(), map.clone()).unwrap();
+    sim.set_ai_enabled(sim::SideId(0), false);
+    let unit = sim.perceived(sim::SideId(0)).own[0].id;
+    sim.submit(
+        sim::SideId(0),
+        sim::Command::Move { unit, destination: s.objectives[0].centre, via: vec![], speed_limit_mps: None },
+    );
+    for _ in 0..(90 * sim::TICK_HZ) {
+        sim.step();
+    }
+    let rep = sim::Replay::from_ron(&sim::Replay::record(&sim).to_ron()).unwrap();
+    let sc = rep.scenario_def.clone().expect("a generated scenario travels with its replay");
+    let mut again = sim::Sim::new(&sc, ds, map).unwrap();
+    rep.play(&mut again, |_, _| {});
+    assert_eq!(again.state_hash(), rep.final_hash);
 }

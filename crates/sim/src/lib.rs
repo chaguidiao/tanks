@@ -2569,6 +2569,10 @@ pub struct Replay {
     /// `SIM_VERSION` of the build that recorded it.
     #[serde(default)]
     pub sim_version: u32,
+    /// The whole scenario, when it exists in no file: a generated quick battle or one with
+    /// configured vehicles (plan QB-QUICK-BATTLE-WORKSHOP §5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenario_def: Option<ScenarioDef>,
 }
 
 impl Replay {
@@ -2584,6 +2588,8 @@ impl Replay {
             final_hash: sim.state_hash(),
             player_sides,
             sim_version: SIM_VERSION,
+            scenario_def: (sim.scenario.generated.is_some() || !sim.scenario.configs.is_empty())
+                .then(|| sim.scenario.clone()),
         }
     }
 

@@ -19,6 +19,9 @@ terrain.workspace = true
 terragen.workspace = true
 sim.workspace = true
 ai.workspace = true
+battlegen.workspace = true
+analysis.workspace = true
+ron.workspace = true
 
 # MSVC's linker does not drop raylib-rs wrappers for modules we leave out (audio, models), so the
 # Windows build fails with unresolved externals. Build those modules there; they stay unused.

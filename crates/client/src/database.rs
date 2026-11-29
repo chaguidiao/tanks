@@ -25,10 +25,12 @@ pub enum Tab {
     Terrain,
     Doctrine,
     Combat,
+    Modules,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [Tab::Vehicles, Tab::Infantry, Tab::Ammunition, Tab::Terrain, Tab::Doctrine, Tab::Combat];
+    pub const ALL: [Tab; 7] =
+        [Tab::Vehicles, Tab::Infantry, Tab::Ammunition, Tab::Terrain, Tab::Doctrine, Tab::Combat, Tab::Modules];
 
     fn label(self) -> &'static str {
         match self {
@@ -38,6 +40,7 @@ impl Tab {
             Tab::Terrain => "TERRAIN",
             Tab::Doctrine => "DOCTRINE",
             Tab::Combat => "COMBAT MODELS",
+            Tab::Modules => "MODULES",
         }
     }
 
@@ -104,7 +107,7 @@ pub struct Sheet {
 pub struct Database {
     pub tab: Tab,
     /// Selected entry per tab.
-    sel: [usize; 6],
+    sel: [usize; 7],
     scroll: f32,
     /// Show only what is in service in this year (vehicles, ammunition, batteries).
     pub year: Option<i32>,
@@ -246,6 +249,13 @@ pub fn entries(ds: &DataSet, tab: Tab, year: Option<i32>) -> Vec<(usize, String,
                 )
                 .collect()
         }
+        Tab::Modules => ds
+            .modules
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| live(&m.in_service))
+            .map(|(k, m)| (k, m.name.clone(), m.slot.label().to_owned()))
+            .collect(),
     }
 }
 
@@ -271,10 +281,39 @@ pub fn sheet(ds: &DataSet, tab: Tab, k: usize) -> Option<Sheet> {
         }
         Tab::Doctrine => doctrine_sheet(ds.doctrine.get(k)?),
         Tab::Combat => combat_sheet(ds, k)?,
+        Tab::Modules => module_sheet(ds, ds.modules.get(k)?),
     })
 }
 
-fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
+/// A workshop module (plan QB-QUICK-BATTLE-WORKSHOP §3): what it is, where its numbers come
+/// from, what it fits and its installed mass.
+fn module_sheet(ds: &DataSet, m: &sim_data::ModuleDef) -> Sheet {
+    let name = |id: &String| ds.vehicle(id).map_or(id.to_uppercase(), |v| v.name.clone());
+    let list =
+        |v: &[String]| if v.is_empty() { "NONE".to_owned() } else { v.iter().map(name).collect::<Vec<_>>().join(", ") };
+    let mut l = vec![
+        section("MODULE"),
+        fact("SLOT", m.slot.label()),
+        fact("NUMBERS FROM", m.donor.as_ref().map_or("NONE (THE SLOT EMPTY)".to_owned(), name)),
+        stat("INSTALLED MASS", &m.mass_kg, |x| format!("{:.1} T", x / 1000.0)),
+        section("FITS"),
+        fact("AS BUILT", list(&m.stock)),
+        fact("HISTORICAL", list(&m.fits)),
+        fact("WHAT-IF", list(&m.what_if)),
+    ];
+    for t in [&m.what_if_note, &m.notes].into_iter().flatten() {
+        for line in t.to_uppercase().split(". ") {
+            l.push(Line::Text(line.trim_end_matches('.').to_owned() + "."));
+        }
+    }
+    Sheet {
+        title: m.name.clone(),
+        sub: format!("MIRRORS {} · IN SERVICE {}", m.mirrors.to_uppercase(), years(&m.in_service)),
+        lines: l,
+    }
+}
+
+pub fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
     let mo = &v.mobility;
     let mass_t = mo.combat_mass_kg.get() / 1000.0;
     let kw = mo.engine_power_w.get() / 1000.0;
@@ -1148,11 +1187,10 @@ fn sheet_frame(screen: P2) -> Rect {
 
 /// Scrolling area of the sheet (below the title, above the source strip).
 fn body(screen: P2) -> Rect {
-    let d = sheet_frame(screen);
-    Rect::new(d.x, d.y + 70.0, d.w, d.h - 70.0 - STRIP_H)
+    sheet_body(sheet_frame(screen))
 }
 
-fn content_h(s: &Sheet) -> f32 {
+pub fn content_h(s: &Sheet) -> f32 {
     s.lines.iter().map(Line::height).sum()
 }
 
@@ -1171,7 +1209,7 @@ fn tag(o: &Origin) -> (&'static str, Rgba) {
 
 impl Database {
     pub fn new(from_pause: bool) -> Self {
-        Self { tab: Tab::Vehicles, sel: [0; 6], scroll: 0.0, year: None, from_pause }
+        Self { tab: Tab::Vehicles, sel: [0; 7], scroll: 0.0, year: None, from_pause }
     }
 
     /// Open on a vehicle or squad type (the game's selected-unit card).
@@ -1195,7 +1233,7 @@ impl Database {
         let mut x = 40.0;
         for (k, t) in Tab::ALL.into_iter().enumerate() {
             let w = hud::text_w(t.label(), style::FONT_S) + 36.0;
-            let key = ["1", "2", "3", "4", "5", "6"][k];
+            let key = ["1", "2", "3", "4", "5", "6", "7"][k];
             out.push(
                 Button::new(Rect::new(x, 108.0, w, 28.0), Look::Bar, t.label(), DbAction::Tab(t))
                     .key(key)
@@ -1322,58 +1360,70 @@ impl Database {
             style::TEXT_DIM,
         );
         let Some(s) = sheet(ds, self.tab, self.sel()) else { return };
-        let (x, w) = (d.x + 20.0, d.w - 40.0);
-        f.text(&s.title, x, d.y + 16.0, style::FONT_L, style::AMBER);
-        f.text(&s.sub, x, d.y + 44.0, style::FONT_S, style::TEXT_DIM);
-        let area = body(screen);
-        f.line([x, area.y - 4.0], [x + w, area.y - 4.0], 1.0, style::PANEL_EDGE);
-        let mut y = area.y + 4.0 - self.scroll;
-        let mut hover: Option<&Line> = None;
-        for line in &s.lines {
-            let h = line.height();
-            let visible = y >= area.y - 2.0 && y + h <= area.y + area.h + 2.0;
-            if visible {
-                let row = Rect::new(d.x + 8.0, y - 2.0, d.w - 16.0, h);
-                match line {
-                    Line::Section(t) => {
-                        f.text(t, x, y + 14.0, style::FONT, style::AMBER);
-                        f.line([x, y + 28.0], [x + w, y + 28.0], 1.0, style::PANEL_EDGE);
-                    }
-                    Line::Row { label, value, origin } => {
-                        if row.contains(mouse) {
-                            f.rect(row.x, row.y, row.w, row.h, style::BUTTON_HOVER);
-                            hover = Some(line);
-                        }
-                        f.text(label, x, y, style::FONT_S, style::TEXT_DIM);
-                        f.text(value, x + VALUE_X, y, style::FONT_S, style::TEXT);
-                        let (t, c) = tag(origin);
-                        let tw = f.text_width(t, style::FONT);
-                        f.text(t, x + w - tw, y + 1.0, style::FONT, c);
-                    }
-                    Line::Text(t) => f.text(t, x, y, style::FONT_S, style::TEXT),
-                    Line::Swatch(rgb) => {
-                        f.text("MAP COLOUR", x, y + 4.0, style::FONT_S, style::TEXT_DIM);
-                        f.rect(x + VALUE_X, y, 80.0, 18.0, Rgba(rgb[0], rgb[1], rgb[2], 255));
-                        f.rect_lines(x + VALUE_X, y, 80.0, 18.0, style::PANEL_EDGE);
-                        let hex = format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]);
-                        f.text(&hex, x + VALUE_X + 92.0, y + 4.0, style::FONT_S, style::TEXT);
-                    }
-                    Line::Formations(fs) => draw_formations(f, x, y, w, fs),
+        draw_sheet(f, &s, d, self.scroll, mouse);
+    }
+}
+
+/// Scrolling area of a sheet drawn in frame `d` (below the title, above the source strip).
+pub fn sheet_body(d: Rect) -> Rect {
+    Rect::new(d.x, d.y + 70.0, d.w, d.h - 70.0 - STRIP_H)
+}
+
+/// Draw a sheet in frame `d`: title, scrolling rows with confidence tags, and the source strip
+/// for the row under the mouse (DATABASE screen and the workshop).
+pub fn draw_sheet(f: &mut Frame, s: &Sheet, d: Rect, scroll: f32, mouse: P2) {
+    let (x, w) = (d.x + 20.0, d.w - 40.0);
+    f.text(&s.title, x, d.y + 16.0, style::FONT_L, style::AMBER);
+    f.text(&s.sub, x, d.y + 44.0, style::FONT_S, style::TEXT_DIM);
+    let area = sheet_body(d);
+    f.line([x, area.y - 4.0], [x + w, area.y - 4.0], 1.0, style::PANEL_EDGE);
+    let mut y = area.y + 4.0 - scroll;
+    let mut hover: Option<&Line> = None;
+    for line in &s.lines {
+        let h = line.height();
+        let visible = y >= area.y - 2.0 && y + h <= area.y + area.h + 2.0;
+        if visible {
+            let row = Rect::new(d.x + 8.0, y - 2.0, d.w - 16.0, h);
+            match line {
+                Line::Section(t) => {
+                    f.text(t, x, y + 14.0, style::FONT, style::AMBER);
+                    f.line([x, y + 28.0], [x + w, y + 28.0], 1.0, style::PANEL_EDGE);
                 }
+                Line::Row { label, value, origin } => {
+                    if row.contains(mouse) {
+                        f.rect(row.x, row.y, row.w, row.h, style::BUTTON_HOVER);
+                        hover = Some(line);
+                    }
+                    f.text(label, x, y, style::FONT_S, style::TEXT_DIM);
+                    f.text(value, x + VALUE_X, y, style::FONT_S, style::TEXT);
+                    let (t, c) = tag(origin);
+                    let tw = f.text_width(t, style::FONT);
+                    f.text(t, x + w - tw, y + 1.0, style::FONT, c);
+                }
+                Line::Text(t) => f.text(t, x, y, style::FONT_S, style::TEXT),
+                Line::Swatch(rgb) => {
+                    f.text("MAP COLOUR", x, y + 4.0, style::FONT_S, style::TEXT_DIM);
+                    f.rect(x + VALUE_X, y, 80.0, 18.0, Rgba(rgb[0], rgb[1], rgb[2], 255));
+                    f.rect_lines(x + VALUE_X, y, 80.0, 18.0, style::PANEL_EDGE);
+                    let hex = format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]);
+                    f.text(&hex, x + VALUE_X + 92.0, y + 4.0, style::FONT_S, style::TEXT);
+                }
+                Line::Formations(fs) => draw_formations(f, x, y, w, fs),
             }
-            y += h;
         }
-        if content_h(&s) > area.h {
-            // Scroll position.
-            let total = content_h(&s);
-            let bar_h = (area.h * area.h / total).max(20.0);
-            let by = area.y + (area.h - bar_h) * (self.scroll / (total - area.h + 10.0)).min(1.0);
-            f.rect(d.x + d.w - 5.0, by, 3.0, bar_h, style::PANEL_EDGE);
-        }
-        // Source strip.
-        let sy = d.y + d.h - STRIP_H;
-        f.line([x, sy], [x + w, sy], 1.0, style::PANEL_EDGE);
-        let (head, body_text) = match hover {
+        y += h;
+    }
+    if content_h(s) > area.h {
+        // Scroll position.
+        let total = content_h(s);
+        let bar_h = (area.h * area.h / total).max(20.0);
+        let by = area.y + (area.h - bar_h) * (scroll / (total - area.h + 10.0)).min(1.0);
+        f.rect(d.x + d.w - 5.0, by, 3.0, bar_h, style::PANEL_EDGE);
+    }
+    // Source strip.
+    let sy = d.y + d.h - STRIP_H;
+    f.line([x, sy], [x + w, sy], 1.0, style::PANEL_EDGE);
+    let (head, body_text) = match hover {
             Some(Line::Row { label, origin: Origin::Stat { confidence, source, notes }, .. }) => (
                 format!("{label} · CONFIDENCE {}", format!("{confidence:?}").to_uppercase()),
                 format!("SOURCE: {source}{}", notes.as_ref().map_or(String::new(), |n| format!(". NOTE: {n}"))),
@@ -1387,10 +1437,9 @@ impl Database {
                 "EVERY NUMBER CARRIES A PUBLIC SOURCE AND A CONFIDENCE: HIGH, MED, LOW OR EST (ESTIMATE). CALC VALUES ARE DERIVED WITH THE SIMULATION'S OWN FORMULAS.".into(),
             ),
         };
-        f.text(&head, x, sy + 10.0, style::FONT, style::TEXT_DIM);
-        for (n, t) in menu::wrap(f, &body_text.to_uppercase(), style::FONT_S, w).iter().take(2).enumerate() {
-            f.text(t, x, sy + 28.0 + n as f32 * 18.0, style::FONT_S, style::TEXT);
-        }
+    f.text(&head, x, sy + 10.0, style::FONT, style::TEXT_DIM);
+    for (n, t) in menu::wrap(f, &body_text.to_uppercase(), style::FONT_S, w).iter().take(2).enumerate() {
+        f.text(t, x, sy + 28.0 + n as f32 * 18.0, style::FONT_S, style::TEXT);
     }
 }
 

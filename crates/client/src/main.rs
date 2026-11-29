@@ -23,17 +23,20 @@ mod game;
 mod hud;
 mod mapscreen;
 mod menu;
+mod quick;
 mod render;
 mod scenedit;
 mod settings;
 mod style;
 mod symbols;
+mod userdata;
 mod view;
+mod workshop;
 
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 
-use sim_data::{DataSet, MapRef, ScenarioDef};
+use sim_data::{BattleParams, DataSet, MapRef, ScenarioDef};
 use terragen::workflow;
 use terrain::{AuthoringPackage, BakedMap};
 
@@ -188,6 +191,8 @@ enum Screen {
     Maps(MapList),
     Loading(Box<Loading>),
     Map(Box<MapScreen>),
+    Quick(Box<quick::QuickSetup>),
+    Workshop(Box<workshop::Workshop>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,11 +214,13 @@ enum Overlay {
 /// What a finished load opens.
 enum Target {
     Game(ScenarioDef),
+    /// A quick battle: generated on the loading thread once the map is ready.
+    Quick,
     ScenarioEditor(ScenarioDef),
     TerrainEditor,
 }
 
-type LoadResult = Result<(BakedMap, Option<AuthoringPackage>), String>;
+type LoadResult = Result<(Arc<BakedMap>, Option<AuthoringPackage>, Option<ScenarioDef>), String>;
 
 enum LoadMsg {
     Log(String),
@@ -236,6 +243,8 @@ struct App {
     previews: menu::Previews,
     /// A game left for the main menu (RESUME).
     suspended: Option<Box<MapScreen>>,
+    /// The quick-battle setup while its workshop is open.
+    quick_stash: Option<Box<quick::QuickSetup>>,
     overlay: Option<Overlay>,
     /// DATABASE screen, over the main menu or a map screen (which stays paused under it).
     database: Option<database::Database>,
@@ -332,6 +341,7 @@ fn run() -> Result<(), String> {
     let mut app = App {
         screen: Screen::Title,
         suspended: None,
+        quick_stash: None,
         overlay: None,
         database: None,
         help: false,
@@ -364,6 +374,10 @@ fn run() -> Result<(), String> {
             "title" => {}
             "main" => app.screen = Screen::Main,
             "play" => app.screen = Screen::Scenarios(app.scenario_list(Purpose::Play)),
+            "quick" => app.screen = Screen::Quick(Box::new(app.quick_setup())),
+            "workshop" => {
+                app.screen = Screen::Workshop(Box::new(workshop::Workshop::new(app.ds.clone(), None, 1987, None)))
+            }
             "edit-scenario" => app.screen = Screen::Scenarios(app.scenario_list(Purpose::Edit)),
             "edit-terrain" => app.screen = Screen::Maps(app.map_list()),
             "database" => {
@@ -507,22 +521,46 @@ impl App {
     }
 
     fn start_load(&mut self, what: String, map: MapRef, target: Target) {
+        self.start_load_with(what, map, target, None, None);
+    }
+
+    /// Load (or generate and bake) the map on a worker thread; a quick battle also generates
+    /// its scenario there, on the map the setup screen may already hold.
+    fn start_load_with(
+        &mut self,
+        what: String,
+        map: MapRef,
+        target: Target,
+        quick: Option<BattleParams>,
+        cached: Option<Arc<BakedMap>>,
+    ) {
         let (tx, rx) = mpsc::channel();
         let (dir, ds) = (self.data_dir.clone(), self.ds.clone());
         let want_pkg = matches!(target, Target::TerrainEditor);
         let map_id = map.id.clone();
         std::thread::spawn(move || {
             let log = tx.clone();
-            let r = workflow::ensure_map(&dir, &ds, &map, |s| {
-                let _ = log.send(LoadMsg::Log(s.to_owned()));
-            })
-            .map_err(|e| e.to_string())
-            .and_then(|b| {
+            let baked = match cached {
+                Some(m) => Ok(m),
+                None => workflow::ensure_map(&dir, &ds, &map, |s| {
+                    let _ = log.send(LoadMsg::Log(s.to_owned()));
+                })
+                .map(Arc::new)
+                .map_err(|e| e.to_string()),
+            };
+            let r = baked.and_then(|b| {
+                let def = match &quick {
+                    Some(p) => {
+                        let _ = tx.send(LoadMsg::Log("GENERATING THE BATTLE".into()));
+                        Some(battlegen::generate(p, &ds, &b)?)
+                    }
+                    None => None,
+                };
                 if !want_pkg {
-                    return Ok((b, None));
+                    return Ok((b, None, def));
                 }
                 let pkg = AuthoringPackage::load(&workflow::map_dir(&dir, &map.id)).map_err(|e| e.to_string())?;
-                Ok((b, Some(pkg)))
+                Ok((b, Some(pkg), def))
             });
             let _ = tx.send(LoadMsg::Done(Box::new(r)));
         });
@@ -536,8 +574,22 @@ impl App {
         })));
     }
 
+    /// The setup screen with the last setup and the saved configurations.
+    fn quick_setup(&self) -> quick::QuickSetup {
+        quick::QuickSetup::new(self.data_dir.clone(), self.ds.clone(), userdata::load_setup(), userdata::load_configs())
+    }
+
+    fn start_quick(&mut self, p: BattleParams, cached: Option<Arc<BakedMap>>) {
+        if self.persist {
+            let _ = userdata::save_setup(&p);
+        }
+        self.suspended = None;
+        let what = format!("QUICK BATTLE: {}", p.mission.label());
+        self.start_load_with(what, p.map.clone(), Target::Quick, Some(p), cached);
+    }
+
     fn go(&mut self, s: Screen) {
-        if matches!(s, Screen::Scenarios(_) | Screen::Maps(_)) {
+        if matches!(s, Screen::Scenarios(_) | Screen::Maps(_) | Screen::Quick(_)) {
             self.previews.clear();
         }
         self.screen = s;
@@ -674,11 +726,17 @@ impl App {
             ms.ensure_view(&mut self.gfx, &self.ds);
         }
         let preview_of = match &self.screen {
+            Screen::Quick(q) => Some(q.p.map.id.clone()),
             Screen::Scenarios(l) => l.entries.get(l.sel).and_then(|e| e.def.as_ref().ok()).map(|d| d.map.id.clone()),
             Screen::Maps(l) => l.entries.get(l.sel).map(|e| e.map.id.clone()),
             _ => None,
         };
         if let Some(id) = preview_of {
+            if let Screen::Quick(q) = &self.screen
+                && q.map_ready()
+            {
+                self.previews.retry(&id);
+            }
             self.previews.ensure(&mut self.gfx, &self.data_dir, &id);
         }
         self.last_input = inp;
@@ -762,10 +820,16 @@ impl App {
             Request::Help => self.help = true,
             Request::VehicleData(id) => self.database = Some(database::Database::vehicle(&self.ds, &id, false)),
             Request::MainMenu => self.request_leave(Leave::MainMenu),
+            Request::Quick(p, map) => self.start_quick(*p, Some(map)),
+            Request::QuickSetup(p) => {
+                let mut q = self.quick_setup();
+                q.p = *p;
+                self.go(Screen::Quick(Box::new(q)));
+            }
             Request::PlayTest | Request::BackToEditor => {
                 let Screen::Map(ms) = std::mem::replace(&mut self.screen, Screen::Main) else { return };
                 let ctx = Ctx { ds: &self.ds, data_dir: &self.data_dir, settings: &self.settings };
-                let ms = if r == Request::PlayTest { ms.play_test(&ctx) } else { ms.back_to_editor() };
+                let ms = if matches!(r, Request::PlayTest) { ms.play_test(&ctx) } else { ms.back_to_editor() };
                 self.screen = Screen::Map(Box::new(ms));
             }
         }
@@ -792,6 +856,11 @@ impl App {
                         }
                     }
                     Some(MenuAction::Play) => self.go(Screen::Scenarios(self.scenario_list(Purpose::Play))),
+                    Some(MenuAction::Quick) => self.go(Screen::Quick(Box::new(self.quick_setup()))),
+                    Some(MenuAction::Workshop) => {
+                        let w = workshop::Workshop::new(self.ds.clone(), None, 1987, None);
+                        self.go(Screen::Workshop(Box::new(w)));
+                    }
                     Some(MenuAction::EditScenario) => self.go(Screen::Scenarios(self.scenario_list(Purpose::Edit))),
                     Some(MenuAction::EditTerrain) => self.go(Screen::Maps(self.map_list())),
                     Some(MenuAction::Database) => self.database = Some(database::Database::new(false)),
@@ -872,10 +941,10 @@ impl App {
                 let target = ld.target.take().expect("target until done");
                 let map_id = ld.map_id.clone();
                 let ctx = Ctx { ds: &self.ds, data_dir: &self.data_dir, settings: &self.settings };
-                let opened = r.and_then(|(map, pkg)| {
-                    let map = Arc::new(map);
+                let opened = r.and_then(|(map, pkg, def)| {
                     Ok(match (target, pkg) {
                         (Target::Game(def), _) => MapScreen::game(map, def, &ctx)?,
+                        (Target::Quick, _) => MapScreen::game(map, def.ok_or("NO BATTLE GENERATED")?, &ctx)?,
                         (Target::ScenarioEditor(def), _) => MapScreen::scenario_editor(map, def, &ctx),
                         (Target::TerrainEditor, Some(pkg)) => MapScreen::terrain_editor(map_id, map, pkg, &ctx),
                         (Target::TerrainEditor, None) => return Err("no authoring package".into()),
@@ -890,6 +959,41 @@ impl App {
                 let ctx = Ctx { ds: &self.ds, data_dir: &self.data_dir, settings: &self.settings };
                 if let Some(r) = ms.update(inp, &mut self.gfx, &ctx) {
                     self.handle_request(r);
+                }
+            }
+            Screen::Quick(q) => match q.update(inp) {
+                Some(quick::Request::Back) => {
+                    if self.persist {
+                        let _ = userdata::save_setup(&q.p);
+                    }
+                    self.go(Screen::Main);
+                }
+                Some(quick::Request::Start(p, map)) => self.start_quick(*p, map),
+                Some(quick::Request::Workshop(at)) => {
+                    let base = at.or(Some(0)).and_then(|k| q.p.player.platoons.get(k)).and_then(|pk| {
+                        pk.vehicle.clone().or_else(|| {
+                            let o = self.ds.orbat(&q.p.player.doctrine)?;
+                            battlegen::forces::vehicle_for(o.template(&pk.template)?, q.p.player_year(), &self.ds)
+                        })
+                    });
+                    let w = workshop::Workshop::new(self.ds.clone(), base, q.p.player_year(), at);
+                    let Screen::Quick(q) = std::mem::replace(&mut self.screen, Screen::Main) else { return };
+                    self.quick_stash = Some(q);
+                    self.go(Screen::Workshop(Box::new(w)));
+                }
+                None => {}
+            },
+            Screen::Workshop(w) => {
+                if let Some(r) = w.update(inp) {
+                    let Some(mut q) = self.quick_stash.take() else {
+                        self.go(Screen::Main);
+                        return;
+                    };
+                    q.configs = userdata::load_configs();
+                    if let workshop::Request::Use(cfg, Some(k)) = r {
+                        q.field_config(&self.ds, &cfg, k);
+                    }
+                    self.go(Screen::Quick(q));
                 }
             }
         }
@@ -942,6 +1046,8 @@ impl App {
                     ms.draw(f, inp, ds);
                     help_lines = ms.help_lines();
                 }
+                Screen::Quick(q) => q.draw(f, bd, inp, previews),
+                Screen::Workshop(w) => w.draw(f, bd, inp),
             }
             match overlay {
                 Some(Overlay::Pause) => {

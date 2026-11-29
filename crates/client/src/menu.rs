@@ -31,9 +31,13 @@ pub enum Opt {
 pub enum MenuAction {
     /// Main menu: back to the suspended screen; screen menu: close the menu.
     Resume,
+    /// QUICK BATTLE setup (plan QB-QUICK-BATTLE-WORKSHOP §5).
+    Quick,
     Play,
     EditScenario,
     EditTerrain,
+    /// Vehicle configurations.
+    Workshop,
     /// Vehicle / ammunition / terrain / doctrine data viewer.
     Database,
     Options,
@@ -203,6 +207,13 @@ impl Previews {
         self.cache.clear();
     }
 
+    /// Try again for a map that had no preview (it may have been generated since).
+    pub fn retry(&mut self, id: &str) {
+        if self.cache.get(id).is_some_and(Option::is_none) {
+            self.cache.remove(id);
+        }
+    }
+
     fn render(data_dir: &std::path::Path, id: &str) -> Option<(usize, usize, Vec<u8>)> {
         let dir = terragen::workflow::map_dir(data_dir, id);
         if !dir.join("map.toml").exists() {
@@ -228,7 +239,7 @@ impl Previews {
     }
 
     /// Draw the preview (or a placeholder) in a square at `r`, with a frame.
-    fn draw(&self, f: &mut Frame, id: &str, r: Rect) {
+    pub fn draw(&self, f: &mut Frame, id: &str, r: Rect) {
         match self.cache.get(id).and_then(Option::as_ref) {
             Some(t) => {
                 let side = r.w.min(r.h);
@@ -409,17 +420,21 @@ pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuActio
         items.push((format!("RESUME  {}", short(s, 24)), MenuAction::Resume, ""));
     }
     items.extend([
-        ("PLAY SCENARIO".to_owned(), MenuAction::Play, ""),
+        ("QUICK BATTLE".to_owned(), MenuAction::Quick, ""),
+        ("SCENARIOS".to_owned(), MenuAction::Play, ""),
         ("SCENARIO EDITOR".to_owned(), MenuAction::EditScenario, ""),
         ("TERRAIN EDITOR".to_owned(), MenuAction::EditTerrain, ""),
+        ("WORKSHOP".to_owned(), MenuAction::Workshop, ""),
         ("DATABASE".to_owned(), MenuAction::Database, ""),
         ("OPTIONS".to_owned(), MenuAction::Options, ""),
         ("QUIT".to_owned(), MenuAction::Quit, ""),
     ]);
     let tips = [
-        "CHOOSE A SCENARIO, READ THE BRIEFING, TAKE COMMAND",
+        "PICK A MAP, MISSION, YEAR AND FORCES; THE GENERATOR PLACES BOTH SIDES. WHAT-IF BATCHES",
+        "THE AUTHORED SCENARIOS: READ THE BRIEFING, TAKE COMMAND",
         "PLACE UNITS AND OBJECTIVES, SET DATE AND TIME, PLAY TEST",
         "SHAPE THE GROUND: HEIGHT BRUSHES, RIVERS, ROADS, FORESTS, BUILDINGS",
+        "CONFIGURE VEHICLES: GUN, SIGHTS, FIRE CONTROL, ARMOUR, ERA, ENGINE, ROUNDS",
         "VEHICLES, AMMUNITION, TERRAIN, DOCTRINE AND COMBAT MODELS, WITH SOURCES",
         "DISPLAY, CONTROLS AND MAP DEFAULTS",
         "EXIT TO DESKTOP",
@@ -447,7 +462,7 @@ pub fn draw_main(f: &mut Frame, bd: &Backdrop, screen: P2, status: &str) {
     f.text("TANK COMMAND SIMULATION", x + 4.0, y - 86.0, style::FONT_M, style::AMBER);
     f.line([x + 4.0, y - 30.0], [x + 380.0, y - 30.0], 1.0, style::PANEL_EDGE);
     if !status.is_empty() {
-        f.text(status, x, y + 7.0 * (ROW_H + ROW_GAP) + 16.0, style::FONT_S, style::HOSTILE);
+        f.text(status, x, y + 9.0 * (ROW_H + ROW_GAP) + 16.0, style::FONT_S, style::HOSTILE);
     }
     let hint = "UP/DOWN SELECT   ENTER OPEN";
     f.text(hint, x, screen[1] - 56.0, style::FONT_S, style::TEXT_DIM);

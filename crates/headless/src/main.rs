@@ -222,7 +222,10 @@ fn replay(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> 
     let path = a.req("--file")?;
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let rep = sim::Replay::from_ron(&text)?;
-    let sc = DataSet::load_scenario(data, &rep.scenario).map_err(|e| e.to_string())?;
+    let sc = match &rep.scenario_def {
+        Some(sc) => sc.clone(),
+        None => DataSet::load_scenario(data, &rep.scenario).map_err(|e| e.to_string())?,
+    };
     let map = Arc::new(workflow::ensure_map(data, ds, &sc.map, |s| eprintln!("{s}")).map_err(|e| e.to_string())?);
     let mut sim = sim::Sim::new(&sc, Arc::new(ds.clone()), map).map_err(|e| e.to_string())?;
     let t = Instant::now();

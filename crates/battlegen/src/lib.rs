@@ -339,7 +339,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     if player.is_empty() {
         return Err("PICK AT LEAST ONE PLATOON".into());
     }
-    let enemy = match p.enemy.auto {
+    let enemy = match &p.enemy.auto {
         Some(a) => forces::auto(a, p.mission, forces::vehicles(&player), eo, ey, ds)?,
         None => forces::picked(&p.enemy, eo, ey, ds)?,
     };
@@ -358,7 +358,8 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let (ps, es) = (speed_of(map, lead(&player))?, speed_of(map, lead(&enemy))?);
     let site: Site = site::choose(map, ps, es, player_moves, enemy_moves, stand_off, &mut rng)?;
     let name = OBJECTIVE_NAMES[(unit01(&mut rng) * OBJECTIVE_NAMES.len() as f64) as usize % OBJECTIVE_NAMES.len()];
-    let objective = format!("OBJ {name}");
+    // The display adds "OBJ" to objective names; the briefing says it in full.
+    let objective = name.to_owned();
     let (obj, u) = (site.objective, site.toward_enemy);
     let neg = [-u[0], -u[1]];
     let mut taken = Vec::new();

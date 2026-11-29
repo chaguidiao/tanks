@@ -120,10 +120,17 @@ pub struct PlatoonPick {
     pub vehicle: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoForce {
     pub strength: Strength,
     pub mix: Mix,
+    /// The vehicle (or `<base>~<config>`) for the force's tank platoons instead of the
+    /// order of battle's choice: what-if matchups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tank: Option<String>,
+    /// The same for the mechanised platoons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mech: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -212,14 +219,15 @@ fn default_month() -> u8 {
 }
 
 impl BattleParams {
-    /// A first setup: a 1987 attack on `demo`, two Blue tank platoons against a doctrinal Red
-    /// defence.
+    /// A first setup: a 1983 defence on `demo`, two Blue tank platoons (M1, 105 mm) against a
+    /// doctrinal Red combined-arms attack (T-72A): an even technical match (DESIGN.md §13.1 M7e),
+    /// so the battle is decided by the defence.
     pub fn example() -> Self {
         Self {
             seed: 1,
             map: MapRef { id: "demo".into(), recipe: "rolling-farmland".into(), seed: 42, size_m: 8000.0 },
-            mission: BattleMission::Attack,
-            year: 1987,
+            mission: BattleMission::Defend,
+            year: 1983,
             month: 6,
             time: DayTime::Day,
             weather: "clear".into(),
@@ -239,7 +247,7 @@ impl BattleParams {
                 doctrine: "generic-opfor".into(),
                 tech_year: None,
                 platoons: Vec::new(),
-                auto: Some(AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined }),
+                auto: Some(AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None }),
                 battery: true,
                 obstacles: true,
             },

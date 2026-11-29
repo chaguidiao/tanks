@@ -330,6 +330,22 @@ impl DataSet {
         Ok(v)
     }
 
+    /// What a configuration may be loaded with: the rounds its gun takes and the racks'
+    /// capacity per stow class (from the gun's donor, else the base).
+    pub fn loadable(&self, cfg: &VehicleConfig) -> Result<(Vec<String>, [u32; 3]), String> {
+        let bare = VehicleConfig { load: Vec::new(), ..cfg.clone() };
+        let v = self.resolve(&bare)?;
+        let from = |slot: Slot| {
+            cfg.modules
+                .iter()
+                .filter_map(|m| self.module(m))
+                .find(|m| m.slot == slot && !m.is_stock(&cfg.base))
+                .and_then(|m| m.donor.clone())
+                .unwrap_or_else(|| cfg.base.clone())
+        };
+        Ok((self.compatible_rounds(&v, &from(Slot::FireControl)), self.stow_capacity(&from(Slot::MainGun))))
+    }
+
     /// This data set plus the scenario's configured vehicles (the same `Arc` when it has none).
     pub fn with_configs(self: &Arc<Self>, configs: &[VehicleConfig]) -> Result<Arc<Self>, String> {
         if configs.is_empty() {

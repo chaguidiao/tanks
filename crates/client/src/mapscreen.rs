@@ -42,6 +42,10 @@ pub enum ScreenAction {
     Aar,
     MainMenu,
     CloseEnd,
+    /// Quick battle: the same setup with the next seed.
+    NewSeed,
+    /// Quick battle: back to the setup screen.
+    Setup,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,7 +64,7 @@ struct Buttons {
 }
 
 /// What a map screen asks the app to do.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Request {
     Menu,
     Help,
@@ -71,6 +75,10 @@ pub enum Request {
     PlayTest,
     /// Play test → back to the scenario editor.
     BackToEditor,
+    /// A new quick battle from this setup, on this map.
+    Quick(Box<sim_data::BattleParams>, Arc<BakedMap>),
+    /// The quick-battle setup screen with this setup.
+    QuickSetup(Box<sim_data::BattleParams>),
 }
 
 /// Background re-bake result: the baked map plus the image of the layer that was on screen.
@@ -250,8 +258,9 @@ impl MapScreen {
     fn end_panel(&self, screen: P2) -> Option<Rect> {
         match &self.mode {
             Mode::Game { game, end_closed: false, .. } if game.ended.is_some() && game.aar.is_none() => {
-                let w = 600.0;
-                Some(Rect::new((screen[0] - w) / 2.0, hud::TOP_H + 90.0, w, 120.0))
+                // Quick battles add the score summary and their own buttons (plan QB §6).
+                let (w, h) = if game.scenario.generated.is_some() { (760.0, 200.0) } else { (600.0, 120.0) };
+                Some(Rect::new((screen[0] - w) / 2.0, hud::TOP_H + 90.0, w, h))
             }
             _ => None,
         }
@@ -312,13 +321,25 @@ impl MapScreen {
         let mut out = Vec::new();
         hud::bar_row(&mut out, x, items);
         if let Some(p) = self.end_panel(screen) {
-            let labels = [
-                ("AFTER-ACTION REVIEW", ScreenAction::Aar, "F8"),
-                ("RESTART", ScreenAction::Restart, ""),
-                ("MAIN MENU", ScreenAction::MainMenu, ""),
-                ("CLOSE", ScreenAction::CloseEnd, ""),
-            ];
-            let (gap, bw) = (8.0, (p.w - 40.0 - 3.0 * 8.0) / 4.0);
+            let quick = matches!(&self.mode, Mode::Game { game, .. } if game.scenario.generated.is_some());
+            let labels: Vec<(&str, ScreenAction, &'static str)> = if quick {
+                vec![
+                    ("AFTER-ACTION REVIEW", ScreenAction::Aar, "F8"),
+                    ("REMATCH", ScreenAction::Restart, ""),
+                    ("NEW SEED", ScreenAction::NewSeed, ""),
+                    ("SETUP", ScreenAction::Setup, ""),
+                    ("CLOSE", ScreenAction::CloseEnd, ""),
+                ]
+            } else {
+                vec![
+                    ("AFTER-ACTION REVIEW", ScreenAction::Aar, "F8"),
+                    ("RESTART", ScreenAction::Restart, ""),
+                    ("MAIN MENU", ScreenAction::MainMenu, ""),
+                    ("CLOSE", ScreenAction::CloseEnd, ""),
+                ]
+            };
+            let n = labels.len() as f32;
+            let (gap, bw) = (8.0, (p.w - 40.0 - (n - 1.0) * 8.0) / n);
             for (k, (l, a, key)) in labels.into_iter().enumerate() {
                 let r = Rect::new(p.x + 20.0 + k as f32 * (bw + gap), p.y + p.h - 44.0, bw, 28.0);
                 out.push(Button::new(r, Look::Bar, l, a).key(key));
@@ -418,6 +439,18 @@ impl MapScreen {
             ScreenAction::CloseEnd => {
                 if let Mode::Game { end_closed, .. } = &mut self.mode {
                     *end_closed = true;
+                }
+            }
+            ScreenAction::NewSeed | ScreenAction::Setup => {
+                if let Mode::Game { game, .. } = &self.mode
+                    && let Some(p) = &game.scenario.generated
+                {
+                    let mut p = p.clone();
+                    if a == ScreenAction::Setup {
+                        return Some(Request::QuickSetup(Box::new(p)));
+                    }
+                    p.seed += 1;
+                    return Some(Request::Quick(Box::new(p), self.map.clone()));
                 }
             }
         }
@@ -705,6 +738,9 @@ impl MapScreen {
                     let tw = f.text_width(end, style::FONT_L);
                     let size = if tw > p.w - 40.0 { style::FONT_S } else { style::FONT_L };
                     f.text(end, p.x + 20.0, p.y + 34.0, size, style::AMBER);
+                    for (k, l) in game.score_lines().iter().enumerate() {
+                        f.text(l, p.x + 20.0, p.y + 70.0 + k as f32 * 20.0, style::FONT_S, style::TEXT);
+                    }
                 }
             }
             Mode::Terrain { editor, .. } => {

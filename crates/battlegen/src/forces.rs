@@ -87,7 +87,7 @@ pub const MAX_ENEMY_PLATOONS: usize = 9;
 /// The enemy's automatic force: platoons of the mix's templates until the vehicle count reaches
 /// the ratio times the player's, plus a recon element ahead of an attack with combined arms.
 pub fn auto(
-    a: AutoForce,
+    a: &AutoForce,
     mission: BattleMission,
     player_vehicles: u32,
     orbat: &Orbat,
@@ -95,7 +95,14 @@ pub fn auto(
     ds: &DataSet,
 ) -> Result<Vec<PlatoonSpec>, String> {
     let target = (player_vehicles as f64 * ratio(mission, a.strength)).round().max(1.0) as u32;
-    let fill = |role: PlatoonRole| orbat.of_role(role).and_then(|t| spec(t, None, year, ds).ok());
+    let fill = |role: PlatoonRole| {
+        let pick = match role {
+            PlatoonRole::Tank => a.tank.as_deref(),
+            PlatoonRole::Mech => a.mech.as_deref(),
+            PlatoonRole::Recon => None,
+        };
+        orbat.of_role(role).and_then(|t| spec(t, pick, year, ds).ok())
+    };
     let tank = fill(PlatoonRole::Tank);
     let mech = fill(PlatoonRole::Mech);
     let cycle: Vec<Option<PlatoonSpec>> = match a.mix {
@@ -152,22 +159,24 @@ mod tests {
     fn auto_force_follows_the_planning_ratios() {
         let ds = ds();
         let red = ds.orbat("generic-opfor").unwrap();
-        let tanks = AutoForce { strength: Strength::Doctrinal, mix: Mix::Tanks };
-        let f = auto(tanks, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
+        let tanks = AutoForce { strength: Strength::Doctrinal, mix: Mix::Tanks, tank: None, mech: None };
+        let f = auto(&tanks, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 24, "eight three-tank platoons");
         assert!(f.iter().all(|p| p.vehicle == "kurgan_b"), "the first preferred tank in service in 1987");
-        let f = auto(tanks, BattleMission::Attack, 12, red, 1987, &ds).unwrap();
+        let f = auto(&tanks, BattleMission::Attack, 12, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 3, "one platoon of three for twelve: 1:4 rounds to the nearest platoon");
-        let even = AutoForce { strength: Strength::Even, mix: Mix::Tanks };
-        assert_eq!(vehicles(&auto(even, BattleMission::Attack, 6, red, 1987, &ds).unwrap()), 6);
+        let even = AutoForce { strength: Strength::Even, mix: Mix::Tanks, tank: Some("uval_b".into()), mech: None };
+        let f = auto(&even, BattleMission::Attack, 6, red, 1987, &ds).unwrap();
+        assert_eq!(vehicles(&f), 6);
+        assert!(f.iter().all(|p| p.vehicle == "uval_b"), "the chosen tank");
     }
 
     #[test]
     fn combined_arms_attack_leads_with_recon_and_carries_squads() {
         let ds = ds();
         let red = ds.orbat("generic-opfor").unwrap();
-        let a = AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined };
-        let f = auto(a, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
+        let a = AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None };
+        let f = auto(&a, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
         assert_eq!(f[0].role(), PlatoonRole::Recon);
         let mech = f.iter().find(|p| p.role() == PlatoonRole::Mech).unwrap();
         assert_eq!((mech.vehicle.as_str(), mech.squad.as_deref()), ("skif_m1", Some("mr_squad")));

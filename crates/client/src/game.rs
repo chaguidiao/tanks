@@ -1941,6 +1941,44 @@ impl Game {
         }
     }
 
+    /// Score summary of a finished quick battle (plan QB-QUICK-BATTLE-WORKSHOP §6). Losses
+    /// come from ground truth, as in the AAR, and only once the battle has ended; rounds fired
+    /// from the player's own picture.
+    pub fn score_lines(&self) -> Vec<String> {
+        if self.ended.is_none() || self.scenario.generated.is_none() {
+            return Vec::new();
+        }
+        let w = self.sim.truth();
+        let names = self.sim.side_names();
+        let lost = |s: u8| {
+            let mine = |k: usize| w.side[k].0 == s && w.squad[k].is_none() && !w.support(k);
+            let n = (0..w.len()).filter(|&k| mine(k)).count();
+            let l = (0..w.len())
+                .filter(|&k| mine(k) && matches!(w.condition[k], Condition::Destroyed | Condition::FirepowerKill))
+                .count();
+            (l, n)
+        };
+        let (a, an) = lost(0);
+        let (b, bn) = lost(1);
+        let exchange = if a > 0 { format!("{:.1}", b as f64 / a as f64) } else { "NO OWN LOSSES".into() };
+        let pic = self.sim.perceived(self.side);
+        let fired: u32 = pic.own.iter().map(|u| u.full_load.saturating_sub(u.ammo)).sum();
+        let assists = self.scenario.assists.names();
+        vec![
+            format!(
+                "VEHICLES LOST   {} {a}/{an}   {} {b}/{bn}   EXCHANGE {exchange}",
+                names[0],
+                names.get(1).map_or("", String::as_str)
+            ),
+            format!(
+                "ROUNDS FIRED {fired}   LENGTH {:.0} MIN   ASSISTS {}",
+                self.sim.time_s() / 60.0,
+                if assists.is_empty() { "NONE".to_owned() } else { assists.join(", ") }
+            ),
+            "SAME BATTLE AI AGAINST AI, MANY TIMES: SETUP, THEN RUN BATCH".into(),
+        ]
+    }
+
     pub fn open_aar(&mut self) {
         self.paused = true;
         self.aar = Some(AarView::new(&self.recorder));
