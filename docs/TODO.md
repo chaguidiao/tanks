@@ -8,7 +8,8 @@ Rules for every item (CLAUDE.md): data in `data/**/*.ron` with source and confid
 
 ## Waiting on the user (decisions; check here first)
 Added 2026-10-21. Remove a line when it is decided, and record the decision on the item it belongs to.
-- None open. (2026-11-29) The user hand-played M8d (DELIBERATE BREACH) and did the hand checks (PT18, PT23, PT24, PT28); 0.1.4 release deferred by the user (K5)
+- (2026-11-29) **M8e plan decisions**: `docs/plans/M8E-RECON-COMMS.md` §8, ten recommendations (scope E1–E4; E5/E6 to an M8e2 slice; E7 to M8f2). Nothing is built until they are agreed
+- (Earlier, closed) The user hand-played M8d (DELIBERATE BREACH) and did the hand checks (PT18, PT23, PT24, PT28); 0.1.4 release deferred by the user (K5)
 
 ## Phase map (v1.x = M8, v1.5 = M9, then v2+)
 
@@ -191,6 +192,7 @@ Plan: `docs/plans/M8D-ENGINEERS.md` (agreed 2026-11-24, DESIGN.md §14 #40). **D
 - Exit (met 2026-11-24): `m8d-deliberate-breach`, with and without kits (`crates/headless/tests/m8d.rs`); planner honours known obstacles and bridge classes; mobility, mine and breach tests (`crates/sim/tests/m8d.rs`, `crates/terrain/tests/bridges.rs`).
 
 ## M8e — Recon, UAS, communications
+Plan: `docs/plans/M8E-RECON-COMMS.md` (draft 2026-11-29, decisions §8 waiting on the user).
 - [ ] E1 Cheap UAS reconnaissance feeding the picture (via `PerceivedWorld` only) — §13.2
 - [ ] E2 Recon vehicles observe artillery bursts beyond 1.5 km — retired issue 8
 - [ ] E3 Electronic and communications effects on reporting — §13.2
