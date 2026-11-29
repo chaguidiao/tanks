@@ -8,6 +8,7 @@ Rules for every item (CLAUDE.md): data in `data/**/*.ron` with source and confid
 
 ## Waiting on the user (decisions; check here first)
 Added 2026-10-21. Remove a line when it is decided, and record the decision on the item it belongs to.
+- (2026-11-29, closed) Quick battle and workshop plan: recommendations accepted, design left to Claude, target 0.1.4 (DESIGN.md §14 #42)
 - (2026-11-29) **M8e plan decisions**: `docs/plans/M8E-RECON-COMMS.md` §8, ten recommendations (scope E1–E4; E5/E6 to an M8e2 slice; E7 to M8f2). Nothing is built until they are agreed
 - (Earlier, closed) The user hand-played M8d (DELIBERATE BREACH) and did the hand checks (PT18, PT23, PT24, PT28); 0.1.4 release deferred by the user (K5)
 
@@ -30,6 +31,7 @@ Added 2026-10-21. Remove a line when it is decided, and record the decision on t
 | M8h2 | Real-world import, generator, seasons | independent; before big map content |
 | M8i | Content and scenarios (ongoing, after each capability phase) | the phase each scenario exercises |
 | M8j | Shell, editors, AAR, accessibility | independent; fill gaps |
+| QB | Quick battle generator, vehicle workshop, what-if batch, arcade assists (plan `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md`) | none (no sim change); in 0.1.4 |
 | M8k | Release and platform | first tag in M8-0 (Z3); rest independent |
 | ENG | Engine, performance, fidelity backlog | N2/N6 in M8-0, rest as touched |
 | M9 | Tier 3 speculative systems | M8 |
@@ -265,12 +267,22 @@ Run alongside the capability phases: each phase ends with at least one scenario 
 - [ ] J6 AAR: replay by re-simulation (frames are recorded live), graphics in the AAR, PL-relative report text — §13.1 M6
 - [ ] J7 Localisation-ready strings — §11
 
+## QB — Quick battle and vehicle workshop
+Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §14 #42; target release 0.1.4 with K5). Folds in J1 (map preview), I3 (mutual duel) and the batch use of F3.
+- [ ] Q1 Battle generator: `battlegen` crate, `BattleParams`, `orbat.ron` per doctrine pack, placement (axis, objective, BPs, axes, units), both `AiPlan`s, briefing, `validate_scenario` in `sim-data`, `tanks-headless battle`
+- [ ] Q2 QUICK BATTLE screen: rows, locks, randomise, battle code, map preview, SAVE AS SCENARIO, REMATCH; `Replay` embeds the generated `ScenarioDef`
+- [ ] Q3 Ammunition load configuration: `AmmoDef.gun`, stowage capacity per vehicle, `VehicleConfig`, `resolve`, WORKSHOP v1
+- [ ] Q4 Modules (gun, sights, fire control, armour and ERA kits, smoke, powerpack) with sources; HISTORICAL / WHAT-IF; DATABASE modules tab; WORKSHOP v2
+- [ ] Q5 What-if tools: harness library, mutual duel (I3), workshop duel test, client batch with COMPARE and CSV
+- [ ] Q6 Arcade assists (fast reports, free time compression, full resupply, short battle) and the score summary
+- [ ] Q7 Later: crew quality (data multipliers, Scribner et al. 1986), new map from a recipe and seed in the setup screen (J1), DELAY and wave missions
+
 ## M8k — Release and platform
 - K1 first tag and K3 version string: tracked as Z3.
 - [ ] K2 Code signing and notarisation; installer; Intel macOS; Linux AppImage — §13.1 packaging
 - K4 Release checkpoints (agreed 2026-10-31): a patch release `0.1.x` at the end of each M8 sub-phase (never mid-phase), `0.2.0` when the M8 capability phases are done (through M8f2); each release runs the checklist in `docs/DEVELOPMENT.md` Releases (balance batch, screenshots, docs pass, version bump, tag on `main`). `0.1.2` (2026-10-31) is the catch-up release for M8b, M8f1, M8g1, M8h1b and M8c C3; `0.1.3` (2026-11-04) ends M8c; the next is at the end of M8d.
 
-- [ ] K5 (2026-11-24) Release 0.1.4 (end of M8d): the K4 checklist, plus the docs gaps M8d left: README status (still says no engineers or obstacles, and calls logistics half built), guide reference chapter (`40-reference.md`: ON OBSTACLE keys C then O, scenario editor page 5 and X, KIT row), glossary (obstacle kinds, lane, breach, MLC, demolition), retake the `o-breach` guide shot (the scripted pointer leaves a REPLACES PLAN hint over the lane), rebuild the guide. M8d is validated by tests and the AI-vs-AI batch only, not by hand play: under the release scope rule (DEVELOPMENT.md Releases, agreed 2026-11-24) it is out of 0.1.4 until the user has played DELIBERATE BREACH (obstacles, ON OBSTACLE, breach, lanes, demolitions, editor page 5). **2026-11-29: the user deferred the 0.1.4 release.** The hand-play gate is met (DELIBERATE BREACH played the same day). The docs items above may be done before the tag; the tag and version bump wait for the user's go-ahead. **Docs items done 2026-11-29**: README status (engineers and obstacles in, eighteen scenarios, what is still missing), guide reference (ON OBSTACLE under C, DELIBERATE BREACH in the scenario table, glossary: obstacle kinds, lane, breach, bypass, MLC, demolition, engineers, plough and roller), scenario editor page 5 OBST, X and the KIT row, ON OBSTACLE in the leg list, AMBUSHED and OBSTACLE branch conditions, the B36 branch rule; `o-breach` retaken with the pointer off the lane; guide rebuilt. Left for the tag: the K4 checklist and the version bump
+- [ ] K5 (2026-11-24) Release 0.1.4 (end of M8d, plus QB Q1–Q6 by the user's choice 2026-11-29): the K4 checklist, plus the docs gaps M8d left: README status (still says no engineers or obstacles, and calls logistics half built), guide reference chapter (`40-reference.md`: ON OBSTACLE keys C then O, scenario editor page 5 and X, KIT row), glossary (obstacle kinds, lane, breach, MLC, demolition), retake the `o-breach` guide shot (the scripted pointer leaves a REPLACES PLAN hint over the lane), rebuild the guide. M8d is validated by tests and the AI-vs-AI batch only, not by hand play: under the release scope rule (DEVELOPMENT.md Releases, agreed 2026-11-24) it is out of 0.1.4 until the user has played DELIBERATE BREACH (obstacles, ON OBSTACLE, breach, lanes, demolitions, editor page 5). **2026-11-29: the user deferred the 0.1.4 release.** The hand-play gate is met (DELIBERATE BREACH played the same day). The docs items above may be done before the tag; the tag and version bump wait for the user's go-ahead. **Docs items done 2026-11-29**: README status (engineers and obstacles in, eighteen scenarios, what is still missing), guide reference (ON OBSTACLE under C, DELIBERATE BREACH in the scenario table, glossary: obstacle kinds, lane, breach, bypass, MLC, demolition, engineers, plough and roller), scenario editor page 5 OBST, X and the KIT row, ON OBSTACLE in the leg list, AMBUSHED and OBSTACLE branch conditions, the B36 branch rule; `o-breach` retaken with the pointer off the lane; guide rebuilt. Left for the tag: the K4 checklist and the version bump
 
 ## ENG — Engine, performance, fidelity (pick up when touched)
 - [x] N1 Thermal crossover — §13.1 M2. Already built in M7c (`weather::thermal_factor`, `detection.ron` `thermal_crossover`, test `thermal_contrast_dips_at_crossover`); ticked 2026-10-21
