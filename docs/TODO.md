@@ -8,7 +8,7 @@ Rules for every item (CLAUDE.md): data in `data/**/*.ron` with source and confid
 
 ## Waiting on the user (decisions; check here first)
 Added 2026-10-21. Remove a line when it is decided, and record the decision on the item it belongs to.
-- (2026-11-24) Hand-play M8d (DELIBERATE BREACH) so it can go into 0.1.4 under the release scope rule; else 0.1.4 ships without it (K5)
+- None open. (2026-11-29) The user hand-played M8d (DELIBERATE BREACH) and did the hand checks (PT18, PT23, PT24, PT28); 0.1.4 release deferred by the user (K5)
 
 ## Phase map (v1.x = M8, v1.5 = M9, then v2+)
 
@@ -155,7 +155,7 @@ Evidence and context: `docs/PLAYTEST-2026-11-06.md`. Worked through 2026-11-06, 
 - [x] PT15 Map clarity. Done: labels step clear of each other, group roster rows, heading ticks, viewshed observer marker, LOS label, editor default stock, and (2026-11-06) a HIDE button that folds the selection panel to one line, so the map under it takes clicks
 - [x] PT16 Plan draft starts from the old route, including a break-contact destination, with no clear way to start fresh
 - [x] PT17 Radio `n EXPOSED` includes tanks the roster shows as `MASKED`, which need a different fix; platoon reads `HALTED` after resupply instead of `SET IN BP`
-- [ ] PT18 Key taps shorter than a frame now also read raylib's key queue (not reproduced under load: **check** on slow hardware). Open **check**: a right click on a checkpoint once opened no menu, not reproduced
+- [x] PT18 Key taps shorter than a frame now also read raylib's key queue (not reproduced under load: **check** on slow hardware). Open **check**: a right click on a checkpoint once opened no menu, not reproduced. Hand-checked 2026-11-29 (user)
 
 **PT-C — Order safety**
 - [x] PT19 Refuse or clamp move destinations outside the map, including group moves whose kept offsets push a platoon off the edge. Today the X is drawn in the void and the platoon stays `MOVING` at the edge indefinitely. Also check break contact and plan checkpoints
@@ -164,8 +164,8 @@ Evidence and context: `docs/PLAYTEST-2026-11-06.md`. Worked through 2026-11-06, 
 - [x] PT20 Crews fixate on a target they cannot penetrate: 1-2 and 1-4 fired at immobilised 221 for about 139 s at 2.6–2.7 km, 35 of Blue's 58 rounds at that tank, nearly all non-penetrating, while others closed. Penetration is deterministic for a fixed geometry and `choose_target` keeps the current target (`gunnery.rs:597`). Prefer another target after repeated no-effect hits; rank immobilised targets below mobile ones. Find out why `duel` shows P(pen|hit) = 1.0 at 3 km for this pairing
 - [x] PT21 Tailgate serves by callsign, not need: 1-1 went from 5 to 36 rounds while 1-4 sat at 1–2. Serve the emptiest first, or share out evenly
 - [x] PT22 Objective taken without a fight. Confirmed on seeds 1-3: Red fell back to an alternate 830 m out with no view of the village and never returned. **Done 2026-11-06** (DESIGN.md §14 #39): `Mission::Defend.counterattack` (doctrine `counterattack_*`), HASTY ATTACK's alternate moved to the south wood edge, which sees the village. Seeds 1-8, AI Blue: 8/8 Blue, all by destroying Red, none by an uncontested seizure (before, seeds 1-4: 3 of 4 seized), Blue lost 3-4 of 11 (2-3). Red's missing tracks under fire are the woods, not a detection fault: pairs under 450 m with a clear ground line have vegetation transmittance near 0
-- [ ] PT23 **check by hand** The 1990 variants may not get harder. Seeds 1-4 with AI Blue (2026-11-06): HOLD THE VILLAGE, MIXED FORCE, FOG AT DAWN, NIGHT ATTACK and FIRE SUPPORT all end with Blue losing 0-0.2 and Red losing 7 of 9. Blue was AI-run and each variant takes away something a player relies on, so try them by hand before changing anything
-- [ ] PT24 **check** (guide now says dismount about 1 km out) Squads made about 3 km/h at best and two lagged at about 1.4 km/h, not on line: dismounted 1.9 km out they barely reach the village in the 40 minutes of CLEARING THE VILLAGE. Is the lag right? Otherwise give a dismount distance in the guide
+- [x] PT23 **Checked by hand 2026-11-29 (user).** The 1990 variants may not get harder. Seeds 1-4 with AI Blue (2026-11-06): HOLD THE VILLAGE, MIXED FORCE, FOG AT DAWN, NIGHT ATTACK and FIRE SUPPORT all end with Blue losing 0-0.2 and Red losing 7 of 9. Blue was AI-run and each variant takes away something a player relies on, so try them by hand before changing anything
+- [x] PT24 **Checked by hand 2026-11-29 (user)** (guide now says dismount about 1 km out) Squads made about 3 km/h at best and two lagged at about 1.4 km/h, not on line: dismounted 1.9 km out they barely reach the village in the 40 minutes of CLEARING THE VILLAGE. Is the lag right? Otherwise give a dismount distance in the guide
 - [x] PT25 Battle positions: about 50 m is by design (`position::assign` relaxes spacing down to 35 % to keep good spots); the guide says so. Break contact with nothing seen now fires no smoke and names no threat; column/travel for the withdrawal stays
 
 **PT-E — Guide and names**
@@ -175,7 +175,7 @@ Evidence and context: `docs/PLAYTEST-2026-11-06.md`. Worked through 2026-11-06, 
 - [x] PT30 **Done 2026-11-06**: NO EFFECT setting, per leg and for the platoon now (`ShiftFire`: SHIFT FIRE by default, STAY ON), under ON CONTACT. No branch condition: it is not an event. Immobilised targets are not ranked lower (one that can still shoot is still a threat; crews cannot tell a mobility kill from a halt)
 - [x] PT31 **Done 2026-11-06**: a supply point calls the emptiest gun forward first; a vehicle called keeps its station, so nothing swaps mid-service
 - [x] PT32 Guide screenshots retaken 2026-11-07 for start-up framing, radio, legend, briefing and the scenario list. The shot scripts no longer rely on a platoon being selected at start; pins and crops checked on every figure
-- [ ] PT28 Still untested by hand: RECOVER (`O`), tank smoke rounds, engine smoke, contingency firing, branches, night and fog in the client, MARKET TOWN and the delay scenarios, terrain editor save, GL 2.1 build, fullscreen, edge pan
+- [x] PT28 Hand-checked 2026-11-29 (user). The list was: RECOVER (`O`), tank smoke rounds, engine smoke, contingency firing, branches, night and fog in the client, MARKET TOWN and the delay scenarios, terrain editor save, GL 2.1 build, fullscreen, edge pan
 
 ## M8d — Engineers and obstacles
 Plan: `docs/plans/M8D-ENGINEERS.md` (agreed 2026-11-24, DESIGN.md §14 #40). **Done 2026-11-24 except D4** (DESIGN.md §13.1 M8d).
@@ -268,7 +268,7 @@ Run alongside the capability phases: each phase ends with at least one scenario 
 - [ ] K2 Code signing and notarisation; installer; Intel macOS; Linux AppImage — §13.1 packaging
 - K4 Release checkpoints (agreed 2026-10-31): a patch release `0.1.x` at the end of each M8 sub-phase (never mid-phase), `0.2.0` when the M8 capability phases are done (through M8f2); each release runs the checklist in `docs/DEVELOPMENT.md` Releases (balance batch, screenshots, docs pass, version bump, tag on `main`). `0.1.2` (2026-10-31) is the catch-up release for M8b, M8f1, M8g1, M8h1b and M8c C3; `0.1.3` (2026-11-04) ends M8c; the next is at the end of M8d.
 
-- [ ] K5 (2026-11-24) Release 0.1.4 (end of M8d): the K4 checklist, plus the docs gaps M8d left: README status (still says no engineers or obstacles, and calls logistics half built), guide reference chapter (`40-reference.md`: ON OBSTACLE keys C then O, scenario editor page 5 and X, KIT row), glossary (obstacle kinds, lane, breach, MLC, demolition), retake the `o-breach` guide shot (the scripted pointer leaves a REPLACES PLAN hint over the lane), rebuild the guide. M8d is validated by tests and the AI-vs-AI batch only, not by hand play: under the release scope rule (DEVELOPMENT.md Releases, agreed 2026-11-24) it is out of 0.1.4 until the user has played DELIBERATE BREACH (obstacles, ON OBSTACLE, breach, lanes, demolitions, editor page 5). Revisit at the start of the next session
+- [ ] K5 (2026-11-24) Release 0.1.4 (end of M8d): the K4 checklist, plus the docs gaps M8d left: README status (still says no engineers or obstacles, and calls logistics half built), guide reference chapter (`40-reference.md`: ON OBSTACLE keys C then O, scenario editor page 5 and X, KIT row), glossary (obstacle kinds, lane, breach, MLC, demolition), retake the `o-breach` guide shot (the scripted pointer leaves a REPLACES PLAN hint over the lane), rebuild the guide. M8d is validated by tests and the AI-vs-AI batch only, not by hand play: under the release scope rule (DEVELOPMENT.md Releases, agreed 2026-11-24) it is out of 0.1.4 until the user has played DELIBERATE BREACH (obstacles, ON OBSTACLE, breach, lanes, demolitions, editor page 5). **2026-11-29: the user deferred the 0.1.4 release.** The hand-play gate is met (DELIBERATE BREACH played the same day). The docs items above may be done before the tag; the tag and version bump wait for the user's go-ahead
 
 ## ENG — Engine, performance, fidelity (pick up when touched)
 - [x] N1 Thermal crossover — §13.1 M2. Already built in M7c (`weather::thermal_factor`, `detection.ron` `thermal_crossover`, test `thermal_contrast_dips_at_crossover`); ticked 2026-10-21
