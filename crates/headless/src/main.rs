@@ -570,6 +570,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                 briefing: None,
                 logistics: vec![],
                 assists: Default::default(),
+                configs: Vec::new(),
                 generated: None,
             };
             let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
@@ -750,6 +751,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
                     briefing: None,
                     logistics: vec![],
                     assists: Default::default(),
+                    configs: Vec::new(),
                     generated: None,
                 };
                 let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
@@ -930,6 +932,7 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
                     briefing: None,
                     logistics: vec![],
                     assists: Default::default(),
+                    configs: Vec::new(),
                     generated: None,
                 };
                 let mut sim = Sim::new(&sc, data.clone(), map.clone())?;

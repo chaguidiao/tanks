@@ -322,9 +322,16 @@ fn minefield(
     })
 }
 
-/// Generate the scenario. `ds` must already hold any configured vehicles the parameters name
-/// (`DataSet::for_scenario`); the result passes `scenario_problems` or is refused.
+/// Generate the scenario. Configured vehicles come from `p.configs`; the result passes
+/// `scenario_problems` or is refused.
 pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<ScenarioDef, String> {
+    let with;
+    let ds = if p.configs.is_empty() {
+        ds
+    } else {
+        with = ds.plus_configs(&p.configs)?;
+        &with
+    };
     let po = ds.orbat(&p.player.doctrine).ok_or_else(|| format!("NO ORDER OF BATTLE FOR {}", p.player.doctrine))?;
     let eo = ds.orbat(&p.enemy.doctrine).ok_or_else(|| format!("NO ORDER OF BATTLE FOR {}", p.enemy.doctrine))?;
     let (py, ey) = (p.player_year(), p.enemy_year());
@@ -476,6 +483,15 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
         },
         logistics: Vec::new(),
         assists: p.assists,
+        configs: p
+            .configs
+            .iter()
+            .filter(|c| {
+                let id = c.id();
+                [&pp.units, &ep.units].iter().any(|u| u.iter().any(|u| u.vehicle == id))
+            })
+            .cloned()
+            .collect(),
         generated: Some(p.clone()),
     };
     def.briefing = Some(brief::briefing(&def, p, ds, &player, &enemy, &site, length_min));

@@ -73,6 +73,7 @@ fn scenario(year: i32, pos: [f64; 2], heading_deg: f64) -> ScenarioDef {
         briefing: None,
         logistics: vec![],
         assists: Default::default(),
+        configs: Vec::new(),
         generated: None,
     }
 }

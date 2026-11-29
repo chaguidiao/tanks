@@ -27,6 +27,10 @@ pub struct ScenarioDef {
     /// Arcade assists in force (quick battles; plan QB-QUICK-BATTLE-WORKSHOP §6).
     #[serde(default, skip_serializing_if = "is_no_assists")]
     pub assists: crate::Assists,
+    /// Configured vehicles the units may name as `<base>~<config>` (plan
+    /// QB-QUICK-BATTLE-WORKSHOP §3), resolved by `DataSet::with_configs` before the sim starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub configs: Vec<crate::VehicleConfig>,
     /// The quick-battle setup this scenario was generated from (REMATCH, briefing).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub generated: Option<crate::BattleParams>,

@@ -201,6 +201,10 @@ pub struct BattleParams {
     pub enemy: ForceParams,
     #[serde(default)]
     pub assists: Assists,
+    /// Configured vehicles the platoon picks name (`<base>~<config>`); the generated scenario
+    /// carries those its units use.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub configs: Vec<crate::VehicleConfig>,
 }
 
 fn default_month() -> u8 {
@@ -240,6 +244,7 @@ impl BattleParams {
                 obstacles: true,
             },
             assists: Assists::default(),
+            configs: Vec::new(),
         }
     }
 

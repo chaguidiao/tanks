@@ -170,3 +170,34 @@ fn briefing_is_terse_and_complete() {
     assert!(b.contains("MISSION: PLATOONS 1, 2 AND 3"), "{b}");
     assert_eq!(b, b.to_uppercase());
 }
+
+/// A platoon of configured vehicles: the scenario carries the configuration it uses (and only
+/// that one) and runs.
+#[test]
+fn configured_vehicles_travel_with_the_scenario() {
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let mut p = params(m, BattleMission::Meeting, 5, 1993, Mix::Tanks);
+    p.player.doctrine = "generic-opfor".into();
+    p.player.platoons = vec![PlatoonPick { template: "tank".into(), vehicle: Some("kurgan_b~K5".into()) }];
+    p.configs = vec![
+        sim_data::VehicleConfig {
+            name: "K5".into(),
+            base: "kurgan_b".into(),
+            modules: vec!["era_k5".into()],
+            load: Vec::new(),
+            what_if: false,
+        },
+        sim_data::VehicleConfig::stock("kurgan_a", "UNUSED"),
+    ];
+    let s = battlegen::generate(&p, &ds, baked).unwrap();
+    assert_eq!(s.configs.len(), 1);
+    assert!(s.sides[0].units.iter().all(|u| u.vehicle == "kurgan_b~K5"));
+    assert_eq!(s.sides[1].name, "RED (ENEMY)", "both sides RED: the enemy is told apart");
+    let map = Arc::new(terragen::workflow::ensure_map(&root(), &ds, m, |_| {}).unwrap());
+    let mut sim = sim::Sim::new(&s, ds, map).unwrap();
+    for _ in 0..(30 * sim::TICK_HZ) {
+        sim.step();
+    }
+}

@@ -93,8 +93,12 @@ pub struct BakedMap {
 }
 
 impl BakedMap {
+    /// Planning raster of a mobility class. A configured vehicle (`<base>~<config>`, plan
+    /// QB-QUICK-BATTLE-WORKSHOP §11) plans on its base vehicle's raster: the bake does not know
+    /// configurations, and a module changes the physics the sim computes, not the planning cap.
     pub fn mobility(&self, class_id: &str) -> Option<&MobilityLayer> {
-        self.mobility.iter().find(|m| m.class.id == class_id)
+        let find = |id: &str| self.mobility.iter().find(|m| m.class.id == id);
+        find(class_id).or_else(|| class_id.split_once('~').and_then(|(base, _)| find(base)))
     }
 
     /// Building at a point, if any.

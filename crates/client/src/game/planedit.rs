@@ -1714,6 +1714,7 @@ mod tests {
             briefing: None,
             logistics: vec![],
             assists: Default::default(),
+            configs: Vec::new(),
             generated: None,
         };
         let mut g = Game::new(sc, ds, map).unwrap();

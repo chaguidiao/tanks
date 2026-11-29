@@ -5,6 +5,7 @@
 
 pub mod battle;
 pub mod combat;
+pub mod config;
 pub mod doctrine;
 pub mod fires;
 pub mod infantry;
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 pub use battle::*;
 pub use combat::*;
+pub use config::*;
 pub use doctrine::*;
 pub use fires::*;
 pub use infantry::*;
@@ -69,6 +71,8 @@ pub struct DataSet {
     pub doctrine: Vec<DoctrinePack>,
     /// Orders of battle for generated battles, one per doctrine pack that has `orbat.ron`.
     pub orbats: Vec<Orbat>,
+    /// Workshop modules (`data/modules/*.ron`), sorted by id.
+    pub modules: Vec<ModuleDef>,
     pub detection: DetectionModel,
     pub damage: DamageTables,
     pub penetration: PenetrationModel,
@@ -127,6 +131,14 @@ impl DataSet {
             }
             doctrine.push(pack);
         }
+        let mut modules = Vec::new();
+        let mdir = root.join("modules");
+        if mdir.is_dir() {
+            for p in ron_files(&mdir)? {
+                modules.extend(load_ron::<Vec<ModuleDef>>(&p)?);
+            }
+        }
+        modules.sort_by(|a, b| a.id.cmp(&b.id));
         let terrain = TerrainData {
             landcover: load_ron(&root.join("terrain/landcover.ron"))?,
             soils: load_ron(&root.join("terrain/soils.ron"))?,
@@ -141,6 +153,7 @@ impl DataSet {
             ammo,
             doctrine,
             orbats,
+            modules,
             detection: load_ron(&root.join("combat/detection.ron"))?,
             damage: load_ron(&root.join("combat/damage.ron"))?,
             penetration: load_ron(&root.join("combat/penetration.ron"))?,
@@ -165,6 +178,33 @@ impl DataSet {
                     _ => return Err(bad("smoke round needs a known smoke kind")),
                 },
                 _ => {}
+            }
+        }
+        for m in &ds.modules {
+            let bad = |msg: String| DataError { path: root.join("modules"), message: format!("{}: {msg}", m.id) };
+            if ds.modules.iter().filter(|x| x.id == m.id).count() > 1 {
+                return Err(bad("duplicate id".into()));
+            }
+            let donor = match &m.donor {
+                Some(d) => Some(ds.vehicle(d).ok_or_else(|| bad(format!("unknown donor '{d}'")))?),
+                None if m.slot == Slot::Era => None,
+                None => return Err(bad("needs a donor".into())),
+            };
+            if m.slot == Slot::Era && donor.is_some_and(|d| d.armour.era.is_none()) {
+                return Err(bad("donor has no ERA".into()));
+            }
+            for v in m.stock.iter().chain(&m.fits).chain(&m.what_if) {
+                if ds.vehicle(v).is_none() {
+                    return Err(bad(format!("unknown vehicle '{v}'")));
+                }
+            }
+            for v in &m.stock {
+                if ds.modules.iter().any(|x| x.id != m.id && x.slot == m.slot && x.is_stock(v)) {
+                    return Err(bad(format!("{v} has two stock modules in one slot")));
+                }
+            }
+            if !m.what_if.is_empty() && m.what_if_note.is_none() {
+                return Err(bad("what_if fits need a what_if_note".into()));
             }
         }
         for o in &ds.orbats {

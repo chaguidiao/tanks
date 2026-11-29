@@ -277,6 +277,8 @@ pub const IMPACT_VIEW_M: f64 = 1500.0;
 
 impl Sim {
     pub fn new(scenario: &ScenarioDef, data: Arc<DataSet>, map: Arc<BakedMap>) -> Result<Self, String> {
+        // Configured vehicles become plain vehicle definitions here (plan QB §3).
+        let data = data.with_configs(&scenario.configs)?;
         let mut world = World::default();
         let mut vehicles: Vec<VehicleDef> = Vec::new();
         let mut ammo: Vec<AmmoDef> = Vec::new();
