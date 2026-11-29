@@ -864,6 +864,7 @@ fn doctrine_sheet(d: &DoctrinePack) -> Sheet {
         section("ENGAGEMENT"),
         stat("OPEN FIRE INSIDE", &d.engagement_range_m, |x| format!("{x:.0} M (WEAPONS FREE)")),
         fact("REACT TO CONTACT", if d.halt_on_contact { "HALT AND FIGHT" } else { "CONTINUE MOVING" }),
+        stat("NO CONTACT HALT AFTER A BRANCH", &d.branch_grace_s, secs),
         stat("BATTLE POSITION DISPERSION", &d.bp_dispersion_m, |x| format!("{x:.0} M")),
         stat("BREAK OFF AFTER LOSING", &d.break_off_losses, pct),
         section("ATTACK TEMPLATE (COMMANDER AI)"),
