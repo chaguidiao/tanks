@@ -3,7 +3,7 @@
 
 mod common;
 
-use ai::picture::{Plan, PlanStep, PlatoonId, StepAction};
+use ai::picture::{Branch, ConditionSet, ContactReaction, Plan, PlanStep, PlatoonId, StepAction, TriggerCondition};
 use common::*;
 use sim::{Command, Event, PlatoonReport, SideId, Sim};
 
@@ -128,4 +128,83 @@ fn a_dismount_platoon_follows_a_plan_through_checkpoints() {
     for k in [2, 3] {
         assert!(dist(w.transform[k].pos, [650.0, 750.0]) < 40.0, "squad {k} at CP 2");
     }
+}
+
+fn on_word(word: u8, goto: u16) -> Option<Branch> {
+    Some(Branch { when: ConditionSet { all: false, conditions: vec![TriggerCondition::CodeWord { word }] }, goto })
+}
+
+/// A branch met during a ramp drill waits for the drill to end: the squads get out first
+/// (DESIGN.md §14 #41, R5).
+#[test]
+fn a_branch_during_a_dismount_waits_for_the_ramp_drill() {
+    let mut sim = mech_sim();
+    let mut cp1 = cp(1, [650.0, 1000.0], vec![StepAction::Dismount]);
+    cp1.branch = on_word(0, 3);
+    let carriers = plan(vec![cp1, cp(2, [650.0, 1300.0], vec![]), cp(3, [650.0, 500.0], vec![])]);
+    sim.submit_immediate(BLUE, Command::SetPlan { platoon: CARRIERS, plan: carriers, start: 1 });
+    let mut ev = Vec::new();
+    let mut sent = false;
+    let mut left_with_squads = false;
+    for _ in 0..(600 * sim::TICK_HZ) {
+        ev.extend(sim.step());
+        let w = sim.truth();
+        let ramp = [0, 1].iter().any(|&c| w.carrier[c].as_ref().is_some_and(|cs| cs.dismounting.is_some()));
+        if !sent && ramp {
+            sim.submit_immediate(BLUE, Command::CodeWord { word: 0 });
+            sent = true;
+        }
+        let w = sim.truth();
+        left_with_squads |= sent && (w.mounted(2) || w.mounted(3)) && w.transform[0].pos[1] < 900.0;
+    }
+    assert!(sent, "the ramp drill started");
+    assert!(!left_with_squads, "the carriers did not drive off with squads aboard");
+    assert!(reported(&ev, CARRIERS, &PlatoonReport::PlanBranch { to: 3 }), "branch taken after the drill");
+    let w = sim.truth();
+    assert!(!w.mounted(2) && !w.mounted(3), "both squads on the ground");
+    assert!(dist(w.transform[0].pos, [650.0, 500.0]) < 120.0, "carrier at CP 3");
+}
+
+/// A branch met while the squads walk back to board waits until they are aboard.
+#[test]
+fn a_branch_during_a_mount_waits_for_the_squads() {
+    let mut sim = mech_sim();
+    sim.submit_immediate(BLUE, Command::Dismount { platoon: CARRIERS });
+    run(&mut sim, 60.0);
+    sim.submit_immediate(
+        BLUE,
+        Command::PlatoonMove {
+            platoon: DISMOUNTS,
+            destination: [650.0, 600.0],
+            via: vec![],
+            formation: None,
+            technique: sim_data::Technique::Traveling,
+            speed_limit_mps: None,
+        },
+    );
+    run(&mut sim, 20.0);
+    // The far enemy tank is in sight: without CONTINUE the contact drill, not the mount, would
+    // hold the carriers.
+    sim.submit_immediate(BLUE, Command::SetContactReaction { platoon: CARRIERS, reaction: ContactReaction::Continue });
+    let mut cp1 = cp(1, [650.0, 420.0], vec![StepAction::Mount]);
+    cp1.branch = on_word(0, 3);
+    let carriers = plan(vec![cp1, cp(2, [650.0, 1000.0], vec![]), cp(3, [1000.0, 420.0], vec![])]);
+    sim.submit_immediate(BLUE, Command::SetPlan { platoon: CARRIERS, plan: carriers, start: 1 });
+    run(&mut sim, 10.0);
+    assert!(!sim.truth().mounted(2) || !sim.truth().mounted(3), "squads still walking back");
+    sim.submit_immediate(BLUE, Command::CodeWord { word: 0 });
+    let mut ev = Vec::new();
+    let mut drove_without = false;
+    for _ in 0..60 {
+        ev.extend(run(&mut sim, 5.0));
+        let w = sim.truth();
+        if w.transform[0].pos[0] > 750.0 && !(w.mounted(2) && w.mounted(3)) {
+            drove_without = true;
+        }
+    }
+    assert!(!drove_without, "the carriers wait for their squads");
+    assert!(reported(&ev, CARRIERS, &PlatoonReport::PlanBranch { to: 3 }));
+    let w = sim.truth();
+    assert!(w.mounted(2) && w.mounted(3));
+    assert!(dist(w.transform[0].pos, [1000.0, 420.0]) < 120.0, "carrier at CP 3");
 }

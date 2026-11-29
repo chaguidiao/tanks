@@ -167,7 +167,8 @@ pub struct Platoon {
     pub ambush: Option<(u64, Vec2)>,
     /// Tick of the ambush the drill last reacted to.
     pub ambush_handled: u64,
-    /// Driving through an ambush: the contact drill does not halt the platoon before this tick.
+    /// Driving through an ambush, or leaving on a plan branch: the contact drill does not halt
+    /// the platoon before this tick.
     pub drive_through_until: u64,
     /// Orders to carry out in turn once the current task is finished.
     pub queue: Vec<crate::command::Command>,

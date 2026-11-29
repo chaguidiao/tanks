@@ -177,7 +177,15 @@ fn run(st: &mut PlanState, p: &mut Platoon, ctx: &mut Ctx) -> bool {
     if st.paused {
         return true;
     }
-    if branch(st, p, ctx) {
+    // A troop drill (dismount, mount, occupy) is not cut short by a branch: the squads get out or
+    // aboard first, else the carriers leave them behind (DESIGN.md §14 #41, R5).
+    let troop_drill = match st.phase {
+        Phase::Drill { since, .. } => {
+            since == ctx.tick || ((ctx.tick - since) as f64 * DT < DRILL_TIMEOUT_S && troops_busy(p, ctx))
+        }
+        _ => false,
+    };
+    if !troop_drill && branch(st, p, ctx) {
         return true;
     }
     // A bounded chain of transitions per tick (arrive -> act -> next leg).
@@ -410,16 +418,16 @@ fn branch(st: &mut PlanState, p: &mut Platoon, ctx: &mut Ctx) -> bool {
         return false;
     }
     ctx.report(p, PlatoonReport::PlanBranch { to: idx as u16 + 1 });
-    // An ambush branch is carried out at once, not after the contact drill has gone quiet, and
-    // the drill does not halt the platoon again while it leaves (as DRIVE THROUGH).
-    if b.when.conditions.iter().any(|c| matches!(c, TriggerCondition::Ambushed { .. })) {
-        if p.order == PlatoonOrder::Contact {
-            p.order = PlatoonOrder::None;
-            p.resume = None;
-        }
-        let s = ctx.doctrines[p.side.0 as usize].infantry.react_ambush.drive_through_s.get();
-        p.drive_through_until = ctx.tick + (s / DT) as u64;
+    // A branch is the course of action chosen beforehand (FM 6-0 branch; ATP 3-20.15 actions on
+    // contact: choose a course of action, execute): it is carried out at once, not after the
+    // contact drill has gone quiet, and the drill does not halt the platoon again while it leaves
+    // (DESIGN.md §14 #41). The platoon still returns fire on the move.
+    if p.order == PlatoonOrder::Contact {
+        p.order = PlatoonOrder::None;
+        p.resume = None;
     }
+    let s = ctx.doctrines[p.side.0 as usize].branch_grace_s.get();
+    p.drive_through_until = p.drive_through_until.max(ctx.tick + (s / DT) as u64);
     st.cursor = idx;
     st.phase = Phase::Start;
     st.branch_ref = None;

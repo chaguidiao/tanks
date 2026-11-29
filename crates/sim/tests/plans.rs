@@ -692,3 +692,42 @@ fn conditions_read_the_picture_not_the_truth() {
     let (released, known) = run_case([800.0, 1000.0]);
     assert!(known > 0 && released, "once reported, the same condition holds: known {known}, released {released}");
 }
+
+/// A branch is a decision taken beforehand (FM 6-0): under the default contact drill it is
+/// carried out at once, not after the contact has gone quiet (DESIGN.md §14 #41).
+#[test]
+fn a_contact_branch_leaves_at_once_under_the_default_drill() {
+    let ds = data();
+    let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
+    let blue: Vec<_> = (0..4)
+        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+        .collect();
+    let red = vec![unit("211", "kurgan_b", [1300.0, 2600.0], 270.0, Some("21"))];
+    let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
+    sim.set_ai_enabled(SideId(1), false);
+    // ON CONTACT left at the default drill; the fall-back CP is south, away from the enemy.
+    let fall_back = [800.0, 100.0];
+    let mut a = step_at(1, [800.0, 1400.0]);
+    a.branch = Some(Branch {
+        when: ConditionSet {
+            all: false,
+            conditions: vec![TriggerCondition::ContactWithin { platoon: P1, range_m: 3000.0 }],
+        },
+        goto: 3,
+    });
+    send(&mut sim, Plan { steps: vec![a, step_at(2, [800.0, 2200.0]), step_at(3, fall_back)] }, 1);
+    let mut branched = None;
+    for _ in 0..(120 * sim::TICK_HZ) {
+        let ev = sim.step();
+        if reports(&ev).contains(&PlatoonReport::PlanBranch { to: 3 }) {
+            branched = Some((sim.tick(), dist(centroid(&sim), fall_back)));
+            break;
+        }
+    }
+    let (_, before) = branched.expect("branch taken");
+    let ev = run(&mut sim, 25.0);
+    let after = dist(centroid(&sim), fall_back);
+    assert!(before - after > 50.0, "under way to the fall-back CP: {before:.0} m -> {after:.0} m");
+    let halts = reports(&ev).iter().filter(|r| matches!(r, PlatoonReport::Contact { .. })).count();
+    assert_eq!(halts, 0, "the drill does not halt the platoon again while it leaves");
+}

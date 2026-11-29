@@ -34,6 +34,7 @@
     battle_formation: line,
     smoke_when_engaged: true,
     break_contact_distance_m: (value: 800.0, source: "estimate", confidence: estimate, notes: "Far enough to be out of the threat's direct-fire arc behind the screen; the drill bounds back to this distance."),
+    branch_grace_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "A branch is the course of action chosen beforehand for this contact (FM 6-0 branch; ATP 3-20.15 actions on contact: choose a course of action, then execute). The platoon still returns fire on the move. Long enough to leave a kill zone at formation speed (about 6 m/s, 300-400 m); the same as the drive-through time of the ambush drill."),
     fire_support: (
         danger_close_m: (value: 250.0, source: "estimate", confidence: estimate, notes: "Beyond the unadjusted fall-of-shot error of a 155 mm mission at long range (about 60 m) with margin; real minimum safe distances for 155 mm HE in the open are of this order (ATP 3-09.42 danger close, 600 m for troops in the open, relaxed for armoured vehicles)."),
         volleys: 3,

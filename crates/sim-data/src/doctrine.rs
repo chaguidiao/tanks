@@ -91,6 +91,9 @@ pub struct DoctrinePack {
     pub smoke_when_engaged: bool,
     /// Distance a platoon withdraws from the threat in the break-contact drill (m).
     pub break_contact_distance_m: Stat<f64>,
+    /// After a plan branch is taken, the contact drill does not halt the platoon again for this
+    /// long (s): the branch is the decision for the contact in hand (FM 6-0; DESIGN.md §14 #41).
+    pub branch_grace_s: Stat<f64>,
     /// Pre-arranged code words (FM 6-0 execution matrix): the index is the word's number on the
     /// command card (Ctrl+1..9).
     #[serde(default)]
