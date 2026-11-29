@@ -268,14 +268,15 @@ Run alongside the capability phases: each phase ends with at least one scenario 
 - [ ] J7 Localisation-ready strings — §11
 
 ## QB — Quick battle and vehicle workshop
+- [ ] QB-H (2026-11-29) Hand play of QUICK BATTLE, WORKSHOP and RUN BATCH by the user before 0.1.4 (release scope rule)
 Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §14 #42; target release 0.1.4 with K5). Folds in J1 (map preview), I3 (mutual duel) and the batch use of F3.
-- [ ] Q1 Battle generator: `battlegen` crate, `BattleParams`, `orbat.ron` per doctrine pack, placement (axis, objective, BPs, axes, units), both `AiPlan`s, briefing, `validate_scenario` in `sim-data`, `tanks-headless battle`
-- [ ] Q2 QUICK BATTLE screen: rows, locks, randomise, battle code, map preview, SAVE AS SCENARIO, REMATCH; `Replay` embeds the generated `ScenarioDef`
-- [ ] Q3 Ammunition load configuration: `AmmoDef.gun`, stowage capacity per vehicle, `VehicleConfig`, `resolve`, WORKSHOP v1
-- [ ] Q4 Modules (gun, sights, fire control, armour and ERA kits, smoke, powerpack) with sources; HISTORICAL / WHAT-IF; DATABASE modules tab; WORKSHOP v2
-- [ ] Q5 What-if tools: harness library, mutual duel (I3), workshop duel test, client batch with COMPARE and CSV
-- [ ] Q6 Arcade assists (fast reports, free time compression, full resupply, short battle) and the score summary
-- [ ] Q7 Later: crew quality (data multipliers, Scribner et al. 1986), new map from a recipe and seed in the setup screen (J1), DELAY and wave missions
+- [x] Q1 Battle generator: `battlegen` crate, `BattleParams`, `orbat.ron` per doctrine pack, placement (axis, objective, BPs, axes, units), both `AiPlan`s, briefing, `validate_scenario` in `sim-data`, `tanks-headless battle`. **Done 2026-11-29** (DESIGN.md §13.1 QB): `battlegen`, `analysis`, `tanks-headless battle`; tests on the three maps
+- [x] Q2 QUICK BATTLE screen: rows, locks, randomise, battle code, map preview, SAVE AS SCENARIO, REMATCH; `Replay` embeds the generated `ScenarioDef`. **Done 2026-11-29**: setup screen with background preview, SAVE SCENARIO, REMATCH / NEW SEED / SETUP, replays with the scenario
+- [x] Q3 Ammunition load configuration: `AmmoDef.gun`, stowage capacity per vehicle, `VehicleConfig`, `resolve`, WORKSHOP v1. **Done 2026-11-29**: `VehicleConfig`, `resolve`; rounds are those any vehicle with the same gun carries and the racks are the stock loads' (no new `AmmoDef.gun` or stowage fields needed); WORKSHOP screen
+- [x] Q4 Modules (gun, sights, fire control, armour and ERA kits, smoke, powerpack) with sources; HISTORICAL / WHAT-IF; DATABASE modules tab; WORKSHOP v2. **Done 2026-11-29** for the BULWARK and KURGAN families (`data/modules/`), DATABASE MODULES tab; other families: Q7
+- [x] Q5 What-if tools: harness library, mutual duel (I3), workshop duel test, client batch with COMPARE and CSV. **Done 2026-11-29** except the workshop duel test (to Q7): client batch on threads, baseline compare, CSV
+- [x] Q6 Arcade assists (fast reports, free time compression, full resupply, short battle) and the score summary. **Done 2026-11-29**: FAST REPORTS, FULL RESUPPLY, SHORT BATTLE (free time compression dropped: compression is already free in contact), score summary
+- [ ] Q7 Later: workshop duel test against an enemy vehicle (with I3 mutual engagement), modules for the other families (T-64/T-80, Bradley, BMP), crew quality (data multipliers, Scribner et al. 1986), new map from a recipe and seed in the setup screen (J1), DELAY and wave missions
 
 ## M8k — Release and platform
 - K1 first tag and K3 version string: tracked as Z3.

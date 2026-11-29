@@ -119,7 +119,10 @@ name = "client"
 version = "0.1.3"
 dependencies = [
  "ai",
+ "analysis",
+ "battlegen",
  "raylib",
+ "ron",
  "sim",
  "sim-data",
  "terragen",

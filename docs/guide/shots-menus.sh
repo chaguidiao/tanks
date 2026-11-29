@@ -17,4 +17,9 @@ shot database-terrain --screen database --keys right,right,right,wait3 --frames 
 shot database-doctrine --screen database --keys right,right,right,right,wait3 --frames 10
 shot database-models --screen database --keys right,right,right,right,right,wait3 --frames 10
 shot edit-terrain-list --screen edit-terrain --frames 10
+# Quick battle and workshop (plan QB): a clean config so the default setup shows; frames let
+# the background preview generate.
+TANKS_CONFIG=/tmp/tanks-guide/settings.cfg shot quick --screen quick --frames 600
+TANKS_CONFIG=/tmp/tanks-guide/settings.cfg shot workshop --screen workshop --keys down,down,down,right,down,right --frames 30
+shot database-modules --screen database --keys right,right,right,right,right,right,wait3 --frames 10
 true

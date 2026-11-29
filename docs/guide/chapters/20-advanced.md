@@ -439,13 +439,13 @@ The simulation runs at 20 steps per second. The same scenario, seed and orders a
 
 # The database
 
-The **DATABASE** (main menu, screen menu, or **DATA**/<kbd>I</kbd> on a selected vehicle) shows everything the simulation loads, in six tabs: **VEHICLES**, **INFANTRY**, **AMMUNITION**, **TERRAIN**, **DOCTRINE**, **COMBAT MODELS**.
+The **DATABASE** (main menu, screen menu, or **DATA**/<kbd>I</kbd> on a selected vehicle) shows everything the simulation loads, in seven tabs: **VEHICLES**, **INFANTRY**, **AMMUNITION**, **TERRAIN**, **DOCTRINE**, **COMBAT MODELS**, **MODULES** (the workshop's, with where each module's numbers come from and what it fits).
 
 ::fig database-ammo | crop=0,100,1600,710 | pins=1@200,121;2@1527,263;3@1527,397;4@600,530;5@800,121 | The ammunition tab.
 
 | | |
 |---|---|
-| <span class="pinref">1</span> | Tabs (<kbd>←</kbd>/<kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd>) |
+| <span class="pinref">1</span> | Tabs (<kbd>←</kbd>/<kbd>→</kbd> or <kbd>1</kbd>–<kbd>7</kbd>) |
 | <span class="pinref">2</span> | Every value has a **confidence**: **HIGH**, **MED**, **LOW** or **EST** (estimate). Hover a value to see its source and notes at the bottom |
 | <span class="pinref">3</span> | **CALC** values are computed with the simulation's own formulas: velocity, flight time, drop and penetration by range |
 | <span class="pinref">4</span> | "Defeats frontal armour of": the range out to which this round penetrates each vehicle's turret and hull front |
@@ -541,3 +541,59 @@ Scenarios on the map use the saved version the next time they start. Maps are st
 - **Data files.** Vehicles, rounds, doctrine, weather, smoke, artillery, terrain and scenarios are plain-text RON files under `data/`. Every number has a `source` and a `confidence`. Vehicle names are fictional, but each sheet says which real design it mirrors.
 - **Doctrine packs** (`data/doctrine/<pack>/doctrine.ron`) set formations, spacing, bound length, report and order delays, engagement range, drills, code words and march speeds. A scenario assigns a pack to each side.
 - **`tanks-headless`** generates and bakes maps (`gen`, `bake`), renders map images (`render`), runs scenarios with both sides computer-controlled (`run --scenario … --seed n --summary` prints one CSV line with the winner and losses), runs gunnery duels (`duel`), and verifies replays (`replay`).
+
+# Quick battles and the workshop
+
+**QUICK BATTLE** builds a battle from a few choices instead of a scenario file. It is the quickest way into a fight, and with **RUN BATCH** it is also a what-if tool: play the same battle many times, computer against computer, and see what a change does.
+
+::fig quick | crop=0,0,1600,900 | The quick-battle setup. Left: the battle, support, assists and batch size. Middle: your force and the enemy. Right: the generated preview and briefing.
+
+## Setting up
+
+Every row works like the scenario editor's: click or <kbd>→</kbd>/<kbd>=</kbd> for the next value, right click or <kbd>←</kbd>/<kbd>-</kbd> for the previous one, <kbd>↑</kbd>/<kbd>↓</kbd> to move between rows.
+
+| Row | Meaning |
+|---|---|
+| **MISSION** | **ATTACK** a defended objective, **DEFEND** one, a **MEETING ENGAGEMENT** where both sides advance on it, or **RECON IN FORCE** against a thin screen that falls back |
+| **MAP**, **SEED** | A built-in map, and the number that drives where the objective and the axis fall and every random roll of the battle. The same setup and seed give the same battle |
+| **YEAR**, **MONTH**, **TIME OF DAY**, **WEATHER** | The year decides what exists: vehicles, rounds, sights, reactive armour. Dawn and dusk follow the sun for the month |
+| **TECH YEAR** | Lets one side live in another year, the honest way to ask for an anachronism (a 1995 tank in a 1985 battle) |
+| **PLATOON 1–4** | Platoon type (tank, mechanised with squads, scouts) and vehicle. **AUTO** is the side's standard vehicle for the year; you may pick any vehicle of the class in service that year, including the other side's, or a configuration from the workshop |
+| **STRENGTH**, **MIX** | The enemy's size against yours. **DOCTRINAL** uses the planning ratio for the mission (an attacker wants 3:1 against a prepared defence, FM 3-90-1); **WEAK**, **STRONG** and **EVEN** move it. The mix is tanks, mechanised or combined arms (with a recon element ahead when the enemy attacks) |
+| **TANKS**, **MECHANISED** | The enemy's vehicle for those platoons, **AUTO** or your choice |
+| **SUPPORT** | Artillery for either side, and a minefield in front of whichever side defends |
+| **ASSISTS** | **FAST REPORTS** (your reports and orders take the doctrine's shortest delay), **FULL RESUPPLY** (an unlimited supply point behind your start), **SHORT BATTLE** (20 minutes, the forces closer). Assists never show you anything your crews have not reported, and every briefing and result lists them |
+
+**L** or the small box at the left of a row locks it; **RANDOMISE** (<kbd>R</kbd>) rolls every unlocked row. The preview generates the battle in the background as you change rows: the objective, your start (blue) and an arrow for the enemy's direction, with the briefing below. The enemy's positions are for you to find out. **START** (<kbd>Enter</kbd>) opens the game in the planning phase, as a scenario does. **SAVE SCENARIO** writes the generated battle to the scenario list (as `<ID>-CUSTOM`), where the scenario editor can change it.
+
+The generator picks the objective among settlements, road junctions and crests near the middle of the map, an axis with open ground at both ends and a route onto the objective, and writes the computer's plan: an attacker sends its recon ahead and releases the main body on contact; a defender holds a position on the objective's forward edge with an alternate behind it, counter-attacks if pushed off, and keeps a reserve when it has three platoons or more.
+
+## The what-if batch
+
+**RUN BATCH** (<kbd>B</kbd>) plays the generated battle **RUNS** times, computer against computer, changing only the dice. It runs in the background on several processor cores; a 45-minute battle takes a few seconds per run. The panel then shows wins, draws, vehicles lost, the exchange ratio, hit rates, the mean length and losses by vehicle type. **KEEP AS BASELINE** (<kbd>K</kbd>) holds the result; change one row (the year, the ERA on the enemy's tanks, your gun) and run again to see both side by side. **EXPORT CSV** (<kbd>X</kbd>) writes one row per run and side to `batch.csv` next to the options file.
+
+<div class="tip" markdown="1">
+Batches answer questions like "does Kontakt-5 class armour change how a 1993 M1A1 defence goes?" or "is the 120 mm gun worth having fewer rounds on the first M1?". The numbers are only as good as the data and the computer's tactics: the computer is a competent but plain commander, and you will usually do better.
+</div>
+
+## The workshop
+
+**WORKSHOP** configures a vehicle. From the setup, <kbd>W</kbd> opens it on the platoon your cursor is on, and **USE IN PLATOON** puts the result there.
+
+::fig workshop | crop=0,0,1600,900 | The workshop: the configuration on the left, the resulting vehicle's data sheet on the right.
+
+| Row | Meaning |
+|---|---|
+| **BASE VEHICLE**, **YEAR** | The vehicle to start from, among those in service that year |
+| **NAME** | Type a name; a configured vehicle appears as `NAME (BASE)` |
+| **FITS** | **HISTORICAL**: only what the sources show fitted to this vehicle. **WHAT-IF**: also fits the data explains as plausible (each says why in the database's **MODULES** tab) |
+| **MAIN GUN**, **SIGHTS**, **FIRE CONTROL**, **ARMOUR**, **ERA**, **POWERPACK** | The module in each slot. **STOCK** is the vehicle as built |
+| Round rows | How many of each round the gun takes; <kbd>Shift</kbd> steps by five. The racks limit the total (the **RACKS** line) |
+
+A module is not invented data: it is a slot taken from another vehicle's file (the M1A1's 120 mm gun, the T-90A's Kontakt-5 class ERA), with its sources. Only its installed mass is new, and it changes the vehicle's weight and so its power-to-weight, ground pressure and bridge load class. Dates are never stretched: a module or round not yet in service in the year is not carried, and a configuration is in service only when its base and every module are. Use the side's **TECH YEAR** for anachronisms.
+
+The sheet on the right is the database's vehicle sheet for the configured vehicle, with each value's source and the derived (CALC) values, including the range at which every round in the game defeats its front armour. Configurations are saved in a `configs` folder next to the options file, one small text file each, and travel inside saved scenarios and replays.
+
+## After the battle
+
+The mission-end panel of a quick battle adds a score summary (vehicles lost by each side, the exchange ratio, rounds fired, the length and any assists) and three buttons: **REMATCH** plays the same battle again, **NEW SEED** the same setup with the next seed, and **SETUP** returns to the setup screen.

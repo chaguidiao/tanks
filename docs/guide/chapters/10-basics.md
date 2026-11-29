@@ -55,16 +55,18 @@ The window is 1600 × 900. <kbd>F11</kbd> toggles borderless fullscreen at any t
 
 ## The title screen and main menu
 
-The game opens on a title screen: press any key. The **main menu** has six entries:
+The game opens on a title screen: press any key. The **main menu** has eight entries:
 
 ::fig main | crop=100,140,460,470 | w=55 | The main menu. Every menu works with the mouse or with <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd> and <kbd>Esc</kbd>.
 
 | Entry | Opens |
 |---|---|
-| **PLAY SCENARIO** | The scenario list and briefing (next section) |
+| **QUICK BATTLE** | Set up a battle of your own on a built-in map: mission, year, forces, support; the game places both sides ({{ch:Quick battles and the workshop}}) |
+| **SCENARIOS** | The authored scenarios with their briefings (next section) |
 | **SCENARIO EDITOR** | Place units, objectives and batteries, set the date, time, weather and victory conditions, then play-test ({{ch:The editors}}) |
 | **TERRAIN EDITOR** | Raise and lower ground, draw rivers, roads, forests and buildings ({{ch:The editors}}) |
-| **DATABASE** | Every vehicle, round, terrain type, doctrine and combat model the simulation uses, with sources ({{ch:The database}}) |
+| **WORKSHOP** | Configure a vehicle: main gun, sights, fire control, armour, ERA, engine and ammunition load ({{ch:Quick battles and the workshop}}) |
+| **DATABASE** | Every vehicle, round, terrain type, doctrine, combat model and workshop module the simulation uses, with sources ({{ch:The database}}) |
 | **OPTIONS** | Display and control settings (below) |
 | **QUIT** | Leaves the game |
 
@@ -94,7 +96,7 @@ For your first games, set **AUTO-PAUSE** to **CONTACT, LOSS**. The game then sto
 
 ## Choosing a scenario
 
-**PLAY SCENARIO** shows the scenario list on the left and the selected scenario's details on the right.
+**SCENARIOS** shows the scenario list on the left and the selected scenario's details on the right.
 
 ::fig play | crop=0,0,1600,900 | pins=1@260,188;2@560,219;3@560,241;4@560,275;5@560,307;6@560,329;7@560,402;8@1390,548;9@1420,839 | The scenario select screen.
 
@@ -508,7 +510,7 @@ You don't need to do anything during this fight: your crews detect, report, dist
 
 ## Step 6: The end
 
-When Red has lost 70 % of its vehicles it is **combat ineffective** and the scenario ends. A panel offers **AFTER-ACTION REVIEW**, **RESTART**, **MAIN MENU** or **CLOSE** (which lets you keep watching).
+When Red has lost 70 % of its vehicles it is **combat ineffective** and the scenario ends. A panel offers **AFTER-ACTION REVIEW**, **RESTART**, **MAIN MENU** or **CLOSE** (which lets you keep watching). After a quick battle it also shows a score summary and offers **REMATCH**, **NEW SEED** and **SETUP** instead of restart and main menu.
 
 ::fig g-late | crop=500,120,600,122 | w=75 | The mission-end panel.
 

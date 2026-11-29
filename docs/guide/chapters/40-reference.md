@@ -179,9 +179,24 @@
 | Input | Action |
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> | Select, open, back |
-| <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>6</kbd> | Database tab |
+| <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>7</kbd> | Database tab |
 | Wheel, <kbd>PgUp</kbd>/<kbd>PgDn</kbd> | Scroll |
 | Hover a value | Source, confidence and notes |
+
+## Quick battle and workshop
+
+| Input | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd>, click | Row |
+| <kbd>→</kbd> <kbd>=</kbd>, click / <kbd>←</kbd> <kbd>-</kbd>, right click | Next / previous value |
+| <kbd>L</kbd> | Lock the row against RANDOMISE |
+| <kbd>R</kbd> | Randomise the unlocked rows |
+| <kbd>W</kbd> | Workshop on the focused platoon's vehicle |
+| <kbd>B</kbd>, <kbd>K</kbd>, <kbd>X</kbd> | Run batch, keep it as the baseline, export CSV |
+| <kbd>S</kbd> | Save the generated battle as a scenario |
+| <kbd>Enter</kbd> | Start (workshop: use in the platoon) |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd>, <kbd>F2</kbd>, <kbd>Del</kbd> | Workshop: save, new, delete |
+| <kbd>Shift</kbd> + step | Workshop: five rounds at a time |
 
 # Vehicles and ammunition
 
