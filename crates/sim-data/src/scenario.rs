@@ -24,6 +24,16 @@ pub struct ScenarioDef {
     /// Re-arm events: off-map LOGPACs that refill platoons or batteries at a set time (M8c, C4).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub logistics: Vec<LogisticsEventDef>,
+    /// Arcade assists in force (quick battles; plan QB-QUICK-BATTLE-WORKSHOP §6).
+    #[serde(default, skip_serializing_if = "is_no_assists")]
+    pub assists: crate::Assists,
+    /// The quick-battle setup this scenario was generated from (REMATCH, briefing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated: Option<crate::BattleParams>,
+}
+
+fn is_no_assists(a: &crate::Assists) -> bool {
+    !a.any()
 }
 
 /// A scheduled off-map resupply (a LOGPAC from the trains, FM 17-15 (1996) / ATP 3-20.15 (2025)
@@ -122,6 +132,11 @@ pub struct VictoryDef {
     pub attacker: usize,
     /// A side that loses this fraction of its tanks loses at once.
     pub destroyed_fraction: f64,
+    /// Meeting engagement (quick battles): no attacker; either side holding the objective
+    /// uncontested for the seize time wins, and at the time limit the holder wins, else a draw.
+    /// `attacker` is then unused.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub meeting: bool,
 }
 
 /// Commander-level AI plan for a side (DESIGN.md §9.1): tasks per platoon, executed with the
@@ -186,7 +201,7 @@ pub enum Mission {
     Reserve { assembly: BattlePosition, objective: String },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MapRef {
     /// Map id under `data/maps/<id>`.
     pub id: String,

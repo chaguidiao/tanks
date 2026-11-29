@@ -15,3 +15,6 @@ terragen.workspace = true
 sim.workspace = true
 ai.workspace = true
 rand_chacha.workspace = true
+analysis.workspace = true
+battlegen.workspace = true
+ron.workspace = true

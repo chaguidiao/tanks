@@ -1713,6 +1713,8 @@ mod tests {
             weather: Default::default(),
             briefing: None,
             logistics: vec![],
+            assists: Default::default(),
+            generated: None,
         };
         let mut g = Game::new(sc, ds, map).unwrap();
         g.execute();

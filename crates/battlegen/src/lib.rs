@@ -1,0 +1,487 @@
+//! Quick-battle generator (plan `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` §2): concrete
+//! [`BattleParams`] and the baked map in, an ordinary [`ScenarioDef`] out. The scenario carries
+//! both sides' commander plans, so the computer can command either side; the player's plan is
+//! not used when a human plays it.
+//!
+//! Deterministic: every choice draws from one ChaCha stream seeded by `params.seed`, and the
+//! generator never touches the simulation's streams or state.
+
+pub mod brief;
+pub mod forces;
+pub mod site;
+
+use rand_chacha::ChaCha8Rng;
+use rand_chacha::rand_core::SeedableRng;
+use sim_data::{
+    AiPlan, AiTask, BatteryAssign, BattleMission, BattleParams, BattlePosition, DataSet, DayTime, Mission,
+    ObjectiveDef, ObstacleDef, Orbat, PlatoonRole, ScenarioDef, SideDef, SupplyPointDef, UnitDef, VictoryDef,
+    WeatherDef,
+};
+use terrain::bake::BakedMap;
+use terrain::{Grid, Vec2};
+
+pub use forces::{PlatoonSpec, base_id};
+use site::{Site, add, along, bearing_deg, dist, snap, unit01};
+
+/// Stream key of the generator (distinct from the sim's subsystem keys).
+const STREAM: u64 = 0x0b47_7e6e_9e4e_7a70;
+
+/// Objective names (no code words, which come from the doctrine packs).
+const OBJECTIVE_NAMES: [&str; 12] =
+    ["GRANITE", "SLATE", "FLINT", "BASALT", "QUARTZ", "MARBLE", "COBALT", "ONYX", "GARNET", "JASPER", "OPAL", "AGATE"];
+
+/// Distances (m) of the generated layout, before SHORT BATTLE scales the stand-off.
+const STAND_OFF_M: f64 = 3500.0;
+const MEETING_STAND_OFF_M: f64 = 3000.0;
+/// A defender starts this far behind the objective and moves up into its positions.
+const DEFENDER_START_M: f64 = 600.0;
+/// A screen (recon in force) starts and fights this far forward of the objective.
+const SCREEN_M: f64 = 1100.0;
+/// Lateral interval between platoons abreast (m).
+const PLATOON_INTERVAL_M: f64 = 320.0;
+/// Batteries stand this far behind their side's start (m).
+const BATTERY_BACK_M: f64 = 2500.0;
+/// The defender's minefield lies across the attacker's route this far out (m), inside the
+/// engagement area in front of the positions (ATP 3-90.8 (2014): obstacles within direct-fire
+/// coverage of the defending force).
+const MINEFIELD_OUT_M: f64 = 1100.0;
+const MINEFIELD_HALF_M: f64 = 300.0;
+/// Mines per metre of front (the M8d exit scenario's pressure-fuzed share; FM 20-32 ch. 2).
+const MINEFIELD_DENSITY: f64 = 0.5;
+
+/// A force placed on the map: its units and its platoons by role.
+struct Placed {
+    units: Vec<UnitDef>,
+    platoons: Vec<(String, PlatoonRole)>,
+}
+
+fn speed_of<'a>(map: &'a BakedMap, vehicle: &str) -> Result<&'a Grid<u8>, String> {
+    map.mobility(base_id(vehicle))
+        .map(|l| &l.speed)
+        .ok_or_else(|| format!("MAP HAS NO MOBILITY LAYER FOR {}; RE-BAKE", base_id(vehicle)))
+}
+
+/// The vehicle that leads a force (its first tank or mech platoon): its raster plans routes.
+fn lead(f: &[PlatoonSpec]) -> &str {
+    f.iter().find(|p| p.role() != PlatoonRole::Recon).or(f.first()).map_or("", |p| p.vehicle.as_str())
+}
+
+/// Lay a force out facing `facing` round `anchor`: platoons abreast in rows of four, vehicles
+/// abreast at the doctrine's interval, recon `recon_ahead` metres in front.
+#[allow(clippy::too_many_arguments)]
+fn place(
+    map: &BakedMap,
+    ds: &DataSet,
+    orbat: &Orbat,
+    doctrine: &str,
+    specs: &[PlatoonSpec],
+    anchor: Vec2,
+    facing: Vec2,
+    recon_ahead: f64,
+    taken: &mut Vec<Vec2>,
+) -> Result<Placed, String> {
+    let spacing = ds.doctrine_pack(doctrine).map_or(70.0, |d| d.spacing_m.get().clamp(40.0, 90.0));
+    let right = [facing[1], -facing[0]];
+    let heading = bearing_deg([0.0, 0.0], facing);
+    let main: Vec<usize> = (0..specs.len()).filter(|&i| specs[i].role() != PlatoonRole::Recon).collect();
+    let recon: Vec<usize> = (0..specs.len()).filter(|&i| specs[i].role() == PlatoonRole::Recon).collect();
+    let mut units = Vec::new();
+    let mut platoons = Vec::new();
+    for (i, spec) in specs.iter().enumerate() {
+        let number = orbat.first_platoon + i as u32;
+        let pc = number.to_string();
+        let (slot, row_len, ahead) = match recon.iter().position(|&k| k == i) {
+            Some(r) => (r, recon.len(), recon_ahead),
+            None => (main.iter().position(|&k| k == i).unwrap_or(0), main.len(), 0.0),
+        };
+        let per_row = row_len.clamp(1, 4);
+        let (row, col) = (slot / per_row, slot % per_row);
+        let lateral = (col as f64 - (per_row as f64 - 1.0) / 2.0) * PLATOON_INTERVAL_M;
+        let centre = add(add(anchor, right, lateral), facing, ahead - row as f64 * 300.0);
+        let speed = speed_of(map, &spec.vehicle)?;
+        let n = spec.template.vehicles;
+        let mut carriers = Vec::new();
+        for v in 0..n {
+            let off = (v as f64 - (n as f64 - 1.0) / 2.0) * spacing;
+            let want = add(add(centre, right, off), facing, -30.0 * (v % 2) as f64);
+            let pos = snap(map, speed, want, taken, 25.0)
+                .ok_or_else(|| format!("NO ROOM FOR PLATOON {pc} NEAR GRID {:.0} {:.0}", want[0], want[1]))?;
+            taken.push(pos);
+            let cs = orbat.callsign(number, v + 1);
+            units.push(UnitDef {
+                callsign: cs.clone(),
+                vehicle: spec.vehicle.clone(),
+                squad: None,
+                mounted_in: None,
+                position: [pos[0].round(), pos[1].round()],
+                heading_deg: heading.round(),
+                platoon: Some(pc.clone()),
+                cargo: None,
+                ammo_fraction: None,
+                fuel_fraction: None,
+                kit: None,
+            });
+            carriers.push(cs);
+        }
+        // Squads ride from vehicle 1, one per carrier with the seats (listed after the carriers).
+        if let Some(q) = spec.squad.as_deref().and_then(|q| ds.squad(q)) {
+            let seats =
+                ds.vehicle(base_id(&spec.vehicle)).and_then(|v| v.troops.as_ref()).map_or(0, |t| t.capacity_men);
+            if seats >= q.men {
+                for cs in carriers.iter().take(spec.template.squads as usize) {
+                    units.push(UnitDef {
+                        callsign: format!("{cs}A"),
+                        vehicle: String::new(),
+                        squad: Some(q.id.clone()),
+                        mounted_in: Some(cs.clone()),
+                        position: [0.0, 0.0],
+                        heading_deg: 0.0,
+                        platoon: None,
+                        cargo: None,
+                        ammo_fraction: None,
+                        fuel_fraction: None,
+                        kit: None,
+                    });
+                }
+            }
+        }
+        platoons.push((pc, spec.role()));
+    }
+    Ok(Placed { units, platoons })
+}
+
+fn bp(centre: Vec2, radius_m: f64, facing_deg: f64) -> BattlePosition {
+    BattlePosition { centre: [centre[0].round(), centre[1].round()], radius_m, facing_deg: facing_deg.round() }
+}
+
+fn pt(p: Vec2) -> [f64; 2] {
+    [p[0].round(), p[1].round()]
+}
+
+/// Commander tasks of an attacking force along `route` onto the objective: recon ahead to an
+/// observation position short of it, the main body released on contact (FM 3-98 (2023): the
+/// main body moves once reconnaissance has found the enemy), else after a minute.
+fn attack_tasks(placed: &Placed, route: &[Vec2], objective: &str, obj: Vec2) -> Vec<AiTask> {
+    let main: Vec<String> = placed.platoons.iter().filter(|p| p.1 != PlatoonRole::Recon).map(|p| p.0.clone()).collect();
+    let recon: Vec<String> =
+        placed.platoons.iter().filter(|p| p.1 == PlatoonRole::Recon).map(|p| p.0.clone()).collect();
+    let total: f64 = route.windows(2).map(|w| dist(w[0], w[1])).sum::<f64>().max(1.0);
+    let short = (1.0 - 1500.0 / total).max(0.3);
+    let mut tasks = Vec::new();
+    if !recon.is_empty() {
+        let observe = along(route, short);
+        tasks.push(AiTask {
+            platoons: recon.clone(),
+            mission: Mission::Recon {
+                axis: vec![pt(along(route, short * 0.5)), pt(observe)],
+                observe: bp(observe, 200.0, bearing_deg(observe, obj)),
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        });
+    }
+    let all = if main.is_empty() { recon } else { main };
+    tasks.push(AiTask {
+        platoons: all,
+        mission: Mission::Attack {
+            axis: vec![pt(along(route, 0.4)), pt(along(route, 0.75))],
+            objective: objective.to_owned(),
+        },
+        start_s: if tasks.is_empty() { 60.0 } else { 0.0 },
+        release_on_contact: !tasks.is_empty(),
+        latest_s: (!tasks.is_empty()).then_some(600.0),
+    });
+    tasks
+}
+
+/// Commander tasks of a defending force: a battle position on the objective's forward edge
+/// facing the attacker (`toward` points from the objective to him), an alternate behind it and a
+/// counter-attack onto the objective; a third main platoon or more keeps the last as the
+/// reserve (ATP 3-20.15 ch. 5; FM 3-90). A screen (recon in force) fights forward and falls back
+/// without counter-attacking.
+fn defend_tasks(placed: &Placed, objective: &str, obj: Vec2, toward: Vec2, screen: bool) -> Vec<AiTask> {
+    let facing = bearing_deg([0.0, 0.0], toward);
+    let mut main: Vec<String> = placed.platoons.iter().map(|p| p.0.clone()).collect();
+    let mut tasks = Vec::new();
+    let fighting = placed.platoons.iter().filter(|p| p.1 != PlatoonRole::Recon).count();
+    if !screen && fighting >= 3 {
+        let last = placed.platoons.iter().rev().find(|p| p.1 != PlatoonRole::Recon).map(|p| p.0.clone());
+        if let Some(r) = last {
+            main.retain(|p| p != &r);
+            tasks.push(AiTask {
+                platoons: vec![r],
+                mission: Mission::Reserve {
+                    assembly: bp(add(obj, toward, -900.0), 150.0, facing),
+                    objective: objective.to_owned(),
+                },
+                start_s: 0.0,
+                release_on_contact: false,
+                latest_s: None,
+            });
+        }
+    }
+    let radius = 220.0 + 30.0 * main.len().min(4) as f64;
+    let mission = if screen {
+        Mission::Defend {
+            centre: pt(add(obj, toward, SCREEN_M)),
+            radius_m: radius,
+            facing_deg: facing.round(),
+            alternates: vec![bp(add(obj, toward, 450.0), 220.0, facing), bp(add(obj, toward, -300.0), 220.0, facing)],
+            counterattack: None,
+        }
+    } else {
+        Mission::Defend {
+            centre: pt(add(obj, toward, 250.0)),
+            radius_m: radius,
+            facing_deg: facing.round(),
+            alternates: vec![bp(add(obj, toward, -350.0), 220.0, facing)],
+            counterattack: Some(objective.to_owned()),
+        }
+    };
+    tasks.insert(0, AiTask { platoons: main, mission, start_s: 0.0, release_on_contact: false, latest_s: None });
+    tasks
+}
+
+/// Local solar start time (s after midnight) for the time of day on `date`.
+pub fn start_time_s(t: DayTime, date: (i32, u8, u8), latitude: f64) -> u32 {
+    let sun = |h: f64| sim::weather::sun_elevation_deg(latitude, date, 0, h);
+    let cross = |from: f64, to: f64, deg: f64, rising: bool| {
+        let mut h = from;
+        while h < to {
+            let (a, b) = (sun(h), sun(h + 1.0 / 60.0));
+            if (rising && a < deg && b >= deg) || (!rising && a >= deg && b < deg) {
+                return h;
+            }
+            h += 1.0 / 60.0;
+        }
+        if rising { 6.0 } else { 19.0 }
+    };
+    let hour = match t {
+        DayTime::Dawn => cross(1.0, 11.0, -3.0, true),
+        DayTime::Day => 10.0,
+        DayTime::Dusk => cross(13.0, 23.0, 2.0, false),
+        DayTime::Night => 1.0,
+    };
+    // Whole minutes, so the start shows as a clock time.
+    ((hour * 60.0).round() * 60.0) as u32
+}
+
+/// The first battery type in service, behind the side's start, within reach of the objective.
+#[allow(clippy::too_many_arguments)]
+fn battery(
+    ds: &DataSet,
+    map: &BakedMap,
+    orbat: &Orbat,
+    year: i32,
+    start: Vec2,
+    back: Vec2,
+    obj: Vec2,
+    callsign: &str,
+) -> Option<BatteryAssign> {
+    let ty = orbat.batteries.iter().filter_map(|b| ds.fires.battery(b)).find(|b| b.in_service.contains(year))?;
+    let (w, h) = (map.elevation.width_m(), map.elevation.height_m());
+    let p = add(start, back, -BATTERY_BACK_M);
+    let p = [p[0].clamp(300.0, w - 300.0).round(), p[1].clamp(300.0, h - 300.0).round()];
+    let r = dist(p, obj);
+    (r >= ty.min_range_m.get() + 500.0 && r <= ty.max_range_m.get()).then(|| BatteryAssign {
+        callsign: callsign.to_owned(),
+        battery: ty.id.clone(),
+        position: p,
+        he_rounds: None,
+        smoke_rounds: None,
+        resupplies: None,
+    })
+}
+
+/// A minefield across the attacker's route `MINEFIELD_OUT_M` out from the objective.
+fn minefield(
+    ds: &DataSet,
+    orbat: &Orbat,
+    year: i32,
+    obj: Vec2,
+    toward: Vec2,
+    route: Option<&[Vec2]>,
+) -> Option<ObstacleDef> {
+    let mine = orbat.mines.iter().filter_map(|m| ds.obstacles.mine(m)).find(|m| m.in_service.contains(year))?;
+    // Where the attacker's route passes the minefield's distance, else on the axis.
+    let centre = route
+        .and_then(|r| {
+            r.iter().copied().min_by(|a, b| {
+                (dist(*a, obj) - MINEFIELD_OUT_M).abs().total_cmp(&(dist(*b, obj) - MINEFIELD_OUT_M).abs())
+            })
+        })
+        .unwrap_or_else(|| add(obj, toward, MINEFIELD_OUT_M));
+    let across = [toward[1], -toward[0]];
+    Some(ObstacleDef {
+        kind: "minefield".into(),
+        points: vec![pt(add(centre, across, -MINEFIELD_HALF_M)), pt(add(centre, across, MINEFIELD_HALF_M))],
+        width_m: None,
+        height_m: None,
+        mines: vec![(mine.id.clone(), MINEFIELD_DENSITY)],
+    })
+}
+
+/// Generate the scenario. `ds` must already hold any configured vehicles the parameters name
+/// (`DataSet::for_scenario`); the result passes `scenario_problems` or is refused.
+pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<ScenarioDef, String> {
+    let po = ds.orbat(&p.player.doctrine).ok_or_else(|| format!("NO ORDER OF BATTLE FOR {}", p.player.doctrine))?;
+    let eo = ds.orbat(&p.enemy.doctrine).ok_or_else(|| format!("NO ORDER OF BATTLE FOR {}", p.enemy.doctrine))?;
+    let (py, ey) = (p.player_year(), p.enemy_year());
+    let player = forces::picked(&p.player, po, py, ds)?;
+    if player.is_empty() {
+        return Err("PICK AT LEAST ONE PLATOON".into());
+    }
+    let enemy = match p.enemy.auto {
+        Some(a) => forces::auto(a, p.mission, forces::vehicles(&player), eo, ey, ds)?,
+        None => forces::picked(&p.enemy, eo, ey, ds)?,
+    };
+    if enemy.is_empty() {
+        return Err("THE ENEMY HAS NO PLATOONS".into());
+    }
+    let mut rng = ChaCha8Rng::seed_from_u64(terrain::noise::hash_u64(p.seed ^ STREAM));
+    let short = p.assists.short_battle;
+    let base = if p.mission == BattleMission::Meeting { MEETING_STAND_OFF_M } else { STAND_OFF_M };
+    let stand_off = base * if short { 0.65 } else { 1.0 };
+    let (player_moves, enemy_moves) = match p.mission {
+        BattleMission::Attack | BattleMission::ReconInForce => (true, false),
+        BattleMission::Defend => (false, true),
+        BattleMission::Meeting => (true, true),
+    };
+    let (ps, es) = (speed_of(map, lead(&player))?, speed_of(map, lead(&enemy))?);
+    let site: Site = site::choose(map, ps, es, player_moves, enemy_moves, stand_off, &mut rng)?;
+    let name = OBJECTIVE_NAMES[(unit01(&mut rng) * OBJECTIVE_NAMES.len() as f64) as usize % OBJECTIVE_NAMES.len()];
+    let objective = format!("OBJ {name}");
+    let (obj, u) = (site.objective, site.toward_enemy);
+    let neg = [-u[0], -u[1]];
+    let mut taken = Vec::new();
+    // Start positions: movers in their zones, defenders behind the objective, a screen forward.
+    let (p_anchor, p_face) = match p.mission {
+        BattleMission::Defend => (add(obj, u, -DEFENDER_START_M), u),
+        _ => (site.player_zone, u),
+    };
+    let (e_anchor, e_face) = match p.mission {
+        BattleMission::Attack => (add(obj, u, DEFENDER_START_M), neg),
+        BattleMission::ReconInForce => (add(obj, u, -SCREEN_M * 0.6), neg),
+        _ => (site.enemy_zone, neg),
+    };
+    let pp = place(map, ds, po, &p.player.doctrine, &player, p_anchor, p_face, 500.0, &mut taken)?;
+    let ep = place(map, ds, eo, &p.enemy.doctrine, &enemy, e_anchor, e_face, 500.0, &mut taken)?;
+    let p_route = site.player_route.clone().unwrap_or_else(|| vec![site.player_zone, obj]);
+    let e_route = site.enemy_route.clone().unwrap_or_else(|| vec![site.enemy_zone, obj]);
+    let (p_tasks, e_tasks) = match p.mission {
+        BattleMission::Attack => {
+            (attack_tasks(&pp, &p_route, &objective, obj), defend_tasks(&ep, &objective, obj, neg, false))
+        }
+        BattleMission::ReconInForce => {
+            (attack_tasks(&pp, &p_route, &objective, obj), defend_tasks(&ep, &objective, obj, neg, true))
+        }
+        BattleMission::Defend => {
+            (defend_tasks(&pp, &objective, obj, u, false), attack_tasks(&ep, &e_route, &objective, obj))
+        }
+        BattleMission::Meeting => {
+            (attack_tasks(&pp, &p_route, &objective, obj), attack_tasks(&ep, &e_route, &objective, obj))
+        }
+    };
+    let date = (p.year, p.month.clamp(1, 12), 15);
+    let latitude = 50.0;
+    let fire = |f: &sim_data::ForceParams, o: &Orbat, year: i32, start: Vec2, face: Vec2, cs: &str| {
+        f.battery.then(|| battery(ds, map, o, year, start, face, obj, cs)).flatten().into_iter().collect::<Vec<_>>()
+    };
+    let p_fire = fire(&p.player, po, py, p_anchor, p_face, "ARTY 1");
+    let e_fire = fire(&p.enemy, eo, ey, e_anchor, e_face, "ARTY 2");
+    let defender_obstacles =
+        |f: &sim_data::ForceParams, o: &Orbat, year: i32, defends: bool, toward: Vec2, route: Option<&[Vec2]>| {
+            (f.obstacles && defends)
+                .then(|| minefield(ds, o, year, obj, toward, route))
+                .flatten()
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+    let p_obst =
+        defender_obstacles(&p.player, po, py, p.mission == BattleMission::Defend, u, site.enemy_route.as_deref());
+    let e_obst = defender_obstacles(
+        &p.enemy,
+        eo,
+        ey,
+        matches!(p.mission, BattleMission::Attack | BattleMission::ReconInForce),
+        neg,
+        site.player_route.as_deref(),
+    );
+    let supply = if p.assists.full_resupply {
+        let at = snap(map, ps, add(p_anchor, p_face, -500.0), &taken, 30.0).unwrap_or(p_anchor);
+        vec![SupplyPointDef {
+            callsign: "SP 1".into(),
+            position: pt(at),
+            unlimited: true,
+            fuel_l: 0.0,
+            rounds: Vec::new(),
+            smoke_salvos: 0,
+        }]
+    } else {
+        Vec::new()
+    };
+    let enemy_name =
+        if eo.side_name == po.side_name { format!("{} (ENEMY)", eo.side_name) } else { eo.side_name.clone() };
+    let length_min = if short { p.length_min.min(20) } else { p.length_min };
+    let wind_from = (unit01(&mut rng) * 36.0).floor() * 10.0;
+    let wind_speed = 1.0 + (unit01(&mut rng) * 10.0).floor() * 0.5;
+    let moon = (unit01(&mut rng) * 10.0).floor() / 10.0;
+    let mut def = ScenarioDef {
+        id: format!("qb-{}-{}", p.map.id, p.seed),
+        name: format!("QUICK BATTLE: {} {objective}", p.mission.label()),
+        date,
+        start_time_s: start_time_s(p.time, date, latitude),
+        map: p.map.clone(),
+        seed: p.seed,
+        sides: vec![
+            SideDef {
+                name: po.side_name.clone(),
+                doctrine: p.player.doctrine.clone(),
+                tech_year: p.player.tech_year,
+                units: pp.units.clone(),
+                ai: Some(AiPlan { tasks: p_tasks }),
+                fire_support: p_fire,
+                supply_points: supply,
+                obstacles: p_obst,
+                demolitions: Vec::new(),
+            },
+            SideDef {
+                name: enemy_name,
+                doctrine: p.enemy.doctrine.clone(),
+                tech_year: p.enemy.tech_year,
+                units: ep.units.clone(),
+                ai: Some(AiPlan { tasks: e_tasks }),
+                fire_support: e_fire,
+                supply_points: Vec::new(),
+                obstacles: e_obst,
+                demolitions: Vec::new(),
+            },
+        ],
+        objectives: vec![ObjectiveDef { name: objective.clone(), centre: pt(obj), radius_m: site.radius_m }],
+        victory: Some(VictoryDef {
+            time_limit_s: length_min as f64 * 60.0,
+            objective: Some(objective.clone()),
+            attacker: if p.mission.player_attacks() { 0 } else { 1 },
+            destroyed_fraction: 0.7,
+            meeting: p.mission == BattleMission::Meeting,
+        }),
+        briefing: None,
+        weather: WeatherDef {
+            wind_from_deg: wind_from,
+            wind_speed_mps: wind_speed,
+            preset: p.weather.clone(),
+            latitude_deg: latitude,
+            moon_phase: moon,
+        },
+        logistics: Vec::new(),
+        assists: p.assists,
+        generated: Some(p.clone()),
+    };
+    def.briefing = Some(brief::briefing(&def, p, ds, &player, &enemy, &site, length_min));
+    let problems = sim_data::scenario_problems(&def, ds);
+    if !problems.is_empty() {
+        return Err(problems.join("; "));
+    }
+    Ok(def)
+}

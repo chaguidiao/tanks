@@ -290,10 +290,16 @@ impl Sim {
         let g = Ground::new(&map, &data.terrain);
         for (si, side) in scenario.sides.iter().enumerate() {
             let year = side.tech_year.unwrap_or(scenario.date.0);
-            let doctrine = data
+            let mut doctrine = data
                 .doctrine_pack(&side.doctrine)
                 .ok_or_else(|| format!("side {}: unknown doctrine pack '{}'", side.name, side.doctrine))?
                 .clone();
+            // FAST REPORTS assist (quick battles, plan QB-QUICK-BATTLE-WORKSHOP §6): the player's
+            // reports and orders take the doctrine's shortest delay. Off in authored scenarios.
+            if si == 0 && scenario.assists.fast_reports {
+                doctrine.report_delay_max_s = doctrine.report_delay_min_s.clone();
+                doctrine.order_delay_max_s = doctrine.order_delay_min_s.clone();
+            }
             for u in &side.units {
                 let k = if let Some(sq) = &u.squad {
                     spawn_squad(&mut world, &mut squads, &mut ammo, &data, &g, SideId(si as u8), u, sq, year)?

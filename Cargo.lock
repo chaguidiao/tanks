@@ -28,6 +28,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "analysis"
+version = "0.1.3"
+dependencies = [
+ "sim",
+ "sim-data",
+ "terrain",
+]
+
+[[package]]
+name = "battlegen"
+version = "0.1.3"
+dependencies = [
+ "rand_chacha",
+ "sim",
+ "sim-data",
+ "terragen",
+ "terrain",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.72.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -198,7 +218,10 @@ name = "headless"
 version = "0.1.3"
 dependencies = [
  "ai",
+ "analysis",
+ "battlegen",
  "rand_chacha",
+ "ron",
  "sim",
  "sim-data",
  "terragen",

@@ -145,6 +145,8 @@ pub fn scenario(start_time_s: u32, blue: Vec<UnitDef>, red: Vec<UnitDef>) -> Sce
         weather: Default::default(),
         briefing: None,
         logistics: vec![],
+        assists: Default::default(),
+        generated: None,
     }
 }
 

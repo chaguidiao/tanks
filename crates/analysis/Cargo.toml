@@ -1,0 +1,12 @@
+[package]
+name = "analysis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Batch and summary harness shared by tanks-headless and the client's what-if tools
+# (plan QB-QUICK-BATTLE-WORKSHOP §4). Runs the sim without rendering.
+[dependencies]
+sim-data.workspace = true
+terrain.workspace = true
+sim.workspace = true

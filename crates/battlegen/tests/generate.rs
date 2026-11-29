@@ -1,0 +1,172 @@
+//! Generated battles on the built-in maps (plan QB-QUICK-BATTLE-WORKSHOP §7): every mission
+//! on every map validates, places units on open ground with routes onto the objective, is
+//! deterministic, and runs in the sim.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use sim_data::{AutoForce, BattleMission, BattleParams, DataSet, Mission, Mix, PlatoonPick, ScenarioDef, Strength};
+use terrain::bake::BakedMap;
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+fn maps(ds: &DataSet) -> Vec<(sim_data::MapRef, BakedMap)> {
+    DataSet::scenario_maps(&root())
+        .into_iter()
+        .map(|m| {
+            let b = terragen::workflow::ensure_map(&root(), ds, &m, |_| {}).expect("map");
+            (m, b)
+        })
+        .collect()
+}
+
+fn params(map: &sim_data::MapRef, mission: BattleMission, seed: u64, year: i32, mix: Mix) -> BattleParams {
+    let mut p = BattleParams::example();
+    p.map = map.clone();
+    p.mission = mission;
+    p.seed = seed;
+    p.year = year;
+    p.player.platoons = vec![
+        PlatoonPick { template: "tank".into(), vehicle: None },
+        PlatoonPick { template: "tank".into(), vehicle: None },
+        PlatoonPick { template: "mech".into(), vehicle: None },
+    ];
+    p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix });
+    p
+}
+
+fn ron(s: &ScenarioDef) -> String {
+    sim_data::ron_options().to_string(s).unwrap()
+}
+
+fn check(s: &ScenarioDef, ds: &DataSet, map: &BakedMap) {
+    assert!(sim_data::scenario_problems(s, ds).is_empty());
+    let obj = &s.objectives[0];
+    for side in &s.sides {
+        for u in side.units.iter().filter(|u| u.squad.is_none()) {
+            let speed = &map.mobility(&u.vehicle).unwrap().speed;
+            assert!(battlegen::site::standable(map, speed, u.position), "{} {} at {:?}", s.id, u.callsign, u.position);
+        }
+        assert!(side.ai.as_ref().is_some_and(|a| !a.tasks.is_empty()), "both sides get a plan");
+    }
+    // Movers have an axis that ends at the objective; defenders a position near it.
+    for side in &s.sides {
+        for t in &side.ai.as_ref().unwrap().tasks {
+            match &t.mission {
+                Mission::Attack { objective, axis } => {
+                    assert_eq!(objective, &obj.name);
+                    assert!(!axis.is_empty());
+                }
+                Mission::Defend { centre, .. } => {
+                    let d = ((centre[0] - obj.centre[0]).powi(2) + (centre[1] - obj.centre[1]).powi(2)).sqrt();
+                    assert!(d < 1500.0, "{}: position {d:.0} m from the objective", s.id);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+#[test]
+fn every_mission_generates_on_every_map() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    assert!(maps.len() >= 3, "demo, town and uplands");
+    for (m, baked) in &maps {
+        for mission in BattleMission::ALL {
+            for seed in 1..=4 {
+                for (year, mix) in [(1987, Mix::Combined), (2005, Mix::Tanks)] {
+                    let p = params(m, mission, seed, year, mix);
+                    let s = battlegen::generate(&p, &ds, baked)
+                        .unwrap_or_else(|e| panic!("{} {mission:?} seed {seed} {year}: {e}", m.id));
+                    check(&s, &ds, baked);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn same_parameters_give_the_same_scenario_and_seeds_vary_it() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let p = params(m, BattleMission::Defend, 7, 1987, Mix::Combined);
+    let a = battlegen::generate(&p, &ds, baked).unwrap();
+    let b = battlegen::generate(&p, &ds, baked).unwrap();
+    assert_eq!(ron(&a), ron(&b));
+    let others: Vec<String> = (8..14)
+        .map(|seed| {
+            ron(&battlegen::generate(&params(m, BattleMission::Defend, seed, 1987, Mix::Combined), &ds, baked).unwrap())
+        })
+        .collect();
+    assert!(others.iter().any(|o| o != &ron(&a)), "seeds change the battle");
+    // The scenario round-trips through RON (SAVE AS SCENARIO, replays).
+    let back: ScenarioDef = sim_data::ron_options().from_str(&ron(&a)).unwrap();
+    assert_eq!(ron(&back), ron(&a));
+}
+
+/// Generated battles run in the sim, with the same state hash twice (determinism, rule 2),
+/// and the commander AI of the attacker moves.
+#[test]
+fn generated_battles_run_deterministically() {
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let maps = maps(&ds);
+    for (m, baked) in maps {
+        let map = Arc::new(baked);
+        for mission in BattleMission::ALL {
+            let p = params(&m, mission, 3, 1987, Mix::Combined);
+            let s = battlegen::generate(&p, &ds, &map).unwrap();
+            let run = || {
+                let mut sim = sim::Sim::new(&s, ds.clone(), map.clone()).unwrap();
+                for _ in 0..(120 * sim::TICK_HZ) {
+                    sim.step();
+                }
+                let moved = {
+                    let w = sim.truth();
+                    let starts: Vec<(&str, [f64; 2])> = s
+                        .sides
+                        .iter()
+                        .flat_map(|sd| {
+                            sd.units.iter().filter(|u| u.squad.is_none()).map(|u| (u.callsign.as_str(), u.position))
+                        })
+                        .collect();
+                    (0..w.len())
+                        .filter(|&k| {
+                            starts.iter().any(|(cs, p0)| {
+                                *cs == w.callsign[k] && {
+                                    let p = w.transform[k].pos;
+                                    ((p[0] - p0[0]).powi(2) + (p[1] - p0[1]).powi(2)).sqrt() > 50.0
+                                }
+                            })
+                        })
+                        .count()
+                };
+                (sim.state_hash(), moved)
+            };
+            let (h1, moved) = run();
+            let (h2, _) = run();
+            assert_eq!(h1, h2, "{} {mission:?}", m.id);
+            assert!(moved > 0, "{} {mission:?}: nobody moved in two minutes", m.id);
+        }
+    }
+}
+
+/// The briefing names the objective, its grid, the assists and the enemy as estimated.
+#[test]
+fn briefing_is_terse_and_complete() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let mut p = params(m, BattleMission::Attack, 2, 1987, Mix::Combined);
+    p.assists.fast_reports = true;
+    let s = battlegen::generate(&p, &ds, baked).unwrap();
+    let b = s.briefing.as_deref().unwrap();
+    let obj = &s.objectives[0].name;
+    assert!(b.starts_with("SITUATION: A RED FORCE OF ABOUT"), "{b}");
+    assert!(b.contains(obj) && b.contains("GRID") && b.contains("ASSISTS: FAST REPORTS."), "{b}");
+    assert!(b.contains("MISSION: PLATOONS 1, 2 AND 3"), "{b}");
+    assert_eq!(b, b.to_uppercase());
+}

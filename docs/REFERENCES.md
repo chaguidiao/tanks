@@ -84,6 +84,12 @@ A reading list grouped by subsystem. ★ = read first. Public sources only — n
 - USMC The Basic School, *Engineering in the Offense and Defense* (B3L4038) — anti-tank ditch criteria (wider than 2.8 m, deeper than 1.5 m).
 - **Military load classification**: DTIC AD1151141 (*Military Load Classification*, 2021 briefing) and the Wikipedia article (read November 2026) — a tracked vehicle's class is close to its weight in short tons; STANAG 2021 corrects for width.
 
+## Generated battles and vehicle configuration (plan docs/plans/QB-QUICK-BATTLE-WORKSHOP.md)
+- **FM 3-90-1 *Offense and Defense, Vol. 1*** (2013) and FM 3-90 (2001), table of historical minimum planning ratios (deliberate attack 3:1, hasty attack 2.5:1, deliberate defence 1:3, hasty defence 1:2.5, delay 1:6, counterattack 1:1): the enemy strength presets (`battlegen::forces::planning_ratio`). The Dupuy Institute (*The Source of the U.S. Army Three-to-One Rule*, 2019, dupuyinstitute.org) argues the table holds planning factors, not historical results; the generator uses them as planning factors only, and the what-if batch shows what they give.
+- **FM 3-21.71 *Mechanized Infantry Platoon and Squad (Bradley)*** (2002) ch. 1 and **FM 17-98 *Scout Platoon*** (1999) ch. 1: Blue mechanised platoon and scout sections (`data/doctrine/western-combined/orbat.ron`). **FM 100-2-3** (1991) ch. 4 and **TC 7-100.4 *Hybrid Threat Force Structure*** (2015): Red platoons and reconnaissance patrols.
+- **ATP 3-90.8 *Combined Arms Countermobility Operations*** (2014): obstacles inside the engagement area under the defender's direct fire (the generated minefield).
+- Upgrade data for workshop modules (read November 2026, secondary summaries, so `low` at best): ammunition stowage of the M1 (55 rounds of 105 mm) and M1A1 (40 rounds of 120 mm), afvdatabase.com *M1 Abrams* and the Wikipedia *M1 Abrams* article; Kontakt-1 ERA about 1.2–2 t on the T-64/T-72/T-80 (Wikipedia *Kontakt-1*; Militarnyi, *Reactive armor of armored vehicles*, 2023: 1.5–2 t) and Kontakt-5 about 2–2.5 t (Militarnyi). Check against Hunnicutt, *Abrams* (1990) and Zaloga, *T-72 Main Battle Tank 1974–93* (1993) before tuning.
+
 ## Line of sight & terrain algorithms
 - **Franklin & Ray**, "Higher isn't necessarily better: visibility algorithms and experiments" (1994) — R2, XDraw.
 - **Van Kreveld**, "Variations on sweep algorithms: efficient computation of extended viewsheds and class intervals" (1996).

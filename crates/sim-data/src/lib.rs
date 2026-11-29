@@ -3,30 +3,36 @@
 //! Every numeric stat is a [`Stat`] carrying its source and confidence (CLAUDE.md data rules).
 //! Units are SI throughout (m, s, kg, W, rad).
 
+pub mod battle;
 pub mod combat;
 pub mod doctrine;
 pub mod fires;
 pub mod infantry;
 pub mod logistics;
 pub mod obstacles;
+pub mod orbat;
 pub mod scenario;
 pub mod smoke;
 pub mod stat;
 pub mod terrain;
+pub mod validate;
 pub mod vehicle;
 
 use std::path::{Path, PathBuf};
 
+pub use battle::*;
 pub use combat::*;
 pub use doctrine::*;
 pub use fires::*;
 pub use infantry::*;
 pub use logistics::*;
 pub use obstacles::*;
+pub use orbat::*;
 pub use scenario::*;
 pub use smoke::*;
 pub use stat::*;
 pub use terrain::*;
+pub use validate::*;
 pub use vehicle::*;
 
 #[derive(Debug)]
@@ -61,6 +67,8 @@ pub struct DataSet {
     pub squads: Vec<SquadDef>,
     pub ammo: Vec<AmmoDef>,
     pub doctrine: Vec<DoctrinePack>,
+    /// Orders of battle for generated battles, one per doctrine pack that has `orbat.ron`.
+    pub orbats: Vec<Orbat>,
     pub detection: DetectionModel,
     pub damage: DamageTables,
     pub penetration: PenetrationModel,
@@ -108,8 +116,16 @@ impl DataSet {
             .filter(|p| p.exists())
             .collect();
         packs.sort();
+        let mut orbats = Vec::new();
         for p in packs {
-            doctrine.push(load_ron::<DoctrinePack>(&p)?);
+            let pack = load_ron::<DoctrinePack>(&p)?;
+            let op = p.with_file_name("orbat.ron");
+            if op.exists() {
+                let mut o = load_ron::<Orbat>(&op)?;
+                o.pack = pack.id.clone();
+                orbats.push(o);
+            }
+            doctrine.push(pack);
         }
         let terrain = TerrainData {
             landcover: load_ron(&root.join("terrain/landcover.ron"))?,
@@ -124,6 +140,7 @@ impl DataSet {
             squads,
             ammo,
             doctrine,
+            orbats,
             detection: load_ron(&root.join("combat/detection.ron"))?,
             damage: load_ron(&root.join("combat/damage.ron"))?,
             penetration: load_ron(&root.join("combat/penetration.ron"))?,
@@ -148,6 +165,29 @@ impl DataSet {
                     _ => return Err(bad("smoke round needs a known smoke kind")),
                 },
                 _ => {}
+            }
+        }
+        for o in &ds.orbats {
+            let bad = |m: String| DataError { path: root.join("doctrine").join(&o.pack).join("orbat.ron"), message: m };
+            for t in &o.templates {
+                if t.vehicles == 0 || t.prefer.is_empty() {
+                    return Err(bad(format!("{}: needs vehicles", t.id)));
+                }
+                if let Some(v) = t.prefer.iter().find(|v| ds.vehicle(v).is_none()) {
+                    return Err(bad(format!("{}: unknown vehicle '{v}'", t.id)));
+                }
+                if let Some(q) = t.squad_types.iter().find(|q| ds.squad(q).is_none()) {
+                    return Err(bad(format!("{}: unknown squad '{q}'", t.id)));
+                }
+                if t.squads > t.vehicles || (t.squads > 0 && t.squad_types.is_empty()) {
+                    return Err(bad(format!("{}: one squad per carrier at most, and squad types", t.id)));
+                }
+            }
+            if let Some(b) = o.batteries.iter().find(|b| ds.fires.battery(b).is_none()) {
+                return Err(bad(format!("unknown battery '{b}'")));
+            }
+            if let Some(m) = o.mines.iter().find(|m| ds.obstacles.mine(m).is_none()) {
+                return Err(bad(format!("unknown mine '{m}'")));
             }
         }
         for s in &ds.squads {
@@ -214,6 +254,10 @@ impl DataSet {
         self.doctrine.iter().find(|d| d.id == id)
     }
 
+    pub fn orbat(&self, pack: &str) -> Option<&Orbat> {
+        self.orbats.iter().find(|o| o.pack == pack)
+    }
+
     pub fn load_scenario(root: &Path, id: &str) -> Result<ScenarioDef, DataError> {
         load_ron(&root.join("scenarios").join(format!("{id}.ron")))
     }
@@ -231,6 +275,21 @@ impl DataSet {
             .collect();
         ids.sort();
         ids
+    }
+
+    /// Maps the shipped scenarios name, one entry per map id, in scenario order (the quick
+    /// battle's map list: each has a recipe and seed, so it can be generated on first use).
+    pub fn scenario_maps(root: &Path) -> Vec<MapRef> {
+        let mut out: Vec<MapRef> = Vec::new();
+        for id in Self::scenario_ids(root) {
+            if let Ok(s) = Self::load_scenario(root, &id)
+                && !out.iter().any(|m| m.id == s.map.id)
+            {
+                out.push(s.map);
+            }
+        }
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out
     }
 
     /// Write a scenario to `data/scenarios/<id>.ron` (scenario editor). Returns the path.

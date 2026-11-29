@@ -1,0 +1,16 @@
+[package]
+name = "battlegen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Quick-battle generator (plan QB-QUICK-BATTLE-WORKSHOP §2): parameters + seed -> ScenarioDef.
+# Graphics-agnostic. Uses `sim` only for its sun formula (start times), never sim state.
+[dependencies]
+sim-data.workspace = true
+terrain.workspace = true
+sim.workspace = true
+rand_chacha.workspace = true
+
+[dev-dependencies]
+terragen.workspace = true

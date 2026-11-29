@@ -1,0 +1,24 @@
+// Red order of battle for generated battles (plan QB-QUICK-BATTLE-WORKSHOP §2.2): three-vehicle
+// platoons after the Soviet model. Vehicles fill a template preferred first: the first in service at
+// the side's year.
+(
+    side_name: "RED",
+    vehicle_callsign: "{p}{v}",
+    first_platoon: 21,
+    source: "FM 100-2-3 (1991) ch. 4 (tank and motorised rifle platoons, reconnaissance patrols); TC 7-100.4 (2015)",
+    templates: [
+        (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 3,
+            prefer: ["kurgan_c", "kurgan_b", "kurgan_a", "uval_b", "kholm_b"],
+            source: "FM 100-2-3 (1991) ch. 4: tank platoon of three tanks"),
+        (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
+            prefer: ["skif_m1", "skif_m0"],
+            squad_types: ["mr_squad"], squads: 3,
+            source: "FM 100-2-3 (1991) ch. 4: motorised rifle platoon of three BMPs, one squad each"),
+        (id: "recon", name: "RECON PATROL", role: recon, vehicles: 2,
+            prefer: ["filin_r3", "korsak_r2"],
+            source: "FM 100-2-3 (1991) ch. 4: reconnaissance patrols of two to three vehicles ahead of the main body",
+            notes: "Two vehicles (estimate within the source's range)."),
+    ],
+    batteries: ["sph152_btry"],
+    mines: ["at_full_width", "at_pressure"],
+)

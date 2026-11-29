@@ -24,6 +24,10 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
           [--ranges m,..] [--seconds s] [--year y] [--hour h] [--cover <landcover>] [--trials n] [--mutual]
           [--out <csv>]                                                small-arms validation: rounds per casualty
                                                                        (--mutual: the target fires back; exchange ratio)
+  battle  [--params <file.ron>] [--map <id>] [--mission attack|defend|meeting|recon] [--year <y>]
+          [--seed <n> | --seeds <a-b>] [--out <scenario.ron>] [--summary] [--csv <file>]
+                                                                       generate quick battles (plan QB): --out writes the
+                                                                       scenario; --summary runs each seed AI against AI
   replay  --file <replay.ron>                                          re-simulate a replay, verify its hash
   bench   [--samples <n>] [--ticks <n>] [--csv]                        timings: LOS, viewshed, battle-position search, sim throughput
   duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side]
@@ -147,6 +151,7 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
         "detect" => detect(&ds, &a)?,
         "firefight" => firefight(&ds, &a)?,
         "replay" => replay(&data, &ds, &a)?,
+        "battle" => battle(&data, &ds, &a)?,
         _ => return Err(format!("unknown command '{cmd}'\n{USAGE}")),
     }
     Ok(())
@@ -253,6 +258,88 @@ fn replay(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> 
     Ok(())
 }
 
+/// `battle`: generate quick battles from parameters (a file, or the example setup with
+/// overrides), write one, or run each seed AI against AI and print the summary lines and totals.
+fn battle(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
+    use std::sync::Arc;
+
+    use sim_data::{BattleMission, BattleParams};
+
+    let mut p = match a.get("--params") {
+        Some(f) => sim_data::load_ron::<BattleParams>(std::path::Path::new(f)).map_err(|e| e.to_string())?,
+        None => BattleParams::example(),
+    };
+    if let Some(id) = a.get("--map") {
+        p.map = DataSet::scenario_maps(data).into_iter().find(|m| m.id == id).ok_or(format!("unknown map {id}"))?;
+    }
+    if let Some(m) = a.get("--mission") {
+        p.mission = match m {
+            "attack" => BattleMission::Attack,
+            "defend" => BattleMission::Defend,
+            "meeting" => BattleMission::Meeting,
+            "recon" => BattleMission::ReconInForce,
+            _ => return Err(format!("bad --mission {m}")),
+        };
+    }
+    if let Some(y) = a.get("--year") {
+        p.year = y.parse().map_err(|_| "bad --year")?;
+    }
+    let seeds: Vec<u64> = match (a.get("--seeds"), a.get("--seed")) {
+        (Some(r), _) => {
+            let (lo, hi) = r.split_once('-').ok_or("--seeds expects a-b")?;
+            let (lo, hi): (u64, u64) = (lo.parse().map_err(|_| "bad --seeds")?, hi.parse().map_err(|_| "bad --seeds")?);
+            (lo..=hi).collect()
+        }
+        (None, Some(n)) => vec![n.parse().map_err(|_| "bad --seed")?],
+        (None, None) => vec![p.seed],
+    };
+    let map = Arc::new(workflow::ensure_map(data, ds, &p.map, |s| eprintln!("{s}")).map_err(|e| e.to_string())?);
+    let ds = Arc::new(ds.clone());
+    let summary = a.0.iter().any(|x| x == "--summary");
+    let mut results = Vec::new();
+    let mut csv = vec![analysis::CSV_HEADER.to_owned()];
+    for seed in seeds {
+        p.seed = seed;
+        let sc = battlegen::generate(&p, &ds, &map)?;
+        if let Some(out) = a.get("--out") {
+            let text = sim_data::ron_options()
+                .to_string_pretty(&sc, ron::ser::PrettyConfig::default().struct_names(false))
+                .map_err(|e| e.to_string())?;
+            std::fs::write(out, text).map_err(|e| format!("{out}: {e}"))?;
+            eprintln!("wrote {out}");
+        }
+        if !summary {
+            println!("{}", sc.briefing.as_deref().unwrap_or(""));
+            continue;
+        }
+        let r = analysis::run(&sc, ds.clone(), map.clone(), None)?;
+        println!("{}", r.summary_line());
+        csv.extend(analysis::csv_rows(&r));
+        results.push(r);
+    }
+    if summary {
+        let g = analysis::Aggregate::of(&results);
+        let names: Vec<String> =
+            results.first().map_or(Vec::new(), |r| r.sides.iter().map(|s| s.name.clone()).collect());
+        for (i, n) in names.iter().enumerate() {
+            println!(
+                "{n}: wins {}/{}  vehicles lost {:.1}/{}  exchange {:.2}  hit rate {:.2}",
+                g.wins[i],
+                g.runs,
+                g.mean_lost[i],
+                g.vehicles[i],
+                g.exchange(i),
+                g.hit_rate[i]
+            );
+        }
+        println!("draws {}/{}  mean end {:.0} s", g.draws, g.runs, g.mean_end_s);
+        if let Some(f) = a.get("--csv") {
+            std::fs::write(f, csv.join("\n") + "\n").map_err(|e| format!("{f}: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
 fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
     use std::sync::Arc;
 
@@ -265,6 +352,12 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
     }
     let summary = a.0.iter().any(|x| x == "--summary");
     let map = Arc::new(workflow::ensure_map(data, ds, &sc.map, |s| eprintln!("{s}")).map_err(|e| e.to_string())?);
+    if summary && a.get("--move").is_none() {
+        let seconds = a.get("--seconds").map(|s| s.parse::<f64>().map_err(|_| "bad --seconds")).transpose()?;
+        let r = analysis::run(&sc, Arc::new(ds.clone()), map, seconds)?;
+        println!("{}", r.summary_line().replacen(&sc.id, id, 1));
+        return Ok(());
+    }
     let mut sim = Sim::new(&sc, Arc::new(ds.clone()), map).map_err(|e| e.to_string())?;
     // Default: play past the scenario's time limit so its end condition fires (a cut-off at the
     // limit itself stops one tick early and reads as a TimeOut); 300 s without a limit.
@@ -476,6 +569,8 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                 weather: Default::default(),
                 briefing: None,
                 logistics: vec![],
+                assists: Default::default(),
+                generated: None,
             };
             let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
             sim.submit_immediate(
@@ -654,6 +749,8 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
                     weather: Default::default(),
                     briefing: None,
                     logistics: vec![],
+                    assists: Default::default(),
+                    generated: None,
                 };
                 let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
                 for (s, id) in [(SideId(0), EntityId(1)), (SideId(1), EntityId(2))] {
@@ -832,6 +929,8 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
                     weather: Default::default(),
                     briefing: None,
                     logistics: vec![],
+                    assists: Default::default(),
+                    generated: None,
                 };
                 let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
                 if !mutual {

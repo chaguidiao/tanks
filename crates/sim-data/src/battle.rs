@@ -1,0 +1,253 @@
+//! Quick-battle parameters (plan QB-QUICK-BATTLE-WORKSHOP §2): what the player sets on the
+//! QUICK BATTLE screen. Every field is concrete; the screen's RANDOMISE fills them, and the
+//! generator (`battlegen`) turns them plus `seed` into an ordinary `ScenarioDef`.
+
+use serde::{Deserialize, Serialize};
+
+use crate::MapRef;
+
+/// The player's mission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BattleMission {
+    /// The player attacks a defended objective.
+    Attack,
+    /// The player defends an objective against an attack.
+    Defend,
+    /// Both sides advance on the same objective.
+    Meeting,
+    /// The player attacks a thinner enemy screen that displaces (FM 3-90: reconnaissance in
+    /// force, the enemy as a security zone that fights and falls back).
+    ReconInForce,
+}
+
+impl BattleMission {
+    pub const ALL: [BattleMission; 4] =
+        [BattleMission::Attack, BattleMission::Defend, BattleMission::Meeting, BattleMission::ReconInForce];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            BattleMission::Attack => "ATTACK",
+            BattleMission::Defend => "DEFEND",
+            BattleMission::Meeting => "MEETING ENGAGEMENT",
+            BattleMission::ReconInForce => "RECON IN FORCE",
+        }
+    }
+
+    /// Does the player's side attack?
+    pub fn player_attacks(self) -> bool {
+        matches!(self, BattleMission::Attack | BattleMission::ReconInForce)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DayTime {
+    /// First light: the start is set where the sun is 3 deg below the horizon, rising.
+    Dawn,
+    Day,
+    /// Last light: the sun about 2 deg above the horizon, setting.
+    Dusk,
+    Night,
+}
+
+impl DayTime {
+    pub const ALL: [DayTime; 4] = [DayTime::Dawn, DayTime::Day, DayTime::Dusk, DayTime::Night];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DayTime::Dawn => "DAWN",
+            DayTime::Day => "DAY",
+            DayTime::Dusk => "DUSK",
+            DayTime::Night => "NIGHT",
+        }
+    }
+}
+
+/// Enemy strength against the player's force, counted in fighting vehicles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Strength {
+    /// The historical minimum planning ratio for the mission (FM 3-90-1 (2013); `battlegen`
+    /// has the table): 3:1 against a defence, 1:3 in a defence, 1:1 in a meeting.
+    Doctrinal,
+    /// Two thirds of the doctrinal ratio.
+    Weak,
+    /// One and a half times the doctrinal ratio.
+    Strong,
+    /// As many vehicles as the player whatever the mission.
+    Even,
+}
+
+impl Strength {
+    pub const ALL: [Strength; 4] = [Strength::Doctrinal, Strength::Weak, Strength::Strong, Strength::Even];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Strength::Doctrinal => "DOCTRINAL",
+            Strength::Weak => "WEAK",
+            Strength::Strong => "STRONG",
+            Strength::Even => "EVEN",
+        }
+    }
+}
+
+/// What the automatic enemy force is made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Mix {
+    Tanks,
+    /// Mechanised platoons with dismounts, every second platoon tanks.
+    Mech,
+    /// Two tank platoons to one mechanised, with a recon section when attacking.
+    Combined,
+}
+
+impl Mix {
+    pub const ALL: [Mix; 3] = [Mix::Tanks, Mix::Mech, Mix::Combined];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Mix::Tanks => "TANKS",
+            Mix::Mech => "MECHANISED",
+            Mix::Combined => "COMBINED ARMS",
+        }
+    }
+}
+
+/// One platoon the player picked: a template from the side's order of battle and optionally
+/// the vehicle that fills it (a vehicle id, or a configured `<base>~<config>` id).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlatoonPick {
+    pub template: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vehicle: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutoForce {
+    pub strength: Strength,
+    pub mix: Mix,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ForceParams {
+    /// Doctrine pack id; its `orbat.ron` gives the templates.
+    pub doctrine: String,
+    /// The side's technology year, if not the battle's (CLAUDE.md rule 6: per-side overrides).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tech_year: Option<i32>,
+    /// Platoons picked by hand, in order.
+    #[serde(default)]
+    pub platoons: Vec<PlatoonPick>,
+    /// Instead of `platoons`: built from the other side's force by ratio and mix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto: Option<AutoForce>,
+    /// A battery in support.
+    #[serde(default)]
+    pub battery: bool,
+    /// A minefield in front of the position when this side defends.
+    #[serde(default)]
+    pub obstacles: bool,
+}
+
+/// Arcade assists (plan §6): each changes parameters only, never what the player can see, and
+/// is listed in the briefing and on every result.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Assists {
+    /// The player side's report and order delays set to the doctrine's minimum.
+    #[serde(default)]
+    pub fast_reports: bool,
+    /// An unlimited supply point in the player's zone.
+    #[serde(default)]
+    pub full_resupply: bool,
+    /// A 20-minute battle with the forces placed closer.
+    #[serde(default)]
+    pub short_battle: bool,
+}
+
+impl Assists {
+    pub fn any(&self) -> bool {
+        self.fast_reports || self.full_resupply || self.short_battle
+    }
+
+    /// Names of the assists in force, for briefings and results.
+    pub fn names(&self) -> Vec<&'static str> {
+        let mut v = Vec::new();
+        if self.fast_reports {
+            v.push("FAST REPORTS");
+        }
+        if self.full_resupply {
+            v.push("FULL RESUPPLY");
+        }
+        if self.short_battle {
+            v.push("SHORT BATTLE");
+        }
+        v
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BattleParams {
+    /// Placement seed (axis, objective choice, wind); also the scenario's sim seed.
+    pub seed: u64,
+    pub map: MapRef,
+    pub mission: BattleMission,
+    pub year: i32,
+    #[serde(default = "default_month")]
+    pub month: u8,
+    pub time: DayTime,
+    /// Weather preset id (`data/combat/weather.ron`).
+    pub weather: String,
+    /// Battle length (min).
+    pub length_min: u32,
+    pub player: ForceParams,
+    pub enemy: ForceParams,
+    #[serde(default)]
+    pub assists: Assists,
+}
+
+fn default_month() -> u8 {
+    6
+}
+
+impl BattleParams {
+    /// A first setup: a 1987 attack on `demo`, two Blue tank platoons against a doctrinal Red
+    /// defence.
+    pub fn example() -> Self {
+        Self {
+            seed: 1,
+            map: MapRef { id: "demo".into(), recipe: "rolling-farmland".into(), seed: 42, size_m: 8000.0 },
+            mission: BattleMission::Attack,
+            year: 1987,
+            month: 6,
+            time: DayTime::Day,
+            weather: "clear".into(),
+            length_min: 45,
+            player: ForceParams {
+                doctrine: "western-combined".into(),
+                tech_year: None,
+                platoons: vec![
+                    PlatoonPick { template: "tank".into(), vehicle: None },
+                    PlatoonPick { template: "tank".into(), vehicle: None },
+                ],
+                auto: None,
+                battery: true,
+                obstacles: false,
+            },
+            enemy: ForceParams {
+                doctrine: "generic-opfor".into(),
+                tech_year: None,
+                platoons: Vec::new(),
+                auto: Some(AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined }),
+                battery: true,
+                obstacles: true,
+            },
+            assists: Assists::default(),
+        }
+    }
+
+    pub fn player_year(&self) -> i32 {
+        self.player.tech_year.unwrap_or(self.year)
+    }
+
+    pub fn enemy_year(&self) -> i32 {
+        self.enemy.tech_year.unwrap_or(self.year)
+    }
+}

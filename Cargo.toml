@@ -14,6 +14,8 @@ sim-data = { path = "crates/sim-data" }
 terrain = { path = "crates/terrain" }
 terragen = { path = "crates/terragen" }
 ai = { path = "crates/ai" }
+analysis = { path = "crates/analysis" }
+battlegen = { path = "crates/battlegen" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
