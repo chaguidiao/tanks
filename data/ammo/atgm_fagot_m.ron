@@ -5,6 +5,9 @@
     mirrors: "9M111M Faktoriya",
     kind: heat,
     guided: true,
+    // B27: no primary Russian source reached. army-guide.com dates the 9K111M Faktoria system to
+    // 1991; missilery.info says an upgraded missile was created in 1975, which looks like the
+    // 9M111-2. 1991 is kept, confidence low (the date has no Stat; recorded here).
     in_service: (from: 1991),
     muzzle_velocity_mps: (value: 180.0, source: "Wikipedia (9K111 Fagot): as the 9M111", confidence: low),
     velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),

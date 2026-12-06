@@ -1,5 +1,6 @@
 // 85 mm shaped-charge rocket for a reusable shoulder launcher, mirroring the RPG-7's
-// PG-7V. Calibration: docs/plans/M8B-AT-TEAMS.md §2.2 and §12 (hit table, Isby 1988).
+// PG-7V. Calibration: docs/plans/M8B-AT-TEAMS.md §2.2 and §12 (hit table, Isby 1988, checked
+// against TRADOC Bulletin 3, 1976, TODO B27).
 (
     id: "rkt_pg7v",
     name: "PG-7V",
