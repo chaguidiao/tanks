@@ -133,6 +133,8 @@ impl MapScreen {
 
     pub fn game(map: Arc<BakedMap>, def: sim_data::ScenarioDef, ctx: &Ctx) -> Result<Self, String> {
         let (id, class) = (def.map.id.clone(), traffic_class(&def));
+        let mut def = def;
+        ctx.settings.apply_realism(&mut def);
         let game = Box::new(Game::new(def, ctx.ds.clone(), map.clone())?);
         let mode = Mode::Game { game, from_editor: None, end_closed: false };
         let mut ms = Self::new(id, map, &class, mode, ctx.settings);
@@ -209,7 +211,9 @@ impl MapScreen {
         let Mode::Scenario { mut editor } = mode else {
             return Self { map_id, map, view, cam, mode, fit_pending: false };
         };
-        let mode = match Game::new(editor.def.clone(), ctx.ds.clone(), map.clone()) {
+        let mut def = editor.def.clone();
+        ctx.settings.apply_realism(&mut def);
+        let mode = match Game::new(def, ctx.ds.clone(), map.clone()) {
             Ok(mut g) => {
                 g.radio("PLAY TEST. F9 RETURNS TO THE SCENARIO EDITOR.".into());
                 Mode::Game { game: Box::new(g), from_editor: Some(editor), end_closed: false }
@@ -385,15 +389,17 @@ impl MapScreen {
                 "BRUSHES  1 RAISE  2 LOWER  3 SMOOTH  4 FLATTEN   LMB PAINT   [ ] RADIUS   - = RATE",
                 "DRAW     5 RIVER  6 ROAD  7 FOREST: LMB POINTS, ENTER FINISH, BKSP UNDO POINT, ESC CANCEL",
                 "         8 BUILDING: LMB CENTRE, LMB END OF LONG AXIS   DEL DELETE FEATURE UNDER CURSOR",
+                "         9 BRIDGE: LMB ONE END, LMB THE OTHER, - = LOAD CLASS (MLC)   0 SETTLEMENT: LMB POLYGON, ENTER FILLS IT",
+                "                   WITH STREETS AND BLOCKS (REPLACES WHAT THE AREA HELD)",
                 "EDIT     CTRL+Z / CTRL+Y UNDO / REDO   B BAKE NOW   CTRL+S SAVE",
                 "",
                 "SCENARIOS ON THIS MAP LOAD THE SAVED MAP THE NEXT TIME THEY START.",
             ],
             Mode::Scenario { .. } => &[
-                "SCENARIO EDITOR: UNITS, OBJECTIVES, SUPPLY POINTS, DATE, TIME, WEATHER, FIRE SUPPORT, VICTORY, OBSTACLES.   ESC / F10 MENU",
+                "SCENARIO EDITOR: UNITS, OBJECTIVES, TEXT, DATE, WEATHER, FIRES, VICTORY, OBSTACLES, JAMMERS, LOGISTICS, AI.   ESC / F10 MENU",
                 "",
                 MAP,
-                "PANEL    1-5 PAGES (UNITS, TIME / WX, FIRES, VICTORY, OBSTACLES)  CLICK A ROW OR + NEXT VALUE, - PREVIOUS",
+                "PANEL    1-9, 0 PAGES (UNITS, TIME/WX, FIRES, VICTORY, OBST, TEXT, COMMS, LOGI, CARGO, AI)  CLICK A ROW OR + NEXT, - PREVIOUS",
                 "         PGUP / PGDN FOCUS A ROW, - / = STEP IT",
                 "UNITS    P PLACE AT CURSOR  LMB SELECT / DRAG  R ROTATE 45°  DEL REMOVE",
                 "         TAB SIDE  V VEHICLE (IN SERVICE AT THE DATE)  N NEW PLATOON",
@@ -402,7 +408,10 @@ impl MapScreen {
                 "FIRES    B BATTERY OF THE SIDE AT CURSOR (DRAG MOVES, DEL REMOVES); TYPE AND STOCKS ON PAGE 3",
                 "VICTORY  PAGE 4: ON / OFF, TIME LIMIT, OBJECTIVE TO SEIZE, ATTACKER, LOSS LIMIT",
                 "OBSTACLE X AT ONE END, X AT THE OTHER: AN OBSTACLE OF THE SIDE; KIND, MINES, DENSITY, WIDTH ON PAGE 5",
-                "         KIT (UNITS PAGE): MINE PLOUGH OR ROLLER OF THE SELECTED TANK",
+                "         KIT (UNITS PAGE): MINE PLOUGH OR ROLLER OF THE SELECTED TANK   D BRIDGE DEMOLITION (OBST PAGE)",
+                "TEXT     PAGE 6: CLICK A ROW AND TYPE (ENTER KEEPS, ESC DROPS, CTRL+V PASTES): SCENARIO, SIDE AND OBJECTIVE NAMES, BRIEFING",
+                "COMMS    PAGE 7: J JAMMER AT CURSOR; FRATRICIDE AND POSITION LAG OF THIS SCENARIO.  LOGI 8: RE-ARM EVENTS.  CARGO 9: TRUCK CARGO",
+                "AI       PAGE 0: TASKS OF A SIDE'S COMMANDER AI; A AXIS POINT, B BATTLE POSITION, N ALTERNATE AT THE CURSOR",
                 "DATE     Y / U YEAR -/+   T START TIME +30 MIN",
                 "FILE     CTRL+S SAVE (AS <ID>-CUSTOM)   F9 PLAY TEST",
             ],
@@ -532,6 +541,27 @@ impl MapScreen {
 
     /// One frame of input. Returns what the app should do (menu, help, screen change).
     pub fn update(&mut self, inp: &Input, gfx: &mut Gfx, ctx: &Ctx) -> Option<Request> {
+        // A text field of the scenario editor owns the keyboard: everything else sees an input
+        // without keys (F-keys excepted) until the field closes.
+        let quiet;
+        let inp = match &mut self.mode {
+            Mode::Scenario { editor } if editor.editing() => {
+                editor.edit_text(inp, ctx.ds);
+                let mut q = inp.clone();
+                q.pressed.retain(|k| matches!(k, Key::F(_)));
+                q.held.clear();
+                q.typed.clear();
+                q.paste = None;
+                q.ctrl = false;
+                quiet = q;
+                &quiet
+            }
+            Mode::Scenario { editor } => {
+                editor.edit_text(inp, ctx.ds);
+                inp
+            }
+            _ => inp,
+        };
         self.cam.screen = inp.screen;
         if std::mem::take(&mut self.fit_pending) {
             self.cam.fit_free(self.map.manifest.width_m(), self.map.manifest.height_m());
@@ -637,7 +667,10 @@ impl MapScreen {
                 }
             }
             Mode::Terrain { editor, bake } => {
-                let fx = editor.update(inp, &self.cam, Arc::make_mut(&mut self.map), over_ui);
+                let mut fx = editor.update(inp, &self.cam, Arc::make_mut(&mut self.map), over_ui);
+                if editor.wants_settle() {
+                    fx.rebake |= editor.settle(&ctx.ds.terrain);
+                }
                 if let Some(r) = fx.preview {
                     self.view.refresh_rect(gfx, &self.map, &ctx.ds.terrain, r);
                     bake.touch();
@@ -785,6 +818,9 @@ impl MapScreen {
         hud::draw(f, &game_buttons, inp.mouse);
         hud::draw(f, &scen_buttons, inp.mouse);
         hud::draw(f, &screen_buttons, inp.mouse);
+        if let Mode::Scenario { editor } = &self.mode {
+            editor.draw_overlay(f, ds);
+        }
         if view.base == BaseLayer::Trafficability {
             traffic_legend(f, inp.screen);
         }

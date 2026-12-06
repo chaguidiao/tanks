@@ -41,8 +41,19 @@ pub struct Shot {
     pub hit: bool,
 }
 
+/// An own vehicle hit by own fire (M8e2 fratricide): shown on the map, the timeline and the
+/// side's statistics.
+#[derive(Debug, Clone)]
+pub struct FriendlyFire {
+    pub t: f64,
+    pub from: [f64; 2],
+    pub to: [f64; 2],
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SideStats {
+    /// Own vehicles this side's crews hit by mistake.
+    pub friendly_fire: u32,
     pub first_report_s: Option<f64>,
     pub rounds: u32,
     pub hits: u32,
@@ -63,6 +74,8 @@ pub struct Recorder {
     pub shots: Vec<Shot>,
     pub stats: Vec<SideStats>,
     pub callsigns: BTreeMap<EntityId, String>,
+    /// Friendly-fire hits, in order.
+    pub friendly_fire: Vec<FriendlyFire>,
     /// Code words sent: (time, side, name).
     pub code_words: Vec<(f64, SideId, String)>,
     /// Side of the shooter whose direct-fire round just destroyed a vehicle (`ShotResult`, which
@@ -132,6 +145,15 @@ impl Recorder {
                         if let Some(k) = kill_credit(shooter, s.0 as usize, n_sides) {
                             self.stats[k].men_hit += *lost as u32;
                         }
+                    }
+                }
+                Event::Fratricide { side, shooter, victim } => {
+                    if let Some(st) = self.stats.get_mut(side.0 as usize) {
+                        st.friendly_fire += 1;
+                    }
+                    let pos = |id: EntityId| w.index_of(id).map(|k| w.transform[k].pos);
+                    if let (Some(from), Some(to)) = (pos(*shooter), pos(*victim)) {
+                        self.friendly_fire.push(FriendlyFire { t, from, to });
                     }
                 }
                 Event::SpotReport { side, .. } => {
@@ -231,6 +253,21 @@ impl AarView {
                 f.circle(cam.to_screen(s.to), 3.0, Rgba(250, 230, 160, a));
             }
         }
+        // Friendly fire stays marked for half a minute: a ring on the victim, a dashed line from the
+        // shooter, and the words (colour is not the only cue).
+        for ff in rec.friendly_fire.iter().filter(|x| x.t <= fr.t && fr.t - x.t < 30.0) {
+            let (a, b) = (cam.to_screen(ff.from), cam.to_screen(ff.to));
+            let n = 8;
+            for k in 0..n {
+                if k % 2 == 0 {
+                    let (p0, p1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
+                    let lerp = |t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                    f.line(lerp(p0), lerp(p1), 2.0, style::AMBER);
+                }
+            }
+            f.circle_lines(b, 12.0, style::AMBER);
+            f.text("FRIENDLY FIRE", b[0] + 14.0, b[1] + 8.0, style::FONT, style::AMBER);
+        }
         for u in &fr.units {
             let p = cam.to_screen(u.pos);
             match (u.side.0 == 0, u.squad) {
@@ -282,6 +319,11 @@ impl AarView {
                     if s.side.0 == 0 { style::FRIENDLY } else { style::HOSTILE },
                 );
             }
+            for ff in &rec.friendly_fire {
+                let xs = x0 + (x1 - x0) * (ff.t / tmax) as f32;
+                f.line([xs, y + 4.0], [xs, y + 14.0], 2.0, style::AMBER);
+                f.text("FF", xs + 3.0, y + 12.0, style::FONT, style::AMBER);
+            }
             // Code words above the line (FM 6-0 execution by code word).
             for (t, side, name) in &rec.code_words {
                 let xs = x0 + (x1 - x0) * (*t / tmax) as f32;
@@ -313,6 +355,9 @@ impl AarView {
                 format!("  ROUNDS {}  HITS {}  KILLS {}  LOSSES {}", s.rounds, s.hits, s.kills, s.losses),
                 style::TEXT,
             ));
+            if s.friendly_fire > 0 {
+                lines.push((format!("  FRIENDLY FIRE HITS {}", s.friendly_fire), style::AMBER));
+            }
             if s.volleys > 0 || s.men_lost > 0 || s.men_hit > 0 {
                 lines.push((format!("  MG/SMALL ARMS VOLLEYS {}", s.volleys), style::TEXT));
                 lines.push((format!("  MEN HIT {}  MEN LOST {}", s.men_hit, s.men_lost), style::TEXT));

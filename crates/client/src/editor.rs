@@ -30,14 +30,28 @@ pub enum Tool {
     Road,
     Forest,
     Building,
+    /// A bridge along a road over water, with an authored load class (D8).
+    Bridge,
+    /// A settlement polygon re-filled with streets and blocks (J14).
+    Settlement,
 }
 
 /// Default footprint width of a hand-placed building (m): a typical rural house.
 const BUILDING_WIDTH_M: f64 = 9.0;
 
 impl Tool {
-    pub const ALL: [Tool; 8] =
-        [Tool::Raise, Tool::Lower, Tool::Smooth, Tool::Flatten, Tool::River, Tool::Road, Tool::Forest, Tool::Building];
+    pub const ALL: [Tool; 10] = [
+        Tool::Raise,
+        Tool::Lower,
+        Tool::Smooth,
+        Tool::Flatten,
+        Tool::River,
+        Tool::Road,
+        Tool::Forest,
+        Tool::Building,
+        Tool::Bridge,
+        Tool::Settlement,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -49,6 +63,8 @@ impl Tool {
             Tool::Road => "ROAD",
             Tool::Forest => "FOREST",
             Tool::Building => "BUILDING",
+            Tool::Bridge => "BRIDGE",
+            Tool::Settlement => "SETTLEMENT",
         }
     }
 
@@ -58,9 +74,24 @@ impl Tool {
 }
 
 enum EditOp {
-    Height { rect: CellRect, before: Vec<f32>, after: Vec<f32> },
-    Features { before: Features, after: Features },
+    Height {
+        rect: CellRect,
+        before: Vec<f32>,
+        after: Vec<f32>,
+    },
+    Features {
+        before: Features,
+        after: Features,
+    },
+    /// A settlement fill: features and land cover.
+    Settle {
+        before: Box<(Features, terrain::Grid<u8>)>,
+        after: Box<(Features, terrain::Grid<u8>)>,
+    },
 }
+
+/// Load classes the BRIDGE tool steps through (MLC, TERRAIN.md §5.2): light civil to heavy.
+const BRIDGE_MLC: [f32; 7] = [20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0];
 
 struct Stroke {
     snapshot: Vec<f32>,
@@ -85,6 +116,10 @@ pub struct Editor {
     pub strength: f64,
     pub pkg: AuthoringPackage,
     drawing: Vec<[f64; 2]>,
+    /// Index into `BRIDGE_MLC` of the class a new bridge gets.
+    bridge_mlc: usize,
+    /// The polygon waiting for `settle`.
+    settle_ring: Option<Vec<[f64; 2]>>,
     stroke: Option<Stroke>,
     undo: Vec<EditOp>,
     redo: Vec<EditOp>,
@@ -121,6 +156,8 @@ impl Editor {
             strength: 2.0,
             pkg,
             drawing: Vec::new(),
+            bridge_mlc: 3,
+            settle_ring: None,
             stroke: None,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -132,7 +169,7 @@ impl Editor {
     pub fn update(&mut self, inp: &Input, cam: &Camera, baked: &mut BakedMap, over_ui: bool) -> Effects {
         let mut fx = Effects::default();
         for (k, t) in Tool::ALL.iter().enumerate() {
-            if inp.hit(Key::Num(k as u8 + 1)) {
+            if inp.hit(Key::Num((k as u8 + 1) % 10)) {
                 self.tool = *t;
                 self.drawing.clear();
             }
@@ -143,10 +180,14 @@ impl Editor {
         if inp.hit(Key::RightBracket) {
             self.radius_m = (self.radius_m * 1.25).min(1000.0);
         }
-        if inp.hit(Key::Minus) {
+        if self.tool == Tool::Bridge && (inp.hit(Key::Minus) || inp.hit(Key::Equal)) {
+            let d = if inp.hit(Key::Equal) { 1 } else { BRIDGE_MLC.len() - 1 };
+            self.bridge_mlc = (self.bridge_mlc + d) % BRIDGE_MLC.len();
+            self.status = format!("NEW BRIDGES: MLC {:.0}", BRIDGE_MLC[self.bridge_mlc]);
+        } else if inp.hit(Key::Minus) {
             self.strength = (self.strength / 1.5).max(0.1);
         }
-        if inp.hit(Key::Equal) {
+        if inp.hit(Key::Equal) && self.tool != Tool::Bridge {
             self.strength = (self.strength * 1.5).min(50.0);
         }
         if inp.ctrl && inp.hit(Key::Char('z')) {
@@ -198,7 +239,7 @@ impl Editor {
             if inp.left_pressed && !over_ui {
                 self.drawing.push(world);
                 // Buildings take two clicks: centre, then the end of the long axis.
-                if self.tool == Tool::Building && self.drawing.len() == 2 {
+                if matches!(self.tool, Tool::Building | Tool::Bridge) && self.drawing.len() == 2 {
                     fx.rebake |= self.finish_feature();
                 }
             }
@@ -234,6 +275,11 @@ impl Editor {
             }
             EditOp::Features { before, after } => {
                 self.pkg.features = if undo { before.clone() } else { after.clone() };
+            }
+            EditOp::Settle { before, after } => {
+                let (f, c) = if undo { before.as_ref() } else { after.as_ref() };
+                self.pkg.features = f.clone();
+                self.pkg.landcover = c.clone();
             }
         }
         to.push(op);
@@ -322,6 +368,9 @@ impl Editor {
         for (k, r) in f.roads.iter().enumerate() {
             consider(polyline_dist(&r.points, at, false), 1, k);
         }
+        for (k, b) in f.bridges.iter().enumerate() {
+            consider(polyline_dist(&b.points, at, false), 4, k);
+        }
         for (k, b) in f.buildings.iter().enumerate() {
             consider(if inside(&b.ring, at) { 0.0 } else { polyline_dist(&b.ring, at, true) }, 2, k);
         }
@@ -348,6 +397,10 @@ impl Editor {
                 f.buildings.remove(k);
                 "BUILDING"
             }
+            4 => {
+                f.bridges.remove(k);
+                "BRIDGE"
+            }
             _ => {
                 f.forests.remove(k);
                 "FOREST"
@@ -360,7 +413,16 @@ impl Editor {
     }
 
     fn finish_feature(&mut self) -> bool {
-        let min = if self.tool == Tool::Forest { 3 } else { 2 };
+        let min = if matches!(self.tool, Tool::Forest | Tool::Settlement) { 3 } else { 2 };
+        if self.tool == Tool::Settlement {
+            if self.drawing.len() < min {
+                self.status = format!("SETTLEMENT: NEED {min} POINTS");
+                return false;
+            }
+            self.settle_ring = Some(std::mem::take(&mut self.drawing));
+            self.status = "FILLING THE SETTLEMENT...".into();
+            return false;
+        }
         if self.tool == Tool::Building {
             // Also accept ENTER after one click: default 12 m long, east-west.
             if self.drawing.len() == 1 {
@@ -415,6 +477,11 @@ impl Editor {
                     props: BuildingProps { height_m: 7.0, class: BuildingClass::Masonry },
                 });
             }
+            Tool::Bridge => self.pkg.features.bridges.push(terrain::features::Bridge {
+                id,
+                points: pts,
+                props: terrain::features::BridgeProps { mlc: BRIDGE_MLC[self.bridge_mlc] },
+            }),
             Tool::Forest => self.pkg.features.forests.push(Forest {
                 id,
                 ring: pts,
@@ -428,6 +495,34 @@ impl Editor {
         true
     }
 
+    /// A finished settlement polygon is waiting (the map screen then calls `settle`).
+    pub fn wants_settle(&self) -> bool {
+        self.settle_ring.is_some()
+    }
+
+    /// Fill the waiting polygon with streets and blocks (`terragen::settle`), replacing what the
+    /// area held. Returns true if the package changed.
+    pub fn settle(&mut self, td: &sim_data::TerrainData) -> bool {
+        let Some(ring) = self.settle_ring.take() else { return false };
+        let before = Box::new((self.pkg.features.clone(), self.pkg.landcover.clone()));
+        let seed = self.pkg.manifest.seed ^ self.undo.len() as u64;
+        match terragen::settle::settle(&mut self.pkg, &ring, td, seed) {
+            Some(s) => {
+                let after = Box::new((self.pkg.features.clone(), self.pkg.landcover.clone()));
+                self.push(EditOp::Settle { before, after });
+                self.status = format!(
+                    "SETTLEMENT: {} STREETS, {} BUILDINGS (REPLACED {} BUILDINGS)",
+                    s.streets, s.buildings, s.removed_buildings
+                );
+                true
+            }
+            None => {
+                self.status = "SETTLEMENT TOO SMALL (UNDER 100 M ACROSS)".into();
+                false
+            }
+        }
+    }
+
     pub fn draw_world(&self, f: &mut Frame, cam: &Camera, mouse: P2) {
         if self.tool.is_brush() {
             let r = (self.radius_m / cam.mpp) as f32;
@@ -436,7 +531,7 @@ impl Editor {
         } else if !self.drawing.is_empty() {
             let mut pts: Vec<P2> = self.drawing.iter().map(|&p| cam.to_screen(p)).collect();
             pts.push(mouse);
-            if self.tool == Tool::Forest {
+            if matches!(self.tool, Tool::Forest | Tool::Settlement) {
                 pts.push(pts[0]);
             }
             for w in pts.windows(2) {
@@ -449,7 +544,7 @@ impl Editor {
     }
 
     pub fn draw_ui(&self, f: &mut Frame, screen: P2) {
-        let (x, y, w, h) = (10.0, 40.0, 190.0, 248.0);
+        let (x, y, w, h) = (10.0, 40.0, 190.0, 284.0);
         f.rect(x, y, w, h, style::PANEL);
         f.rect_lines(x, y, w, h, style::PANEL_EDGE);
         f.text("TOOLS", x + 10.0, y + 8.0, style::FONT_L - 6, style::AMBER);
@@ -457,7 +552,7 @@ impl Editor {
             let c = if *t == self.tool { style::SELECT } else { style::TEXT };
             let mark = if *t == self.tool { ">" } else { " " };
             f.text(
-                &format!("{mark}{} {}", k + 1, t.label()),
+                &format!("{mark}{} {}", (k + 1) % 10, t.label()),
                 x + 10.0,
                 y + 32.0 + k as f32 * 18.0,
                 style::FONT_L - 8,
@@ -465,17 +560,25 @@ impl Editor {
             );
         }
         let info = [
-            format!("RADIUS  {:.0} M   [ ]", self.radius_m),
+            if self.tool == Tool::Bridge {
+                format!("BRIDGE MLC {:.0}   - =", BRIDGE_MLC[self.bridge_mlc])
+            } else {
+                format!("RADIUS  {:.0} M   [ ]", self.radius_m)
+            },
             format!("RATE    {:.1} M/S - =", self.strength),
             if self.unsaved { "UNSAVED  CTRL+S".to_owned() } else { "SAVED".to_owned() },
         ];
         for (k, l) in info.iter().enumerate() {
-            f.text(l, x + 10.0, y + 184.0 + k as f32 * 18.0, style::FONT_L - 8, style::TEXT_DIM);
+            f.text(l, x + 10.0, y + 220.0 + k as f32 * 18.0, style::FONT_L - 8, style::TEXT_DIM);
         }
         let hint = if self.tool.is_brush() {
             "LMB PAINT  DEL DELETE FEATURE  CTRL+Z/Y UNDO/REDO  B BAKE  CTRL+S SAVE  ESC MENU"
         } else if self.tool == Tool::Building {
             "LMB CENTRE, LMB END OF LONG AXIS  DEL DELETE FEATURE  ESC CANCEL"
+        } else if self.tool == Tool::Bridge {
+            "LMB ONE END, LMB THE OTHER (ALONG THE ROAD OVER WATER)  - = LOAD CLASS  DEL DELETE  ESC CANCEL"
+        } else if self.tool == Tool::Settlement {
+            "LMB POLYGON POINTS  ENTER FILLS IT WITH STREETS AND BLOCKS (REPLACES WHAT IS THERE)  CTRL+Z UNDO"
         } else {
             "LMB ADD POINT  ENTER FINISH  BKSP UNDO POINT  ESC CANCEL"
         };
@@ -489,7 +592,7 @@ impl Editor {
     }
 
     pub fn over_ui(&self, s: P2) -> bool {
-        s[0] < 200.0 && s[1] > 40.0 && s[1] < 288.0
+        s[0] < 200.0 && s[1] > 40.0 && s[1] < 324.0
     }
 }
 
@@ -737,5 +840,56 @@ mod tests {
         let b = rebake(&ed.pkg, &ds.terrain, &[]);
         let road = ds.terrain.landcover_id("road").unwrap();
         assert!(b.landcover.data.contains(&road), "road rasterised by the baker");
+    }
+
+    #[test]
+    fn the_bridge_tool_places_a_bridge_with_a_class_and_delete_removes_it() {
+        let (mut ed, mut baked, cam, _ds) = setup();
+        let mut i = input([0.0, 0.0]);
+        i.pressed.push(Key::Num(9));
+        ed.update(&i, &cam, &mut baked, false);
+        assert_eq!(ed.tool, Tool::Bridge);
+        let mut i = input([0.0, 0.0]);
+        i.pressed.push(Key::Equal);
+        ed.update(&i, &cam, &mut baked, false);
+        for p in [[150.0, 200.0], [250.0, 200.0]] {
+            let mut i = input(p);
+            i.left_pressed = true;
+            ed.update(&i, &cam, &mut baked, false);
+        }
+        assert_eq!(ed.pkg.features.bridges.len(), 1);
+        assert_eq!(ed.pkg.features.bridges[0].props.mlc, 60.0, "one step up from the default 50");
+        let mut i = input([200.0, 200.0]);
+        i.pressed.push(Key::Delete);
+        ed.update(&i, &cam, &mut baked, false);
+        assert!(ed.pkg.features.bridges.is_empty());
+    }
+
+    #[test]
+    fn the_settlement_tool_fills_a_polygon_and_undo_restores_the_map() {
+        let (mut ed, mut baked, cam, ds) = setup();
+        let mut i = input([0.0, 0.0]);
+        i.pressed.push(Key::Num(0));
+        ed.update(&i, &cam, &mut baked, false);
+        assert_eq!(ed.tool, Tool::Settlement);
+        for p in [[100.0, 100.0], [300.0, 100.0], [300.0, 300.0], [100.0, 300.0]] {
+            let mut i = input(p);
+            i.left_pressed = true;
+            ed.update(&i, &cam, &mut baked, false);
+        }
+        let mut i = input([0.0, 0.0]);
+        i.pressed.push(Key::Enter);
+        ed.update(&i, &cam, &mut baked, false);
+        assert!(ed.wants_settle());
+        let cover = ed.pkg.landcover.clone();
+        assert!(ed.settle(&ds.terrain));
+        assert!(!ed.pkg.features.buildings.is_empty() && !ed.pkg.features.roads.is_empty(), "{}", ed.status);
+        assert_ne!(ed.pkg.landcover.data, cover.data, "town cover stamped");
+        let mut i = input([0.0, 0.0]);
+        i.ctrl = true;
+        i.pressed.push(Key::Char('z'));
+        ed.update(&i, &cam, &mut baked, false);
+        assert!(ed.pkg.features.buildings.is_empty() && ed.pkg.features.roads.is_empty());
+        assert_eq!(ed.pkg.landcover.data, cover.data);
     }
 }

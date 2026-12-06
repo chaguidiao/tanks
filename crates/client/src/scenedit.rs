@@ -8,8 +8,14 @@
 //! (the same layout for hit-testing and drawing) and every hotkey issues the same [`EdAction`].
 
 use sim_data::{
-    BatteryAssign, DataSet, ObjectiveDef, ObstacleDef, ScenarioDef, SideDef, SupplyPointDef, UnitDef, VictoryDef,
+    BatteryAssign, DataSet, Mission, ObjectiveDef, ObstacleDef, ScenarioDef, SideDef, SupplyPointDef, UnitDef,
+    VictoryDef,
 };
+
+mod ai;
+mod comms;
+mod logi;
+mod text;
 
 use crate::format;
 use crate::hud::{Button, Look, Rect};
@@ -35,6 +41,10 @@ enum Sel {
     Supply(usize, usize),
     /// Obstacle (side, index) (M8d).
     Obstacle(usize, usize),
+    /// Ground jammer (side, index) (M8e).
+    Jammer(usize, usize),
+    /// Bridge demolition (side, index) (M8d).
+    Demolition(usize, usize),
 }
 
 #[derive(Debug, Default)]
@@ -55,10 +65,26 @@ pub enum Page {
     Fires,
     Victory,
     Obstacles,
+    Text,
+    Comms,
+    Logi,
+    Cargo,
+    Ai,
 }
 
 impl Page {
-    pub const ALL: [Page; 5] = [Page::Units, Page::Weather, Page::Fires, Page::Victory, Page::Obstacles];
+    pub const ALL: [Page; 10] = [
+        Page::Units,
+        Page::Weather,
+        Page::Fires,
+        Page::Victory,
+        Page::Obstacles,
+        Page::Text,
+        Page::Comms,
+        Page::Logi,
+        Page::Cargo,
+        Page::Ai,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -67,6 +93,11 @@ impl Page {
             Page::Fires => "FIRES",
             Page::Victory => "VICTORY",
             Page::Obstacles => "OBST",
+            Page::Text => "TEXT",
+            Page::Comms => "COMMS",
+            Page::Logi => "LOGI",
+            Page::Cargo => "CARGO",
+            Page::Ai => "AI",
         }
     }
 
@@ -77,6 +108,11 @@ impl Page {
             Page::Fires => "3",
             Page::Victory => "4",
             Page::Obstacles => "5",
+            Page::Text => "6",
+            Page::Comms => "7",
+            Page::Logi => "8",
+            Page::Cargo => "9",
+            Page::Ai => "0",
         }
     }
 
@@ -86,7 +122,16 @@ impl Page {
             Page::Weather => "DATE, START TIME, WEATHER PRESET, WIND, LATITUDE AND MOON",
             Page::Fires => "FIRE SUPPORT: BATTERIES PER SIDE (B PLACES ONE AT THE CURSOR)",
             Page::Victory => "VICTORY CONDITIONS: TIME LIMIT, OBJECTIVE, ATTACKER, LOSS LIMIT",
-            Page::Obstacles => "OBSTACLES PER SIDE: DITCH, WIRE, ABATIS, TEETH, MINEFIELD (X AT EACH END)",
+            Page::Obstacles => {
+                "OBSTACLES PER SIDE: DITCH, WIRE, ABATIS, TEETH, MINEFIELD (X AT EACH END); BRIDGE DEMOLITIONS (D)"
+            }
+            Page::Text => "SCENARIO NAME, SIDE NAMES, OBJECTIVE NAMES AND THE BRIEFING",
+            Page::Comms => "GROUND JAMMERS (J PLACES ONE) AND THE REALISM OPTIONS: FRATRICIDE, POSITION LAG",
+            Page::Logi => "RE-ARM, REFUEL AND BATTERY RESTOCK EVENTS AT SET TIMES (OFF-MAP LOGPACS)",
+            Page::Cargo => "WHAT THE SELECTED SUPPLY TRUCK CARRIES",
+            Page::Ai => {
+                "COMMANDER AI TASKS OF A SIDE: MISSION, PLATOONS, START, RELEASE ON CONTACT (A, B, N AT THE CURSOR)"
+            }
         }
     }
 
@@ -96,8 +141,40 @@ impl Page {
             Page::Units => {
                 &[F::Side, F::Doctrine, F::TechYear, F::Vehicle, F::Squad, F::Platoon, F::Ammo, F::Fuel, F::Kit]
             }
-            Page::Obstacles => &[F::Side, F::ObKind, F::ObMine, F::ObDensity, F::ObWidth],
-            Page::Fires => &[F::Side, F::Battery, F::BatteryType, F::BatteryHe, F::BatterySmoke],
+            Page::Obstacles => &[
+                F::Side,
+                F::ObKind,
+                F::ObMine,
+                F::ObDensity,
+                F::ObWidth,
+                F::DemSel,
+                F::DemTime,
+                F::DemWord,
+                F::DemEnemy,
+            ],
+            Page::Text => &[F::TxName, F::Side, F::TxSideName, F::TxObjective, F::TxObjName, F::TxBriefing],
+            Page::Comms => &[F::Side, F::JamSel, F::JamClass, F::JamStart, F::Fratricide, F::PosLag],
+            Page::Logi => {
+                &[F::EvSel, F::EvAdd, F::EvDel, F::EvTime, F::EvSide, F::EvKind, F::EvTarget, F::EvAmount, F::EvSmoke]
+            }
+            Page::Cargo => &[F::CgFill, F::CgFuel, F::CgSmoke, F::CgRound, F::CgRounds],
+            Page::Ai => &[
+                F::Side,
+                F::AiTask,
+                F::AiAdd,
+                F::AiDel,
+                F::AiMission,
+                F::AiPlatoons,
+                F::AiStart,
+                F::AiRelease,
+                F::AiLatest,
+                F::AiObjective,
+                F::AiRadius,
+                F::AiFacing,
+                F::AiAxis,
+                F::AiAlt,
+            ],
+            Page::Fires => &[F::Side, F::Battery, F::BatteryType, F::BatteryHe, F::BatterySmoke, F::BatteryResupply],
             Page::Victory => &[F::VicOn, F::VicTime, F::VicObjective, F::VicAttacker, F::VicLoss],
             Page::Weather => {
                 &[F::Year, F::Month, F::Day, F::Start, F::Preset, F::WindFrom, F::WindSpeed, F::Latitude, F::Moon]
@@ -147,6 +224,49 @@ pub enum Field {
     VicObjective,
     VicAttacker,
     VicLoss,
+    /// Battery restock loads in the trains (`BatteryAssign::resupplies`).
+    BatteryResupply,
+    DemSel,
+    DemTime,
+    DemWord,
+    DemEnemy,
+    TxName,
+    TxSideName,
+    TxObjective,
+    TxObjName,
+    TxBriefing,
+    JamSel,
+    JamClass,
+    JamStart,
+    Fratricide,
+    PosLag,
+    EvSel,
+    EvAdd,
+    EvDel,
+    EvTime,
+    EvSide,
+    EvKind,
+    EvTarget,
+    EvAmount,
+    EvSmoke,
+    CgFill,
+    CgFuel,
+    CgSmoke,
+    CgRound,
+    CgRounds,
+    AiTask,
+    AiAdd,
+    AiDel,
+    AiMission,
+    AiPlatoons,
+    AiStart,
+    AiRelease,
+    AiLatest,
+    AiObjective,
+    AiRadius,
+    AiFacing,
+    AiAxis,
+    AiAlt,
 }
 
 /// What a panel button or an editor hotkey does.
@@ -168,7 +288,9 @@ const ROW_STEP: f32 = 22.0;
 const LINE_H: f32 = 18.0;
 /// Offsets from the panel top: page tabs, first value row.
 const TABS_Y: f32 = 26.0;
-const ROWS_Y: f32 = 56.0;
+/// Page tabs per row (two rows).
+const TABS_PER_ROW: usize = 5;
+const ROWS_Y: f32 = 82.0;
 const STEP_W: f32 = 22.0;
 
 /// Wind speed limit of the editor (m/s): a strong gale.
@@ -233,6 +355,20 @@ pub struct ScenarioEditor {
     ob_density: f64,
     /// First end of an obstacle being placed (X pressed once).
     ob_start: Option<[f64; 2]>,
+    /// The text field being typed in (J13).
+    text: Option<text::TextEdit>,
+    /// Objective the TEXT page names.
+    text_obj: usize,
+    /// Seconds, for the caret.
+    blink: f32,
+    /// Re-arm event the LOGI page edits.
+    ev_sel: usize,
+    /// Round type the CARGO page sets.
+    cg_round: String,
+    /// AI task the AI page edits, of the current side.
+    ai_sel: usize,
+    /// Where the map cursor last was (placing defaults for the AI page).
+    cursor: [f64; 2],
 }
 
 impl ScenarioEditor {
@@ -290,6 +426,13 @@ impl ScenarioEditor {
             ob_mine: ds.obstacles.mines.first().map_or_else(String::new, |m| m.id.clone()),
             ob_density: 0.5,
             ob_start: None,
+            text: None,
+            text_obj: 0,
+            blink: 0.0,
+            ev_sel: 0,
+            cg_round: String::new(),
+            ai_sel: 0,
+            cursor: [0.0, 0.0],
         }
     }
 
@@ -324,6 +467,18 @@ impl ScenarioEditor {
                 let dist = d(sp.position).min(d([sp.position[0], sp.position[1] + 16.0 * cam.mpp]));
                 if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
                     best = Some((dist, Sel::Supply(si, k)));
+                }
+            }
+            for (k, j) in side.jammers.iter().enumerate() {
+                let dist = d(j.at);
+                if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
+                    best = Some((dist, Sel::Jammer(si, k)));
+                }
+            }
+            for (k, dm) in side.demolitions.iter().enumerate() {
+                let dist = d(dm.at);
+                if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
+                    best = Some((dist, Sel::Demolition(si, k)));
                 }
             }
             for (k, o) in side.obstacles.iter().enumerate() {
@@ -493,7 +648,7 @@ impl ScenarioEditor {
     fn hotkeys(&self, inp: &Input) -> Vec<EdAction> {
         let mut a = Vec::new();
         for (k, p) in Page::ALL.iter().enumerate() {
-            if inp.hit(Key::Num(k as u8 + 1)) {
+            if inp.hit(Key::Num((k as u8 + 1) % 10)) {
                 a.push(EdAction::Page(*p));
             }
         }
@@ -520,7 +675,8 @@ impl ScenarioEditor {
             (Key::Char('t'), Field::Start, 1),
         ];
         for (k, f, d) in keys {
-            if inp.hit(k) {
+            // N is the AI page's alternate position (see `ai_hotkeys`).
+            if inp.hit(k) && !(f == Field::Platoon && self.page == Page::Ai) {
                 a.push(EdAction::Step(f, d));
             }
         }
@@ -531,7 +687,26 @@ impl ScenarioEditor {
     /// each vehicle type the side fields (a starting point to edit: [ ] halve / double it).
     fn place_supply(&mut self, at: [f64; 2], ds: &DataSet) {
         let side = self.side;
-        let year = self.year();
+        let (fuel, rounds, smoke) = self.stock_for(side, ds);
+        let n = self.def.sides.iter().map(|s| s.supply_points.len()).sum::<usize>() + 1;
+        let callsign = format!("SP {n}");
+        self.def.sides[side].supply_points.push(SupplyPointDef {
+            callsign: callsign.clone(),
+            position: at,
+            unlimited: false,
+            fuel_l: fuel.round(),
+            rounds,
+            smoke_salvos: smoke,
+        });
+        self.sel = Some(Sel::Supply(side, self.def.sides[side].supply_points.len() - 1));
+        self.status = format!("SUPPLY POINT {callsign}");
+        self.unsaved = true;
+    }
+
+    /// Stock for one refill of a four-tank platoon of each vehicle type the side fields:
+    /// fuel (L), rounds by ammo id and smoke salvos.
+    fn stock_for(&self, side: usize, ds: &DataSet) -> (f64, Vec<(String, u32)>, u32) {
+        let year = self.def.sides[side].tech_year.unwrap_or(self.def.date.0);
         let mut rounds: Vec<(String, u32)> = Vec::new();
         let (mut fuel, mut smoke) = (0.0f64, 0u32);
         let mut types: Vec<&str> = self.def.sides[side].units.iter().map(|u| u.vehicle.as_str()).collect();
@@ -551,19 +726,7 @@ impl ScenarioEditor {
                 }
             }
         }
-        let n = self.def.sides.iter().map(|s| s.supply_points.len()).sum::<usize>() + 1;
-        let callsign = format!("SP {n}");
-        self.def.sides[side].supply_points.push(SupplyPointDef {
-            callsign: callsign.clone(),
-            position: at,
-            unlimited: false,
-            fuel_l: fuel.round(),
-            rounds,
-            smoke_salvos: smoke,
-        });
-        self.sel = Some(Sel::Supply(side, self.def.sides[side].supply_points.len() - 1));
-        self.status = format!("SUPPLY POINT {callsign}");
-        self.unsaved = true;
+        (fuel, rounds, smoke)
     }
 
     pub fn update(
@@ -577,9 +740,15 @@ impl ScenarioEditor {
         let mut fx = Effects::default();
         let m = cam.to_world(inp.mouse);
 
+        if !over_ui {
+            self.cursor = m;
+        }
         if inp.left_pressed && !over_ui {
             self.sel = self.pick(cam, inp.mouse);
             self.dragging = self.sel.is_some();
+            if let Some(Sel::Objective(k)) = self.sel {
+                self.text_obj = k;
+            }
         }
         if inp.left_released {
             self.dragging = false;
@@ -590,6 +759,8 @@ impl ScenarioEditor {
                 Some(Sel::Objective(k)) => self.def.objectives[k].centre = m,
                 Some(Sel::Battery(s, k)) => self.def.sides[s].fire_support[k].position = m,
                 Some(Sel::Supply(s, k)) => self.def.sides[s].supply_points[k].position = m,
+                Some(Sel::Jammer(s, k)) => self.def.sides[s].jammers[k].at = m,
+                Some(Sel::Demolition(s, k)) => self.def.sides[s].demolitions[k].at = m,
                 Some(Sel::Obstacle(s, k)) => {
                     let d = [inp.mouse_delta[0] as f64 * cam.mpp, -(inp.mouse_delta[1] as f64) * cam.mpp];
                     for p in &mut self.def.sides[s].obstacles[k].points {
@@ -612,8 +783,17 @@ impl ScenarioEditor {
             let over = self.pick(cam, inp.mouse);
             self.place_squad(m, over, ds);
         }
-        if inp.hit(Key::Char('b')) && !over_ui {
+        if inp.hit(Key::Char('b')) && !over_ui && self.page != Page::Ai {
             self.place_battery(m, ds);
+        }
+        if inp.hit(Key::Char('j')) && !over_ui {
+            self.place_jammer(m, ds);
+        }
+        if inp.hit(Key::Char('d')) && !over_ui {
+            self.place_demolition(m);
+        }
+        if self.page == Page::Ai && !over_ui {
+            self.ai_hotkeys(inp, m);
         }
         if inp.hit(Key::Char('x')) && !over_ui {
             self.place_obstacle_point(m);
@@ -712,6 +892,14 @@ impl ScenarioEditor {
                 let gone = self.def.sides[s].obstacles.remove(k);
                 self.status = format!("REMOVED {}", gone.kind.to_uppercase());
             }
+            Some(Sel::Jammer(s, k)) => {
+                let gone = self.def.sides[s].jammers.remove(k);
+                self.status = format!("REMOVED {}", gone.callsign);
+            }
+            Some(Sel::Demolition(s, k)) => {
+                self.def.sides[s].demolitions.remove(k);
+                self.status = "REMOVED DEMOLITION".into();
+            }
             None => return,
         }
         self.unsaved = true;
@@ -724,6 +912,7 @@ impl ScenarioEditor {
                 self.page = p;
                 self.focus = 0;
                 self.ob_start = None;
+                self.text = None;
             }
             EdAction::Focus(d) => {
                 let n = self.page.fields().len().max(1) as i64;
@@ -747,6 +936,7 @@ impl ScenarioEditor {
                 let n = self.def.sides.len() as i64;
                 self.side = (s as i64 + i64::from(dir)).rem_euclid(n) as usize;
                 self.sel = None;
+                self.ai_sel = 0;
                 self.status = format!("SIDE {}", self.def.sides[self.side].name);
                 return;
             }
@@ -887,6 +1077,61 @@ impl ScenarioEditor {
                 let m = &mut self.def.weather.moon_phase;
                 *m = (*m + 0.25 * d).clamp(0.0, 1.0);
             }
+            Field::BatteryResupply => {
+                if !self.step_resupplies(dir, ds) {
+                    return;
+                }
+            }
+            Field::DemSel | Field::DemTime | Field::DemWord | Field::DemEnemy => {
+                if !self.step_demo(f, dir, ds) {
+                    return;
+                }
+            }
+            Field::TxName | Field::TxSideName | Field::TxObjective | Field::TxObjName | Field::TxBriefing => {
+                if !self.step_text(f, dir) {
+                    return;
+                }
+            }
+            Field::JamSel | Field::JamClass | Field::JamStart | Field::Fratricide | Field::PosLag => {
+                if !self.step_comms(f, dir, ds) {
+                    return;
+                }
+            }
+            Field::EvSel
+            | Field::EvAdd
+            | Field::EvDel
+            | Field::EvTime
+            | Field::EvSide
+            | Field::EvKind
+            | Field::EvTarget
+            | Field::EvAmount
+            | Field::EvSmoke => {
+                if !self.step_events(f, dir) {
+                    return;
+                }
+            }
+            Field::CgFill | Field::CgFuel | Field::CgSmoke | Field::CgRound | Field::CgRounds => {
+                if !self.step_cargo(f, dir, ds) {
+                    return;
+                }
+            }
+            Field::AiTask
+            | Field::AiAdd
+            | Field::AiDel
+            | Field::AiMission
+            | Field::AiPlatoons
+            | Field::AiStart
+            | Field::AiRelease
+            | Field::AiLatest
+            | Field::AiObjective
+            | Field::AiRadius
+            | Field::AiFacing
+            | Field::AiAxis
+            | Field::AiAlt => {
+                if !self.step_ai(f, dir) {
+                    return;
+                }
+            }
         }
         self.unsaved = true;
     }
@@ -929,6 +1174,48 @@ impl ScenarioEditor {
             Field::VicObjective => "OBJECTIVE",
             Field::VicAttacker => "ATTACKER",
             Field::VicLoss => "LOSS LIMIT",
+            Field::BatteryResupply => "RESTOCK LOADS",
+            Field::DemSel => "DEMOLITION",
+            Field::DemTime => "BLOW AT",
+            Field::DemWord => "BLOW ON WORD",
+            Field::DemEnemy => "ENEMY WITHIN",
+            Field::TxName => "SCENARIO NAME",
+            Field::TxSideName => "SIDE NAME",
+            Field::TxObjective => "OBJECTIVE",
+            Field::TxObjName => "OBJECTIVE NAME",
+            Field::TxBriefing => "BRIEFING",
+            Field::JamSel => "JAMMER",
+            Field::JamClass => "CLASS",
+            Field::JamStart => "SWITCHED ON",
+            Field::Fratricide => "FRATRICIDE",
+            Field::PosLag => "POSITION LAG",
+            Field::EvSel => "EVENT",
+            Field::EvAdd => "ADD EVENT",
+            Field::EvDel => "REMOVE EVENT",
+            Field::EvTime => "AT",
+            Field::EvSide => "SIDE",
+            Field::EvKind => "KIND",
+            Field::EvTarget => "TARGET",
+            Field::EvAmount => "AMOUNT",
+            Field::EvSmoke => "SMOKE",
+            Field::CgFill => "CARGO",
+            Field::CgFuel => "FUEL",
+            Field::CgSmoke => "SMOKE SALVOS",
+            Field::CgRound => "ROUND TYPE",
+            Field::CgRounds => "ROUNDS",
+            Field::AiTask => "TASK",
+            Field::AiAdd => "ADD TASK",
+            Field::AiDel => "REMOVE TASK",
+            Field::AiMission => "MISSION",
+            Field::AiPlatoons => "PLATOONS",
+            Field::AiStart => "START",
+            Field::AiRelease => "RELEASE",
+            Field::AiLatest => "LATEST",
+            Field::AiObjective => "OBJECTIVE",
+            Field::AiRadius => "POSITION RADIUS",
+            Field::AiFacing => "FACING",
+            Field::AiAxis => "AXIS",
+            Field::AiAlt => "ALTERNATES",
         }
     }
 
@@ -973,6 +1260,50 @@ impl ScenarioEditor {
             Field::VicObjective => "OBJECTIVE THE ATTACKER MUST SEIZE (HOLD ALONE FOR 2 MIN)",
             Field::VicAttacker => "ATTACKING SIDE; THE OTHER SIDE DEFENDS",
             Field::VicLoss => "A SIDE THAT LOSES THIS SHARE OF ITS VEHICLES LOSES AT ONCE",
+            Field::BatteryResupply => "BASIC LOADS HELD IN THE TRAINS FOR THE SELECTED BATTERY; TYPE = THE TYPE'S OWN",
+            Field::DemSel => "SELECT THE NEXT DEMOLITION OF THE SIDE (D PLACES ONE ON A BRIDGE, DEL REMOVES)",
+            Field::DemTime => "BLOW THE BRIDGE NEAREST THE MARK AT THIS TIME OF DAY, 5 MIN STEPS; NEVER = NOT ON TIME",
+            Field::DemWord => "BLOW IT WHEN THE SIDE SENDS THIS CODE WORD (ITS DOCTRINE'S LIST)",
+            Field::DemEnemy => "BLOW IT WHEN A REPORTED ENEMY COMES WITHIN THIS DISTANCE, 100 M STEPS",
+            Field::TxName => "CLICK TO TYPE THE SCENARIO NAME (SAVING ADDS (CUSTOM) TO A SHIPPED ONE)",
+            Field::TxSideName => "CLICK TO TYPE THE NAME OF THE SIDE SHOWN IN THE SIDE ROW",
+            Field::TxObjective => "SELECT THE NEXT OBJECTIVE (OR CLICK ONE ON THE MAP)",
+            Field::TxObjName => "CLICK TO TYPE THE SELECTED OBJECTIVE'S NAME (VICTORY AND AI TASKS FOLLOW)",
+            Field::TxBriefing => "CLICK TO TYPE THE SITUATION AND MISSION TEXT OF THE SELECT SCREEN",
+            Field::JamSel => "SELECT THE NEXT JAMMER OF THE SIDE (J PLACES ONE AT THE CURSOR, DEL REMOVES)",
+            Field::JamClass => "JAMMER CLASS (DATA/COMBAT/COMMS.RON), IN SERVICE AT THE SIDE'S YEAR",
+            Field::JamStart => "FROM THE START, WHEN THE SIDE FIRST HAS AN ENEMY CONTACT, OR AT A TIME",
+            Field::Fratricide => "CREWS CAN MISTAKE FRIENDS FOR ENEMIES (REALISM OPTION OF THIS SCENARIO)",
+            Field::PosLag => "OWN UNITS SHOW WHERE THEY LAST REPORTED, BY THE ERA'S POSITION REPORTING",
+            Field::EvSel => "SELECT THE NEXT RE-ARM EVENT",
+            Field::EvAdd => "ADD AN EVENT (A LOGPAC 30 MIN INTO THE SCENARIO)",
+            Field::EvDel => "REMOVE THE SELECTED EVENT",
+            Field::EvTime => "WHEN THE LOGPAC ARRIVES, 5 MIN STEPS",
+            Field::EvSide => "SIDE THE LOGPAC SUPPLIES",
+            Field::EvKind => "REARM (ROUNDS AND SMOKE), REFUEL, OR BATTERY ROUNDS",
+            Field::EvTarget => "ALL PLATOONS OF THE SIDE, ONE PLATOON, OR THE BATTERY",
+            Field::EvAmount => "SHARE OF THE FULL LOAD RESTORED, 10 % STEPS; BATTERY: HE ROUNDS ADDED",
+            Field::EvSmoke => "BATTERY EVENTS: SMOKE ROUNDS ADDED",
+            Field::CgFill => "CLICK: THE TYPE'S DEFAULT FILL OR A CUSTOM CARGO OF THE SELECTED TRUCK",
+            Field::CgFuel => "FUEL THE TRUCK CARRIES, 100 L STEPS (NOT CAPPED BY ITS TANK)",
+            Field::CgSmoke => "SMOKE SALVOS THE TRUCK CARRIES",
+            Field::CgRound => "SELECT THE ROUND TYPE THE ROUNDS ROW SETS",
+            Field::CgRounds => "ROUNDS OF THE SELECTED TYPE, 10 STEPS; 0 REMOVES THEM FROM THE CARGO",
+            Field::AiTask => "SELECT THE NEXT TASK OF THE SIDE'S COMMANDER AI",
+            Field::AiAdd => "ADD A TASK (DEFEND AT THE CURSOR); GIVE IT A MISSION AND PLATOONS",
+            Field::AiDel => "REMOVE THE SELECTED TASK",
+            Field::AiMission => {
+                "ATTACK ALONG AN AXIS, DEFEND A POSITION, RECON AHEAD, OR RESERVE (CHANGING KEEPS WHAT IT CAN)"
+            }
+            Field::AiPlatoons => "+ GIVES THE TASK THE NEXT PLATOON WITHOUT ONE, - TAKES THE LAST ONE AWAY",
+            Field::AiStart => "SECONDS AFTER THE START BEFORE THE TASK BEGINS, 1 MIN STEPS",
+            Field::AiRelease => "HOLD AT THE START UNTIL THE SIDE HAS A CONTACT (RECON FOUND THE ENEMY)",
+            Field::AiLatest => "LATEST RELEASE FOR RELEASE ON CONTACT, 5 MIN STEPS; NONE = WAIT FOR CONTACT ONLY",
+            Field::AiObjective => "OBJECTIVE TO SEIZE (ATTACK, RESERVE) OR TO RETAKE WITH A COUNTER-ATTACK (DEFEND)",
+            Field::AiRadius => "RADIUS OF THE BATTLE POSITION, 50 M STEPS (B PUTS ITS CENTRE AT THE CURSOR)",
+            Field::AiFacing => "DIRECTION OF THE EXPECTED THREAT, 15° STEPS",
+            Field::AiAxis => "AXIS OF ADVANCE: A ADDS A POINT AT THE CURSOR, - REMOVES THE LAST",
+            Field::AiAlt => "ALTERNATE POSITIONS A DEFENDER DISPLACES TO: N ADDS ONE AT THE CURSOR, - REMOVES THE LAST",
         }
     }
 
@@ -1019,6 +1350,39 @@ impl ScenarioEditor {
             Field::VicOn | Field::VicTime | Field::VicObjective | Field::VicAttacker | Field::VicLoss => {
                 self.victory_value(f)
             }
+            Field::BatteryResupply => self.value_resupplies(ds),
+            Field::DemSel | Field::DemTime | Field::DemWord | Field::DemEnemy => self.value_demo(f),
+            Field::TxName | Field::TxSideName | Field::TxObjective | Field::TxObjName | Field::TxBriefing => {
+                self.value_text(f)
+            }
+            Field::JamSel | Field::JamClass | Field::JamStart | Field::Fratricide | Field::PosLag => {
+                self.value_comms(f, ds)
+            }
+            Field::EvSel
+            | Field::EvAdd
+            | Field::EvDel
+            | Field::EvTime
+            | Field::EvSide
+            | Field::EvKind
+            | Field::EvTarget
+            | Field::EvAmount
+            | Field::EvSmoke => self.value_events(f),
+            Field::CgFill | Field::CgFuel | Field::CgSmoke | Field::CgRound | Field::CgRounds => {
+                self.value_cargo(f, ds)
+            }
+            Field::AiTask
+            | Field::AiAdd
+            | Field::AiDel
+            | Field::AiMission
+            | Field::AiPlatoons
+            | Field::AiStart
+            | Field::AiRelease
+            | Field::AiLatest
+            | Field::AiObjective
+            | Field::AiRadius
+            | Field::AiFacing
+            | Field::AiAxis
+            | Field::AiAlt => self.value_ai(f),
         }
     }
 
@@ -1026,10 +1390,11 @@ impl ScenarioEditor {
     pub fn buttons(&self, ds: &DataSet) -> Vec<Button<EdAction>> {
         let mut out = Vec::new();
         let (x, y, w) = (PANEL_X, PANEL_Y, PANEL_W);
-        let n = Page::ALL.len() as f32;
+        let n = TABS_PER_ROW as f32;
         let tw = (w - 12.0 - (n - 1.0) * 4.0) / n;
         for (k, p) in Page::ALL.iter().enumerate() {
-            let r = Rect::new(x + 6.0 + k as f32 * (tw + 4.0), y + TABS_Y, tw, ROW_H + 2.0);
+            let (col, row) = ((k % TABS_PER_ROW) as f32, (k / TABS_PER_ROW) as f32);
+            let r = Rect::new(x + 6.0 + col * (tw + 4.0), y + TABS_Y + row * (ROW_H + 6.0), tw, ROW_H + 2.0);
             out.push(
                 Button::new(r, Look::Bar, format!("{} {}", p.key(), p.label()), EdAction::Page(*p))
                     .key(p.key())
@@ -1082,14 +1447,38 @@ impl ScenarioEditor {
             Page::Weather => lines.extend(self.weather_lines(ds)),
             Page::Fires => lines.extend(self.fires_lines(ds)),
             Page::Victory => lines.extend(self.victory_lines()),
-            Page::Obstacles => lines.extend(self.obstacle_lines()),
+            Page::Obstacles => {
+                lines.extend(self.obstacle_lines());
+                lines.extend(self.lines_demo());
+            }
+            Page::Text => lines.extend(self.lines_text()),
+            Page::Comms => lines.extend(self.lines_comms(ds)),
+            Page::Logi => lines.extend(self.lines_events()),
+            Page::Cargo => lines.extend(self.lines_cargo(ds)),
+            Page::Ai => lines.extend(self.lines_ai()),
         }
         lines.extend(self.supply_lines(ds));
         lines.push((if self.unsaved { "UNSAVED  CTRL+S".to_owned() } else { "SAVED".to_owned() }, style::TEXT_DIM));
         for p in self.problems(ds).into_iter().take(4) {
             lines.push((p, style::HOSTILE));
         }
-        lines
+        // Wrap to the panel (lines are measured with the layout's own estimate).
+        let max = PANEL_W - 20.0;
+        let mut out = Vec::new();
+        for (text, c) in lines {
+            let mut cur = String::new();
+            for word in text.split(' ') {
+                let next = if cur.is_empty() { word.to_owned() } else { format!("{cur} {word}") };
+                if !cur.is_empty() && crate::hud::text_w(&next, style::FONT_S) > max {
+                    out.push((std::mem::take(&mut cur), c));
+                    cur = format!("  {word}");
+                } else {
+                    cur = next;
+                }
+            }
+            out.push((cur, c));
+        }
+        out
     }
 
     /// The selected carrier's squads and seats.
@@ -1174,6 +1563,11 @@ impl ScenarioEditor {
     pub fn draw_world(&self, f: &mut Frame, cam: &Camera, ds: &DataSet) {
         self.draw_batteries(f, cam, ds);
         self.draw_obstacles(f, cam, ds);
+        self.draw_jammers(f, cam, ds);
+        self.draw_demolitions(f, cam);
+        if self.page == Page::Ai {
+            self.draw_ai(f, cam);
+        }
         for (k, o) in self.def.objectives.iter().enumerate() {
             let c = if self.sel == Some(Sel::Objective(k)) { style::SELECT } else { style::AMBER };
             let p = cam.to_screen(o.centre);
@@ -1245,7 +1639,14 @@ impl ScenarioEditor {
             Page::Weather => "CLICK OR + NEXT VALUE  - PREVIOUS  PGUP/PGDN FOCUS, - / = STEP",
             Page::Fires => "B PLACE BATTERY AT CURSOR  LMB SELECT/DRAG  DEL REMOVE",
             Page::Victory => "O OBJECTIVE AT CURSOR ([ ] RADIUS)  CLICK OR + NEXT VALUE  - PREVIOUS",
-            Page::Obstacles => "X AT ONE END, X AT THE OTHER: OBSTACLE OF THE SIDE  LMB SELECT/DRAG  DEL REMOVE",
+            Page::Obstacles => {
+                "X AT ONE END, X AT THE OTHER: OBSTACLE OF THE SIDE  D DEMOLITION ON A BRIDGE  LMB SELECT/DRAG  DEL REMOVE"
+            }
+            Page::Text => "CLICK A TEXT ROW AND TYPE  ENTER KEEPS  ESC DROPS  O OBJECTIVE AT CURSOR",
+            Page::Comms => "J PLACE JAMMER AT CURSOR  LMB SELECT/DRAG  DEL REMOVE  CLICK OR + NEXT VALUE  - PREVIOUS",
+            Page::Logi => "CLICK OR + NEXT VALUE  - PREVIOUS  ADD EVENT / REMOVE EVENT ROWS",
+            Page::Cargo => "LMB SELECT A SUPPLY TRUCK  CLICK CARGO FOR A CUSTOM FILL",
+            Page::Ai => "A AXIS POINT  B BATTLE POSITION  N ALTERNATE (ALL AT THE CURSOR)  CLICK OR + NEXT  - PREVIOUS",
         };
         f.text(
             &format!("{help}   1-{} PAGES  CTRL+S SAVE  F9 PLAY TEST  ESC MENU", Page::ALL.len()),
@@ -1665,6 +2066,11 @@ impl ScenarioEditor {
 }
 
 #[cfg(test)]
+fn test_data_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
@@ -1830,6 +2236,96 @@ mod tests {
         for id in ["m8b-dismounts", "m8b-ambush"] {
             let ed = ScenarioEditor::new(DataSet::load_scenario(&data_dir(), id).unwrap(), &ds);
             assert!(ed.problems(&ds).is_empty(), "{id}: {:?}", ed.problems(&ds));
+        }
+    }
+
+    #[test]
+    fn jammers_events_cargo_demolitions_and_ai_tasks_are_edited_and_saved() {
+        let ds = DataSet::load(&data_dir()).unwrap();
+        let def = DataSet::load_scenario(&data_dir(), "m1-move").unwrap();
+        let mut ed = ScenarioEditor::new(def, &ds);
+        // Jammer: placed, classed, scheduled; realism toggles.
+        ed.side = 1;
+        ed.place_jammer([4000.0, 4000.0], &ds);
+        assert_eq!(ed.def.sides[1].jammers[0].callsign, "JAM 1");
+        ed.act(EdAction::Step(Field::JamStart, 1), &ds);
+        assert!(ed.def.sides[1].jammers[0].on_contact);
+        ed.act(EdAction::Step(Field::JamStart, 1), &ds);
+        assert_eq!(ed.def.sides[1].jammers[0].on_at_s, Some(300.0));
+        ed.act(EdAction::Step(Field::JamStart, -1), &ds);
+        ed.act(EdAction::Step(Field::JamStart, -1), &ds);
+        assert_eq!(ed.value_comms(Field::JamStart, &ds), "FROM START");
+        ed.act(EdAction::Step(Field::Fratricide, 1), &ds);
+        assert!(ed.def.realism.fratricide && !ed.def.realism.position_lag);
+        // Events: add, edit, remove.
+        ed.side = 0;
+        ed.act(EdAction::Step(Field::EvAdd, 1), &ds);
+        ed.act(EdAction::Step(Field::EvTime, 1), &ds);
+        ed.act(EdAction::Step(Field::EvKind, 1), &ds);
+        assert_eq!(ed.def.logistics.len(), 1);
+        assert_eq!(ed.def.logistics[0].at_s, 2100.0);
+        assert!(matches!(ed.def.logistics[0].kind, sim_data::LogisticsKind::Refuel { .. }));
+        ed.act(EdAction::Step(Field::EvAmount, -1), &ds);
+        assert_eq!(ed.value_events(Field::EvAmount), "90 %");
+        ed.act(EdAction::Step(Field::EvDel, 1), &ds);
+        assert!(ed.def.logistics.is_empty());
+        // Demolition and AI task.
+        ed.place_demolition([1000.0, 1000.0]);
+        ed.act(EdAction::Step(Field::DemTime, 1), &ds);
+        assert_eq!(ed.def.sides[0].demolitions[0].at_s, Some(300.0));
+        for _ in 0..3 {
+            ed.act(EdAction::Step(Field::DemEnemy, -1), &ds);
+        }
+        assert_eq!(ed.def.sides[0].demolitions[0].enemy_within_m, None, "100 m steps down to none");
+        ed.act(EdAction::Page(Page::Ai), &ds);
+        ed.act(EdAction::Step(Field::AiAdd, 1), &ds);
+        ed.act(EdAction::Step(Field::AiMission, -1), &ds);
+        ed.act(EdAction::Step(Field::AiAxis, 1), &ds);
+        ed.act(EdAction::Step(Field::AiPlatoons, 1), &ds);
+        let ai = ed.def.sides[0].ai.as_ref().expect("a plan");
+        assert!(matches!(ai.tasks[0].mission, sim_data::Mission::Attack { .. }));
+        assert_eq!(ai.tasks[0].platoons.len(), 1);
+        ed.act(EdAction::Step(Field::AiRelease, 1), &ds);
+        ed.act(EdAction::Step(Field::AiLatest, 1), &ds);
+        assert_eq!(ed.def.sides[0].ai.as_ref().unwrap().tasks[0].latest_s, Some(300.0));
+        // Round trip through the file.
+        let tmp = std::env::temp_dir().join(format!("tanks-scenedit-x-{}", std::process::id()));
+        std::fs::create_dir_all(tmp.join("scenarios")).unwrap();
+        ed.prepare_save();
+        DataSet::save_scenario(&tmp, &ed.def).unwrap();
+        let back = DataSet::load_scenario(&tmp, &ed.def.id).unwrap();
+        assert_eq!(dump(&back), dump(&ed.def));
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    #[test]
+    fn a_truck_gets_a_custom_cargo_and_a_battery_its_restock_loads() {
+        let ds = DataSet::load(&data_dir()).unwrap();
+        let def = DataSet::load_scenario(&data_dir(), "m8c-long-defence").unwrap();
+        let mut ed = ScenarioEditor::new(def, &ds);
+        let (s, u) = (0..ed.def.sides.len())
+            .flat_map(|s| (0..ed.def.sides[s].units.len()).map(move |u| (s, u)))
+            .find(|&(s, u)| ds.vehicle(&ed.def.sides[s].units[u].vehicle).is_some_and(|v| v.cargo.is_some()))
+            .expect("the scenario has a truck");
+        ed.sel = Some(Sel::Unit(s, u));
+        ed.act(EdAction::Page(Page::Cargo), &ds);
+        ed.act(EdAction::Step(Field::CgFill, 1), &ds);
+        assert!(ed.def.sides[s].units[u].cargo.is_some());
+        ed.act(EdAction::Step(Field::CgFuel, 1), &ds);
+        ed.act(EdAction::Step(Field::CgRounds, 1), &ds);
+        let c = ed.def.sides[s].units[u].cargo.as_ref().unwrap();
+        assert!(c.rounds.iter().any(|r| r.1 >= 10), "{:?}", c.rounds);
+        ed.act(EdAction::Step(Field::CgFill, 1), &ds);
+        assert!(ed.def.sides[s].units[u].cargo.is_none(), "back to the type's default");
+        ed.side = 0;
+        ed.place_battery([3000.0, 2000.0], &ds);
+        ed.act(EdAction::Step(Field::BatteryResupply, 1), &ds);
+        ed.act(EdAction::Step(Field::BatteryResupply, 1), &ds);
+        let k = ed.def.sides[0].fire_support.len() - 1;
+        let stock = ds.fires.battery(&ed.def.sides[0].fire_support[k].battery).and_then(|b| b.resupply.as_ref());
+        match stock {
+            Some(r) => assert_eq!(ed.def.sides[0].fire_support[k].resupplies, Some(r.loads + 2)),
+            None => assert_eq!(ed.def.sides[0].fire_support[k].resupplies, Some(2)),
         }
     }
 

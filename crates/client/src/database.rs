@@ -54,6 +54,8 @@ pub enum DbAction {
     Tab(Tab),
     Pick(usize),
     Year,
+    /// Pin the selected vehicle for side-by-side comparison, or clear it.
+    Compare,
     Back,
 }
 
@@ -84,6 +86,30 @@ pub enum Line {
     Swatch([u8; 3]),
     /// Formation diagrams: name and slots (right, forward) in spacing units.
     Formations(Vec<(String, Vec<(f64, f64)>)>),
+    /// Side and top profile from the hull dimensions (hull length, width, height, hull roof
+    /// height), and the pinned vehicle's for comparison.
+    Silhouette(Dims, Option<Dims>),
+}
+
+/// Hull dimensions (m) a silhouette is drawn from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dims {
+    pub length: f64,
+    pub width: f64,
+    pub height: f64,
+    pub hull_height: f64,
+}
+
+impl Dims {
+    pub fn of(v: &VehicleDef) -> Self {
+        let d = &v.dimensions;
+        Dims {
+            length: d.hull_length_m.get(),
+            width: d.width_m.get(),
+            height: d.height_m.get(),
+            hull_height: d.hull_height_m.get(),
+        }
+    }
 }
 
 impl Line {
@@ -93,6 +119,7 @@ impl Line {
             Line::Row { .. } | Line::Text(_) => 20.0,
             Line::Swatch(_) => 26.0,
             Line::Formations(_) => 120.0,
+            Line::Silhouette(..) => 150.0,
         }
     }
 }
@@ -111,6 +138,8 @@ pub struct Database {
     scroll: f32,
     /// Show only what is in service in this year (vehicles, ammunition, batteries).
     pub year: Option<i32>,
+    /// Vehicle pinned for side-by-side comparison (index into the vehicle list).
+    pub compare: Option<usize>,
     /// Opened from the screen menu: BACK returns to it.
     pub from_pause: bool,
 }
@@ -233,7 +262,16 @@ pub fn entries(ds: &DataSet, tab: Tab, year: Option<i32>) -> Vec<(usize, String,
             ds.doctrine.iter().enumerate().map(|(k, d)| (k, d.name.to_uppercase(), d.id.to_uppercase())).collect()
         }
         Tab::Combat => {
-            let fixed = ["DETECTION", "PENETRATION", "DAMAGE", "HE EFFECTS", "SUPPRESSION", "OBSTACLES & MINES"];
+            let fixed = [
+                "DETECTION",
+                "PENETRATION",
+                "DAMAGE",
+                "HE EFFECTS",
+                "SUPPRESSION",
+                "OBSTACLES & MINES",
+                "RADIOS",
+                "JAMMERS",
+            ];
             let n = fixed.len();
             fixed
                 .iter()
@@ -324,6 +362,7 @@ pub fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
     let fc = &v.fire_control;
     let mut l = vec![
         section("DIMENSIONS"),
+        Line::Silhouette(Dims::of(v), None),
         stat("HULL LENGTH", &v.dimensions.hull_length_m, m),
         stat("WIDTH", &v.dimensions.width_m, m),
         stat("HEIGHT", &v.dimensions.height_m, m),
@@ -985,6 +1024,50 @@ fn obstacles_sheet(ds: &DataSet) -> Sheet {
     }
 }
 
+/// Combat net radios by in-service date (M8e, `data/combat/comms.ron`).
+fn radios_sheet(ds: &DataSet) -> Sheet {
+    let c = &ds.comms;
+    let mut lines = Vec::new();
+    for r in &c.radios {
+        lines.extend([
+            section(&r.name.to_uppercase()),
+            fact("MIRRORS", r.mirrors.to_uppercase()),
+            fact("IN SERVICE", years(&r.in_service)),
+            fact("FREQUENCY HOPPING", yes(r.frequency_hopping)),
+            stat("JAMMING RADIUS FACTOR", &r.jam_factor, |x| format!("× {x:.2}")),
+        ]);
+    }
+    lines.extend([
+        section("RULES SHARED BY ALL NETS"),
+        stat("FAILED TRANSMISSION REPEATED AFTER", &c.repeat_s, secs),
+        fact("SPOT REPORT REPEATS BEFORE IT IS LOST", c.report_repeats.to_string()),
+        stat("JAMMED REPORT FROM FAILURE CHANCE", &c.jammed_above, pct),
+    ]);
+    Sheet { title: "RADIOS".into(), sub: "COMBAT NET RADIOS AND THEIR RESISTANCE TO JAMMING".into(), lines }
+}
+
+/// Ground jammers by in-service date.
+fn jammers_sheet(ds: &DataSet) -> Sheet {
+    let c = &ds.comms;
+    let mut lines = Vec::new();
+    for j in &c.jammers {
+        lines.extend([
+            section(&j.name.to_uppercase()),
+            fact("MIRRORS", j.mirrors.to_uppercase()),
+            fact("IN SERVICE", years(&j.in_service)),
+            stat("RADIUS VS SINGLE-CHANNEL NET", &j.radius_m, |x| format!("{:.1} KM", x / 1000.0)),
+            stat("RADIUS FACTOR VS HOPPING RADIOS", &j.vs_hopping, |x| format!("× {x:.2}")),
+            stat("MAST HEIGHT", &j.mast_m, m),
+        ]);
+    }
+    lines.extend([
+        section("EFFECT"),
+        stat("FAILURE CHANCE NEXT TO THE JAMMER", &c.max_fail, pct),
+        fact("FALLS", "LINEARLY TO ZERO AT THE RADIUS; TERRAIN BETWEEN MAST AND RADIO MASKS IT".to_owned()),
+    ]);
+    Sheet { title: "JAMMERS".into(), sub: "GROUND JAMMERS AGAINST COMPANY NETS".into(), lines }
+}
+
 fn combat_sheet(ds: &DataSet, k: usize) -> Option<Sheet> {
     Some(match k {
         0 => {
@@ -1113,8 +1196,10 @@ fn combat_sheet(ds: &DataSet, k: usize) -> Option<Sheet> {
             }
         }
         5 => obstacles_sheet(ds),
-        k if k >= 6 => {
-            let b = ds.fires.batteries.get(k - 6)?;
+        6 => radios_sheet(ds),
+        7 => jammers_sheet(ds),
+        k if k >= 8 => {
+            let b = ds.fires.batteries.get(k - 8)?;
             Sheet {
                 title: b.name.clone(),
                 sub: format!("MIRRORS {}", b.mirrors.to_uppercase()),
@@ -1209,7 +1294,7 @@ fn tag(o: &Origin) -> (&'static str, Rgba) {
 
 impl Database {
     pub fn new(from_pause: bool) -> Self {
-        Self { tab: Tab::Vehicles, sel: [0; 7], scroll: 0.0, year: None, from_pause }
+        Self { tab: Tab::Vehicles, sel: [0; 7], scroll: 0.0, year: None, compare: None, from_pause }
     }
 
     /// Open on a vehicle or squad type (the game's selected-unit card).
@@ -1260,6 +1345,19 @@ impl Database {
             .key("Y")
             .tip("Show only what is in service in this year. Click or Y steps by five years."),
         );
+        if self.tab == Tab::Vehicles {
+            let label = match self.compare.and_then(|k| ds.vehicles.get(k)) {
+                Some(v) => format!("COMPARE: {}", v.name.to_uppercase()),
+                None => "COMPARE".to_owned(),
+            };
+            let w = hud::text_w(&label, style::FONT_S) + 36.0;
+            out.push(
+                Button::new(Rect::new(x + 214.0, 108.0, w.max(120.0), 28.0), Look::Bar, label, DbAction::Compare)
+                    .key("C")
+                    .active(self.compare.is_some())
+                    .tip("Pin the selected vehicle; every sheet then shows its values beside the pinned one's. Click again to clear."),
+            );
+        }
         out.push(
             Button::new(Rect::new(40.0, screen[1] - 80.0, 200.0, 38.0), Look::Menu, "BACK", DbAction::Back).key("ESC"),
         );
@@ -1288,6 +1386,9 @@ impl Database {
         if inp.hit(Key::Char('y')) {
             a = Some(DbAction::Year);
         }
+        if inp.hit(Key::Char('c')) && self.tab == Tab::Vehicles {
+            a = Some(DbAction::Compare);
+        }
         let list = entries(ds, self.tab, self.year);
         let n = list.len();
         if n > 0 {
@@ -1304,6 +1405,9 @@ impl Database {
             Some(DbAction::Tab(t)) if t != self.tab => {
                 self.tab = t;
                 self.scroll = 0.0;
+            }
+            Some(DbAction::Compare) => {
+                self.compare = if self.compare.is_some() { None } else { Some(self.sel()) };
             }
             Some(DbAction::Year) => {
                 self.year = next_year(self.year);
@@ -1359,9 +1463,29 @@ impl Database {
             style::FONT_S,
             style::TEXT_DIM,
         );
-        let Some(s) = sheet(ds, self.tab, self.sel()) else { return };
-        draw_sheet(f, &s, d, self.scroll, mouse);
+        let Some(mut s) = sheet(ds, self.tab, self.sel()) else { return };
+        let mut other = None;
+        if self.tab == Tab::Vehicles
+            && let Some(v) = self.compare.and_then(|k| ds.vehicles.get(k))
+            && k_differs(self.compare, self.sel())
+        {
+            let o = vehicle_sheet(ds, v);
+            for l in &mut s.lines {
+                if let (Line::Silhouette(_, c), Some(Line::Silhouette(a, _))) =
+                    (l, o.lines.iter().find(|x| matches!(x, Line::Silhouette(..))))
+                {
+                    *c = Some(*a);
+                }
+            }
+            s.sub = format!("{}   |   BESIDE: {}", s.sub, v.name.to_uppercase());
+            other = Some(o);
+        }
+        draw_sheet_cmp(f, &s, other.as_ref(), d, self.scroll, mouse);
     }
+}
+
+fn k_differs(compare: Option<usize>, sel: usize) -> bool {
+    compare.is_some_and(|c| c != sel)
 }
 
 /// Scrolling area of a sheet drawn in frame `d` (below the title, above the source strip).
@@ -1372,6 +1496,11 @@ pub fn sheet_body(d: Rect) -> Rect {
 /// Draw a sheet in frame `d`: title, scrolling rows with confidence tags, and the source strip
 /// for the row under the mouse (DATABASE screen and the workshop).
 pub fn draw_sheet(f: &mut Frame, s: &Sheet, d: Rect, scroll: f32, mouse: P2) {
+    draw_sheet_cmp(f, s, None, d, scroll, mouse);
+}
+
+/// As `draw_sheet`; with `other`, rows of the same label show its value in a second column.
+pub fn draw_sheet_cmp(f: &mut Frame, s: &Sheet, other: Option<&Sheet>, d: Rect, scroll: f32, mouse: P2) {
     let (x, w) = (d.x + 20.0, d.w - 40.0);
     f.text(&s.title, x, d.y + 16.0, style::FONT_L, style::AMBER);
     f.text(&s.sub, x, d.y + 44.0, style::FONT_S, style::TEXT_DIM);
@@ -1379,6 +1508,19 @@ pub fn draw_sheet(f: &mut Frame, s: &Sheet, d: Rect, scroll: f32, mouse: P2) {
     f.line([x, area.y - 4.0], [x + w, area.y - 4.0], 1.0, style::PANEL_EDGE);
     let mut y = area.y + 4.0 - scroll;
     let mut hover: Option<&Line> = None;
+    let mut theirs: std::collections::BTreeMap<(&str, usize), &str> = std::collections::BTreeMap::new();
+    if let Some(o) = other {
+        let mut seen: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for l in &o.lines {
+            if let Line::Row { label, value, .. } = l {
+                let n = seen.entry(label.as_str()).or_insert(0);
+                theirs.insert((label.as_str(), *n), value.as_str());
+                *n += 1;
+            }
+        }
+    }
+    let col_b = x + VALUE_X + ((w - VALUE_X - 60.0) / 2.0).max(120.0);
+    let mut used: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
     for line in &s.lines {
         let h = line.height();
         let visible = y >= area.y - 2.0 && y + h <= area.y + area.h + 2.0;
@@ -1396,6 +1538,14 @@ pub fn draw_sheet(f: &mut Frame, s: &Sheet, d: Rect, scroll: f32, mouse: P2) {
                     }
                     f.text(label, x, y, style::FONT_S, style::TEXT_DIM);
                     f.text(value, x + VALUE_X, y, style::FONT_S, style::TEXT);
+                    if other.is_some() {
+                        let n = used.entry(label.as_str()).or_insert(0);
+                        if let Some(v) = theirs.get(&(label.as_str(), *n)) {
+                            let c = if *v == value.as_str() { style::TEXT_DIM } else { style::AMBER };
+                            f.text(v, col_b, y, style::FONT_S, c);
+                        }
+                        *n += 1;
+                    }
                     let (t, c) = tag(origin);
                     let tw = f.text_width(t, style::FONT);
                     f.text(t, x + w - tw, y + 1.0, style::FONT, c);
@@ -1409,6 +1559,7 @@ pub fn draw_sheet(f: &mut Frame, s: &Sheet, d: Rect, scroll: f32, mouse: P2) {
                     f.text(&hex, x + VALUE_X + 92.0, y + 4.0, style::FONT_S, style::TEXT);
                 }
                 Line::Formations(fs) => draw_formations(f, x, y, w, fs),
+                Line::Silhouette(a, b) => draw_silhouette(f, x, y, w, a, b.as_ref()),
             }
         }
         y += h;
@@ -1441,6 +1592,45 @@ pub fn draw_sheet(f: &mut Frame, s: &Sheet, d: Rect, scroll: f32, mouse: P2) {
     for (n, t) in menu::wrap(f, &body_text.to_uppercase(), style::FONT_S, w).iter().take(2).enumerate() {
         f.text(t, x, sy + 28.0 + n as f32 * 18.0, style::FONT_S, style::TEXT);
     }
+}
+
+/// Schematic side and top profiles from the hull dimensions (no turret data exists: the turret
+/// is the part above the hull roof, 40 % of the hull long, set a little behind the middle).
+/// A pinned vehicle is overlaid as an outline on the same scale.
+fn draw_silhouette(f: &mut Frame, x: f32, y: f32, w: f32, a: &Dims, b: Option<&Dims>) {
+    let both = |g: fn(&Dims) -> f64| b.map_or(g(a), |b| g(a).max(g(b)));
+    let half = w / 2.0 - 24.0;
+    let scale = (half / both(|d| d.length) as f32).min(100.0 / both(|d| d.height).max(both(|d| d.width)) as f32);
+    let base = y + 124.0;
+    let mid = y + 66.0;
+    let ox2 = x + w / 2.0 + 10.0;
+    let draw = |f: &mut Frame, d: &Dims, fill: bool, col: Rgba| {
+        let (l, hh, h, wd) =
+            (d.length as f32 * scale, d.hull_height as f32 * scale, d.height as f32 * scale, d.width as f32 * scale);
+        let tl = l * 0.4;
+        let boxes = [
+            (x + 4.0, base - hh, l, hh),
+            (x + 4.0 + l * 0.38, base - h, tl, (h - hh).max(1.0)),
+            (ox2, mid - wd / 2.0, l, wd),
+        ];
+        for (rx, ry, rw, rh) in boxes {
+            if fill {
+                f.rect(rx, ry, rw, rh, Rgba(col.0, col.1, col.2, 80));
+            }
+            f.rect_lines(rx, ry, rw, rh, col);
+        }
+        f.circle_lines([ox2 + l * 0.58, mid], (wd * 0.32).min(tl * 0.6), col);
+    };
+    draw(f, a, true, style::FRIENDLY);
+    if let Some(b) = b {
+        draw(f, b, false, style::AMBER);
+    }
+    f.line([x, base], [x + w / 2.0 - 10.0, base], 1.0, style::PANEL_EDGE);
+    let bar = 5.0 * scale;
+    f.line([x + w - bar - 4.0, base], [x + w - 4.0, base], 1.0, style::TEXT_DIM);
+    f.text("5 M", x + w - bar - 4.0, base - 16.0, style::FONT_S, style::TEXT_DIM);
+    f.text("SIDE", x + 4.0, y, style::FONT_S, style::TEXT_DIM);
+    f.text("TOP (SCHEMATIC; TURRET FROM HULL ROOF HEIGHT)", ox2, y, style::FONT_S, style::TEXT_OFF);
 }
 
 /// Small slot diagrams, leader ringed, direction of travel up.

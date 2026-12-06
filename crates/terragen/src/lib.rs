@@ -15,6 +15,7 @@ pub mod landform;
 pub mod recipe;
 pub mod rivers;
 pub mod roads;
+pub mod settle;
 pub mod town;
 pub mod workflow;
 
