@@ -201,3 +201,116 @@ fn a_slab_block_takes_at_most_four_squads() {
     let inside = (0..w.len()).filter(|&k| w.squad[k].as_ref().is_some_and(|q| q.in_building == Some(slab.id))).count();
     assert_eq!(inside, 4, "the slab holds four squads, not the 36 its floor area would");
 }
+
+/// TODO H11 (TERRAIN.md §5.4): does street LOS on the 4 m building raster read right, or does it
+/// need the 1 m urban surface layer? Sight lines between street points (eye and target 2.3 m, a
+/// tank's sight height) are checked against the exact footprints: a line that passes through a
+/// footprint taller than the line there must be blocked ("no seeing through blocks"), and a line
+/// that stays at least `CLEAR_M` from every footprint must be clear ("no blocked views along
+/// open streets"). Lines grazing a wall closer than that are the raster's resolution and are not
+/// scored.
+#[test]
+fn street_sight_lines_match_the_footprints() {
+    use terrain::features::RoadClass;
+    use terrain::{ground::Ground, los, raster::seg_dist};
+    const CLEAR_M: f64 = 3.0;
+    const EYE: f64 = 2.3;
+    let (dir, ds) = data();
+    let m = map(&dir, &ds);
+    let g = Ground::new(&m, &ds.terrain);
+    // Street points every 10 m along every street.
+    let mut pts = Vec::new();
+    for r in m.features.roads.iter().filter(|r| r.props.class == RoadClass::Street) {
+        for w in r.points.windows(2) {
+            let len = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+            let n = (len / 10.0).ceil() as usize;
+            for k in 0..n {
+                let t = k as f64 / n as f64;
+                pts.push([w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]);
+            }
+        }
+    }
+    assert!(pts.len() > 500, "{} street points", pts.len());
+    // Exact test: does segment a-b pass through a footprint, and how close does it come to one?
+    let inside = |ring: &[[f64; 2]], p: [f64; 2]| {
+        let mut c = false;
+        for k in 0..ring.len() {
+            let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+            if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+                c = !c;
+            }
+        }
+        c
+    };
+    let (mut through, mut through_blocked, mut open, mut open_clear) = (0, 0, 0, 0);
+    let mut k = 0u64;
+    while through < 300 || open < 300 {
+        k += 1;
+        assert!(k < 200_000, "not enough pairs: {through} through, {open} open");
+        let r = |s: i64| terrain::noise::hash01(k as i64, s, 11);
+        let a = pts[(r(1) * pts.len() as f64) as usize % pts.len()];
+        let b = pts[(r(2) * pts.len() as f64) as usize % pts.len()];
+        let d = (b[0] - a[0]).hypot(b[1] - a[1]);
+        if !(40.0..=400.0).contains(&d) {
+            continue;
+        }
+        // Skip lines a ground fold could block: only built-up flats count.
+        let (za, zb) = (g.height(a[0], a[1]), g.height(b[0], b[1]));
+        let mut hits_bldg = false;
+        let mut min_clear = f64::INFINITY;
+        let mut terrain_block = false;
+        for bl in &m.features.buildings {
+            let ring = &bl.ring;
+            let cx = ring.iter().map(|p| p[0]).sum::<f64>() / ring.len() as f64;
+            let cy = ring.iter().map(|p| p[1]).sum::<f64>() / ring.len() as f64;
+            if seg_dist([cx, cy], a, b) > 60.0 {
+                continue;
+            }
+            for e in 0..ring.len() {
+                let (p, q) = (ring[e], ring[(e + 1) % ring.len()]);
+                // distance between segments, approximated by sampling the wall at 0.5 m
+                let n = ((q[0] - p[0]).hypot(q[1] - p[1]) / 0.5).ceil().max(1.0) as usize;
+                for s in 0..=n {
+                    let t = s as f64 / n as f64;
+                    let w = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+                    min_clear = min_clear.min(seg_dist(w, a, b));
+                }
+            }
+            // Passing through: a sample of the line 1 m apart lies inside the footprint below
+            // its top.
+            let n = (d / 1.0).ceil() as usize;
+            for s in 1..n {
+                let t = s as f64 / n as f64;
+                let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                let ray = za + EYE + (zb - za) * t;
+                if inside(ring, p) && g.macro_height(p[0], p[1]) + bl.props.height_m as f64 > ray + 0.5 {
+                    hits_bldg = true;
+                }
+            }
+        }
+        let n = (d / 2.0).ceil() as usize;
+        for s in 1..n {
+            let t = s as f64 / n as f64;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            if g.height(p[0], p[1]) > za + EYE + (zb - za) * t - 0.5 {
+                terrain_block = true;
+            }
+        }
+        if terrain_block {
+            continue;
+        }
+        let s = los::sight(&g, a, EYE, b, &[EYE]);
+        if hits_bldg {
+            through += 1;
+            through_blocked += usize::from(!s.any());
+        } else if min_clear >= CLEAR_M {
+            open += 1;
+            open_clear += usize::from(s.any());
+        }
+    }
+    let blocked = through_blocked as f64 / through as f64;
+    let clear = open_clear as f64 / open as f64;
+    eprintln!("through a block: {through_blocked}/{through} blocked; open street: {open_clear}/{open} clear");
+    assert!(blocked >= 0.99, "sight passes through buildings: {blocked:.3}");
+    assert!(clear >= 0.97, "open streets blocked: {clear:.3}");
+}
