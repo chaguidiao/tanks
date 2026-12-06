@@ -565,6 +565,11 @@ pub enum PlatoonReport {
     },
     /// The breach stopped short (breacher lost or the kit wrecked): halted.
     BreachFailed,
+    /// Reconnaissance (TODO E7; FM 3-98 ch. 4): enemy at `enemy`, bypass via `via`.
+    Bypass {
+        enemy: Vec2,
+        via: Vec2,
+    },
     /// Break-contact drill: screening and withdrawing away from `threat`.
     /// `threat`: the nearest contact in the picture; None when falling back with none seen.
     BreakingContact {

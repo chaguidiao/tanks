@@ -161,3 +161,58 @@ fn the_commander_attacks_with_plans_and_a_code_word() {
         .all(|p| p.passed.contains(&AP_STEP) || p.cursor_id > AP_STEP);
     assert!(gone, "both assault platoons left the assault position on the word ({ap:?})");
 }
+
+/// TODO E7 (FM 3-98 ch. 4, actions on contact): a reconnaissance platoon that finds the enemy
+/// reports a bypass round him and has the side's battery fire on him.
+#[test]
+fn reconnaissance_reports_a_bypass_and_calls_fire_on_its_contact() {
+    let ds = data();
+    let m = map(&ds, 1000, 2000, "cropland", |_, _| 0.0);
+    let blue = vec![
+        unit("1-1", "m1a1", [1900.0, 1000.0], 0.0, Some("1")),
+        unit("1-2", "m1a1", [2000.0, 1000.0], 0.0, Some("1")),
+    ];
+    let red: Vec<_> = (0..2)
+        .map(|i| unit(&format!("31{}", i + 1), "brdm2", [1900.0 + i as f64 * 80.0, 7300.0], 180.0, Some("31")))
+        .collect();
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.sides[1].fire_support = vec![sim_data::BatteryAssign {
+        callsign: "ARTY 2".into(),
+        battery: "sph152_btry".into(),
+        position: [2000.0, 14000.0],
+        he_rounds: None,
+        smoke_rounds: None,
+        resupplies: None,
+    }];
+    sc.sides[1].ai = Some(AiPlan {
+        tasks: vec![AiTask {
+            platoons: vec!["31".into()],
+            mission: Mission::Recon {
+                axis: vec![[2000.0, 5500.0]],
+                observe: BattlePosition { centre: [2000.0, 3200.0], radius_m: 120.0, facing_deg: 180.0 },
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    let p = sim.perceived(BLUE).platoons[0].id;
+    sim.submit_immediate(
+        BLUE,
+        Command::WeaponsControl { to: sim::Addressee::Platoon(p), status: sim::view::WeaponsStatus::Hold },
+    );
+    let ev = run(&mut sim, 900.0);
+    let bypass = ev.iter().find_map(|e| match e {
+        sim::Event::PlatoonReport { report: sim::PlatoonReport::Bypass { enemy, via }, .. } => Some((*enemy, *via)),
+        _ => None,
+    });
+    let (enemy, via) = bypass.expect("the recon reported a bypass");
+    assert!(dist(enemy, [1950.0, 1000.0]) < 800.0, "enemy reported at Blue (with the report error): {enemy:?}");
+    assert!(dist(via, enemy) > 1000.0, "the bypass passes him at a distance: {via:?}");
+    let fire = sim.command_log().iter().find_map(|c| match c.cmd {
+        Command::CallForFire { at, .. } if c.side == RED => Some(at),
+        _ => None,
+    });
+    assert!(fire.is_some_and(|at| dist(at, enemy) < 800.0), "fire on the contact: {fire:?}");
+}

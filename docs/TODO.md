@@ -221,7 +221,7 @@ Plan: `docs/plans/M8E-RECON-COMMS.md` (decisions §7 accepted 2026-12-06, roadma
 - [x] E5 Misidentification and fratricide — §13.1 M2, guide glossary (M8e2). **Done 2026-12-06** as a realism option (DESIGN.md §13.1 M8e2, §14 #45)
 - [x] E6 Era-dependent own-position lag — §13.1 M2 (M8e2). **Done 2026-12-06** as a realism option
 - [ ] E10 (2026-12-06) M8e2 follow-ups: realism options in the OPTIONS screen and the scenario editor (QUICK BATTLE only today), a guide section, AAR marking of friendly-fire hits, IFF/thermal beacons for the 2010s, fratricide by artillery called on false contacts (it happens, not yet counted)
-- [ ] E7 Recon handles contact by calling fire or reporting a bypass — §13.1 Phase 2 (M8f2)
+- [x] E7 Recon handles contact by calling fire or reporting a bypass — §13.1 Phase 2 (M8f2). **Done 2026-12-07**: a reconnaissance task observing a contact reports `ENEMY AT GRID .. BYPASS VIA GRID ..` (`PlatoonReport::Bypass`, the side of the contact he cannot see, `bypass_clearance_m` out; once per position) and its contact goes first in the side's call for fire (FM 3-98 (2015) ch. 4, actions on contact); the main body's bypass course of action (F1) scores the reported position; test `reconnaissance_reports_a_bypass_and_calls_fire_on_its_contact`
 - Exit (met 2026-12-06 for the sim): `crates/sim/tests/m8e.rs`; DESIGN.md §13.1 M8e.
 
 ## M8f1 / M8f2 — Commander AI and fire-support AI

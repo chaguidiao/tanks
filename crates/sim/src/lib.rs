@@ -1025,6 +1025,14 @@ impl Sim {
                             Command::SetPlan { platoon, plan, start }
                         }
                         ai::commander::Order::CodeWord { word } => Command::CodeWord { word },
+                        ai::commander::Order::ReportBypass { platoon, enemy, via } => {
+                            events.push(Event::PlatoonReport {
+                                side,
+                                platoon,
+                                report: PlatoonReport::Bypass { enemy, via },
+                            });
+                            continue;
+                        }
                         ai::commander::Order::Resupply { platoon, point } => Command::Resupply { platoon, point },
                         ai::commander::Order::Tailgate { platoon, trucks } => Command::Tailgate { platoon, trucks },
                         ai::commander::Order::Recover { platoon, by } => Command::Recover { platoon, by },

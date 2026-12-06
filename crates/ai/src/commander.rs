@@ -95,6 +95,13 @@ pub enum Order {
         platoon: PlatoonId,
         by: PlatoonId,
     },
+    /// Reconnaissance report (TODO E7; FM 3-98 (2015) ch. 4, actions on contact): enemy at
+    /// `enemy`, a bypass round him via `via`.
+    ReportBypass {
+        platoon: PlatoonId,
+        enemy: Vec2,
+        via: Vec2,
+    },
     /// Correct the battery's last mission by `shift` (m) and fire `volleys` more.
     Adjust {
         battery: u32,
@@ -193,6 +200,10 @@ pub struct TaskState {
     pub remounted: bool,
     /// When the task consolidated on its objective (s).
     pub consolidated_s: f64,
+    /// Reconnaissance: the contact it is observing (fire goes there first), and the enemy
+    /// positions it has reported a bypass for (TODO E7).
+    pub recon_target: Option<Vec2>,
+    pub bypasses: Vec<Vec2>,
 }
 
 impl TaskState {
@@ -240,6 +251,8 @@ impl TaskState {
             contact_near_obj_s: 0.0,
             remounted: false,
             consolidated_s: 0.0,
+            recon_target: None,
+            bypasses: Vec::new(),
         }
     }
 }
@@ -293,7 +306,7 @@ impl Commander {
 
     /// Fires on the freshest contact that is in range of a ready battery and not danger close
     /// (ATP 3-09.42: fires on targets that threaten the scheme of manoeuvre).
-    fn call_fire(&mut self, pic: &PerceivedWorld, d: &DoctrinePack) -> Option<Order> {
+    fn call_fire(&mut self, pic: &PerceivedWorld, d: &DoctrinePack, prefer: &[Vec2]) -> Option<Order> {
         let fs = d.fire_support.as_ref()?;
         if pic.time_s - self.last_call_s < fs.repeat_s.get() {
             return None;
@@ -310,9 +323,11 @@ impl Commander {
                 if nearest_own < fs.danger_close_m.get() {
                     continue;
                 }
-                // Prefer the target closest to our own forces: it is the one that matters most.
-                if best.is_none_or(|(_, _, n)| nearest_own < n) {
-                    best = Some((b.id, c.pos, nearest_own));
+                // A target the reconnaissance is observing first (FM 3-98: recon calls fire on
+                // what it finds), else the one closest to our own forces: it matters most.
+                let key = if prefer.iter().any(|p| dist(*p, c.pos) < 150.0) { nearest_own - 1e6 } else { nearest_own };
+                if best.is_none_or(|(_, _, n)| key < n) {
+                    best = Some((b.id, c.pos, key));
                 }
             }
         }
@@ -489,11 +504,6 @@ impl Commander {
         let fresh: Vec<Vec2> =
             pic.live_contacts().filter(|c| pic.time_s - c.last_report_s < 30.0).map(|c| c.pos).collect();
         let under_fire = pic.shots.iter().any(|s| !s.own);
-        if let Some(o) = self.adjust_fire(pic, d) {
-            out.push(o);
-        } else if let Some(o) = self.call_fire(pic, d) {
-            out.push(o);
-        }
         // Side-wide losses, for committing the reserve.
         let side_lost = {
             let all: Vec<_> = pic.own.iter().collect();
@@ -758,7 +768,24 @@ impl Commander {
                     let lead = active.iter().filter_map(|(_, p)| Self::centroid(pic, *p).map(|c| c.0)).next();
                     let Some(lead) = lead else { continue };
                     match t.phase {
-                        Phase::Observing => {}
+                        Phase::Observing => {
+                            // FM 3-98 (2015) ch. 4, actions on contact: keep contact, call fire on
+                            // the enemy (below), and report a bypass round him for the main body
+                            // (TODO E7).
+                            let contact = fresh
+                                .iter()
+                                .copied()
+                                .filter(|c| dist(*c, lead) < d.engagement_range_m.get() * 1.2)
+                                .min_by(|a, b| dist(*a, lead).total_cmp(&dist(*b, lead)));
+                            t.recon_target = contact;
+                            if let (Some(c), Some(cd)) = (contact, d.coa.as_ref())
+                                && !t.bypasses.iter().any(|b| dist(*b, c) < 500.0)
+                            {
+                                t.bypasses.push(c);
+                                let via = bypass_point(g, lead, c, cd.bypass_clearance_m.get());
+                                out.push(Order::ReportBypass { platoon: active[0].1, enemy: c, via });
+                            }
+                        }
                         Phase::March { .. } => {
                             // Stop at the first contact inside engagement range and observe it (FM 3-98:
                             // gain contact, do not become decisively engaged).
@@ -807,6 +834,13 @@ impl Commander {
                 }
             }
         }
+        // Fire support: reconnaissance targets first (TODO E7), then the nearest threat.
+        let prefer: Vec<Vec2> = self.tasks.iter().filter_map(|t| t.recon_target).collect();
+        if let Some(o) = self.adjust_fire(pic, d) {
+            out.push(o);
+        } else if let Some(o) = self.call_fire(pic, d, &prefer) {
+            out.push(o);
+        }
         // Where each platoon was posted, for its return from a supply point.
         for o in &out {
             let post = match o {
@@ -842,6 +876,7 @@ impl Commander {
             | Order::Resupply { platoon, .. }
             | Order::Tailgate { platoon, .. }
             | Order::Recover { platoon, .. } => Some(platoon),
+            Order::ReportBypass { platoon, .. } => Some(platoon),
             Order::CallFire { .. } | Order::Adjust { .. } | Order::CodeWord { .. } => None,
         }
     }
@@ -1446,4 +1481,19 @@ fn recon_plan(axis: &[Vec2], observe: Vec2, observe_r: f64, facing: f64, off: f6
     s.actions = vec![StepAction::OccupyBp { radius_m: observe_r, facing, kind: PositionKind::HullDown }];
     steps.push(s);
     Plan { steps }
+}
+
+/// A point to pass the enemy at `enemy` by, `clearance` m to the side of the line from `from`,
+/// on the side he cannot see (else the left) (FM 3-98 ch. 4: bypass criteria and route).
+fn bypass_point(g: &Ground, from: Vec2, enemy: Vec2, clearance: f64) -> Vec2 {
+    let b = crate::drive::bearing(from, enemy);
+    let m = &g.map.manifest;
+    let on_map = |p: Vec2| [p[0].clamp(100.0, m.width_m() - 100.0), p[1].clamp(100.0, m.height_m() - 100.0)];
+    let left = on_map(crate::formation::slot_position(enemy, b, (-clearance, 0.0)));
+    let right = on_map(crate::formation::slot_position(enemy, b, (clearance, 0.0)));
+    let seen = |p: Vec2| {
+        let s = terrain::los::sight(g, enemy, 2.4, p, &[2.2]);
+        s.any() && s.transmittance > 0.2
+    };
+    if seen(left) && !seen(right) { right } else { left }
 }
