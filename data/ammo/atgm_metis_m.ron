@@ -1,0 +1,20 @@
+// Light wire-guided anti-tank missile with a tandem warhead, mirroring the 9M131 of the
+// 9K115-2 Metis-M (B28).
+(
+    id: "atgm_metis_m",
+    name: "ATGM 9M131 METIS-M",
+    mirrors: "9M131 Metis-M",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 1992),
+    muzzle_velocity_mps: (value: 187.0, source: "FAS (AT-7 Metis / AT-13 Metis-M): 8 s to 1,500 m", confidence: low,
+        notes: "Mean speed from the time of flight to maximum range."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 800.0, source: "Wikipedia (9K115-2 Metis-M): 800 mm behind reactive armour; FAS gives 900 behind ERA", confidence: low,
+        notes: "The behind-ERA figure: with the tandem rule the tile is spent and does not reduce penetration."),
+    dispersion_mrad: (value: 0.3, source: "estimate as for the 9M111", confidence: estimate),
+    min_range_m: (value: 80.0, source: "FAS (AT-13 Metis-M): 80 m", confidence: low),
+    max_range_m: (value: 1500.0, source: "FAS (AT-13 Metis-M); Wikipedia (9K115-2 Metis-M): 1,500 m", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

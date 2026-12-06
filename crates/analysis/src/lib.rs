@@ -37,7 +37,8 @@ pub struct SideStats {
     pub hits: u32,
     pub kills: u32,
     pub men_lost: u32,
-    /// Own vehicles hit by own fire (M8e2 fratricide option).
+    /// Own units hurt by own fire: direct-fire hits (M8e2 fratricide option) and own artillery
+    /// bursts (E10).
     pub fratricide_hits: u32,
     pub types: Vec<TypeStats>,
 }
@@ -112,7 +113,9 @@ pub fn run(
                         fire[k].2 += 1;
                     }
                 }
-                Event::Fratricide { side, .. } => fratricide[side.0 as usize] += 1,
+                Event::Fratricide { side, .. } | Event::FiresFratricide { side, .. } => {
+                    fratricide[side.0 as usize] += 1
+                }
                 Event::Casualties { unit, lost, .. } => {
                     if let Some(k) = idx(*unit) {
                         men_lost[sim.truth().side[k].0 as usize] += *lost as u32;

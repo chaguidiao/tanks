@@ -60,6 +60,11 @@ pub struct SideState {
     /// needs them), and whether the picture shows them instead of the exact positions.
     pub reported: Vec<Option<(Vec2, u64)>>,
     pub show_reported: bool,
+    /// Crews (world index) whose spot reports went out this tick: radio transmissions an enemy
+    /// direction finder may take a bearing on (E9). Cleared every tick.
+    pub sent: Vec<usize>,
+    /// Contacts made by direction finding, by emitter key (E9), refreshed by later fixes.
+    pub df_contacts: std::collections::BTreeMap<u64, ContactId>,
 }
 
 pub fn gauss(rng: &mut ChaCha8Rng) -> f64 {
@@ -80,7 +85,39 @@ impl SideState {
             next_graphic: 0,
             reported: Vec::new(),
             show_reported: false,
+            sent: Vec::new(),
+            df_contacts: std::collections::BTreeMap::new(),
         }
+    }
+
+    /// A direction-finding fix on emitter `key` at `pos` (E9): refresh the contact an earlier fix
+    /// made, unless crews have since reported what is there; otherwise a new contact at the fix,
+    /// detected only, of kind `Emitter`.
+    pub fn add_df_fix(&mut self, key: u64, pos: Vec2, now: f64, name: &str) {
+        if let Some(cid) = self.df_contacts.get(&key)
+            && let Some(c) = self.picture.contacts.iter_mut().find(|c| c.id == *cid && !c.destroyed)
+        {
+            if c.kind == Some(ContactKind::Emitter) {
+                c.pos = pos;
+                c.last_report_s = now;
+            }
+            return;
+        }
+        self.next_contact += 1;
+        let cid = ContactId(self.next_contact);
+        self.picture.contacts.push(Contact {
+            id: cid,
+            pos,
+            level: ContactLevel::Detected,
+            kind: Some(ContactKind::Emitter),
+            type_name: Some(name.to_owned()),
+            first_report_s: now,
+            last_report_s: now,
+            reported_by: crate::EntityId(u32::MAX),
+            destroyed: false,
+            anti_armour: false,
+        });
+        self.df_contacts.insert(key, cid);
     }
 
     /// Own position reports (M8e2, TODO E6): every unit reports every `interval` ticks
@@ -203,6 +240,7 @@ impl SideState {
             if !world.alive(r.observer) {
                 continue; // the reporting crew was knocked out before it got the report off
             }
+            self.sent.push(r.observer);
             // Prefer the contact this crew already reported for this track.
             let linked = world.sensors[r.observer]
                 .as_ref()

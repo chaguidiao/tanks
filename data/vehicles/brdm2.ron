@@ -2,9 +2,9 @@
 // scout car with a 14.5 mm heavy machine gun, the vehicle of Soviet regimental and divisional
 // reconnaissance in the early 1980s (FM 100-2-3, 1991) and still widely used in the 2000s, so it
 // has no end date. One "round" of machine-gun ammunition is a burst.
-// The sim has no wheeled running gear: the vehicle moves under the same going model as tracked
-// hulls, which flatters it on soft ground; the "track" fields below are an equivalent tyre
-// contact patch that only feeds the ground-pressure figure on the data sheet.
+// Wheeled running gear (N12): steered wheels (turning radius, multi-point turns) and tyre
+// coefficients on each soil (soils.ron); the "track" fields below are an equivalent tyre contact
+// patch that only feeds the ground-pressure figure on the data sheet.
 // Values from public sources; most are open-source summaries (confidence low) or estimates.
 (
     id: "brdm2",
@@ -47,6 +47,10 @@
         fuel_capacity_l: (value: 290.0, source: "open-source summaries (Wikipedia, BRDM-2, 2026)", confidence: medium),
         fuel_idle_lph: (value: 4.0, source: "estimate", confidence: estimate, notes: "Small petrol V8 at idle."),
         fuel_per_kwh_l: (value: 0.45, source: "estimate", confidence: estimate, notes: "Carburettor petrol engine, SFC ~330 g/kWh, density 0.74 kg/L."),
+        wheeled: (
+            turning_radius_m: (value: 9.0, source: "estimate", confidence: estimate, notes: "4x4 armoured car on a 2.8 m wheelbase; no primary figure reached."),
+            manoeuvre_turn_rate_rad_s: (value: 0.1, source: "estimate (N12)", confidence: estimate,
+                notes: "A three-point turn at a crawl: about 30 s to face about.")),
     ),
     gun: (
         depression_rad: (value: -0.0873, source: "open-source summaries (Wikipedia, BRDM-2, 2026): -5 deg", confidence: low),

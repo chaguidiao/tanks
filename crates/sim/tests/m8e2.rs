@@ -87,3 +87,76 @@ fn position_lag_shows_own_units_where_they_last_reported() {
     assert!(dist(truth, start) > 300.0, "it has driven on");
     assert!(dist(shown, truth) > 300.0, "the picture still has it near its last report: {shown:?} vs {truth:?}");
 }
+
+/// Seconds from a crew of platoon 1 first tracking a vehicle of platoon 2 as an unknown to
+/// identifying it as a friend, mean over seeds (2012, at night, so through the thermal sight;
+/// voice reports with GPS, weapons hold);
+/// `aids` = whether Blue carries its doctrine's combat identification aids.
+fn time_to_identify_friend(aids: bool) -> f64 {
+    let (mut total, mut n) = (0.0, 0);
+    for seed in 1..=8 {
+        let mut d = (*data()).clone();
+        d.combat_id.drift_mps.value = 0.0;
+        d.combat_id.friend_radius_m.value = 0.0;
+        for p in d.doctrine.iter_mut() {
+            p.position_reporting = vec!["voice_gps".into()];
+            if !aids {
+                p.combat_id_aids.clear();
+            }
+        }
+        let ds = std::sync::Arc::new(d);
+        let m = map(&ds, 1000, 1200, "grassland", |_, _| 0.0);
+        let mut s = scenario(
+            3600,
+            vec![
+                unit("1-1", "m1a1", [2000.0, 500.0], 0.0, Some("1")),
+                unit("2-1", "m1a1", [2000.0, 3800.0], 180.0, Some("2")),
+            ],
+            vec![],
+        );
+        s.date = (2012, 6, 1);
+        s.seed = seed;
+        s.realism.fratricide = true;
+        let mut sim = Sim::new(&s, ds, m).unwrap();
+        let p1 = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "1").unwrap().id;
+        sim.submit_immediate(BLUE, Command::WeaponsControl { to: Addressee::Platoon(p1), status: WeaponsStatus::Hold });
+        let p2 = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "2").unwrap().id;
+        sim.submit_immediate(
+            BLUE,
+            Command::PlatoonMove {
+                platoon: p2,
+                destination: [3600.0, 3800.0],
+                via: vec![],
+                formation: None,
+                technique: sim_data::Technique::Traveling,
+                speed_limit_mps: Some(3.0),
+            },
+        );
+        let mut tracked = None;
+        for t in 0..(400 * sim::TICK_HZ as u64) {
+            sim.step();
+            let sens = sim.truth().sensors[0].as_ref().unwrap();
+            if tracked.is_none() && sens.track(1).is_some() {
+                tracked = Some(t);
+            }
+            if let Some(t0) = tracked
+                && sens.cleared.iter().any(|&(c, at)| c == 1 && at > t0)
+            {
+                total += (t - t0) as f64 / sim::TICK_HZ as f64;
+                n += 1;
+                break;
+            }
+        }
+    }
+    assert!(n >= 5, "identified in most runs ({n}/8)");
+    total / n as f64
+}
+
+#[test]
+fn thermal_identification_panels_and_beacons_speed_up_identifying_friends() {
+    // E10: JCIMS panels and beacons (army.mil, 2010: fielded since 1995, complete in FY2011) make
+    // an own vehicle read as a friend sooner through a thermal sight.
+    let (with, without) = (time_to_identify_friend(true), time_to_identify_friend(false));
+    println!("time to identify a friend at night: with aids {with:.1} s, without {without:.1} s");
+    assert!(with < 0.8 * without, "with aids {with:.1} s, without {without:.1} s");
+}

@@ -11,6 +11,7 @@
     flat_penetration_mm: (value: 440.0, source: "Wikipedia (RPG-26): 440 mm RHA", confidence: low,
         notes: "The RPG-22 of the same year gives about 390-400 mm (secondary sources)."),
     dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    min_range_m: (value: 10.0, source: "estimate as for the M72 (FM 3-23.25, 2001: 10 m)", confidence: estimate, notes: "Disposable launcher of the same class; no public arming figure."),
     max_range_m: (value: 250.0, source: "Wikipedia (RPG-26): effective range 250 m", confidence: low),
     preferred_vs: [ifv, recon, mbt, support, recovery],
     behind_armour: (value: 0.4, source: "estimate (plan M8B-AT-TEAMS §2.3)", confidence: estimate),

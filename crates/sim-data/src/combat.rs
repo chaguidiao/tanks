@@ -108,6 +108,11 @@ pub struct DamageTables {
     pub top_hit_above_deg: Stat<f64>,
     /// Any penetration of a soft-skinned `Support` vehicle (trucks: cargo and fuel burn).
     pub soft_skin_penetration: Outcomes,
+    /// Share of the canopy's optical depth on the line of fire that sets off a shaped charge
+    /// early (N8, TERRAIN.md §5.3): branches stiff enough to fire the fuze, against all the
+    /// foliage that blocks the light. A round crossing optical depth τ is set off with chance
+    /// `1 - exp(-share · τ)`.
+    pub canopy_fuze_share: Stat<f64>,
 }
 
 /// Long-rod penetration model (Lanz–Odermatt functional form), `data/combat/penetration.ron`:

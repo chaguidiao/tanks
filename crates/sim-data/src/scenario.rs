@@ -275,12 +275,14 @@ pub struct SideDef {
     /// Bridges the side has prepared for demolition (M8d; TERRAIN.md §5.2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub demolitions: Vec<DemolitionDef>,
-    /// Ground jammers the side runs against the enemy's nets (M8e, plan M8E-RECON-COMMS §3).
+    /// Ground jammers and direction finders the side runs against the enemy's nets (M8e, plan
+    /// M8E-RECON-COMMS §3; E9).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jammers: Vec<JammerAssign>,
 }
 
-/// A jammer given to a side: class (`data/combat/comms.ron`), position and when it starts.
+/// A jammer or direction-finding station given to a side (E9): class (`data/combat/comms.ron`),
+/// position and when it starts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JammerAssign {
     pub class: String,

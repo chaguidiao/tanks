@@ -41,7 +41,7 @@ use std::sync::Arc;
 use ai::picture::{Condition, PlatoonId, ShotView, SpeedSetting, WeaponsStatus};
 use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::SeedableRng;
-use sim_data::{AmmoDef, DataSet, ScenarioDef, SquadDef, VehicleDef};
+use sim_data::{AmmoDef, DataSet, ScenarioDef, SensorKind, SquadDef, VehicleDef};
 use terrain::BakedMap;
 use terrain::ground::Ground;
 use terrain::hash::StableHasher;
@@ -145,6 +145,12 @@ pub struct Sim {
     impacts: Vec<fires::Impact>,
     /// Nets and jammers (M8e).
     comms: comms::Comms,
+    /// Some station takes bearings (E9).
+    has_df: bool,
+    /// Per building id: other buildings within the clutter radius (B26).
+    clutter: Vec<u16>,
+    /// Per (fixing side, emitter key): the first tick it may fix that emitter again (E9).
+    df_next: std::collections::BTreeMap<(u8, u64), u64>,
     /// Code-word acknowledgements on their way: (tick, side, platoon, word).
     acks: Vec<(u64, SideId, PlatoonId, u8)>,
     /// Per side: position reporting interval (ticks) and error (m) (M8e2).
@@ -481,6 +487,8 @@ impl Sim {
                 })
                 .collect::<Vec<_>>(),
         )?;
+        let has_df = comms.has_df(&data.comms);
+        let clutter = building_clutter(&map, data.infantry.clutter_radius_m.get());
         let reporting: Vec<(u64, f64)> = scenario
             .sides
             .iter()
@@ -715,7 +723,10 @@ impl Sim {
             logpacs,
             repairs: Vec::new(),
             impacts: Vec::new(),
+            has_df,
+            clutter,
             comms,
+            df_next: std::collections::BTreeMap::new(),
             acks: Vec::new(),
             reporting,
             digital,
@@ -1140,13 +1151,23 @@ impl Sim {
                 model: &self.data.infantry,
                 td: &self.data.terrain,
                 month: self.scenario.date.1,
+                clutter: &self.clutter,
             };
             let ci = &self.data.combat_id;
             let friends = self.scenario.realism.fratricide.then(|| sensors::FriendLook {
                 known: self.sides.iter().map(|s| s.reported.as_slice()).collect(),
                 radius: self.reporting.iter().map(|r| ci.friend_radius_m.get() + 2.0 * r.1).collect(),
                 drift_mps: ci.drift_mps.get(),
-                identify_factor: self.years.iter().map(|&y| ci.identify_factor(y)).collect(),
+                identify_factor: self
+                    .years
+                    .iter()
+                    .zip(&self.sides)
+                    .map(|(&y, sd)| {
+                        let aids = &sd.doctrine.combat_id_aids;
+                        [SensorKind::Optical, SensorKind::NightChannel, SensorKind::Thermal]
+                            .map(|kind| ci.identify_factor(aids, y, kind))
+                    })
+                    .collect(),
                 clear_ticks: (ci.clear_s.get() / DT) as u64,
             });
             let cues = sensors::Cues {
@@ -1157,7 +1178,11 @@ impl Sim {
                         let p = &sd.picture;
                         p.contacts
                             .iter()
-                            .filter(|c| !c.destroyed && p.time_s - c.last_report_s < 30.0)
+                            .filter(|c| {
+                                !c.destroyed
+                                    && p.time_s - c.last_report_s < 30.0
+                                    && c.kind != Some(view::ContactKind::Emitter)
+                            })
                             .map(|c| (c.pos, self.world.index_of(c.reported_by).and_then(|k| self.world.platoon[k])))
                             .collect()
                     })
@@ -1232,6 +1257,7 @@ impl Sim {
             &engage,
             &inf,
             self.data.fires.suppression.slow_gain.get(),
+            self.data.fires.suppression.guidance_lost_above.get(),
             tick,
             &mut self.rngs.gunnery,
         );
@@ -1303,7 +1329,12 @@ impl Sim {
         }
 
         // 7. Impacts. A command-guided missile misses if its gunner was pinned or lost in flight.
-        antiarmour::track_guidance(&mut self.projectiles, &self.world, self.data.infantry.pinned_above.get());
+        antiarmour::track_guidance(
+            &mut self.projectiles,
+            &self.world,
+            self.data.infantry.pinned_above.get(),
+            self.data.fires.suppression.guidance_lost_above.get(),
+        );
         let (hits, flying): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.projectiles).into_iter().partition(|p| p.impact_tick <= tick);
         self.projectiles = flying;
@@ -1477,6 +1508,9 @@ impl Sim {
             }
             self.impacts.retain(|i| (tick - i.tick) as f64 * DT <= IMPACT_KEEP_S);
             self.observe_bursts();
+            if !self.comms.jammers.is_empty() {
+                self.silence_jammers(tick, &mut events);
+            }
         }
 
         // 7b. Smoke: self-screening, engine smoke, then the clouds themselves.
@@ -1509,6 +1543,15 @@ impl Sim {
         if self.world.tow.iter().flatten().any(|t| t.towing.is_some()) {
             let g = Ground::new(&self.map, &self.data.terrain);
             recovery::tow_step(&mut self.world, &g, self.data.logistics.hitch_m.get());
+        }
+
+        // 8a. Direction finding on this tick's transmissions (E9), only with stations that
+        // take bearings.
+        if self.has_df {
+            self.direction_finding(tick, &events);
+        }
+        for side in self.sides.iter_mut() {
+            side.sent.clear();
         }
 
         // 9. Victory conditions (1 Hz).
@@ -1608,6 +1651,79 @@ impl Sim {
             }
         }
         jam
+    }
+
+    /// Direction finding (E9): every transmission this tick (platoon reports, crews' spot
+    /// reports, a jammer on the air) may be fixed by the enemy's direction finders, at most once
+    /// per emitter per the class's fix interval; a fix is an `Emitter` contact in the enemy
+    /// picture (FM 34-1 (1994): direction finding locates command posts for targeting; Lawrence,
+    /// Air Force Magazine (1982): mobile Soviet stations within about 3.5 deg).
+    fn direction_finding(&mut self, tick: u64, events: &[Event]) {
+        let mut emissions: Vec<(u64, SideId, Vec2, &'static str)> = Vec::new();
+        for e in events {
+            if let Event::PlatoonReport { side, platoon, .. } = e
+                && let Some(p) = self.platoons.iter().find(|p| p.id == *platoon)
+                && let Some(&k) = p.members.iter().find(|&&k| self.world.alive(k) && !self.world.mounted(k))
+            {
+                emissions.push(((1 << 32) | platoon.0 as u64, *side, self.world.transform[k].pos, "RADIO (DF)"));
+            }
+        }
+        for sd in &self.sides {
+            for &k in &sd.sent {
+                if let Some(pid) = self.world.platoon[k] {
+                    emissions.push((
+                        (1 << 32) | pid.0 as u64,
+                        self.world.side[k],
+                        self.world.transform[k].pos,
+                        "RADIO (DF)",
+                    ));
+                }
+            }
+        }
+        if tick.is_multiple_of(PLATOON_AI_EVERY) {
+            for (i, j) in self.comms.jammers.iter().enumerate() {
+                if j.on && j.alive && self.data.comms.jammers[j.def].emits() {
+                    emissions.push(((2 << 32) | i as u64, j.side, j.pos, "JAMMER (DF)"));
+                }
+            }
+        }
+        if emissions.is_empty() {
+            return;
+        }
+        let g = Ground::new(&self.map, &self.data.terrain);
+        let now = tick as f64 * DT;
+        for (key, side, pos, name) in emissions {
+            let next = &self.df_next;
+            let ready = |by: SideId| next.get(&(by.0, key)).is_none_or(|&t| tick >= t);
+            let fixes = self.comms.df_fixes(&self.data.comms, &g, side, pos, ready, &mut self.rngs.comms);
+            for (by, fix, interval) in fixes {
+                self.df_next.insert((by.0, key), tick + interval);
+                self.sides[by.0 as usize].add_df_fix(key, fix, now, name);
+            }
+        }
+    }
+
+    /// Bursts that landed this tick near a jammer (E9): it is a truck, so the support class's HE
+    /// effects decide whether it is knocked out; a knocked-out jammer goes off the air for good.
+    fn silence_jammers(&mut self, tick: u64, events: &mut Vec<Event>) {
+        let Some(ce) = self.data.fires.class_effect(sim_data::VehicleClass::Support) else { return };
+        let eff = &self.data.fires.effects;
+        let (direct_r, near_r) = (eff.direct_radius_m.get(), eff.near_radius_m.get());
+        for imp in self.impacts.iter().filter(|i| i.tick == tick && !i.smoke) {
+            for j in self.comms.jammers.iter_mut().filter(|j| j.alive) {
+                let d = dist(j.pos, imp.pos);
+                if d > near_r {
+                    continue;
+                }
+                let table = if d <= direct_r { &ce.direct } else { &ce.near };
+                let kill = gunnery::roll(table, 1.0, 1.0, sensors::uniform(&mut self.rngs.fires));
+                if kill.is_some_and(|k| k != KillKind::Crew) {
+                    j.alive = false;
+                    j.on = false;
+                    events.push(Event::JammerSilenced { side: j.side, callsign: j.callsign.clone() });
+                }
+            }
+        }
     }
 
     /// Switch jammers on and work out each platoon's jamming; a platoon reports it once, with a
@@ -2759,7 +2875,7 @@ impl Sim {
         // Jamming (M8e): only when the scenario has jammers, so other hashes stay.
         if !self.comms.jammers.is_empty() {
             for j in &self.comms.jammers {
-                h.u8(j.on as u8);
+                h.u8(j.on as u8 | (j.alive as u8) << 1);
             }
             for p in &self.platoons {
                 h.f64(p.jam_p);
@@ -2966,4 +3082,24 @@ impl Replay {
             each(sim, &ev);
         }
     }
+}
+
+/// Per building id (1-based, index 0 unused): how many other buildings have their centroid within
+/// `radius` of its own (B26, built-up clutter).
+fn building_clutter(map: &BakedMap, radius: f64) -> Vec<u16> {
+    let b = &map.buildings;
+    let max_id = b.iter().map(|x| x.id as usize).max().unwrap_or(0);
+    let mut out = vec![0u16; max_id + 1];
+    let r2 = (radius * radius) as f32;
+    for x in b {
+        let n = b
+            .iter()
+            .filter(|y| {
+                let (dx, dy) = (x.centroid[0] - y.centroid[0], x.centroid[1] - y.centroid[1]);
+                y.id != x.id && dx * dx + dy * dy <= r2
+            })
+            .count();
+        out[x.id as usize] = n.min(u16::MAX as usize) as u16;
+    }
+    out
 }
