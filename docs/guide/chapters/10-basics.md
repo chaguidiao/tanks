@@ -87,6 +87,8 @@ When you leave a running game for the main menu, it is suspended and a **RESUME*
 | **PAUSE ON MENU** | ON (default) / OFF | The clock stops while a context menu is open or you are editing a plan. Recommended |
 | **PAUSE WHEN SET** | OFF (default) / ON | The clock stops when every platoon waiting for a code word reports it is in position ({{ch:Code words}}) |
 | **AUTO-PAUSE** | OFF / NEW CONTACT / CONTACT, LOSS / CONTACT, LOSS, FIRE | Stop the clock on a new enemy contact, a vehicle of yours destroyed, or incoming artillery |
+| **FRATRICIDE**, **POSITION LAG** | SCENARIO DEFAULT / ON / OFF | Realism options ({{ch:Realism options}}). The default leaves each scenario its own setting; ON or OFF forces it for every battle you start |
+| **KEYS** | DEFAULT / n REBOUND | Opens the key rebinding screen: click a game key, press the key you want for it. Backspace restores a key, **RESET ALL** restores all. Buttons, tooltips and F7 help show the rebound keys |
 
 Options are stored in a small text file: `~/.config/tanks/settings.cfg` on Linux, the equivalent configuration folder elsewhere, or the path in the `TANKS_CONFIG` environment variable. The path is shown at the bottom of the options screen.
 
