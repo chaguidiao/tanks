@@ -388,5 +388,7 @@ Deviations from the plan:
 5. **Squads placed in a building at the start occupy it** (prepared positions), so a scenario can
    set an ambush without a walk-in.
 6. **Not done:** Metis class, RPG-29, ERA on roofs, operator in the loop for vehicle missiles
-   (TODO B27-B32).
+   (TODO B27-B32). All done 2026-12-07 (DESIGN.md §13.1 fidelity pass): arming distance as
+   `min_range_m`, vehicle operator in the loop, type-and-aspect launch rule with
+   `front_defence_m`, roof ERA `top_coverage`, Metis and RPG-29 teams, sources re-checked.
 

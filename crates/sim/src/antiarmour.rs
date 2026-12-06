@@ -4,8 +4,10 @@
 //! - Set-up: a launcher fires only from a halt, once the squad has been halted `setup_s`.
 //! - Ambush (FM 100-2-1 (1984) ambush; ATP 3-21.8 (2016) ch. 7): hold fire until a recognised
 //!   vehicle is inside the doctrine's trigger range or the squad is fired on; with
-//!   `prefer_flank`, hold on a vehicle showing a front its rounds cannot defeat. Then prefer a
-//!   target showing its side or rear, and the best penetration margin.
+//!   `prefer_flank`, hold on a vehicle showing a front its rounds cannot defeat, and once sprung
+//!   fire at such a front only inside `front_defence_m` (B31). Then prefer a target showing its
+//!   side or rear, then one the gunner expects to defeat (type and aspect, not a margin), then
+//!   the nearest.
 //! - Unguided rockets carry a range-estimation error through their drop, an aim error and a
 //!   ballistic error; command-guided missiles only the tracking error and dispersion, and miss if
 //!   the gunner is pinned or lost before impact (operator in the loop; ATP 3-20.15 App. F, react
@@ -41,11 +43,12 @@ pub struct Ctx<'a> {
     pub rng: &'a mut ChaCha8Rng,
 }
 
-/// One candidate shot: target, round (load entry), margin, flank shown, range.
+/// One candidate shot: target, round (load entry), whether the gunner expects it to defeat the
+/// face shown, flank shown, range.
 struct Choice {
     target: usize,
     li: usize,
-    margin: f64,
+    defeats: bool,
     flank: bool,
     range: f64,
 }
@@ -123,17 +126,21 @@ fn choose(ctx: &Ctx, k: usize, wi: usize, min_level: ContactLevel) -> Option<Cho
             .find(|&li| ctx.ammo[st.ammo[li]].preferred_vs.contains(&tdef.class.into()) && margin(li) >= 1.0)
             .or_else(|| usable.iter().copied().max_by(|&a, &b| margin(a).total_cmp(&margin(b)).then(b.cmp(&a))));
         let Some(li) = pick else { continue };
-        let m = margin(li);
+        // What the gunner knows (B31): the vehicle's type and the aspect it shows, so whether his
+        // weapon is taught to defeat that face (recognition training, FM 3-23.25 ch. 6 vulnerable
+        // areas); not by how much.
+        let defeats = margin(li) >= 1.0;
         let flank = gunnery::face_for(&geo, &ctx.ammo[st.ammo[li]], top_above) != Face::Front;
-        // Hold on a front the rounds cannot defeat until the flank shows or the ambush is sprung.
-        if amb.prefer_flank && !s.sprung && !flank && m < 1.0 {
+        // Hold on a front the rounds cannot defeat until the flank shows; once sprung, fire at
+        // such a front only in self-defence, when the vehicle is close.
+        if amb.prefer_flank && !flank && !defeats && (!s.sprung || r > amb.front_defence_m.get()) {
             continue;
         }
-        let c = Choice { target: t, li, margin: m.min(2.0), flank, range: r };
+        let c = Choice { target: t, li, defeats, flank, range: r };
         let better = |b: &Choice| {
             c.flank
                 .cmp(&b.flank)
-                .then(c.margin.total_cmp(&b.margin))
+                .then(c.defeats.cmp(&b.defeats))
                 .then(b.range.total_cmp(&c.range))
                 .then(b.target.cmp(&c.target))
                 .is_gt()
@@ -203,6 +210,19 @@ fn fire(ctx: &mut Ctx, k: usize, wi: usize, c: &Choice) -> Option<FireEvent> {
     let bias = (gauss(ctx.rng) * bs, gauss(ctx.rng) * bs * 0.5);
     let tdef = &ctx.vehicles[ctx.world.vehicle[t].expect("vehicle")];
     let outcome = gunnery::resolve(&fc, tdef, ctx.world.era[t], a, ctx.pen, ctx.dmg, &geo, bias, ctx.rng);
+    // Trees on the line of fire set off the warhead early (N8).
+    let outcome = if outcome.hit {
+        let g = terrain::ground::Ground::new(ctx.map, ctx.td);
+        let (sig, floor) = crate::infantry::signature(&ctx.squads[s.def], s, ctx.map, ctx.td);
+        let from_agl = floor + sig.eye_height_m.get();
+        let (mid, roof) = (0.5 * tdef.dimensions.height_m.get(), tdef.dimensions.height_m.get());
+        let dive = a.top_attack_deg.as_ref().map(|d| d.get().to_radians());
+        let (fp, tp) = (ctx.world.transform[k].pos, ctx.world.transform[t].pos);
+        let tau = gunnery::canopy_depth(&g, fp, from_agl, tp, mid, roof, dive);
+        gunnery::screen_by_trees(outcome, a, ctx.dmg.canopy_fuze_share.get(), tau, ctx.rng)
+    } else {
+        outcome
+    };
     let tof = gunnery::time_of_flight(a, geo.range);
     let miss_offset = if outcome.hit { [0.0, 0.0] } else { [gauss(ctx.rng) * 4.0, gauss(ctx.rng) * 4.0 + 5.0] };
     let operator = (a.guided && !a.fire_and_forget).then_some(k);
@@ -235,11 +255,17 @@ fn fire(ctx: &mut Ctx, k: usize, wi: usize, c: &Choice) -> Option<FireEvent> {
 }
 
 /// Operator in the loop: a command-guided missile whose gunner is pinned (`pinned_above`) or lost
-/// before impact misses (Sagger 1973: crews fired at every launch point; plan §2.2).
-pub fn track_guidance(projectiles: &mut [Projectile], world: &World, pinned_above: f64) {
+/// before impact misses (Sagger 1973: crews fired at every launch point; plan §2.2). A vehicle's
+/// missile gunner (B30) loses it when his vehicle is knocked out or its gun put out of action, or
+/// when the crew is suppressed above `vehicle_above` (a hit or close fire jolts the sight off
+/// the target; ATP 3-20.15 App. F, react to an ATGM: suppress the gunner).
+pub fn track_guidance(projectiles: &mut [Projectile], world: &World, pinned_above: f64, vehicle_above: f64) {
     for p in projectiles.iter_mut() {
-        if let Some(op) = p.operator
-            && (!world.alive(op) || world.suppression[op] > pinned_above)
+        let Some(op) = p.operator else { continue };
+        let above = if world.vehicle[op].is_some() { vehicle_above } else { pinned_above };
+        if !world.alive(op)
+            || world.condition[op] == ai::picture::Condition::FirepowerKill
+            || world.suppression[op] > above
         {
             p.guidance_lost = true;
         }
@@ -373,6 +399,10 @@ mod tests {
             ("atgm_fagot", "m1", 0),
             ("atgm_fagot_m", "m1a1", 0),
             ("atgm_kornet", "m1a2_sep", 0),
+            // B28: Metis against the M1 (1980s), RPG-29 and Metis-M (tandem) against the M1A1.
+            ("atgm_metis", "m1", 0),
+            ("rkt_pg29v", "m1a1", 0),
+            ("atgm_metis_m", "m1a1", 0),
         ] {
             let (f, s) = (margin(round, target, era, front), margin(round, target, era, side));
             assert!(f < 1.0 && s > 2.0, "{round} vs {target}: front {f:.2}, side {s:.2}");

@@ -36,4 +36,6 @@
         mobility: (value: 0.30, source: "estimate: engine, tyres, axles", confidence: estimate),
         crew: (value: 0.10, source: "estimate", confidence: estimate),
     ),
+    canopy_fuze_share: (value: 0.3, source: "estimate (N8, TERRAIN.md §5.3)", confidence: estimate,
+        notes: "Of the foliage that blocks sight (the canopy's optical depth), the share stiff enough to fire a shaped charge's fuze. Point-initiating fuzes of rockets and missiles are meant to function on graze; chain-link standoff screens, far less material than a tree line, were used from the Vietnam war on to set RPG-7 warheads off early (secondary sources). Leaves and twigs mostly do not fire them, branches do. 0.3 gives a fifth of the shots through a thin tree line (sight transmittance 0.5) and two thirds at the edge of sight (0.02). Kinetic rounds are not affected."),
 )

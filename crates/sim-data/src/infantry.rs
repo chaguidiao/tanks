@@ -254,6 +254,11 @@ pub struct InfantryModel {
     /// The same multiplier for a squad in a building: men fire from back in the room, in its
     /// shadow, so the window shows little (TODO B33).
     pub camouflage_in_building: Stat<f64>,
+    /// Built-up clutter (B26): an observer searching for a squad in a building has every other
+    /// building within this radius of it to search as well (m)...
+    pub clutter_radius_m: Stat<f64>,
+    /// ...and each one slows the first detection: search rate / (1 + this × buildings).
+    pub clutter_per_building: Stat<f64>,
     pub tall_crops: TallCrops,
     pub mounted_loss: MountedLoss,
     /// Small-arms aiming error multiplier in full darkness without an aiming aid; scaled by
@@ -336,6 +341,11 @@ pub struct AmbushDoctrine {
     /// Hold fire on a vehicle showing its front while its front cannot be penetrated, until the
     /// squad is fired on.
     pub prefer_flank: bool,
+    /// Once fired on, a gunner with `prefer_flank` still holds his rounds on a front his weapon
+    /// is not taught to defeat (B31: he knows the vehicle type and its aspect, not a margin)
+    /// unless the vehicle is this close: then he fires at it in self-defence, for the tracks and
+    /// sights (m).
+    pub front_defence_m: Stat<f64>,
     /// Shoot and move: after this many rockets or missiles from one building the squad moves to
     /// the next (plan M8F1-INFANTRY-AI §5).
     pub displace_after_shots: Stat<f64>,
@@ -442,6 +452,11 @@ mod tests {
         assert_eq!(loads("at_team_r", 1985), ["atgm_fagot"]);
         assert_eq!(loads("at_team_r", 1995), ["atgm_fagot_m"]);
         assert_eq!(loads("at_team_r", 2005), ["atgm_kornet"]);
+        // B28: the company Metis team and the RPG-29 team, dated.
+        assert_eq!(loads("metis_team", 1985), ["atgm_metis"]);
+        assert_eq!(loads("metis_team", 2005), ["atgm_metis_m"]);
+        assert_eq!(loads("rpg29_team", 1990), ["rkt_pg29v"]);
+        assert!(ds.squad("rpg29_team").unwrap().anti_armour_in(1985).next().is_none());
         let mr = ds.squad("mr_squad").unwrap();
         let men: u8 = mr.weapons_in(1990).map(|w| w.count).sum::<u8>() + 1;
         assert_eq!(men, mr.men, "one rifle swapped for the RPG");

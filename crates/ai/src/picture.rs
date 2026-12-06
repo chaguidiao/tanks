@@ -211,6 +211,9 @@ pub enum ContactKind {
     Infantry,
     /// An unarmed logistics vehicle (supply truck or recovery vehicle), recognised as such (M8c).
     Supply,
+    /// A radio located only by direction finding (E9): a platoon headquarters or a jammer, at
+    /// the fix's position (an error of a few hundred metres); nothing has been seen there.
+    Emitter,
 }
 
 #[derive(Debug, Clone, PartialEq)]

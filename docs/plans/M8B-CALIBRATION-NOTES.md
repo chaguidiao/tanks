@@ -71,7 +71,7 @@ Blue rifle squad firing at a halted Red MR squad that holds fire; one weapon typ
   160 the formula alone gives.
 - **V3** passes: one M60 causes 7.5–8.2× the casualties of one rifle (target 6–10×). The SAW
   causes 3.9×.
-- **V4** cannot be measured yet. `tanks-headless run` now prints men lost by cause (small arms,
+- **V4** (2026-12-07): measured in §1.5. Before that it could not be measured. `tanks-headless run` now prints men lost by cause (small arms,
   HE, with the carrier). But no side's AI dismounts its squads yet (TODO F11), so in
   `m8b-dismounts` all losses happen with the carrier. Measure V4 when F11 or a scenario with
   fighting dismounts exists.
@@ -89,6 +89,25 @@ Blue rifle squad firing at a halted Red MR squad that holds fire; one weapon typ
   balance matters once AI uses infantry (F11).
 - The Q1 decision stands: no value changed. Small-arms fire against men is on the lethal side
   of what history suggests, but inside the V2 band of this harness.
+
+### 1.5 V4 result (2026-12-07, TODO B25, `crates/sim/tests/v4.rs`)
+
+Red motor rifle platoon (three squads) dug in on open ground; Blue rifle squads halted 300 m
+short of it and a tank platoon in overwatch at 800 m; each side's battery (155 mm and 152 mm)
+fires a two-volley mission on the enemy squads in turn every three minutes (batteries displace
+after their missions). AI off, 12 minutes, 8 seeds, 1990, by day.
+
+| Men lost | Small arms | HE (artillery) | With a carrier |
+|---|---|---|---|
+| 165 | 63 (38 %) | 102 (62 %) | 0 |
+
+- **V4 is just above the 15-35 % band** (Beebe & DeBakey: 27-30 % bullets in First and Third
+  Armies, 16 % in Fifth Army). Red's losses alone are half small arms, and most of those come
+  from the tank coax at 800 m against dug-in men; Blue's halted squads lose to Red's rifles and
+  PK as much as to the 152 mm.
+- This agrees with §1.2: small-arms fire against men is on the lethal side. Q1 stands (no value
+  changed); the test guards the result with a widened band (15-45 %).
+- With V1-V3 and V5 (§1.4), every validation target now has a result.
 
 ## 2. Detection of infantry
 

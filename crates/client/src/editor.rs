@@ -80,8 +80,8 @@ enum EditOp {
         after: Vec<f32>,
     },
     Features {
-        before: Features,
-        after: Features,
+        before: Box<Features>,
+        after: Box<Features>,
     },
     /// A settlement fill: features and land cover.
     Settle {
@@ -274,7 +274,7 @@ impl Editor {
                 paste(&mut self.pkg.edit_height.data, w, *rect, if undo { before } else { after });
             }
             EditOp::Features { before, after } => {
-                self.pkg.features = if undo { before.clone() } else { after.clone() };
+                self.pkg.features = if undo { (**before).clone() } else { (**after).clone() };
             }
             EditOp::Settle { before, after } => {
                 let (f, c) = if undo { before.as_ref() } else { after.as_ref() };
@@ -407,7 +407,7 @@ impl Editor {
             }
         };
         let after = self.pkg.features.clone();
-        self.push(EditOp::Features { before, after });
+        self.push(EditOp::Features { before: Box::new(before), after: Box::new(after) });
         self.status = format!("{what} DELETED");
         true
     }
@@ -490,7 +490,7 @@ impl Editor {
             _ => return false,
         }
         let after = self.pkg.features.clone();
-        self.push(EditOp::Features { before, after });
+        self.push(EditOp::Features { before: Box::new(before), after: Box::new(after) });
         self.status = format!("{} ADDED", self.tool.label());
         true
     }

@@ -1,0 +1,80 @@
+// Red light anti-tank missile team (TODO B28): the gunner carries the 9P151 launching post and
+// one missile, his assistant three more (Wikipedia, 9K115 Metis, citing FAS and US Army Infantry
+// School subcourse IN0546 (1996): two-man teams, three launchers per motor rifle company). Metis
+// from 1978, Metis-M from 1992. The signature rows are those of the three-man missile team.
+(
+    id: "metis_team",
+    name: "AT TEAM (METIS)",
+    mirrors: "Soviet/Russian motor rifle company Metis team (US Army Infantry School, Antiarmor Weapons, subcourse IN0546, 1996: three launchers per company)",
+    in_service: (from: 1978),
+    men: 2,
+    weapons: [
+        (name: "ASSAULT RIFLES", count: 2,
+            rounds_per_burst: (value: 3.0, source: "as for the MR squad", confidence: low),
+            burst_interval_s: (value: 10.0, source: "as for the MR squad", confidence: estimate),
+            max_range_m: (value: 500.0, source: "FM 100-2-3 (1991)", confidence: low),
+            dispersion_mrad: (value: 6.0, source: "as for the MR squad", confidence: low),
+            bursts: 50),
+    ],
+    sensors: [
+        (name: "EYES", kind: optical, in_service: (from: 1900),
+            cycles_per_mrad: (value: 1.7, source: "estimate: visual acuity of about 1 arcminute per detail", confidence: estimate)),
+        (name: "BINOCULARS", kind: optical, in_service: (from: 1900),
+            field_of_view_deg: (value: 8.5, source: "open-source summaries (6x30 and 7x50 military binoculars, 2026): 7-8.5 deg", confidence: low),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate)),
+        (name: "NIGHT SIGHT (1PN58)", kind: night_channel, in_service: (from: 1975, to: 1997),
+            field_of_view_deg: (value: 5.0, source: "estimate", confidence: estimate, notes: "Passive weapon sight (NSPU class), about 5 deg."),
+            cycles_per_mrad: (value: 0.7, source: "estimate as for the MR squad", confidence: low),
+            max_range_m: (value: 400.0, source: "1PN58 recognition range under starlight (Wikipedia, 1PN58)", confidence: low)),
+        (name: "THERMAL SIGHT (1PN79)", kind: thermal, in_service: (from: 1998),
+            field_of_view_deg: (value: 6.0, source: "estimate", confidence: estimate, notes: "Launcher thermal sight, single narrow field."),
+            cycles_per_mrad: (value: 2.0, source: "estimate", confidence: estimate,
+                notes: "Kornet thermal sight; performance is an estimate."),
+            max_range_m: (value: 3500.0, source: "estimate", confidence: estimate)),
+    ],
+    signature: (
+        moving: (
+            width_m: (value: 1.2, source: "estimate (plan M8B-AT-TEAMS §4: a smaller group than a squad)", confidence: estimate, notes: "Three men carrying the launcher and rounds."),
+            height_m: (value: 1.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.5, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.6, source: "estimate", confidence: estimate)),
+        halted: (
+            width_m: (value: 0.8, source: "estimate", confidence: estimate),
+            height_m: (value: 0.6, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.15, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.7, source: "estimate", confidence: estimate)),
+        dug_in: (
+            width_m: (value: 0.6, source: "estimate", confidence: estimate),
+            height_m: (value: 0.3, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.06, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.5, source: "estimate", confidence: estimate)),
+        in_building: (
+            width_m: (value: 0.6, source: "estimate as for a squad: a window", confidence: estimate),
+            height_m: (value: 0.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.1, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.5, source: "estimate", confidence: estimate)),
+    ),
+    dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
+    anti_armour: [
+        (name: "METIS", in_service: (from: 1978, to: 1991), class: missile, count: 1,
+            load: [(ammo: "atgm_metis", count: 4)],
+            sight: (
+                estimated_range_error_fraction: (value: 0.12, source: "US tests via plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Unused for a guided round (no drop)."),
+                ballistic_error_mrad: (value: 0.0, source: "guided: no ballistic error", confidence: high),
+                aim_error_mrad: (value: 0.3, source: "estimate as for the 9K111", confidence: estimate, notes: "The gunner keeps the cross-hair on the target; the launcher tracks the missile."),
+                lead_error_fraction: (value: 0.0, source: "guided: no lead", confidence: high)),
+            setup_s: (value: 12.0, source: "FAS (AT-7 Metis): emplacement 0.2 min", confidence: low),
+            reload_s: (value: 15.0, source: "FAS (AT-7 Metis): 3-5 missiles per minute depending on range", confidence: low),
+            signature_factor: (value: 2.0, source: "estimate as for the 9K111", confidence: estimate, notes: "Launch flash and smoke, and a missile in flight that observers follow back to the post.")),
+        (name: "METIS-M", in_service: (from: 1992), class: missile, count: 1,
+            load: [(ammo: "atgm_metis_m", count: 4)],
+            sight: (
+                estimated_range_error_fraction: (value: 0.12, source: "US tests via plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Unused for a guided round (no drop)."),
+                ballistic_error_mrad: (value: 0.0, source: "guided: no ballistic error", confidence: high),
+                aim_error_mrad: (value: 0.3, source: "estimate as for the 9K111", confidence: estimate, notes: "The gunner keeps the cross-hair on the target; the launcher tracks the missile."),
+                lead_error_fraction: (value: 0.0, source: "guided: no lead", confidence: high)),
+            setup_s: (value: 18.0, source: "Wikipedia (9K115-2 Metis-M), citing Rosoboronexport: travelling to firing position in 15-20 s", confidence: low),
+            reload_s: (value: 17.0, source: "Wikipedia (9K115-2 Metis-M): 3-4 rounds per minute", confidence: low),
+            signature_factor: (value: 2.0, source: "estimate as for the 9K111", confidence: estimate)),
+    ],
+)

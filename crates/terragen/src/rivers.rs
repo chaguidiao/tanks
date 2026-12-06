@@ -138,7 +138,10 @@ pub fn place_fords(
         .iter()
         .flat_map(|r| r.points.windows(2))
         .flat_map(|s| {
-            rivers.iter().flat_map(move |rv| rv.points.windows(2)).filter_map(move |t| segment_cross(s[0], s[1], t[0], t[1]))
+            rivers
+                .iter()
+                .flat_map(move |rv| rv.points.windows(2))
+                .filter_map(move |t| segment_cross(s[0], s[1], t[0], t[1]))
         })
         .collect();
     let mut out: Vec<Ford> = Vec::new();

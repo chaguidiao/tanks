@@ -542,7 +542,8 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
             .iter()
             .filter_map(|r| {
                 r.points.windows(2).zip(r.props.width_m.windows(2)).find_map(|(s, wd)| {
-                    (raster::seg_dist(f.at, s[0], s[1]) <= wd[0].max(wd[1]) as f64).then_some(wd[0].max(wd[1]) as f64 / 2.0)
+                    (raster::seg_dist(f.at, s[0], s[1]) <= wd[0].max(wd[1]) as f64)
+                        .then_some(wd[0].max(wd[1]) as f64 / 2.0)
                 })
             })
             .fold(cell, f64::max)
