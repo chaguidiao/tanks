@@ -19,6 +19,41 @@ pub struct Features {
     /// Fords (TODO D7): known crossing points of a river with their depth and bottom. Optional
     /// file.
     pub fords: Vec<Ford>,
+    /// Lakes and ponds (TODO H2): a shore ring and a water level; the baker floods the ground
+    /// below the level inside the ring. Optional file.
+    pub lakes: Vec<Lake>,
+    /// Railways (TODO H2): a centreline; the baker grades a corridor to a gentle profile
+    /// (embankments and cuttings). Optional file.
+    pub railways: Vec<Railway>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LakeProps {
+    /// Water surface elevation (m).
+    pub level_m: f32,
+}
+
+/// A lake (TERRAIN.md §5.2): impassable except where its edge is shallow enough to ford.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lake {
+    pub id: u32,
+    /// Shore ring (not repeated at the end).
+    pub ring: Vec<Vec2>,
+    pub props: LakeProps,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RailProps {
+    /// Number of tracks (1 or 2): sets the formation width.
+    pub tracks: u8,
+}
+
+/// A railway (TERRAIN.md §5.5): its grade is held to a railway's gentle limit by the baker.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Railway {
+    pub id: u32,
+    pub points: Vec<Vec2>,
+    pub props: RailProps,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -251,6 +286,36 @@ impl Features {
         } else if fp.exists() {
             std::fs::remove_file(&fp).map_err(|e| TerrainError::io(&fp, e))?;
         }
+        let lp = dir.join("lakes.geojson");
+        if !self.lakes.is_empty() {
+            write_collection(
+                &lp,
+                self.lakes
+                    .iter()
+                    .map(|l| {
+                        let mut ring = l.ring.clone();
+                        if let Some(&first) = ring.first() {
+                            ring.push(first);
+                        }
+                        (l.id, Geometry::Polygon { coordinates: vec![ring] }, l.props.clone())
+                    })
+                    .collect(),
+            )?;
+        } else if lp.exists() {
+            std::fs::remove_file(&lp).map_err(|e| TerrainError::io(&lp, e))?;
+        }
+        let rp = dir.join("railways.geojson");
+        if !self.railways.is_empty() {
+            write_collection(
+                &rp,
+                self.railways
+                    .iter()
+                    .map(|r| (r.id, Geometry::LineString { coordinates: r.points.clone() }, r.props.clone()))
+                    .collect(),
+            )?;
+        } else if rp.exists() {
+            std::fs::remove_file(&rp).map_err(|e| TerrainError::io(&rp, e))?;
+        }
         if !self.bridges.is_empty() {
             write_collection(
                 &dir.join("bridges.geojson"),
@@ -319,7 +384,26 @@ impl Features {
                 _ => Err(TerrainError::io(&p, "expected Point")),
             })
             .collect::<Result<_>>()?;
-        Ok(Self { rivers, roads, forests, buildings, bridges, fords })
+        let p = dir.join("lakes.geojson");
+        let lakes = read_collection::<LakeProps>(&p)?
+            .into_iter()
+            .map(|(id, g, props)| match g {
+                Geometry::Polygon { mut coordinates } if !coordinates.is_empty() => {
+                    let mut ring = coordinates.swap_remove(0);
+                    if ring.len() > 1 && ring.first() == ring.last() {
+                        ring.pop();
+                    }
+                    Ok(Lake { id, ring, props })
+                }
+                _ => Err(TerrainError::io(&p, "expected Polygon")),
+            })
+            .collect::<Result<_>>()?;
+        let p = dir.join("railways.geojson");
+        let railways = read_collection::<RailProps>(&p)?
+            .into_iter()
+            .map(|(id, g, props)| Ok(Railway { id, points: line(&p, g)?, props }))
+            .collect::<Result<_>>()?;
+        Ok(Self { rivers, roads, forests, buildings, bridges, fords, lakes, railways })
     }
 
     /// Next free feature id (ids are unique across all feature kinds).
@@ -330,6 +414,8 @@ impl Features {
         let b = self.buildings.iter().map(|b| b.id);
         let g = self.bridges.iter().map(|b| b.id);
         let o = self.fords.iter().map(|b| b.id);
-        r.chain(d).chain(f).chain(b).chain(g).chain(o).max().map_or(1, |m| m + 1)
+        let l = self.lakes.iter().map(|b| b.id);
+        let y = self.railways.iter().map(|b| b.id);
+        r.chain(d).chain(f).chain(b).chain(g).chain(o).chain(l).chain(y).max().map_or(1, |m| m + 1)
     }
 }

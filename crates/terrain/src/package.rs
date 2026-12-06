@@ -230,6 +230,22 @@ impl AuthoringPackage {
             h.f32(f.props.depth_m);
             h.u8(f.props.bottom as u8);
         }
+        for l in &f.lakes {
+            h.u32(l.id);
+            for p in &l.ring {
+                h.f64(p[0]);
+                h.f64(p[1]);
+            }
+            h.f32(l.props.level_m);
+        }
+        for r in &f.railways {
+            h.u32(r.id);
+            for p in &r.points {
+                h.f64(p[0]);
+                h.f64(p[1]);
+            }
+            h.u8(r.props.tracks);
+        }
         h.finish()
     }
 }

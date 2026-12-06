@@ -532,6 +532,62 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
         }
     }
 
+    // Lakes (H2): ground below the level inside the shore ring is flooded.
+    for l in &pkg.features.lakes {
+        let level = l.props.level_m as f64;
+        raster::fill_polygon(&l.ring, cell, w, h, |i, j| {
+            let k = j * w + i;
+            let d = (level - hf.z.data[k] as f64).max(0.0) as f32;
+            if d > water.data[k] {
+                water.data[k] = d;
+            }
+            if d > 0.05 {
+                landcover.data[k] = water_lc;
+            }
+        });
+    }
+
+    // Railways (H2): grade the formation to a gentle profile (long moving average, so the line
+    // runs on embankments across valleys and in cuttings through crests), with side slopes back
+    // to the ground. Over water the line is on a bridge vehicles cannot use: the water stays.
+    let rail_lc = lc("rail");
+    for r in &pkg.features.railways {
+        if r.points.len() < 2 {
+            continue;
+        }
+        let samples = resample(&r.points, cell);
+        let mut prof: Vec<f64> = samples.iter().map(|(_, p)| hf.height(p[0], p[1])).collect();
+        // ~400 m moving average, three passes: grades near 1-2 % on rolling ground.
+        let rad = (200.0 / cell).max(1.0) as usize;
+        for _ in 0..3 {
+            smooth(&mut prof, rad);
+        }
+        let profile: Vec<(f64, f64)> = samples.iter().zip(&prof).map(|((s, _), &z)| (*s, z)).collect();
+        let half = if r.props.tracks >= 2 { 6.0 } else { 3.5 };
+        // Side slopes 1:1.5 up to 9 m of fill or cut.
+        let side = 9.0 * 1.5;
+        raster::near_polyline(&r.points, half + side, cell, w, h, |i, j, d, s| near.visit(w, i, j, d, s));
+        for (k, d, s) in near.drain() {
+            if water.data[k] > 0.0 {
+                continue;
+            }
+            let (d, s) = (d as f64, s as f64);
+            let target = interp(&profile, s);
+            let z = hf.z.data[k] as f64;
+            let z_new = if d <= half {
+                target
+            } else {
+                // Embankment or cutting face: within 1:1.5 of the formation edge.
+                let reach = (d - half) / 1.5;
+                z.clamp(target - reach, target + reach)
+            };
+            hf.z.data[k] = z_new as f32;
+            if d <= half.max(cell * 0.75) {
+                landcover.data[k] = rail_lc;
+            }
+        }
+    }
+
     // Fords (D7): the water is at most the ford's depth within the river's half-width of it; the
     // bed is raised to match.
     let mut ford_cells: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();

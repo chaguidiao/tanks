@@ -10,6 +10,50 @@ pub struct Recipe {
     pub rivers: RiverParams,
     pub cover: CoverParams,
     pub roads: RoadParams,
+    /// Stage 4 landform stamps (TODO H2); none when absent.
+    #[serde(default)]
+    pub stamps: Option<StampParams>,
+    /// Lakes in closed depressions (TODO H2); none when absent.
+    #[serde(default)]
+    pub lakes: Option<LakeParams>,
+    /// A railway across the map (TODO H2); none when absent.
+    #[serde(default)]
+    pub rail: Option<RailParams>,
+}
+
+/// Stage 4 stamps (`terragen::stamps`): counts per km² and a size scale.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StampParams {
+    #[serde(default)]
+    pub swells_per_km2: f64,
+    #[serde(default)]
+    pub basins_per_km2: f64,
+    #[serde(default)]
+    pub gullies_per_km2: f64,
+    #[serde(default)]
+    pub quarries_per_km2: f64,
+    /// Height/depth multiplier (1 = the sizes in `stamps.rs`).
+    pub scale: f64,
+}
+
+/// Lakes (`terragen::lakes`): a closed depression becomes a lake when it is deep enough and
+/// its size is within the bounds.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LakeParams {
+    pub min_area_m2: f64,
+    /// Larger depressions stay dry hollows (a generated basin that large is a landform
+    /// artefact, not a lake the recipe wants).
+    pub max_area_m2: f64,
+    pub min_depth_m: f64,
+    /// At most this many lakes per 10 km² (the largest qualifying ones).
+    pub per_10km2: f64,
+}
+
+/// Railway (`terragen::rail`): one line between two opposite map edges.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RailParams {
+    /// 1 or 2 tracks.
+    pub tracks: u8,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,6 +108,9 @@ pub struct CoverParams {
     pub marsh_moisture: u8,
     /// Typical field parcel size (m).
     pub field_size_m: f64,
+    /// Share of field parcel boundaries lined by a hedgerow (TODO H2; 0 = none).
+    #[serde(default)]
+    pub hedgerow_share: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

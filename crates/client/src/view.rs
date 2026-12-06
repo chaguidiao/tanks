@@ -359,6 +359,39 @@ fn draw_features(f: &mut Frame, cam: &Camera, baked: &BakedMap) {
             }
         }
     }
+    // Lakes (H2): the shore in the water colour (the fill is the base layer's water).
+    for l in &baked.features.lakes {
+        let mut ring = l.ring.clone();
+        if let Some(&p) = ring.first() {
+            ring.push(p);
+        }
+        polyline(f, cam, &ring, 1.5, style::map().water);
+    }
+    // Railways (H2): a line with cross ticks every 60 m (as on a topographic sheet).
+    for r in &baked.features.railways {
+        polyline(f, cam, &r.points, 2.0, style::map().track);
+        if cam.mpp < 8.0 {
+            let mut carry = 0.0;
+            for s in r.points.windows(2) {
+                let (dx, dy) = (s[1][0] - s[0][0], s[1][1] - s[0][1]);
+                let len = dx.hypot(dy);
+                if len < 1e-6 {
+                    continue;
+                }
+                let (ux, uy) = (dx / len, dy / len);
+                let tick = 4.0 * cam.mpp;
+                let mut t = carry;
+                while t < len {
+                    let p = [s[0][0] + ux * t, s[0][1] + uy * t];
+                    let a = cam.to_screen([p[0] - uy * tick, p[1] + ux * tick]);
+                    let b = cam.to_screen([p[0] + uy * tick, p[1] - ux * tick]);
+                    f.line(a, b, 1.5, style::map().track);
+                    t += 60.0;
+                }
+                carry = t - len;
+            }
+        }
+    }
     draw_fords(f, cam, baked);
 }
 

@@ -14,6 +14,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
   bake    --map <id>                                                   bake an authoring package
   render  --map <id> --layer <tint|shade|slope|traffic|landcover> [--class <vehicle>] [--downsample <n>] --out <png>
   info    --map <id>                                                   print map statistics
+  validate --map <id> [--class <vehicle>]                              generator stage 7 checks (exit 1 on a failed check)
   probe   --map <id> --at <x,y[;x,y..]>                                terrain at points
   run     --scenario <id> [--seconds <s>] [--move <x,y>] [--seed <n>] [--summary]
                                                                        run a scenario headless (--summary: one CSV line;
@@ -93,6 +94,22 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
             let baked = workflow::bake_map(&data, &ds, &pkg).map_err(|e| e.to_string())?;
             eprintln!("baked in {:.1} s", t.elapsed().as_secs_f64());
             print_info(&baked);
+        }
+        "validate" => {
+            let id = a.req("--map")?;
+            let dir = workflow::map_dir(&data, id);
+            let pkg = AuthoringPackage::load(&dir).map_err(|e| e.to_string())?;
+            let baked = match BakedMap::load(&dir.join("baked")) {
+                Ok(b) if b.input_hash == pkg.input_hash() => b,
+                _ => workflow::bake_map(&data, &ds, &pkg).map_err(|e| e.to_string())?,
+            };
+            let report = terragen::validate::check(&pkg, &baked, a.get("--class"));
+            for f in &report.findings {
+                println!("{} {:<48} {}", if f.ok { "OK  " } else { "WARN" }, f.check, f.detail);
+            }
+            if !report.ok() {
+                return Err(format!("{} check(s) failed", report.failed().count()));
+            }
         }
         "info" => {
             let id = a.req("--map")?;

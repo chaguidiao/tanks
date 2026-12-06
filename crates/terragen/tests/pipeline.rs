@@ -218,3 +218,51 @@ fn generated_fords_are_shallow_and_marked_at_their_depth() {
     let ids: std::collections::BTreeSet<u32> = fords.iter().map(|f| f.id).collect();
     assert_eq!(ids.len(), fords.len(), "unique ids");
 }
+
+/// H2: the `river-valley` recipe runs every stage (stamps, lakes, hedgerows, rail); the result is
+/// deterministic and passes the stage 7 checks.
+#[test]
+fn river_valley_has_lakes_hedgerows_and_a_railway_and_validates() {
+    let data = data_dir();
+    let ds = DataSet::load(&data).unwrap();
+    let (recipe, text) = workflow::load_recipe(&data, "river-valley").unwrap();
+    let p = GenParams { id: "v", name: "v", seed: 42, size_m: 8000.0, cell_m: 4.0 };
+    let pkg = terragen::generate(&recipe, Some(text.clone()), &p, &ds.terrain, |_| {});
+    let again = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+    assert_eq!(pkg.input_hash(), again.input_hash(), "deterministic");
+    let f = &pkg.features;
+    assert!(!f.lakes.is_empty() && f.lakes.len() <= 7, "lakes {}", f.lakes.len());
+    assert_eq!(f.railways.len(), 1);
+    let hedge = ds.terrain.landcover_id("hedgerow").unwrap();
+    let share = pkg.landcover.data.iter().filter(|&&c| c == hedge).count() as f64 / pkg.landcover.data.len() as f64;
+    assert!((0.005..0.08).contains(&share), "hedgerow share {share}");
+    let classes = workflow::mobility_classes(&ds);
+    let b = bake(&pkg, &ds.terrain, &classes);
+    let report = terragen::validate::check(&pkg, &b, None);
+    assert!(report.ok(), "{:#?}", report.failed().collect::<Vec<_>>());
+    // Lakes hold water; no building stands in one.
+    let water = ds.terrain.landcover_id("water").unwrap();
+    assert!(b.landcover.data.iter().filter(|&&c| c == water).count() > 1000);
+    for bd in &f.buildings {
+        let (i, j) = b.elevation.cell_of(bd.ring[0][0], bd.ring[0][1]);
+        assert!(b.water_depth.get(i, j) < 0.3, "building {} in water", bd.id);
+    }
+}
+
+/// H2: the v1 recipes do not use the H2 stages, so they keep their maps; they pass the checks.
+#[test]
+fn v1_recipes_validate() {
+    let data = data_dir();
+    let ds = DataSet::load(&data).unwrap();
+    let classes = workflow::mobility_classes(&ds);
+    for (preset, seed) in [("rolling-farmland", 42), ("wooded-uplands", 7)] {
+        let (recipe, text) = workflow::load_recipe(&data, preset).unwrap();
+        assert!(recipe.stamps.is_none() && recipe.lakes.is_none() && recipe.rail.is_none());
+        assert_eq!(recipe.cover.hedgerow_share, 0.0);
+        let p = GenParams { id: "v", name: "v", seed, size_m: 8000.0, cell_m: 4.0 };
+        let pkg = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+        let b = bake(&pkg, &ds.terrain, &classes);
+        let report = terragen::validate::check(&pkg, &b, None);
+        assert!(report.ok(), "{preset}: {:#?}", report.failed().collect::<Vec<_>>());
+    }
+}

@@ -117,12 +117,13 @@ A **recipe** = preset + seed + per-stage parameters. Every stage is deterministi
 ### Stage 3 — Rivers and water bodies
 - Channels where flow accumulation > threshold; stream order (Strahler) determines class (ditch/stream/river).
 - **Hydraulic geometry** (Leopold & Maddock): width ∝ Q^0.5, depth ∝ Q^0.4 with Q ∝ accumulated area → per-vertex width/depth. Meander amplification for low-gradient reaches.
-- Lakes where filled depressions exceed a size; marsh where wetness is high and slope is low.
+- Lakes where filled depressions exceed a size; marsh where wetness is high and slope is low. **Implemented (TODO H2, `terragen::lakes`)**: a closed depression (Priority-Flood fill deeper than `min_depth_m`, area between `min_area_m2` and `max_area_m2`, not touching the edge) becomes a lake at its spill level, the largest ones up to `per_10km2`; the shore is traced by marching squares (`features/lakes.geojson`, ring + `level_m`). Larger depressions stay dry hollows.
 - Rivers are emitted as **vector features** (`rivers.geojson`) and carved at bake time, so they stay editable.
 
 ### Stage 4 — Micro-relief and landforms
 - Configure `h_micro` per land class (fields smoother, forest floors and heath rougher).
 - Stamp discrete tactically meaningful features: gullies on steep flanks, low ridges/swells, sunken lanes, field berms, quarries, old embankments. These matter a lot for hull-down and dead ground.
+- **Implemented (TODO H2, `terragen::stamps`)**: swells (1.5–3.5 m high, 150–400 m long, added before erosion so drainage cuts through them), basins (kettle holes 60–150 m across, 2–4.5 m deep, the lake stage floods them), gullies (2–4 m V-cuts down the steepest descent from steep flanks) and quarries (flat floor 6–12 m below a hillside, 2:1 walls); counts per km² and a size scale in the recipe (`stamps`). Sunken lanes, field berms and old embankments are not stamped (rail embankments come from the baker). Micro-relief amplitudes (`micro_relief_m`, 0.1–1.2 m by class) were reviewed and kept (decision #TBD-terrain-4): hull-down ground comes from the stamps and macro relief, measured by the stage 7 hull-down check.
 
 ### Stage 5 — Soil, moisture and land cover
 - **Topographic Wetness Index** (TWI = ln(a / tan β)) + distance to water + slope → moisture.
@@ -139,6 +140,7 @@ A **recipe** = preset + seed + per-stage parameters. Every stage is deterministi
 
 ### Stage 7 — Validation
 Automatic checks with a report in the editor: river continuity (flows downhill to an edge or lake), every settlement reachable by road, bridges where roads cross rivers, no impossible slopes on roads, some hull-down candidate density (see §6.3), map edges usable as entry zones.
+**Implemented (TODO H2)**: `terragen::validate::check` on a baked map, CLI `tanks-headless validate --map <id>` (exit 1 on a warning). Checks: rivers end at an edge, a lake or another river and their water surface does not rise; every road crossing of a river has a deck or a ford; road grades over 40 m within the class limit (main 12 %, secondary/street 15 %, track 22 %, after RAS-L; estimates); every settlement (3+ buildings within 150 m) has ground within 60 m reachable from the map edge by the heaviest vehicle class; every edge at least 25 % passable; at least 10 % of dry 100 m squares hold 2.4 m of relief. Results 2026-12-07: `demo`, `uplands`, `town`, `river-valley` seed 42 pass (hull-down share 22 %, 97 %, 22 %, 41 %). The editor report is not built (the CLI prints it).
 
 **Implementation:** `crates/terragen`, no graphics dependencies, runnable from the CLI (`headless gen --recipe rolling-farmland --seed 42 --size 12km`) and from the editor.
 
@@ -192,7 +194,7 @@ Stored as centreline + per-vertex width, depth, bank height/angle and bottom typ
   Otherwise the vehicle must use a **bridge** (if the bridge's MLC ≥ vehicle class and it's intact) or a **ford**.
 - **Fords** (implemented, TODO D7): point features (`features/fords.geojson`: depth at mean water, bottom gravel/sand/mud). The baker keeps the water at most the ford's depth within the river's half-width of the point and lets a track through a ford run in the water instead of on a deck. The generator marks fords on reaches at most 1 m deep and 15 m wide, with banks under 12 % slope, at least 500 m from the stream head, 400 m from road crossings and 1.5 km from each other; the marked depth is the deepest channel within 60 m, so marking changes no water. The bottom follows the soil (steep reaches keep gravel). Shown as two bars across the river, labelled `FORD 0.9M GRAVEL` from 3 m/px in both map themes; the editor deletes them (DEL). The bottom is a label only: mobility uses the depth.
 - **Bridges**: structure with span, width, **MLC capacity**, construction class, destructible (scenario/engineers later). Pathfinding sees them as the only edges across non-fordable water. Doctrinally key terrain → AI treats them as chokepoints.
-- **Lakes**: impassable except where shallow edges are fordable.
+- **Lakes**: impassable except where shallow edges are fordable. Baked from `lakes.geojson`: cells inside the shore below the level get water depth level − ground and the water class, so the fording rule applies at the shallow edges.
 - **Marsh/bog**: very low soil strength → slow, high bog-down risk; tanks avoid it unless ordered.
 - **LOS**: water does not block, but offers no cover; river valleys often create long, open fields of fire. Banks and riverside vegetation (gallery forest, reeds) do block.
 - **Display**: river outline + subtle fill; streams as single lines; depth/fordability annotations at fords/bridges; bridge symbols with MLC label.
@@ -209,6 +211,7 @@ Forest properties per polygon/cell: type (deciduous/conifer/mixed), **canopy hei
 - **Mobility** (NRMM-style vegetation override): a tank can push over stems below a diameter threshold (depends on vehicle mass/force); dense large stems force use of tracks/firebreaks or very low speed; undergrowth slows; track damage risk. Forest tracks are fast lanes.
 - **Protection**: trees can prematurely detonate HEAT rounds (later); negligible against KE.
 - **Linear vegetation (hedgerows, tree lines)**: vector features with height/thickness/density, rasterised into the vegetation layer at fine resolution. Strong LOS blockers, moderate mobility obstacles (bocage hedges with earth banks can stop or belly vehicles).
+  **Implemented (TODO H2) as a raster class, not vectors**: the generator lines a recipe share (`cover.hedgerow_share`) of field parcel boundaries with land cover `hedgerow` (one 4 m cell; canopy 3 m, attenuation 0.4/m, vehicle speed factor 0.2, after Doubler 1988 on bocage banks), drawn as dark vegetation lines. Authored hedgerow vectors (`linear_veg.geojson`) are not read yet; paint the class in the editor.
 - **Tall crops** (maize in summer): low concealment for crew in the open, no LOS block for vehicles above the crop; mainly matters for infantry later.
 - **Display**: topographic-map style — forest as fine stipple/hatching plus an edge line (not solid green), hedgerows as dotted lines, orchards as a regular dot grid. Light enough to keep contours readable.
 - **AI**: forest edges = concealed positions; avoid moving through forest unless ordered; use forest tracks; treat dense forest as restricted terrain.
@@ -231,7 +234,7 @@ At tank scale, buildings matter as **LOS blockers, mobility obstacles and ambush
 - **Vector features**: class (`motorway | main | secondary | track | forest track`), surface (`paved | gravel | dirt`), width, embankment/cutting profile.
 - **Baking**: road corridors are flattened along their length (cut and fill), creating **embankments and cuttings**, which are very tactically relevant (cover, obstacles, LOS blocks).
 - **Mobility**: speed bonus depending on class/surface; dirt tracks degrade in wet weather. Road movement makes noise and dust (detection).
-- **Rail**: embankments/cuttings, crossings as passage points.
+- **Rail**: embankments/cuttings, crossings as passage points. **Implemented (TODO H2)**: `features/railways.geojson` (centreline, 1 or 2 tracks); the generator routes one line edge to edge over a grade-punishing grid (`terragen::rail`, recipe `rail`), clear of towns and lakes, and removes buildings on it. The baker grades a 7/12 m formation to a ~400 m moving-average profile (three passes) with 1:1.5 side slopes up to 9 m of cut or fill, land cover `rail` (crossed at half speed); over water the water stays (a rail bridge vehicles do not use). Roads cross it on level crossings. Drawn as a line with ticks every 60 m.
 - **Display**: thin double lines for main roads, single line for secondary, dashed for tracks, railway with ticks.
 - **AI**: road marches use roads; tactical movement leaves them. Junctions, bridges and cuttings are chokepoints.
 
@@ -305,7 +308,7 @@ The baked package keeps one planning raster per vehicle class compressed until a
 ## 9. Implementation order
 Baker (2026-12-07): carving runs over the whole map, planning rasters and contours per 256-cell tile on worker threads; a re-bake reuses unchanged tiles and equals a full bake bit for bit. Layers stay one zstd block per file (a map loads whole). Vegetation: baked `canopy` and `veg_density` rasters from the land-cover class, forest stands and the optional authoring overrides.
 
-Done: 1, 2, 3 (implicit bridges, fords; no lakes), 4 partly (land cover, soil, moisture, forest stands, field parcels; no hedgerows), 5 (roads and villages, no rail), 7 partly (one generated market town with streets and zoned blocks; no 1 m surface layer, no settlement polygons), 6 not started (micro-relief exists as `terrain::micro::h_micro` but is not tuned).
+Done: 1, 2, 3 (implicit bridges, fords, lakes), 4 (land cover, soil, moisture, forest stands, field parcels, hedgerows), 5 (roads, villages, rail), 6 (stage 4 stamps; micro-relief reviewed, kept), 7 partly (one generated market town with streets and zoned blocks; no 1 m surface layer by decision #TBD-terrain-2, no settlement polygons), 8 partly (stage 7 validation on the CLI; recipe `river-valley` uses every stage; no editor report).
 
 1. Map format + heightfield + bake skeleton + contours/heatmap rendering (M0).
 2. Stages 1–2 (landform, erosion/hydrology) + height brushes + analysis views.

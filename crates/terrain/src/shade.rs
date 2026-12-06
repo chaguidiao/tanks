@@ -240,6 +240,14 @@ pub fn tactical_with(
             } else if def.built_up {
                 let (m, a) = (pal.built_mul, pal.built_add);
                 c = [c[0] * m + a[0], c[1] * m + a[1], c[2] * m + a[2]];
+            } else if def.name == "hedgerow" {
+                // Hedges read as dark vegetation lines (forest tint, unstippled).
+                let (m, a) = (pal.forest_mul, pal.forest_add);
+                c = [
+                    c[0] * m[0] * pal.stipple[0] + a[0],
+                    c[1] * m[1] * pal.stipple[1] + a[1],
+                    c[2] * m[2] * pal.stipple[2] + a[2],
+                ];
             } else if def.name == "marsh" && (i + j) % 4 == 0 {
                 c = [c[0] * 0.8, c[1] * 0.9, c[2] * 1.05];
             }
