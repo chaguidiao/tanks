@@ -255,6 +255,161 @@ pub fn draw<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2) {
     }
 }
 
+// ---------------------------------------------------------------- text field
+
+/// What a text field's editing asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextEvent {
+    /// Still being edited.
+    Editing,
+    /// Enter (Ctrl+Enter in a multi-line field): keep the text.
+    Commit,
+    /// Escape: drop the changes.
+    Cancel,
+}
+
+/// A text field with keyboard focus: typed characters (the layout's, from `Input::typed`),
+/// caret, Backspace, Delete, Left/Right, Ctrl+V paste. State lives with the owner of the
+/// field; while one is being edited the owner must keep its own hotkeys from reading the
+/// keys (`edit` returns what the frame did).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextField {
+    pub text: String,
+    /// Caret position in characters.
+    pub caret: usize,
+    pub max: usize,
+    pub multiline: bool,
+}
+
+impl TextField {
+    pub fn new(text: &str, max: usize, multiline: bool) -> Self {
+        let text: String = text.chars().take(max).collect();
+        Self { caret: text.chars().count(), text, max, multiline }
+    }
+
+    fn byte(&self, chars: usize) -> usize {
+        self.text.char_indices().nth(chars).map_or(self.text.len(), |(b, _)| b)
+    }
+
+    fn insert(&mut self, c: char) {
+        if self.text.chars().count() < self.max && (c == '\n' && self.multiline || (' '..='~').contains(&c)) {
+            let b = self.byte(self.caret);
+            self.text.insert(b, c);
+            self.caret += 1;
+        }
+    }
+
+    /// Apply one frame of input.
+    pub fn edit(&mut self, inp: &crate::render::Input) -> TextEvent {
+        use crate::render::Key;
+        if let Some(p) = &inp.paste {
+            for c in p.chars() {
+                self.insert(if c == '\n' && !self.multiline { ' ' } else { c });
+            }
+        }
+        for &c in &inp.typed {
+            self.insert(c);
+        }
+        let n = self.text.chars().count();
+        if inp.hit(Key::Backspace) && self.caret > 0 {
+            let b = self.byte(self.caret - 1);
+            self.text.remove(b);
+            self.caret -= 1;
+        }
+        if inp.hit(Key::Delete) && self.caret < n {
+            let b = self.byte(self.caret);
+            self.text.remove(b);
+        }
+        if inp.hit(Key::Left) {
+            self.caret = self.caret.saturating_sub(1);
+        }
+        if inp.hit(Key::Right) {
+            self.caret = (self.caret + 1).min(self.text.chars().count());
+        }
+        if inp.hit(Key::Escape) {
+            return TextEvent::Cancel;
+        }
+        if inp.hit(Key::Enter) {
+            if self.multiline && !inp.ctrl {
+                self.insert('\n');
+            } else {
+                return TextEvent::Commit;
+            }
+        }
+        TextEvent::Editing
+    }
+
+    /// Wrapped lines as character ranges: breaks at spaces and newlines, hard breaks inside a
+    /// word longer than the width.
+    fn lines(&self, f: &Frame, w: f32, size: i32) -> Vec<(usize, usize)> {
+        let chars: Vec<char> = self.text.chars().collect();
+        let mut out = Vec::new();
+        let (mut start, mut last_space) = (0usize, None::<usize>);
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i] == '\n' {
+                out.push((start, i));
+                start = i + 1;
+                last_space = None;
+            } else {
+                if chars[i] == ' ' {
+                    last_space = Some(i);
+                }
+                let seg: String = chars[start..=i].iter().collect();
+                if f.text_width(&seg, size) > w && i > start {
+                    let cut = last_space.filter(|&s| s > start).map_or(i, |s| s + 1);
+                    out.push((start, cut));
+                    start = cut;
+                    last_space = None;
+                }
+            }
+            i += 1;
+        }
+        out.push((start, chars.len()));
+        out
+    }
+
+    /// Draw it in `r` with the caret (blinking when `blink` is true at this instant).
+    pub fn draw(&self, f: &mut Frame, r: Rect, size: i32, blink: bool) {
+        f.rect(r.x, r.y, r.w, r.h, style::BUTTON_ACTIVE);
+        f.rect_lines(r.x, r.y, r.w, r.h, style::SELECT);
+        let pad = 6.0;
+        let step = size as f32 + 4.0;
+        let lines =
+            if self.multiline { self.lines(f, r.w - 2.0 * pad, size) } else { vec![(0, self.text.chars().count())] };
+        let chars: Vec<char> = self.text.chars().collect();
+        let caret_line = lines.iter().rposition(|l| l.0 <= self.caret).unwrap_or(0);
+        let visible = (((r.h - 6.0) / step) as usize).max(1);
+        let first = (caret_line + 1).saturating_sub(visible);
+        let single = !self.multiline;
+        for (k, &(a, b)) in lines.iter().enumerate().skip(first).take(visible) {
+            let y = r.y + 4.0 + (k - first) as f32 * step;
+            let mut seg: String = chars[a..b].iter().collect();
+            let mut caret_x = f.text_width(&chars[a..self.caret.clamp(a, b)].iter().collect::<String>(), size);
+            if single {
+                // Keep the end (the caret) in view.
+                let avail = r.w - 2.0 * pad;
+                if f.text_width(&seg, size) > avail {
+                    let drop = {
+                        let mut d = 0;
+                        while d < chars.len() && f.text_width(&chars[d..].iter().collect::<String>(), size) > avail {
+                            d += 1;
+                        }
+                        d
+                    };
+                    seg = chars[drop..b].iter().collect();
+                    caret_x = f.text_width(&chars[drop..self.caret.clamp(drop, b)].iter().collect::<String>(), size);
+                }
+            }
+            f.text(&seg, r.x + pad, y, size, style::TEXT);
+            if k == caret_line && blink {
+                let cx = r.x + pad + caret_x;
+                f.line([cx, y - 1.0], [cx, y + size as f32 + 1.0], 1.0, style::AMBER);
+            }
+        }
+    }
+}
+
 /// Tooltip for the hovered button: description and hotkey.
 pub fn tooltip<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2, screen: P2) {
     let Some(b) = hovered(buttons, mouse) else { return };
