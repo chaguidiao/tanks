@@ -22,7 +22,7 @@ ron = "0.12"
 toml = "1"
 libm = "0.2"
 rand_chacha = "0.10"
-tiff = { version = "0.11", default-features = false, features = ["deflate"] }
+tiff = { version = "0.11", default-features = false, features = ["deflate", "lzw"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 flate2 = "1"
 crc32fast = "1"

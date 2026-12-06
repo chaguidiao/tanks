@@ -12,6 +12,7 @@
 
 pub mod cover;
 pub mod hydro;
+pub mod import;
 pub mod lakes;
 pub mod landform;
 pub mod rail;

@@ -70,3 +70,55 @@ pub fn read_u8(path: &Path) -> Result<Grid<u8>> {
         _ => Err(TerrainError::io(path, "expected uint8 raster")),
     }
 }
+
+/// Where a georeferenced raster sits (TERRAIN.md §7): the outer edges of its pixels in the
+/// file's projected CRS, and the pixel size (area pixels, GeoTIFF RasterPixelIsArea).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GeoRef {
+    pub west: f64,
+    pub north: f64,
+    pub pixel_x: f64,
+    pub pixel_y: f64,
+}
+
+/// A float32 raster with its placement (ModelTiepoint + ModelPixelScale) and its no-data value
+/// (GDAL_NODATA tag 42113), as national DEM tiles ship (e.g. NRW DGM1: LZW, 1 m, -9999).
+/// Rows are returned south first, like every grid here.
+pub fn read_f32_georef(path: &Path) -> Result<(Grid<f32>, GeoRef, Option<f32>)> {
+    let mut d = open(path)?;
+    let err = |e: tiff::TiffError| TerrainError::io(path, e);
+    let (w, h) = d.dimensions().map_err(err)?;
+    let scale = d.get_tag_f64_vec(Tag::ModelPixelScaleTag).map_err(err)?;
+    let tie = d.get_tag_f64_vec(Tag::ModelTiepointTag).map_err(err)?;
+    if scale.len() < 2 || tie.len() < 6 {
+        return Err(TerrainError::io(path, "missing ModelPixelScale/ModelTiepoint"));
+    }
+    let (px, py) = (scale[0], scale[1]);
+    // Tiepoint: raster (I, J) maps to model (X, Y).
+    let geo = GeoRef { west: tie[3] - tie[0] * px, north: tie[4] + tie[1] * py, pixel_x: px, pixel_y: py };
+    let nodata = d
+        .get_tag_ascii_string(Tag::Unknown(42113))
+        .ok()
+        .and_then(|s| s.trim_matches(char::from(0)).trim().parse::<f32>().ok());
+    let g = match d.read_image().map_err(err)? {
+        DecodingResult::F32(v) => unflip(w as usize, h as usize, v),
+        _ => return Err(TerrainError::io(path, "expected float32 raster")),
+    };
+    Ok((g, geo, nodata))
+}
+
+/// Write a float32 raster placed at `geo` (LZW is not written; deflate). For import fixtures.
+pub fn write_f32_georef(path: &Path, g: &Grid<f32>, geo: GeoRef, nodata: Option<f32>) -> Result<()> {
+    let f = File::create(path).map_err(|e| TerrainError::io(path, e))?;
+    let err = |e: tiff::TiffError| TerrainError::io(path, e);
+    let mut enc = TiffEncoder::new(BufWriter::new(f))
+        .map_err(err)?
+        .with_compression(Compression::Deflate(DeflateLevel::Balanced));
+    let mut img = enc.new_image::<colortype::Gray32Float>(g.w as u32, g.h as u32).map_err(err)?;
+    img.encoder().write_tag(Tag::ModelPixelScaleTag, &[geo.pixel_x, geo.pixel_y, 0.0][..]).map_err(err)?;
+    img.encoder().write_tag(Tag::ModelTiepointTag, &[0.0, 0.0, 0.0, geo.west, geo.north, 0.0][..]).map_err(err)?;
+    if let Some(v) = nodata {
+        img.encoder().write_tag(Tag::Unknown(42113), format!("{v}").as_str()).map_err(err)?;
+    }
+    img.write_data(&flip_rows(g)).map_err(err)
+}

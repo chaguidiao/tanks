@@ -14,6 +14,9 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
   bake    --map <id>                                                   bake an authoring package
   render  --map <id> --layer <tint|shade|slope|traffic|landcover> [--class <vehicle>] [--downsample <n>] --out <png>
   info    --map <id>                                                   print map statistics
+  import  --dem <tif|dir>[,..] [--osm <file.osm>] --bbox <e0,n0,e1,n1> [--zone <utm>] [--cell <m>] --id <map-id>
+                                                                       real-world import (TODO H1): DEM tiles + OSM → authoring
+                                                                       package, then bake and validate
   validate --map <id> [--class <vehicle>]                              generator stage 7 checks (exit 1 on a failed check)
   probe   --map <id> --at <x,y[;x,y..]>                                terrain at points
   run     --scenario <id> [--seconds <s>] [--move <x,y>] [--seed <n>] [--summary]
@@ -94,6 +97,54 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
             let baked = workflow::bake_map(&data, &ds, &pkg).map_err(|e| e.to_string())?;
             eprintln!("baked in {:.1} s", t.elapsed().as_secs_f64());
             print_info(&baked);
+        }
+        "import" => {
+            let id = a.req("--id")?;
+            let bbox: Vec<f64> = a
+                .req("--bbox")?
+                .split(',')
+                .map(|v| v.trim().parse::<f64>())
+                .collect::<Result<_, _>>()
+                .map_err(|_| "bad --bbox")?;
+            let bbox: [f64; 4] = bbox.try_into().map_err(|_| "--bbox needs e0,n0,e1,n1")?;
+            let mut dem = Vec::new();
+            for p in a.req("--dem")?.split(',') {
+                let p = PathBuf::from(p);
+                if p.is_dir() {
+                    let mut tifs: Vec<PathBuf> = std::fs::read_dir(&p)
+                        .map_err(|e| e.to_string())?
+                        .filter_map(|e| e.ok().map(|e| e.path()))
+                        .filter(|q| q.extension().is_some_and(|x| x == "tif" || x == "tiff"))
+                        .collect();
+                    tifs.sort();
+                    dem.extend(tifs);
+                } else {
+                    dem.push(p);
+                }
+            }
+            let spec = terragen::import::ImportSpec {
+                id: id.to_owned(),
+                name: id.to_owned(),
+                bbox,
+                zone: a.get("--zone").unwrap_or("32").parse().map_err(|_| "bad --zone")?,
+                cell_m: a.get("--cell").unwrap_or("4").parse().map_err(|_| "bad --cell")?,
+                dem,
+                osm: a.get("--osm").map(PathBuf::from),
+            };
+            let t = Instant::now();
+            let (pkg, report) = terragen::import::import(&spec, &ds.terrain)?;
+            for l in &report {
+                eprintln!("{l}");
+            }
+            let dir = workflow::map_dir(&data, id);
+            pkg.save(&dir).map_err(|e| e.to_string())?;
+            terragen::import::write_sidecar(&dir, &spec).map_err(|e| e.to_string())?;
+            eprintln!("imported in {:.1} s", t.elapsed().as_secs_f64());
+            let baked = workflow::bake_map(&data, &ds, &pkg).map_err(|e| e.to_string())?;
+            print_info(&baked);
+            for f in &terragen::validate::check(&pkg, &baked, None).findings {
+                println!("{} {:<48} {}", if f.ok { "OK  " } else { "WARN" }, f.check, f.detail);
+            }
         }
         "validate" => {
             let id = a.req("--map")?;
@@ -296,7 +347,20 @@ fn battle(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> 
         None => BattleParams::example(),
     };
     if let Some(id) = a.get("--map") {
-        p.map = DataSet::scenario_maps(data).into_iter().find(|m| m.id == id).ok_or(format!("unknown map {id}"))?;
+        p.map = match DataSet::scenario_maps(data).into_iter().find(|m| m.id == id) {
+            Some(m) => m,
+            // A map on disk that no scenario uses yet (an imported one, TODO H1).
+            None => {
+                let dir = workflow::map_dir(data, id);
+                let man = AuthoringPackage::load(&dir).map_err(|_| format!("unknown map {id}"))?.manifest;
+                sim_data::MapRef {
+                    id: id.to_owned(),
+                    recipe: man.recipe.clone().unwrap_or_default(),
+                    seed: man.seed,
+                    size_m: man.width_m(),
+                }
+            }
+        };
     }
     if let Some(m) = a.get("--mission") {
         p.mission = match m {
