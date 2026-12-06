@@ -483,6 +483,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
             preset: p.weather.clone(),
             latitude_deg: latitude,
             moon_phase: moon,
+            ..WeatherDef::default()
         },
         logistics: Vec::new(),
         assists: p.assists,

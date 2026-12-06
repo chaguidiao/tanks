@@ -103,6 +103,8 @@ pub struct BakedMap {
     /// Index of each tile's first line in `contours` (tiles in raster order, plus an end entry).
     pub contour_tile_start: Vec<u32>,
     pub features: Features,
+    /// Ice on water cells (cm): a scenario's season (`season::apply`), 0 as baked; not stored.
+    pub ice_cm: f32,
 }
 
 impl BakedMap {
@@ -118,6 +120,11 @@ impl BakedMap {
     pub fn building_at(&self, x: f64, y: f64) -> Option<&BakedBuilding> {
         let (i, j) = self.elevation.cell_of(x, y);
         self.building(self.building_id.get(i, j))
+    }
+
+    /// Terrain speed cap (m/s) of a class at a cell, with this map's ice (`season`).
+    pub fn cap_at(&self, class: &MobilityClass, td: &TerrainData, i: usize, j: usize) -> f64 {
+        crate::season::cap(class, td, self.landcover.get(i, j), self.water_depth.get(i, j), self.ice_cm)
     }
 
     /// Building height above ground at a cell (m, decimetre steps; 0 = no building).
@@ -410,6 +417,7 @@ pub fn rebake(
         contours,
         contour_tile_start,
         features: pkg.features.clone(),
+        ice_cm: 0.0,
     };
     times.total = t0.elapsed().as_secs_f64();
     out
@@ -1292,6 +1300,7 @@ impl BakedMap {
             features: Features::load(&dir.join("features"))?,
             input_hash: man.input_hash,
             manifest: man.map,
+            ice_cm: 0.0,
         };
         if baked.output_hash() != man.output_hash {
             return Err(TerrainError(format!("{}: baked package hash mismatch; re-bake", dir.display())));

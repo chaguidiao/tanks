@@ -22,6 +22,7 @@ pub mod package;
 pub mod path;
 pub mod png;
 pub mod raster;
+pub mod season;
 pub mod shade;
 
 pub use bake::{BakedMap, bake, rebake};

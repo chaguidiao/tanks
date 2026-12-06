@@ -196,7 +196,7 @@ Stored as centreline + per-vertex width, depth, bank height/angle and bottom typ
 - **Marsh/bog**: very low soil strength → slow, high bog-down risk; tanks avoid it unless ordered.
 - **LOS**: water does not block, but offers no cover; river valleys often create long, open fields of fire. Banks and riverside vegetation (gallery forest, reeds) do block.
 - **Display**: river outline + subtle fill; streams as single lines; depth/fordability annotations at fords/bridges; bridge symbols with MLC label.
-- **Seasons (later)**: water level, frozen rivers (ice thickness vs. vehicle weight).
+- **Seasons** (implemented, TODO H5): the scenario month scales water depth by the climate's monthly factor (`data/terrain/seasons.ron`: Pardé coefficient^0.4, Leopold & Maddock at-a-station depth exponent) and sets the ice; water too deep to ford is crossed on ice that carries the class (Gold 1971, P = A·h²). Applied to the sim's copy of the map at scenario start (`terrain::season`), no re-bake. A scenario's weather may name a climate or set `ice_cm`/`water_level`.
 
 ### 5.3 Forests and vegetation
 Forest properties per polygon/cell: type (deciduous/conifer/mixed), **canopy height**, **stem density** (stems/ha), **mean stem diameter**, **undergrowth density**, seasonal **leaf-on/leaf-off** factor.

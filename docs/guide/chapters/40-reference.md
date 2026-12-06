@@ -82,7 +82,8 @@
 <dt>Mine plough / mine roller</dt><dd>Kits fitted to the front of a tank (KIT on its status card). The plough lifts mines out of the tank's track path; the roller sets them off ahead of it and is wrecked after a couple of blasts.</dd>
 <dt>Mission command</dt><dd>Command by intent, with initiative left to subordinates.</dd>
 <dt>M-kill (mobility kill)</dt><dd>A vehicle that can't move but may still fire.</dd>
-<dt>MLC (military load class)</dt><dd>A bridge's or vehicle's weight class (for tracked vehicles about the weight in short tons). A tank heavier than a bridge's class does not plan over it.</dd>
+<dt>MLC (military load class)</dt><dd>A bridge's or vehicle's weight class (for tracked vehicles about the weight in short tons). A tank heavier than a bridge's class does not plan over it. Unmarked bridges take their class from the road: main roads and town streets 80 (every tank), secondary roads 50 (IFVs and T-72-class tanks, not M1 or Leopard 2), tracks 30.</dd>
+<dt>Season</dt><dd>The scenario's month sets the water level (high in late winter and spring, low in late summer, so a stream fordable in August may not be in March) and the ice on rivers. Ice carries a load by its thickness squared: a soldier needs about 6 cm, an IFV about 60 cm, a main battle tank over a metre. A scenario can set a cold spell or a flood.</dd>
 <dt>Multispectral smoke</dt><dd>Smoke that also blocks thermal sights.</dd>
 <dt>Objective (OBJ)</dt><dd>An area to seize, hold or watch.</dd>
 <dt>Obstacle</dt><dd>Anything built or placed to stop, slow or turn the enemy: ditches, wire, abatis, dragon's teeth, minefields, a blown bridge. Meant to be covered by fire.</dd>

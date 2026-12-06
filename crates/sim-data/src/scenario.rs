@@ -99,6 +99,16 @@ pub struct WeatherDef {
     /// Moon illumination, 0 = new, 1 = full (assumed above the horizon all night).
     #[serde(default)]
     pub moon_phase: f64,
+    /// Climate whose monthly table sets water level and ice from the date
+    /// (`data/terrain/seasons.ron`, TODO H5); `None` = the table's default climate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub climate: Option<String>,
+    /// Ice on rivers and lakes (cm), overriding the climate's month (a cold spell, a thaw).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ice_cm: Option<f64>,
+    /// Water-depth factor overriding the climate's month (a flood, a drought).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub water_level: Option<f64>,
 }
 
 fn default_preset() -> String {
@@ -117,6 +127,9 @@ impl Default for WeatherDef {
             preset: default_preset(),
             latitude_deg: default_latitude(),
             moon_phase: 0.0,
+            climate: None,
+            ice_cm: None,
+            water_level: None,
         }
     }
 }
