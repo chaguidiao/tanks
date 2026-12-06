@@ -30,6 +30,6 @@ Status: **2026-12-06, agreed** (the user handed the lead to Claude: "bring the g
 | R8 | Shell, editors, AAR | J1, J6, J7, J11–J14, C1/C5/C6/C7 editor gaps, D7–D9 | |
 | R9 | Fidelity leftovers | B25–B32, D4, N4, N8, N12, N7 | |
 | R10 | M9 Tier 3 | T1, T2, T6, T7 | data/era packs, `estimate` + speculative notes |
-| R11 | Production pass | K2 (AppImage; signing needs the user's certificates), performance on old hardware (H6, Z5), crash-free soak runs, guide rebuild | 1.0.0 |
+| R11 | Production pass | performance on old hardware (H6, Z5), crash-free soak runs, guide rebuild | 1.0.0 |
 
 Every block follows the CLAUDE.md rules: data with sources, doctrine citations, golden hash changed only deliberately, balance batch re-run when tuning moves, docs and TODO updated, `just check` green before each commit.
