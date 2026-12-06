@@ -412,6 +412,14 @@ When a platoon occupies a battle position, each tank reports what it found. On t
 
 **Gun depression** matters on reverse slopes: Western tanks can lower their guns about 9–10° below horizontal, Soviet-lineage designs only 4–6°. A position that works for an M1 may not work for a T-72.
 
+# How the enemy fights
+
+The enemy (and your own side under **AUTO**) is run by a commander AI that sees only what its side has reported, never the real positions. It works like a company commander with a short list of drills:
+
+- **Choosing a course of action.** Before an attack it compares a **frontal** attack along its axis, an **envelopment** round the left or right flank, and a **bypass** of enemy positions it already knows on the way. Each is scored on how much of the final approach your positions (or the objective, if it knows nothing yet) can see, how long the route takes, whether it hits a flank, and its strength against what it has seen of yours. In defence it compares holding the **forward slope** it was given, falling back to a **reverse slope** behind the crest (when it is outnumbered or its forward slope is under artillery fire), and splitting its platoons **in depth**. The weights are in the doctrine pack (`coa`), with sources.
+- **Re-planning.** While it is still marching, it re-scores every 30 s. A new contact on the route, losses or a better covered approach can make it switch, at most twice per task.
+- **Plans, like yours.** Its orders are checkpoint plans: march legs in column, an assault position where the platoons wait abreast, then the assault onto the objective and a battle position there. With three or more platoons, one stays back in **support by fire**, about 1.8 km short of the objective, while the others assault. The assault starts on a code word (**COBRA**) once every platoon is in position, after a timeout, or as soon as it is fired upon. Carriers wait at the dismount point until the code word **TIGER** brings them up to consolidate. In the AAR and in replays its plans and code words read like yours.
+
 # How the simulation works
 
 You don't need this chapter to play, but it explains *why* things happen. Every number below lives in the data files with its source and a confidence level, and the **DATABASE** screen shows them all.
