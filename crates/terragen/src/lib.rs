@@ -135,6 +135,8 @@ pub fn generate(
             first,
         ));
     }
+    let first = features.next_id();
+    features.fords = rivers::place_fords(&hf, &features.rivers, &features.roads, &cover.soil, td, first);
     let mut pkg = AuthoringPackage::new_flat(manifest, 0.0);
     pkg.recipe_ron = recipe_ron;
     pkg.elevation_base = hf.z;

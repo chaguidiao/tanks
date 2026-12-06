@@ -16,6 +16,43 @@ pub struct Features {
     /// Authored bridges (M8d): a line along a road crossing water and its load class; the
     /// baker gives the crossing under it that class. Optional file.
     pub bridges: Vec<Bridge>,
+    /// Fords (TODO D7): known crossing points of a river with their depth and bottom. Optional
+    /// file.
+    pub fords: Vec<Ford>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FordBottom {
+    Gravel,
+    Sand,
+    Mud,
+}
+
+impl FordBottom {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Gravel => "GRAVEL",
+            Self::Sand => "SAND",
+            Self::Mud => "MUD",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FordProps {
+    /// Water depth at the crossing (m) at mean water.
+    pub depth_m: f32,
+    pub bottom: FordBottom,
+}
+
+/// A ford (TERRAIN.md §5.2): the baker keeps the water at most this deep within the river's
+/// half-width of the point, and a track over it runs through the water instead of on a deck.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ford {
+    pub id: u32,
+    pub at: Vec2,
+    pub props: FordProps,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -129,6 +166,7 @@ struct Feature<P> {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "type")]
 enum Geometry {
+    Point { coordinates: Vec2 },
     LineString { coordinates: Vec<Vec2> },
     Polygon { coordinates: Vec<Vec<Vec2>> },
 }
@@ -204,6 +242,15 @@ impl Features {
                 })
                 .collect(),
         )?;
+        let fp = dir.join("fords.geojson");
+        if !self.fords.is_empty() {
+            write_collection(
+                &fp,
+                self.fords.iter().map(|f| (f.id, Geometry::Point { coordinates: f.at }, f.props.clone())).collect(),
+            )?;
+        } else if fp.exists() {
+            std::fs::remove_file(&fp).map_err(|e| TerrainError::io(&fp, e))?;
+        }
         if !self.bridges.is_empty() {
             write_collection(
                 &dir.join("bridges.geojson"),
@@ -264,7 +311,15 @@ impl Features {
         } else {
             Vec::new()
         };
-        Ok(Self { rivers, roads, forests, buildings, bridges })
+        let p = dir.join("fords.geojson");
+        let fords = read_collection::<FordProps>(&p)?
+            .into_iter()
+            .map(|(id, g, props)| match g {
+                Geometry::Point { coordinates } => Ok(Ford { id, at: coordinates, props }),
+                _ => Err(TerrainError::io(&p, "expected Point")),
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self { rivers, roads, forests, buildings, bridges, fords })
     }
 
     /// Next free feature id (ids are unique across all feature kinds).
@@ -274,6 +329,7 @@ impl Features {
         let f = self.forests.iter().map(|f| f.id);
         let b = self.buildings.iter().map(|b| b.id);
         let g = self.bridges.iter().map(|b| b.id);
-        r.chain(d).chain(f).chain(b).chain(g).max().map_or(1, |m| m + 1)
+        let o = self.fords.iter().map(|b| b.id);
+        r.chain(d).chain(f).chain(b).chain(g).chain(o).max().map_or(1, |m| m + 1)
     }
 }

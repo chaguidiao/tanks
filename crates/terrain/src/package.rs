@@ -223,6 +223,13 @@ impl AuthoringPackage {
             });
             h.f32(b.props.mlc);
         }
+        for f in &f.fords {
+            h.u32(f.id);
+            h.f64(f.at[0]);
+            h.f64(f.at[1]);
+            h.f32(f.props.depth_m);
+            h.u8(f.props.bottom as u8);
+        }
         h.finish()
     }
 }

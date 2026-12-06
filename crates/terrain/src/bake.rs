@@ -532,6 +532,34 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
         }
     }
 
+    // Fords (D7): the water is at most the ford's depth within the river's half-width of it; the
+    // bed is raised to match.
+    let mut ford_cells: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    for f in &pkg.features.fords {
+        let half = pkg
+            .features
+            .rivers
+            .iter()
+            .filter_map(|r| {
+                r.points.windows(2).zip(r.props.width_m.windows(2)).find_map(|(s, wd)| {
+                    (raster::seg_dist(f.at, s[0], s[1]) <= wd[0].max(wd[1]) as f64).then_some(wd[0].max(wd[1]) as f64 / 2.0)
+                })
+            })
+            .fold(cell, f64::max)
+            + cell;
+        raster::near_polyline(&[f.at, f.at], half, cell, w, h, |i, j, _, _| {
+            let k = j * w + i;
+            let d = water.data[k];
+            if d > 0.0 {
+                ford_cells.insert(k as u32);
+                if d > f.props.depth_m {
+                    hf.z.data[k] += d - f.props.depth_m;
+                    water.data[k] = f.props.depth_m;
+                }
+            }
+        });
+    }
+
     // Roads: flatten the corridor to a smoothed longitudinal profile (cut and fill).
     let water_before = water.clone();
     // Load class of the deck cells, from the class of the road that bridged them (D9).
@@ -573,7 +601,9 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
             }
             // Implicit bridge / culvert: the deck spans at least 1.5 cells either side of the
             // centreline so the crossing is never narrower than a vehicle's tracking error.
-            if d <= half.max(cell * 1.5) {
+            // A track through a ford stays in the water (no deck).
+            let fords_here = r.props.class == RoadClass::Track && ford_cells.contains(&(k as u32));
+            if d <= half.max(cell * 1.5) && !fords_here {
                 if water.data[k] > 0.0 {
                     let e = deck_mlc.entry(k as u32).or_insert(0.0f32);
                     *e = e.max(road_mlc);
