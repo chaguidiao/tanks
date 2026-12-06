@@ -89,6 +89,8 @@
             in_service: (from: 1988),
             tiles: 90,
             coverage: (value: 0.7, source: "estimate: tiles cover the glacis, turret front and side skirts but not every spot", confidence: estimate),
+            top_coverage: (value: 0.35, source: "estimate (B29)", confidence: estimate,
+                notes: "Kontakt-1 (in service 1985 on the T-64BV, Wikipedia Kontakt-1): photographs of the T-64BV, T-72B and T-80BV show rows of containers on the front half of the turret roof; the rear of the roof and the engine deck are bare. Share of roof hits that meet one."),
             ce_defeat: (value: 0.6, source: "open-source estimates: first-generation ERA (Kontakt-1 class) cuts HEAT penetration by roughly half to two thirds", confidence: low),
             ke_gain_mm: (value: 15.0, source: "open-source estimates: first-generation ERA adds little against long-rod penetrators", confidence: low),
         ),

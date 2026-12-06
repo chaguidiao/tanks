@@ -4114,6 +4114,9 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                 (false, None) => format!("{}: MINE STRIKE. NO DAMAGE.", u.callsign),
             }
         }
+        Event::BatteryLocated { side, at } if *side == pic.side => {
+            format!("RADAR: HOSTILE BATTERY LOCATED, GRID {}.", format::grid(*at))
+        }
         Event::BridgeBlown { side, at } if *side == pic.side => format!("BRIDGE AT GRID {} BLOWN.", format::grid(*at)),
         Event::ObstacleSeen { side, obstacle } if *side == pic.side => {
             let o = pic.obstacles.iter().find(|o| o.id == *obstacle)?;
@@ -4334,6 +4337,7 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                         DenyReason::Busy => "MISSION IN PROGRESS",
                         DenyReason::NoMission => "NO MISSION TO ADJUST",
                         DenyReason::Displacing => "DISPLACING",
+                        DenyReason::OutOfAction => "OUT OF ACTION",
                     }
                 ),
                 FireReport::Shot => format!("{cs}: SHOT, OVER."),
@@ -4348,6 +4352,10 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: DISPLACING. READY IN {:.0} MINUTES.", (ready_in_s / 60.0).ceil())
                 }
                 FireReport::InPosition => format!("{cs}: IN POSITION, READY TO FIRE."),
+                FireReport::GunLost { left: 0 } => format!("{cs}: UNDER COUNTER-BATTERY FIRE. OUT OF ACTION."),
+                FireReport::GunLost { left } => {
+                    format!("{cs}: UNDER COUNTER-BATTERY FIRE. ONE GUN LOST, {left} IN ACTION.")
+                }
             }
         }
         Event::ScenarioEnd { winner, reason } => {

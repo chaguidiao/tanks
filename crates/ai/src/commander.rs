@@ -29,7 +29,7 @@
 //!
 //! Orders are issued only on phase changes, so the radio order delay applies once per change.
 
-use sim_data::{BattlePosition, DoctrinePack, Formation, Mission, ObjectiveDef, Technique};
+use sim_data::{BattlePosition, DoctrinePack, FireSupportDoctrine, Formation, Mission, ObjectiveDef, Technique};
 use terrain::ground::Ground;
 
 use crate::coa::{self, AttackCoa, AttackInput, DefendCoa, DefendInput};
@@ -266,6 +266,8 @@ pub struct Commander {
     pub recovery_sent: Vec<(PlatoonId, f64)>,
     /// The last HE mission: battery, aim point, when called (s), adjusted already.
     pub last_mission: Option<(u32, Vec2, f64, bool)>,
+    /// Time of the newest radar location already fired on (s; TODO F13).
+    pub countered_s: f64,
 }
 
 /// Defending squads take buildings this far beyond the battle position's radius (m; plan
@@ -289,7 +291,13 @@ impl Commander {
     }
 
     pub fn new(tasks: Vec<TaskState>) -> Self {
-        Self { tasks, last_call_s: f64::NEG_INFINITY, recovery_sent: Vec::new(), last_mission: None }
+        Self {
+            tasks,
+            last_call_s: f64::NEG_INFINITY,
+            recovery_sent: Vec::new(),
+            last_mission: None,
+            countered_s: f64::NEG_INFINITY,
+        }
     }
 
     fn centroid(pic: &PerceivedWorld, p: PlatoonId) -> Option<(Vec2, usize, usize)> {
@@ -312,6 +320,9 @@ impl Commander {
             return None;
         }
         let mine: Vec<Vec2> = pic.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect();
+        if let Some(o) = self.counterfire(pic, fs, &mine) {
+            return Some(o);
+        }
         let mut best: Option<(u32, Vec2, f64)> = None;
         for b in pic.fire_support.iter().filter(|b| b.status == BatteryStatus::Ready && b.he_rounds > 0) {
             for c in pic.live_contacts().filter(|c| pic.time_s - c.last_report_s <= fs.max_contact_age_s.get()) {
@@ -335,6 +346,38 @@ impl Commander {
         self.last_call_s = pic.time_s;
         self.last_mission = Some((battery, at, pic.time_s, false));
         Some(Order::CallFire { battery, at, volleys: fs.volleys, smoke: false })
+    }
+
+    /// Reactive counterfire on the newest enemy battery the side's radars have located (TODO F13;
+    /// ATP 3-09.12 (2021) ch. 1, FM 3-09 (2020) ch. 3: counterfire on located firing batteries is
+    /// a standing priority), unless a fresh contact is within `close_threat_m` of own forces:
+    /// fires that protect the force in contact come first. Each location is fired on once; the
+    /// enemy battery is expected to move after firing, so a stale location is not chased.
+    fn counterfire(&mut self, pic: &PerceivedWorld, fs: &FireSupportDoctrine, mine: &[Vec2]) -> Option<Order> {
+        let cf = fs.counterfire.as_ref()?;
+        let close = pic
+            .live_contacts()
+            .filter(|c| pic.time_s - c.last_report_s <= fs.max_contact_age_s.get())
+            .any(|c| mine.iter().any(|p| dist(*p, c.pos) < cf.close_threat_m.get()));
+        if close {
+            return None;
+        }
+        let loc = pic
+            .located_batteries
+            .iter()
+            .filter(|l| l.time_s > self.countered_s)
+            .filter(|l| mine.iter().all(|p| dist(*p, l.pos) >= fs.danger_close_m.get()))
+            .max_by(|a, b| a.time_s.total_cmp(&b.time_s))?;
+        let b = pic.fire_support.iter().find(|b| {
+            b.status == BatteryStatus::Ready
+                && b.he_rounds > 0
+                && (b.min_range_m..=b.max_range_m).contains(&dist(b.pos, loc.pos))
+        })?;
+        self.countered_s = loc.time_s;
+        self.last_call_s = pic.time_s;
+        // No adjustment: nobody observes the bursts on a battery in depth.
+        self.last_mission = Some((b.id, loc.pos, pic.time_s, true));
+        Some(Order::CallFire { battery: b.id, at: loc.pos, volleys: cf.volleys, smoke: false })
     }
 
     /// Adjust the last mission once from the bursts the side has seen (ATP 3-09.42 adjust fire,

@@ -1,7 +1,8 @@
 // Red ammunition (cargo) truck mirroring the Ural-4320 cargo truck (1977).
 // Supply vehicle for tailgate resupply (docs/plans/M8C-TAILGATE-TRUCKS.md): unarmed, soft-skinned.
-// Wheeled mobility is approximated with the tracked model: an equivalent contact patch that gives
-// a tyre ground pressure of about 250 kPa, and a low cross-country speed (TODO ENG wheeled model).
+// Wheeled running gear (N12): steered wheels (turning radius, multi-point turns) and tyre
+// coefficients on each soil (soils.ron); the "track" fields are an equivalent tyre contact patch
+// (about 250 kPa) that only feeds the ground-pressure figure on the data sheet.
 (
     id: "ural4320",
     name: "URAL-4320",
@@ -35,6 +36,10 @@
         fuel_capacity_l: (value: 300.0, source: "Jane's Military Vehicles and Logistics (open editions): own fuel tank", confidence: low),
         fuel_idle_lph: (value: 4.0, source: "estimate", confidence: estimate),
         fuel_per_kwh_l: (value: 0.26, source: "estimate", confidence: estimate, notes: "Truck diesel, about 220 g/kWh at density 0.84 kg/L."),
+        wheeled: (
+            turning_radius_m: (value: 11.5, source: "estimate", confidence: estimate, notes: "No primary figure reached; a 6x6 truck of this wheelbase (about 4.2 m) turns in about 11-12 m."),
+            manoeuvre_turn_rate_rad_s: (value: 0.1, source: "estimate (N12)", confidence: estimate,
+                notes: "A three-point turn at a crawl: about 30 s to face about.")),
     ),
     gun: (
         depression_rad: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),

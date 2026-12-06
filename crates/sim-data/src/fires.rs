@@ -116,6 +116,9 @@ pub struct SuppressionModel {
     pub react_window_s: Stat<f64>,
     /// Minimum time between reports (s).
     pub react_cooldown_s: Stat<f64>,
+    /// A vehicle's missile gunner loses a command-guided missile in flight above this
+    /// suppression, and does not launch one while above it (B30, operator in the loop).
+    pub guidance_lost_above: Stat<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -145,11 +145,13 @@ Some scenarios give the enemy a ground **jammer** (AN/TLQ-17A, R-330B, Borisogle
 | `NO ACK` on the code-word strip | The platoon missed the word: send it again |
 | **JAMMED** wait and branch condition | A plan can switch to a fallback leg when the net is jammed ({{ch:The checkpoint menu}}) |
 
+**Direction finding.** A scenario can also give a side direction-finding stations (AN/TRQ-32 TEAMMATE from 1988, a Soviet mobile VHF direction finder from 1970). When two of them hear a transmission (a platoon's report, a jammer on the air) their bearings cross into a fix, a contact marked as a radio or a jammer a few hundred metres from where the emitter really is; the enemy does the same to your platoons, so a talkative platoon gives away its headquarters. A jammer located this way can be silenced with a fire mission on the fix: it is a truck, and once knocked out it stays off the air.
+
 Plans already sent need no transmission, so a plan that holds its own checkpoints keeps working under jamming. The DATABASE (COMBAT MODELS: **RADIOS**, **JAMMERS**) lists radios and jammers with their sources. The scenario editor places jammers on the COMMS page.
 
 # Realism options
 
-Two options change every engagement, so they are off unless the scenario or you turn them on. **FRATRICIDE**: crews can mistake your vehicles for enemies, so friends are engaged unless identified or seen where your picture puts your own units. **POSITION LAG**: your own units show where they last reported, by the era's position reporting, instead of exactly. Authored scenarios carry their own setting (scenario editor, COMMS page); quick battles set them in the setup; OPTIONS can force either on or off. In the after-action review a fratricide hit is drawn as a dashed amber line from the shooter to the victim with the words `FRIENDLY FIRE`, an `FF` tick on the timeline and a count in the side's statistics.
+Two options change every engagement, so they are off unless the scenario or you turn them on. **FRATRICIDE**: crews can mistake your vehicles for enemies, so friends are engaged unless identified or seen where your picture puts your own units. **POSITION LAG**: your own units show where they last reported, by the era's position reporting, instead of exactly. Authored scenarios carry their own setting (scenario editor, COMMS page); quick battles set them in the setup; OPTIONS can force either on or off. Your thermal sights identify your own vehicles faster from 2003 with combat identification panels and from 2011 with the full set of panels and infrared beacons (Blue only). Own artillery bursts that hurt your own units count as fratricide too. In the after-action review a fratricide hit is drawn as a dashed amber line from the shooter to the victim with the words `FRIENDLY FIRE`, an `FF` tick on the timeline and a count in the side's statistics.
 
 # Control measures and contingencies
 
@@ -268,7 +270,7 @@ The mission then runs like a real one:
 | `ARTY 1: SPLASH, OVER.` | Five seconds before each volley lands |
 | `ARTY 1: ROUNDS COMPLETE, END OF MISSION.` | Done. An HE mission is three volleys from four guns, 15 s apart; a smoke mission is one volley |
 
-A mission can be refused: `UNABLE. OUT OF RANGE` / `BELOW MINIMUM RANGE` (155 mm: 2–22 km) / `NO AMMUNITION` / `MISSION IN PROGRESS` / `DISPLACING`.
+A mission can be refused: `UNABLE. OUT OF RANGE` / `BELOW MINIMUM RANGE` (155 mm: 2–22 km) / `NO AMMUNITION` / `MISSION IN PROGRESS` / `DISPLACING` / `OUT OF ACTION` (every gun lost).
 
 ::fig x-fire-impact | crop=700,240,500,200 | w=70 | The mission marker (`ARTY 1 HE`) with the first burst rings next to it, 1.2 km from your tanks.
 
@@ -287,6 +289,8 @@ To correct it, watch where the bursts land, then press **ADJUST** (<kbd>J</kbd>)
 A battery's rounds run out. When its HE drops below a quarter of what it started with, its ammunition vehicles drive back to the trains (`ARTY 1: AMMUNITION LOW. RESUPPLY IN 25 MINUTES.`) and return with a full load (`RESUPPLIED. 54 HE, 4 SMOKE.`); the guns keep firing what is left meanwhile. The trains hold two loads, then that is it. The FIRE SUPPORT box shows `RESUPPLY IN … MIN, … LEFT` while they are away.
 
 After three missions from one position (the 152 mm battery: four) a battery moves to avoid counter-battery fire: `DISPLACING. READY IN 5 MINUTES.` It refuses calls until `IN POSITION, READY TO FIRE.` Plan your fires around it: spend missions on what matters, and don't call the third one just before the attack.
+
+**Counter-battery.** A side may have a weapon-locating radar (AN/TPQ-36 and AN/TPQ-37 from the early 1980s, the Soviet ARK-1 from 1977 and Zoopark-1 from 1989). It watches a sector of about 60–90 degrees and locates a battery that fires inside it and inside its range (the AN/TPQ-36 about 14 km, the ARK-1 about 9 km): `RADAR: HOSTILE BATTERY LOCATED, GRID 312 455.` Call a mission on that grid. HE landing in a battery position destroys guns (`UNDER COUNTER-BATTERY FIRE. ONE GUN LOST, 3 IN ACTION.`), and a battery with none left is `OUT OF ACTION`. The commander AI fires on a located battery itself unless an enemy is close to its own forces. A battery's survivability move takes it several hundred metres from where it fired, so a location older than a few minutes is likely empty.
 
 ## What artillery does
 

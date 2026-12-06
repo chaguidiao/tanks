@@ -456,6 +456,23 @@ pub enum Event {
         shooter: EntityId,
         victim: EntityId,
     },
+    /// A jammer knocked out by an artillery burst (E9); it is off the air for good.
+    JammerSilenced {
+        side: SideId,
+        callsign: String,
+    },
+    /// An own vehicle damaged, or own men lost, to an own battery's burst (E10): fire called on
+    /// a false contact or too close to friends.
+    FiresFratricide {
+        side: SideId,
+        /// Index into the side's battery list.
+        battery: u32,
+        victim: EntityId,
+        /// Damage to a vehicle; None for a squad.
+        kill: Option<KillKind>,
+        /// Men lost from a squad (0 for a vehicle).
+        men: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

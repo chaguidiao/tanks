@@ -39,6 +39,21 @@ pub struct SoilDef {
     pub rolling_resistance: Stat<f64>,
     /// Traction coefficient: max tractive force / weight.
     pub traction_coefficient: Stat<f64>,
+    /// The same two for wheeled vehicles on truck tyres (N12): tyres sink deeper and grip less
+    /// on soft ground than tracks. None = the tracked values.
+    #[serde(default)]
+    pub wheeled_rolling_resistance: Option<Stat<f64>>,
+    #[serde(default)]
+    pub wheeled_traction_coefficient: Option<Stat<f64>>,
+}
+
+impl SoilDef {
+    /// (rolling resistance, traction coefficient) for tracks, or for tyres when `wheeled`.
+    pub fn coefficients(&self, wheeled: bool) -> (f64, f64) {
+        let rr = self.wheeled_rolling_resistance.as_ref().filter(|_| wheeled).unwrap_or(&self.rolling_resistance);
+        let mu = self.wheeled_traction_coefficient.as_ref().filter(|_| wheeled).unwrap_or(&self.traction_coefficient);
+        (rr.get(), mu.get())
+    }
 }
 
 /// Building construction class, as authored on each footprint (TERRAIN.md §5.4).

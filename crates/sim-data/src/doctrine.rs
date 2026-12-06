@@ -101,6 +101,10 @@ pub struct DoctrinePack {
     /// Position reporting systems by preference (`data/combat/combat_id.ron`; M8e2).
     #[serde(default)]
     pub position_reporting: Vec<String>,
+    /// Combat identification aids the side's vehicles carry when in service
+    /// (`data/combat/combat_id.ron`; E10). None listed = no aid.
+    #[serde(default)]
+    pub combat_id_aids: Vec<String>,
     /// Pre-arranged code words (FM 6-0 execution matrix): the index is the word's number on the
     /// command card (Ctrl+1..9).
     #[serde(default)]
@@ -321,6 +325,20 @@ pub struct FireSupportDoctrine {
     /// target). None = fire for effect only.
     #[serde(default)]
     pub adjust_min_m: Option<Stat<f64>>,
+    /// Counterfire on enemy batteries the side's radars locate (TODO F13); None = never.
+    #[serde(default)]
+    pub counterfire: Option<CounterfireDoctrine>,
+}
+
+/// Reactive counterfire (ATP 3-09.12 (2021) ch. 1 and FM 3-09 (2020) ch. 3: counterfire on
+/// located firing batteries is a standing priority, behind fires that protect the force in
+/// contact).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CounterfireDoctrine {
+    /// A fresh contact closer than this to own forces is fired on before a located battery (m).
+    pub close_threat_m: Stat<f64>,
+    /// Volleys per counterfire mission.
+    pub volleys: u32,
 }
 
 impl DoctrinePack {

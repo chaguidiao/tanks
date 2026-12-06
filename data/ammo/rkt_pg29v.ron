@@ -1,0 +1,21 @@
+// 105 mm tandem shaped-charge rocket for the RPG-29 heavy reusable launcher, mirroring the
+// PG-29V (B28).
+(
+    id: "rkt_pg29v",
+    name: "PG-29V TANDEM",
+    mirrors: "PG-29V",
+    kind: heat,
+    tandem: true,
+    in_service: (from: 1989),
+    muzzle_velocity_mps: (value: 280.0, source: "Wikipedia (RPG-29): 280 m/s", confidence: low,
+        notes: "No booster-and-sustainer phase like the PG-7V: the rocket burns out in the tube, so this is the flight speed."),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate as for the PG-7V", confidence: estimate),
+    flat_penetration_mm: (value: 650.0, source: "Wikipedia (RPG-29): 650 mm RHA behind reactive armour, 750 mm without (citing Russian Close Combat Weapon, 2010)", confidence: low,
+        notes: "The behind-ERA figure, as for the PG-7VR: the tandem rule spends the tile without a loss."),
+    dispersion_mrad: (value: 0.5, source: "estimate as for the PG-7V", confidence: estimate),
+    min_range_m: (value: 5.0, source: "estimate as for the PG-7V (TRADOC Bulletin 3, 1976: 5 m)", confidence: estimate, notes: "No public arming figure for this round."),
+    max_range_m: (value: 500.0, source: "Wikipedia (RPG-29): effective range 500 m (800 m with tripod and fire control unit)", confidence: low),
+    preferred_vs: [mbt],
+    behind_armour: (value: 0.6, source: "estimate as for the PG-7VR (plan M8B-AT-TEAMS §2.3)", confidence: estimate,
+        notes: "105 mm main charge, as the PG-7VR's."),
+)

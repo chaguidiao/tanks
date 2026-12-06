@@ -1,0 +1,71 @@
+// Red heavy anti-tank grenade launcher team (TODO B28): a gunner with the RPG-29 and an
+// assistant carrying rounds (Wikipedia, RPG-29: in service 1989, carried and fired by one man,
+// 12.1 kg launcher, rounds of about 6.7 kg each, hence the second man). Open sources do not say
+// at which echelon it was issued; a separate team type lets a scenario or ORBAT place it at the
+// company's anti-tank section rather than give it to every squad (organisation: estimate).
+(
+    id: "rpg29_team",
+    name: "AT TEAM (RPG-29)",
+    mirrors: "Soviet/Russian heavy anti-tank grenade launcher team with the RPG-29 (1989)",
+    in_service: (from: 1989),
+    men: 2,
+    weapons: [
+        (name: "ASSAULT RIFLES", count: 2,
+            rounds_per_burst: (value: 3.0, source: "as for the MR squad", confidence: low),
+            burst_interval_s: (value: 10.0, source: "as for the MR squad", confidence: estimate),
+            max_range_m: (value: 500.0, source: "FM 100-2-3 (1991)", confidence: low),
+            dispersion_mrad: (value: 6.0, source: "as for the MR squad", confidence: low),
+            bursts: 50),
+    ],
+    sensors: [
+        (name: "EYES", kind: optical, in_service: (from: 1900),
+            cycles_per_mrad: (value: 1.7, source: "estimate: visual acuity of about 1 arcminute per detail", confidence: estimate)),
+        (name: "BINOCULARS", kind: optical, in_service: (from: 1900),
+            field_of_view_deg: (value: 8.5, source: "open-source summaries (6x30 and 7x50 military binoculars, 2026): 7-8.5 deg", confidence: low),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate)),
+        (name: "NIGHT SIGHT (1PN58)", kind: night_channel, in_service: (from: 1975, to: 1997),
+            field_of_view_deg: (value: 5.0, source: "estimate", confidence: estimate, notes: "Passive weapon sight (NSPU class), about 5 deg."),
+            cycles_per_mrad: (value: 0.7, source: "estimate as for the MR squad", confidence: low),
+            max_range_m: (value: 400.0, source: "1PN58 recognition range under starlight (Wikipedia, 1PN58)", confidence: low)),
+        (name: "THERMAL SIGHT (1PN79)", kind: thermal, in_service: (from: 1998),
+            field_of_view_deg: (value: 6.0, source: "estimate", confidence: estimate, notes: "Launcher thermal sight, single narrow field."),
+            cycles_per_mrad: (value: 2.0, source: "estimate", confidence: estimate,
+                notes: "Kornet thermal sight; performance is an estimate."),
+            max_range_m: (value: 3500.0, source: "estimate", confidence: estimate)),
+    ],
+    signature: (
+        moving: (
+            width_m: (value: 1.2, source: "estimate (plan M8B-AT-TEAMS §4: a smaller group than a squad)", confidence: estimate, notes: "Three men carrying the launcher and rounds."),
+            height_m: (value: 1.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.5, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.6, source: "estimate", confidence: estimate)),
+        halted: (
+            width_m: (value: 0.8, source: "estimate", confidence: estimate),
+            height_m: (value: 0.6, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.15, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.7, source: "estimate", confidence: estimate)),
+        dug_in: (
+            width_m: (value: 0.6, source: "estimate", confidence: estimate),
+            height_m: (value: 0.3, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.06, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.5, source: "estimate", confidence: estimate)),
+        in_building: (
+            width_m: (value: 0.6, source: "estimate as for a squad: a window", confidence: estimate),
+            height_m: (value: 0.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.1, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.5, source: "estimate", confidence: estimate)),
+    ),
+    dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
+    anti_armour: [
+        (name: "RPG-29", in_service: (from: 1989), class: rocket, count: 1,
+            load: [(ammo: "rkt_pg29v", count: 3)],
+            sight: (
+            estimated_range_error_fraction: (value: 0.12, source: "as for the RPG-7 (plan M8B-AT-TEAMS §2.2)", confidence: low, notes: "The faster rocket drops less, so the same range error costs fewer hits than with the PG-7V."),
+            ballistic_error_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Heavier launcher and no sustainer burn in flight: less launch jitter and crosswind drift than the RPG-7."),
+            aim_error_mrad: (value: 6.0, source: "estimate", confidence: estimate, notes: "Optical sight (Wikipedia, RPG-29: iron, optical and night sights, up to 450 m); a little steadier than the RPG-7's fitted 7 mrad."),
+            lead_error_fraction: (value: 0.3, source: "estimate as for the RPG-7", confidence: estimate)),
+            setup_s: (value: 15.0, source: "estimate", confidence: estimate, notes: "The launcher travels in two parts and is joined before firing."),
+            reload_s: (value: 30.0, source: "Wikipedia (RPG-29): 2 rounds per minute", confidence: low),
+            signature_factor: (value: 1.5, source: "estimate as for the RPG-7", confidence: estimate, notes: "Backblast flash and dust.")),
+    ],
+)
