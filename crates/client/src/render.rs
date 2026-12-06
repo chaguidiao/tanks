@@ -62,6 +62,12 @@ pub struct Input {
     pub held: Vec<Key>,
     pub screen: P2,
     pub frame_time: f32,
+    /// Physical keys pressed this frame, before rebinding (the key rebinding screen).
+    pub raw: Vec<Key>,
+    /// Printable ASCII typed this frame, as the keyboard layout gives it (text fields).
+    pub typed: Vec<char>,
+    /// Clipboard text when Ctrl+V was pressed this frame (text fields).
+    pub paste: Option<String>,
 }
 
 impl Input {
@@ -265,6 +271,7 @@ const KEYMAP: &[(KeyboardKey, Key)] = &[
     (KeyboardKey::KEY_F9, Key::F(9)),
     (KeyboardKey::KEY_F10, Key::F(10)),
     (KeyboardKey::KEY_F11, Key::F(11)),
+    (KeyboardKey::KEY_ZERO, Key::Num(0)),
     (KeyboardKey::KEY_ONE, Key::Num(1)),
     (KeyboardKey::KEY_TWO, Key::Num(2)),
     (KeyboardKey::KEY_THREE, Key::Num(3)),
@@ -458,20 +465,38 @@ impl Gfx {
             ..Default::default()
         };
         for &(rk, k) in KEYMAP {
-            if rl.is_key_pressed(rk)
-                && let Some(k) = logical(k)
-            {
-                inp.pressed.push(k);
+            if rl.is_key_pressed(rk) {
+                inp.raw.push(k);
+                if let Some(k) = logical(k) {
+                    inp.pressed.push(k);
+                }
             }
         }
         // A tap shorter than the frame is gone from the key state, but stays in raylib's queue.
         while let Some(rk) = rl.get_key_pressed() {
-            if let Some(&(_, k)) = KEYMAP.iter().find(|(m, _)| *m == rk)
-                && let Some(k) = logical(k)
-                && !inp.pressed.contains(&k)
-            {
-                inp.pressed.push(k);
+            if let Some(&(_, k)) = KEYMAP.iter().find(|(m, _)| *m == rk) {
+                if !inp.raw.contains(&k) {
+                    inp.raw.push(k);
+                }
+                if let Some(k) = logical(k)
+                    && !inp.pressed.contains(&k)
+                {
+                    inp.pressed.push(k);
+                }
             }
+        }
+        while let Some(c) = rl.get_char_pressed() {
+            if (' '..='~').contains(&c) {
+                inp.typed.push(c);
+            }
+        }
+        if inp.ctrl && rl.is_key_pressed(KeyboardKey::KEY_V) {
+            // SAFETY: plain call; GLFW returns null for an empty or non-text clipboard.
+            let text = unsafe {
+                let p = ffi::GetClipboardText();
+                if p.is_null() { None } else { std::ffi::CStr::from_ptr(p).to_str().ok().map(str::to_owned) }
+            };
+            inp.paste = text;
         }
         for &(rk, k) in HELD {
             if rl.is_key_down(rk)

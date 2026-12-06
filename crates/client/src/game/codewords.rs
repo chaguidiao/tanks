@@ -28,7 +28,23 @@ pub struct WordStatus {
     pub platoons: Vec<(String, Ready)>,
     /// Contingency orders (triggers) waiting on it.
     pub triggers: usize,
+    /// Once sent: platoons that acknowledged, and those that did not within `NO_ACK_AFTER_S`.
+    pub ack: Option<AckStatus>,
 }
+
+/// Acknowledgements of the latest transmission of a word (plan M8E-RECON-COMMS §4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AckStatus {
+    pub acked: usize,
+    /// Callsigns with no acknowledgement after the wait (a platoon that missed it under jamming).
+    pub no_ack: Vec<String>,
+    /// Platoons still expected to answer.
+    pub pending: usize,
+}
+
+/// Seconds after the transmission before a missing acknowledgement is shown as NO ACK (the sim
+/// acknowledges 5.5 s and later after the word, one platoon after another).
+pub const NO_ACK_AFTER_S: f64 = 14.0;
 
 impl WordStatus {
     /// Every waiting platoon is set (and at least one waits).
@@ -37,8 +53,24 @@ impl WordStatus {
     }
 
     pub fn text(&self) -> String {
+        let mut v = self.text_set();
+        if let Some(a) = &self.ack {
+            if a.acked > 0 || a.pending > 0 {
+                v.push(format!("ACK {}", a.acked));
+            }
+            if !a.no_ack.is_empty() {
+                v.push(format!("NO ACK {}", a.no_ack.join(" ")));
+            }
+        }
+        v.join(" · ")
+    }
+
+    fn text_set(&self) -> Vec<String> {
         if self.all_set() {
-            return "ALL SET".into();
+            return vec!["ALL SET".into()];
+        }
+        if self.platoons.is_empty() && self.triggers == 0 {
+            return Vec::new();
         }
         let mut v: Vec<String> = self
             .platoons
@@ -55,7 +87,7 @@ impl WordStatus {
         if self.triggers > 0 {
             v.push(format!("{} CONTINGENCY", self.triggers));
         }
-        v.join(" · ")
+        v
     }
 }
 
@@ -70,7 +102,13 @@ impl Game {
             match out.iter().position(|w| w.word == word) {
                 Some(i) => i,
                 None => {
-                    out.push(WordStatus { word, name: self.code_word_name(word), platoons: Vec::new(), triggers: 0 });
+                    out.push(WordStatus {
+                        word,
+                        name: self.code_word_name(word),
+                        platoons: Vec::new(),
+                        triggers: 0,
+                        ack: None,
+                    });
                     out.len() - 1
                 }
             }
@@ -101,6 +139,24 @@ impl Game {
                 let k = entry(word, &mut out);
                 out[k].triggers += 1;
             }
+        }
+        // Acknowledgements of the latest transmission, from the picture's code word views.
+        let now = self.sim.tick();
+        let wait = (NO_ACK_AFTER_S / sim::DT) as u64;
+        for cw in &pic.code_words {
+            let mut a = AckStatus { acked: cw.acked.len(), no_ack: Vec::new(), pending: 0 };
+            for p in &pic.platoons {
+                if cw.acked.contains(&p.id) {
+                    continue;
+                }
+                if now >= cw.tick + wait {
+                    a.no_ack.push(p.callsign.clone());
+                } else {
+                    a.pending += 1;
+                }
+            }
+            let k = entry(cw.word, &mut out);
+            out[k].ack = Some(a);
         }
         out.sort_by_key(|w| w.word);
         out
@@ -169,6 +225,7 @@ mod tests {
             name: "HAMMER".into(),
             platoons: vec![("1".into(), Ready::Set), ("3".into(), Ready::Moving), ("4".into(), Ready::Later)],
             triggers: 0,
+            ack: None,
         };
         assert_eq!(w.text(), "1 SET · 3 MOVING · 4 LATER");
         assert!(!w.all_set());
@@ -179,5 +236,7 @@ mod tests {
         w.triggers = 2;
         assert!(!w.all_set(), "a contingency alone is never 'set'");
         assert_eq!(w.text(), "2 CONTINGENCY");
+        w.ack = Some(AckStatus { acked: 2, no_ack: vec!["3".into()], pending: 0 });
+        assert_eq!(w.text(), "2 CONTINGENCY · ACK 2 · NO ACK 3");
     }
 }
