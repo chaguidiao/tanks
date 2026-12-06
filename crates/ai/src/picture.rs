@@ -714,6 +714,16 @@ pub struct PerceivedWorld {
     pub obstacles: Vec<ObstacleView>,
     pub impacts: Vec<ImpactView>,
     pub code_words: Vec<CodeWordView>,
+    /// Enemy batteries located by the side's weapon-locating radars (TODO F13).
+    pub located_batteries: Vec<LocatedBatteryView>,
+}
+
+/// An enemy battery position from a radar location (TODO F13).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LocatedBatteryView {
+    pub pos: Vec2,
+    /// When the location reached the side (s).
+    pub time_s: f64,
 }
 
 impl PerceivedWorld {
@@ -735,6 +745,7 @@ impl PerceivedWorld {
             obstacles: Vec::new(),
             impacts: Vec::new(),
             code_words: Vec::new(),
+            located_batteries: Vec::new(),
         }
     }
 

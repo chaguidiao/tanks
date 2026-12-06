@@ -454,6 +454,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 obstacles: p_obst,
                 demolitions: Vec::new(),
                 jammers: Vec::new(),
+                radars: Vec::new(),
             },
             SideDef {
                 name: enemy_name,
@@ -466,6 +467,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 obstacles: e_obst,
                 demolitions: Vec::new(),
                 jammers: Vec::new(),
+                radars: Vec::new(),
             },
         ],
         objectives: vec![ObjectiveDef { name: objective.clone(), centre: pt(obj), radius_m: site.radius_m }],

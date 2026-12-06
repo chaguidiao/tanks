@@ -594,6 +594,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         obstacles: vec![],
                         demolitions: vec![],
                         jammers: vec![],
+                        radars: Vec::new(),
                     },
                     SideDef {
                         name: "B".into(),
@@ -618,6 +619,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         obstacles: vec![],
                         demolitions: vec![],
                         jammers: vec![],
+                        radars: Vec::new(),
                     },
                 ],
                 objectives: vec![],
@@ -778,6 +780,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],
+        radars: Vec::new(),
     };
     // The observer is a vehicle, or a squad (its eyes, binoculars and night devices).
     let observer_squad = ds.squad(&observer).is_some();
@@ -967,6 +970,7 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],
+        radars: Vec::new(),
     };
     let mut csv = String::from(
         "posture,range_m,weapons,guns,trials,p_engaged,mean_first_volley_s,rounds,casualties,rounds_per_casualty,casualties_per_gun_min,shooter_casualties,exchange_ratio\n",

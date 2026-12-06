@@ -68,6 +68,9 @@ pub struct BatteryDisplace {
     pub after_missions: u32,
     /// Time out of action: march order, move, emplace and lay (s).
     pub displace_s: Stat<f64>,
+    /// Distance moved to the new position (m); None = it lays again where it was.
+    #[serde(default)]
+    pub move_m: Option<Stat<f64>>,
 }
 
 /// Effect of one HE shell on one vehicle class.
@@ -123,11 +126,49 @@ pub struct FireSupportModel {
     /// Furthest a burst is seen (flash, dust and smoke column) with a line of sight to it, in
     /// clear daylight (m; TODO E2). Cut to the visibility and by poor light.
     pub burst_seen_m: Stat<f64>,
+    /// Weapon-locating radars (M8f2, TODO F13).
+    #[serde(default)]
+    pub radars: Vec<RadarDef>,
+    /// What counter-battery fire does to a battery (TODO F13); None = batteries are not hit.
+    #[serde(default)]
+    pub battery_damage: Option<BatteryDamage>,
+}
+
+/// A weapon-locating radar (TODO F13): it tracks shells in flight inside its sector and
+/// computes where they were fired from (FM 3-09.12 (2002) ch. 5, radar employment).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RadarDef {
+    pub id: String,
+    pub name: String,
+    pub mirrors: String,
+    pub in_service: ServiceDates,
+    /// Furthest battery it locates (cannon artillery) (m).
+    pub max_range_m: Stat<f64>,
+    /// Width of its search sector (deg).
+    pub sector_deg: Stat<f64>,
+    /// Chance that one volley inside its coverage gives a location.
+    pub locate_p: Stat<f64>,
+    /// 1σ error of the located position, per km of range (m).
+    pub error_m_per_km: Stat<f64>,
+    /// Time from the volley to the location reaching the side (s).
+    pub process_s: Stat<f64>,
+}
+
+/// Counter-battery effect on a battery position: an HE round inside `radius_m` of it destroys a
+/// gun (with its crew) with chance `tube_kill_p`; a battery with no guns left is out of action.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatteryDamage {
+    pub radius_m: Stat<f64>,
+    pub tube_kill_p: Stat<f64>,
 }
 
 impl FireSupportModel {
     pub fn battery(&self, id: &str) -> Option<&BatteryDef> {
         self.batteries.iter().find(|b| b.id == id)
+    }
+
+    pub fn radar(&self, id: &str) -> Option<&RadarDef> {
+        self.radars.iter().find(|r| r.id == id)
     }
 
     pub fn class_effect(&self, class: VehicleClass) -> Option<&ClassEffect> {

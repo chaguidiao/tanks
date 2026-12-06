@@ -278,6 +278,21 @@ pub struct SideDef {
     /// Ground jammers the side runs against the enemy's nets (M8e, plan M8E-RECON-COMMS §3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jammers: Vec<JammerAssign>,
+    /// Weapon-locating radars of the side (M8f2, TODO F13): they locate enemy batteries as they
+    /// fire, for counter-battery fire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub radars: Vec<RadarAssign>,
+}
+
+/// A weapon-locating radar given to a side (class in `data/combat/fires.ron`), with the centre of
+/// its search sector.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RadarAssign {
+    pub radar: String,
+    pub callsign: String,
+    pub position: [f64; 2],
+    /// Centre of the search sector (compass deg).
+    pub facing_deg: f64,
 }
 
 /// A jammer given to a side: class (`data/combat/comms.ron`), position and when it starts.
