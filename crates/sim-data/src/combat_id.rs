@@ -4,13 +4,26 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ServiceDates, Stat};
 
-/// A combat identification aid on own vehicles (markings, panels).
+/// A combat identification aid on own vehicles (markings, panels, beacons). A side carries the
+/// aids its doctrine pack lists (`combat_id_aids`), each in its service years.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CombatIdAid {
+    pub id: String,
     pub name: String,
     pub in_service: ServiceDates,
     /// Multiplier on the cycles needed to identify an own vehicle (below 1 = easier).
     pub identify_factor: Stat<f64>,
+    /// Sight kinds that show the aid (thermal panels in a thermal sight, infrared beacons in an
+    /// image intensifier); empty = every kind.
+    #[serde(default)]
+    pub seen_by: Vec<crate::SensorKind>,
+}
+
+impl CombatIdAid {
+    /// The aid shows through a sight of `kind`.
+    pub fn seen_through(&self, kind: crate::SensorKind) -> bool {
+        self.seen_by.is_empty() || self.seen_by.contains(&kind)
+    }
 }
 
 /// How a side's units report their positions.
@@ -45,9 +58,18 @@ pub struct CombatIdModel {
 }
 
 impl CombatIdModel {
-    /// Identification factor of the aids in service in `year` (the best one).
-    pub fn identify_factor(&self, year: i32) -> f64 {
-        self.aids.iter().filter(|a| a.in_service.contains(year)).map(|a| a.identify_factor.get()).fold(1.0, f64::min)
+    /// The aids of `carried` (a side's doctrine list) in service in `year`.
+    pub fn aids_for<'a>(&'a self, carried: &'a [String], year: i32) -> impl Iterator<Item = &'a CombatIdAid> + 'a {
+        self.aids.iter().filter(move |a| carried.contains(&a.id) && a.in_service.contains(year))
+    }
+
+    /// Identification factor of the aids `carried` in service in `year` that show through a
+    /// sight of `kind` (the best one).
+    pub fn identify_factor(&self, carried: &[String], year: i32, kind: crate::SensorKind) -> f64 {
+        self.aids_for(carried, year)
+            .filter(|a| a.seen_through(kind))
+            .map(|a| a.identify_factor.get())
+            .fold(1.0, f64::min)
     }
 
     /// The first reporting system of `prefer` in service in `year`.

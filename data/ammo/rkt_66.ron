@@ -10,6 +10,7 @@
     velocity_loss_mps_per_km: (value: 40.0, source: "estimate", confidence: estimate),
     flat_penetration_mm: (value: 300.0, source: "FM 3-23.25 (2001) via Wikipedia (M72 LAW): 300 mm for the M72A2/A3", confidence: low),
     dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    min_range_m: (value: 10.0, source: "FM 3-23.25 (2001) para 2-2b, 2-3b: minimum arming range 10 m", confidence: medium),
     max_range_m: (value: 250.0, source: "FM 3-23.25 (2001) via Wikipedia (M72 LAW): effective 200 m stationary, 165 m moving", confidence: low,
         notes: "Beyond the effective range the hit chance is below one half."),
     preferred_vs: [ifv, recon, mbt, support, recovery],

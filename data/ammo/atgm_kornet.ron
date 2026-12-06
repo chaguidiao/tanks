@@ -5,6 +5,7 @@
     mirrors: "9M133 Kornet",
     kind: heat,
     guided: true,
+    beam_riding: true,
     tandem: true,
     in_service: (from: 1998),
     muzzle_velocity_mps: (value: 250.0, source: "Wikipedia (9M133 Kornet): above 250 m/s", confidence: low),

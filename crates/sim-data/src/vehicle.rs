@@ -242,7 +242,7 @@ pub struct ArmourDef {
     /// Multiplier from the KE values below to RHA equivalence against shaped charges
     /// (composite and special armour defeat jets better than rods).
     pub ce_factor: Stat<f64>,
-    /// Explosive reactive armour fitted to the front and sides.
+    /// Explosive reactive armour fitted to the front and sides (and the roof where it says so).
     #[serde(default)]
     pub era: Option<EraDef>,
     /// Active protection (M9 T1): hard-kill launchers or a soft-kill jammer and smoke system.
@@ -262,8 +262,9 @@ pub struct ArmourDef {
     pub top: Stat<f64>,
 }
 
-/// Explosive reactive armour: a finite number of tiles on the front and sides. A hit on a
-/// covered spot fires the tile, which disrupts a jet (and slightly a rod) and is then spent.
+/// Explosive reactive armour: a finite number of tiles on the front and sides, and on some
+/// vehicles the roof. A hit on a covered spot fires the tile, which disrupts a jet (and slightly
+/// a rod) and is then spent.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EraDef {
     pub in_service: ServiceDates,
@@ -271,6 +272,11 @@ pub struct EraDef {
     pub tiles: u32,
     /// Probability that a hit on the front or a side strikes a tile (rear is not covered).
     pub coverage: Stat<f64>,
+    /// Probability that a hit on the turret roof or engine deck (plunging fire, top attack)
+    /// strikes a tile (B29: Kontakt-1 roof bricks, Kontakt-5 roof plates); None = the roof is
+    /// bare.
+    #[serde(default)]
+    pub top_coverage: Option<Stat<f64>>,
     /// Fraction of shaped-charge penetration removed when a tile fires.
     pub ce_defeat: Stat<f64>,
     /// RHA equivalence added against kinetic rounds when a tile fires (mm).
@@ -433,10 +439,16 @@ pub struct AmmoDef {
     /// to keep tracking (plan M8B-AT-TEAMS §2.2).
     #[serde(default)]
     pub fire_and_forget: bool,
+    /// Laser beam-riding missile: the gunner still guides it (operator in the loop), but it has
+    /// no infrared tracker for a soft-kill jammer to blind (Shtora class; T8).
+    #[serde(default)]
+    pub beam_riding: bool,
     /// Top-attack missile: dives onto the roof at this angle below the horizontal (deg).
     #[serde(default)]
     pub top_attack_deg: Option<Stat<f64>>,
-    /// Shortest range at which the round arms or is gathered into guidance (m).
+    /// Shortest range at which the round arms or is gathered into guidance (m): a rocket's
+    /// minimum arming distance (B32), a missile's gathering range. Crews do not fire inside it,
+    /// and a round that strikes inside it does not function.
     #[serde(default)]
     pub min_range_m: Option<Stat<f64>>,
     /// Round-to-round dispersion, 1σ (mrad).
@@ -447,6 +459,14 @@ pub struct AmmoDef {
     /// How a jet delivers this store on an attack pass (plan AIR-SUPPORT §3.4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<crate::AirDelivery>,
+}
+
+impl EraDef {
+    /// Chance a hit on `top` (the roof) or else the front or a side strikes a tile; None where
+    /// no tile can be struck.
+    pub fn coverage_of(&self, top: bool) -> Option<f64> {
+        if top { self.top_coverage.as_ref().map(|c| c.get()) } else { Some(self.coverage.get()) }
+    }
 }
 
 impl AmmoDef {
@@ -514,6 +534,21 @@ pub struct MobilityDef {
     pub fuel_idle_lph: Stat<f64>,
     /// Brake-specific fuel consumption at load (L/kWh).
     pub fuel_per_kwh_l: Stat<f64>,
+    /// Wheeled running gear (N12): steered wheels instead of skid steering, tyres on the soil.
+    /// None = tracked.
+    #[serde(default)]
+    pub wheeled: Option<WheeledDef>,
+}
+
+/// Wheeled running gear (N12, Wong, Theory of Ground Vehicles: steering of wheeled vehicles,
+/// tyre-soil interaction).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WheeledDef {
+    /// Smallest turning radius (m): the yaw rate is at most speed / radius.
+    pub turning_radius_m: Stat<f64>,
+    /// Effective yaw rate of a multi-point turn at a crawl (rad/s), when the bearing to the
+    /// route is too far round for one sweep: backing and filling.
+    pub manoeuvre_turn_rate_rad_s: Stat<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

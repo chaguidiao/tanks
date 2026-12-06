@@ -1,4 +1,4 @@
-//! Tracked-vehicle longitudinal and steering dynamics on terrain (DESIGN.md §7.1).
+//! Tracked- and wheeled-vehicle longitudinal and steering dynamics on terrain (DESIGN.md §7.1).
 //!
 //! Longitudinal (Wong, *Theory of Ground Vehicles*, 5th ed., ch. on tracked-vehicle
 //! performance; Ogorkiewicz, *Technology of Tanks*, 1991):
@@ -8,7 +8,8 @@
 //! - speed further capped by the terrain cap (vegetation, roads, water) and governed road speed.
 //!
 //! Steering: skid-steer yaw rate limited by the hull's pivot rate and by lateral acceleration
-//! `ω ≤ a_lat / v`. Fuel: idle burn plus brake-specific consumption on delivered power.
+//! `ω ≤ a_lat / v`; wheeled vehicles (N12) `ω ≤ v / R_min`, with a multi-point turn rate at a
+//! crawl, and tyre coefficients on the soil. Fuel: idle burn plus brake-specific consumption on delivered power.
 
 use sim_data::{TerrainData, VehicleDef};
 use terrain::BakedMap;
@@ -68,8 +69,10 @@ pub(crate) fn step(
         let (i, j) = hf.cell_of(t.pos[0], t.pos[1]);
         let mut cap = terrain_cap(&class, td, map.landcover.get(i, j), map.water_depth.get(i, j));
         let soil = td.soil(map.soil.get(i, j));
-        // Weather changes the going: wet soil grips less and resists more (Wong ch. 2).
-        let (f_r, mu) = (soil.rolling_resistance.get() * going.1, soil.traction_coefficient.get() * going.0);
+        // Weather changes the going: wet soil grips less and resists more (Wong ch. 2). Tyres
+        // have their own coefficients (N12): a truck bogs where the resistance beats its grip.
+        let (rr, mu0) = soil.coefficients(d.wheeled.is_some());
+        let (f_r, mu) = (rr * going.1, mu0 * going.0);
 
         // Direction change: stop first, then engage the other gear.
         if m.cmd_reverse != m.reversing && m.speed < 0.3 {
@@ -110,8 +113,13 @@ pub(crate) fn step(
             }
         }
 
-        // Steering.
-        let w_max = d.max_yaw_rate_rad_s.get().min(d.max_lateral_accel_mps2.get() / m.speed.abs().max(0.1));
+        // Steering: skid steer up to the pivot rate; steered wheels (N12) at most speed / turning
+        // radius, or a multi-point turn at a crawl.
+        let pivot = match &d.wheeled {
+            Some(w) => (m.speed / w.turning_radius_m.get()).max(w.manoeuvre_turn_rate_rad_s.get()),
+            None => d.max_yaw_rate_rad_s.get(),
+        };
+        let w_max = pivot.min(d.max_lateral_accel_mps2.get() / m.speed.abs().max(0.1));
         let err = ai::drive::wrap(m.cmd_heading - t.heading);
         let dh = err.clamp(-w_max * DT, w_max * DT);
         t.heading = ai::drive::wrap(t.heading + dh);

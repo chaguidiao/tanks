@@ -82,10 +82,18 @@
         bursts: 200),  // open sources: 2,000 rounds of 7.62 mm for the PKT; bursts of 10
     armour: (
         ce_factor: (value: 1.4, source: "open-source estimates: special-armour insert and glacis laminate give a modest edge against shaped charges", confidence: estimate),
+        // Shtora-1 as built (TODO T8): the T-90 family carried it from the start (Wikipedia, T-90;
+        // protection.ron). Same block as the workshop module.
+        aps: (name: "SHTORA-1", in_service: (from: 1993), kind: soft_kill,
+            vs_missile: (value: 0.6, source: "estimate", confidence: estimate, notes: "Jams command-guided (SACLOS) missiles such as TOW and Konkurs by blinding their flare tracker; claims of 0.6-0.8 against SACLOS in open sources, untested publicly. Fire-and-forget and laser beam-riders are not jammed here."),
+            vs_rocket: (value: 0.0, source: "reference", confidence: high),
+            vs_heat_round: (value: 0.0, source: "reference", confidence: high)),
         era: (
             in_service: (from: 1992),
             tiles: 150,
             coverage: (value: 0.8, source: "estimate: tiles cover the glacis, turret front and side skirts, more densely than first-generation fits", confidence: estimate),
+            top_coverage: (value: 0.3, source: "estimate (B29)", confidence: estimate,
+                notes: "Photographs of the T-90 and T-90A show reactive elements over the front of the turret roof as well as on the turret front; the rest of the roof and the engine deck are bare. Share of roof hits that meet one."),
             ce_defeat: (value: 0.7, source: "open-source estimates: Kontakt-5 class cuts HEAT penetration by well over half", confidence: low),
             ke_gain_mm: (value: 150.0, source: "open-source estimates: Kontakt-5 class heavy ERA disrupts long-rod penetrators, worth very roughly 150-250 mm RHA against them", confidence: low),
         ),

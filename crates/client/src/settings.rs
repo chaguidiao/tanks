@@ -60,6 +60,54 @@ impl AutoPause {
     }
 }
 
+/// A realism option as OPTIONS offers it (TODO E10): authored scenarios carry their own
+/// setting; the player may force it on or off for every battle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tri {
+    Scenario,
+    On,
+    Off,
+}
+
+impl Tri {
+    pub fn next(self) -> Self {
+        match self {
+            Tri::Scenario => Tri::On,
+            Tri::On => Tri::Off,
+            Tri::Off => Tri::Scenario,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Tri::Scenario => "SCENARIO DEFAULT",
+            Tri::On => "ON",
+            Tri::Off => "OFF",
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Tri::Scenario => "scenario",
+            Tri::On => "on",
+            Tri::Off => "off",
+        }
+    }
+
+    fn parse(v: &str) -> Option<Self> {
+        [Tri::Scenario, Tri::On, Tri::Off].into_iter().find(|t| t.key() == v)
+    }
+
+    /// The scenario's value, or the override.
+    pub fn apply(self, scenario: bool) -> bool {
+        match self {
+            Tri::Scenario => scenario,
+            Tri::On => true,
+            Tri::Off => false,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub fullscreen: bool,
@@ -78,6 +126,9 @@ pub struct Settings {
     pub pause_on_ready: bool,
     /// Events that stop the clock.
     pub auto_pause: AutoPause,
+    /// Realism overrides (E10): crews mistake friends for enemies; own positions lag.
+    pub fratricide: Tri,
+    pub position_lag: Tri,
     /// How the map is drawn (NIGHT OPS or PAPER MAP).
     pub map_theme: crate::style::MapTheme,
     /// Whole-interface scale (J3 accessibility).
@@ -102,6 +153,8 @@ impl Default for Settings {
             pause_on_menu: true,
             pause_on_ready: false,
             auto_pause: AutoPause::Off,
+            fratricide: Tri::Scenario,
+            position_lag: Tri::Scenario,
             map_theme: crate::style::MapTheme::NightOps,
             ui_scale: 1.0,
             volume: 0.75,
@@ -217,6 +270,16 @@ impl Settings {
                         s.map_theme = t;
                     }
                 }
+                ("fratricide", _) => {
+                    if let Some(t) = Tri::parse(v) {
+                        s.fratricide = t;
+                    }
+                }
+                ("position_lag", _) => {
+                    if let Some(t) = Tri::parse(v) {
+                        s.position_lag = t;
+                    }
+                }
                 ("auto_pause", _) => {
                     if let Some(a) = AutoPause::ALL.into_iter().find(|a| a.key() == v) {
                         s.auto_pause = a;
@@ -245,7 +308,7 @@ impl Settings {
     pub fn to_text(&self) -> String {
         format!(
             "# Tanks options (written by the OPTIONS screen)\n\
-             fullscreen = {}\nfps_cap = {}\nttf_font = {}\npan_speed = {}\nedge_pan = {}\ncontours = {}\ngrid = {}\npause_on_menu = {}\npause_on_ready = {}\nauto_pause = {}\nmap_theme = {}\nui_scale = {}\nvolume = {}\n\
+             fullscreen = {}\nfps_cap = {}\nttf_font = {}\npan_speed = {}\nedge_pan = {}\ncontours = {}\ngrid = {}\npause_on_menu = {}\npause_on_ready = {}\nauto_pause = {}\nfratricide = {}\nposition_lag = {}\nmap_theme = {}\nui_scale = {}\nvolume = {}\n\
              # Key rebinding: key.<key the game uses> = <key you press>, e.g. key.m = j\n{}",
             on_off(self.fullscreen),
             self.fps_cap,
@@ -257,6 +320,8 @@ impl Settings {
             on_off(self.pause_on_menu),
             on_off(self.pause_on_ready),
             self.auto_pause.key(),
+            self.fratricide.key(),
+            self.position_lag.key(),
             self.map_theme.key(),
             self.ui_scale,
             self.volume,
@@ -269,6 +334,22 @@ impl Settings {
                 ))
                 .collect::<String>(),
         )
+    }
+
+    /// Force the realism options the player set in OPTIONS onto a scenario about to be played.
+    pub fn apply_realism(&self, def: &mut sim_data::ScenarioDef) {
+        def.realism.fratricide = self.fratricide.apply(def.realism.fratricide);
+        def.realism.position_lag = self.position_lag.apply(def.realism.position_lag);
+    }
+
+    /// Rebind game key `game` to physical key `phys` (None or the same key: back to the default).
+    pub fn rebind(&mut self, game: crate::render::Key, phys: Option<crate::render::Key>) {
+        self.keys.retain(|(d, p)| *d != game && Some(*p) != phys);
+        if let Some(p) = phys
+            && p != game
+        {
+            self.keys.push((game, p));
+        }
     }
 
     pub fn fps_label(&self) -> String {
@@ -306,6 +387,26 @@ mod tests {
     fn round_trip() {
         let s = Settings { fullscreen: true, fps_cap: 0, edge_pan: true, grid: false, ..Settings::default() };
         assert_eq!(Settings::parse(&s.to_text()), s);
+    }
+
+    #[test]
+    fn realism_overrides_round_trip_and_apply() {
+        let s = Settings { fratricide: Tri::On, position_lag: Tri::Off, ..Settings::default() };
+        let back = Settings::parse(&s.to_text());
+        assert_eq!((back.fratricide, back.position_lag), (Tri::On, Tri::Off));
+        assert_eq!(Settings::default().fratricide, Tri::Scenario);
+        assert!(Tri::On.apply(false) && !Tri::Off.apply(true) && Tri::Scenario.apply(true));
+    }
+
+    #[test]
+    fn rebinding_replaces_and_clears() {
+        use crate::render::Key;
+        let mut s = Settings::default();
+        s.rebind(Key::Char('m'), Some(Key::Char('j')));
+        s.rebind(Key::Char('k'), Some(Key::Char('j')));
+        assert_eq!(s.keys, vec![(Key::Char('k'), Key::Char('j'))], "a physical key serves one game key");
+        s.rebind(Key::Char('k'), None);
+        assert!(s.keys.is_empty());
     }
 
     #[test]

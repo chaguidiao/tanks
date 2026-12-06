@@ -1,11 +1,12 @@
 // Active protection and roof screens (M9 Tier 3, TODO T1/T2): workshop modules for the M1 and
 // T-72/T-90 families. Public descriptions only; interception chances are not published, so they
 // are estimates with a "speculative" note (CLAUDE.md data rules, M9). The modules carry their own
-// system (no donor vehicle). Authored scenarios do not use them: the T-90A's Shtora-1 is left to
-// the workshop so the 2005 scenarios keep their tuning (TODO T8).
+// system (no donor vehicle). The T-90A's Shtora-1 is part of the vehicle as built (TODO T8, done
+// 2026-12-07): its own data block in t90a.ron, so the module is its stock choice and NO APS takes
+// it off.
 [
     (id: "aps_none", name: "NO APS", slot: aps, mirrors: "No active protection",
-        in_service: (from: 1960), stock: ["m1", "m1a1", "m1a2_sep", "t72a", "t72b", "t90a"],
+        in_service: (from: 1960), stock: ["m1", "m1a1", "m1a2_sep", "t72a", "t72b"],
         mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
     (id: "aps_trophy", name: "TROPHY", slot: aps, mirrors: "Trophy hard-kill APS (Rafael; US Army on M1A2 SEP v2 from 2020)",
         in_service: (from: 2020), stock: [], fits: ["m1a2_sep"], what_if: ["m1", "m1a1"],
@@ -24,7 +25,7 @@
             vs_rocket: (value: 0.7, source: "estimate", confidence: estimate, notes: "Speculative."),
             vs_heat_round: (value: 0.3, source: "estimate", confidence: estimate, notes: "Speculative."))),
     (id: "aps_shtora", name: "SHTORA-1", slot: aps, mirrors: "Shtora-1 soft-kill system (IR jammers, laser warning, aerosol grenades)",
-        in_service: (from: 1993), stock: [], fits: ["t90a"], what_if: ["t72b"],
+        in_service: (from: 1993), stock: ["t90a"], what_if: ["t72b"],
         what_if_note: "Fitted to the T-90 family; the T-72B never carried it (the T-80UK did).",
         mass_kg: (value: 350.0, source: "estimate", confidence: estimate),
         aps: (name: "SHTORA-1", in_service: (from: 1993), kind: soft_kill,

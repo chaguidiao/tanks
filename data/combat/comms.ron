@@ -41,6 +41,33 @@
                 notes: "Radius against single-channel VHF; follower jamming does better against hopping radios than a barrage jammer."),
             mast_m: (value: 12.0, source: "estimate", confidence: estimate),
             vs_hopping: (value: 1.8, source: "estimate", confidence: estimate)),
+        // Direction finders (E9): listen only (radius 0), so they emit nothing to locate; two
+        // stations whose bearings cross give a fix on a transmission (a platoon's net traffic,
+        // a jammer on the air). Lawrence, "Soviet Radioelectronic Combat", Air Force Magazine
+        // (March 1982): mobile Soviet direction finders within about 3.5 deg, low-power VHF-FM
+        // heard beyond 10 km.
+        (id: "trq32", name: "AN/TRQ-32 TEAMMATE", mirrors: "AN/TRQ-32 Teammate VHF intercept and direction-finding set",
+            in_service: (from: 1988),
+            radius_m: (value: 0.0, source: "reference: listens only", confidence: high),
+            mast_m: (value: 10.0, source: "estimate", confidence: estimate),
+            vs_hopping: (value: 1.0, source: "reference", confidence: high),
+            df: (
+                bearing_sigma_deg: (value: 3.0, source: "estimate", confidence: estimate,
+                    notes: "First fielded 1988, final systems accepted January 1989 (DVIDS, Army receives last Teammate; FAS). No public accuracy figure; taken a little better than the Soviet mobile stations of Lawrence (1982)."),
+                range_m: (value: 10000.0, source: "Lawrence, Air Force Magazine (1982): low-power tactical VHF-FM heard beyond 10 km", confidence: low,
+                    notes: "Needs radio line of sight to the emitter (level terrain, FAS)."),
+                fix_interval_s: (value: 30.0, source: "estimate", confidence: estimate,
+                    notes: "A bearing needs the operator to find and hold the transmission; a short report gives one bearing at most."))),
+        (id: "vhf_df_r", name: "MOBILE VHF DIRECTION FINDER", mirrors: "Soviet mobile VHF radio direction-finding station of the radioelectronic combat units (Lawrence, 1982)",
+            in_service: (from: 1970),
+            radius_m: (value: 0.0, source: "reference: listens only", confidence: high),
+            mast_m: (value: 10.0, source: "estimate", confidence: estimate),
+            vs_hopping: (value: 1.0, source: "reference", confidence: high),
+            df: (
+                bearing_sigma_deg: (value: 3.5, source: "Lawrence, Air Force Magazine (1982): mobile RDF units usually within +/-3.5 deg", confidence: low,
+                    notes: "Taken as the 1-sigma error. The station's designation is not given in the open source, hence the descriptive name."),
+                range_m: (value: 10000.0, source: "Lawrence, Air Force Magazine (1982): low-power tactical VHF-FM heard beyond 10 km", confidence: low),
+                fix_interval_s: (value: 30.0, source: "estimate", confidence: estimate))),
     ],
     max_fail: (value: 0.9, source: "estimate", confidence: estimate,
         notes: "Close to a jammer almost every transmission fails; a word now and then gets through."),

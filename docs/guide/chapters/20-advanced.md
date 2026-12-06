@@ -124,14 +124,34 @@ As soon as a sent plan or contingency waits on a code word, the word appears in 
 | `1 LATER` | Its wait on this word is at a later checkpoint |
 | `ALL SET` | Everyone waiting is ready. With **PAUSE WHEN SET** on, the clock stops here so you can choose the moment |
 | `1 CONTINGENCY` | A contingency order ({{ch:Control measures and contingencies}}) waits on it |
+| `ACK 3` | Three platoons acknowledged the word on the net (`1: HAMMER, WILCO.`), a few seconds after it was sent |
+| `NO ACK 2 4` | Platoons 2 and 4 had not acknowledged 14 seconds after the transmission. Without jamming this does not happen; under jamming they did not hear it. **Send the word again** from the same button: it reaches those that missed it, and platoons that already acted on it are not affected |
 
 **Click a word** or press <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> (its place in the list: HAMMER = 1) to send it. The radio says `ALL STATIONS, CODE WORD HAMMER.` and `HAMMER: ALL SET.` when everyone is ready.
 
 ::fig g-plan-hammer | crop=0,30,1600,850 | pins=1@125,142;2@560,750 | 40 seconds after HAMMER. The platoon finished setting into its BP, fired its smoke salvo (radio <span class="pinref">2</span>: `SMOKE LAUNCHED` ×4) and is advancing in line to CP 3. Only ANVIL is left in the strip <span class="pinref">1</span>.
 
 <div class="note" markdown="1">
-A code word counts only if it is sent *after* the platoon started waiting. Sending HAMMER early does nothing for a platoon that is still on its way. In this version a code word always arrives and is never missed; communications problems may come later.
+A code word counts only if it is sent *after* the platoon started waiting. Sending HAMMER early does nothing for a platoon that is still on its way. A code word always arrives unless an enemy jammer is working on the platoon's net ({{ch:Electronic warfare}}): then the platoon misses it and does not acknowledge.
 </div>
+
+# Electronic warfare
+
+Some scenarios give the enemy a ground **jammer** (AN/TLQ-17A, R-330B, Borisoglebsk-2 by date). A platoon inside its radius and line of sight (terrain masks jamming as it masks sight) loses some of its transmissions: reports and orders are repeated after a short wait (`SAY AGAIN`), a code word may be missed. Frequency-hopping radios (SINCGARS from 1988, R-168 from 2006) resist a barrage jammer better.
+
+| Sign | Meaning |
+|---|---|
+| `JAMMED` before the task on the roster | The platoon's net is being jammed (it reported `JAMMING, DIRECTION …` with a rough bearing to the jammer) |
+| `NO ACK` on the code-word strip | The platoon missed the word: send it again |
+| **JAMMED** wait and branch condition | A plan can switch to a fallback leg when the net is jammed ({{ch:The checkpoint menu}}) |
+
+**Direction finding.** A scenario can also give a side direction-finding stations (AN/TRQ-32 TEAMMATE from 1988, a Soviet mobile VHF direction finder from 1970). When two of them hear a transmission (a platoon's report, a jammer on the air) their bearings cross into a fix, a contact marked as a radio or a jammer a few hundred metres from where the emitter really is; the enemy does the same to your platoons, so a talkative platoon gives away its headquarters. A jammer located this way can be silenced with a fire mission on the fix: it is a truck, and once knocked out it stays off the air.
+
+Plans already sent need no transmission, so a plan that holds its own checkpoints keeps working under jamming. The DATABASE (COMBAT MODELS: **RADIOS**, **JAMMERS**) lists radios and jammers with their sources. The scenario editor places jammers on the COMMS page.
+
+# Realism options
+
+Two options change every engagement, so they are off unless the scenario or you turn them on. **FRATRICIDE**: crews can mistake your vehicles for enemies, so friends are engaged unless identified or seen where your picture puts your own units. **POSITION LAG**: your own units show where they last reported, by the era's position reporting, instead of exactly. Authored scenarios carry their own setting (scenario editor, COMMS page); quick battles set them in the setup; OPTIONS can force either on or off. Your thermal sights identify your own vehicles faster from 2003 with combat identification panels and from 2011 with the full set of panels and infrared beacons (Blue only). Own artillery bursts that hurt your own units count as fratricide too. In the after-action review a fratricide hit is drawn as a dashed amber line from the shooter to the victim with the words `FRIENDLY FIRE`, an `FF` tick on the timeline and a count in the side's statistics.
 
 # Control measures and contingencies
 
@@ -449,7 +469,9 @@ The **DATABASE** (main menu, screen menu, or **DATA**/<kbd>I</kbd> on a selected
 | <span class="pinref">2</span> | Every value has a **confidence**: **HIGH**, **MED**, **LOW** or **EST** (estimate). Hover a value to see its source and notes at the bottom |
 | <span class="pinref">3</span> | **CALC** values are computed with the simulation's own formulas: velocity, flight time, drop and penetration by range |
 | <span class="pinref">4</span> | "Defeats frontal armour of": the range out to which this round penetrates each vehicle's turret and hull front |
-| <span class="pinref">5</span> | **IN SERVICE ALL** or a year: filter by what exists at a date |
+| <span class="pinref">5</span> | **IN SERVICE ALL** or a year: filter by what exists at a date (from the screen menu it starts at the scenario's year) |
+
+On the VEHICLES tab each sheet starts with a **silhouette**: side and top profiles drawn from the hull dimensions (the data holds no turret position, so the turret is the part above the hull roof; schematic, with a 5 m scale bar). <kbd>C</kbd> or **COMPARE** pins the selected vehicle: every other vehicle's sheet then shows the pinned one's values in a second column (amber where they differ) and its outline over the silhouette. COMBAT MODELS also has **RADIOS** and **JAMMERS** sheets.
 
 Use it to answer practical questions: *Can my 105 mm sabot kill a T-72B from the front? At what range?* (The defeat table ignores ERA and doesn't stop at the round's maximum range, so treat the longest ranges with care.) The **DOCTRINE** tab shows each side's formations, spacings, report delays and engagement ranges; **COMBAT MODELS** explains detection, penetration, damage, smoke, weather, artillery and suppression.
 
@@ -457,7 +479,7 @@ Use it to answer practical questions: *Can my 105 mm sabot kill a T-72B from the
 
 # After-action review and replays
 
-After a battle (or at any time, <kbd>F8</kbd>), the **after-action review** replays the battle with ground truth: every vehicle of both sides where it really was, every shot as a line from shooter to target, and per-side statistics: rounds fired, hits, kills, losses, time of first contact report and hits by range band.
+After a battle (or at any time, <kbd>F8</kbd>), the **after-action review** replays the battle with ground truth: every vehicle of both sides where it really was, every shot as a line from shooter to target, and per-side statistics: rounds fired, hits, kills, losses, time of first contact report and hits by range band, and friendly-fire hits when the fratricide option is on.
 
 | Control | Effect |
 |---|---|
@@ -477,15 +499,20 @@ A replay file holds the scenario, the seed and your orders. `tanks-headless repl
 
 **SCENARIO EDITOR** on the main menu opens a scenario on its map. You can place, drag, rotate and remove units, make new platoons, choose vehicle types (only those in service at the date), place objectives, and set the date, time, weather, fire support and victory conditions.
 
-The panel on the left has five pages (<kbd>1</kbd>–<kbd>5</kbd> or click the tab). Each row is a value: click it or its **+** for the next value, **-** for the previous one. From the keyboard, <kbd>PgUp</kbd> / <kbd>PgDn</kbd> move the highlight over the rows and <kbd>-</kbd> / <kbd>=</kbd> step the highlighted one.
+The panel on the left has ten pages in two rows of tabs (<kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> or click the tab). Each row is a value: click it or its **+** for the next value, **-** for the previous one. From the keyboard, <kbd>PgUp</kbd> / <kbd>PgDn</kbd> move the highlight over the rows and <kbd>-</kbd> / <kbd>=</kbd> step the highlighted one.
 
 | Page | Rows |
 |---|---|
 | **1 UNITS** | Side, doctrine pack, tech year (pretend the side lives in another year), vehicle type, squad type, platoon; ammo and fuel of the selected vehicle at the start, in 10 % steps (`FULL` = a full load; for a unit that has already fought); **KIT**: the selected tank's mine plough or roller (only kits that fit it and are in service at the side's year) |
 | **2 TIME / WX** | Year, month, day, start time (30 min steps), weather preset (clear, haze, overcast, rain, fog, dust), wind direction and speed (drifts smoke), latitude, moon. Below: visibility, sun elevation and light at the start |
-| **3 FIRES** | The side's batteries: <kbd>B</kbd> places one at the cursor, LMB selects and drags it, <kbd>Del</kbd> removes it; rows pick the battery, its type and its HE and smoke stock. The selected battery shows its minimum and maximum range |
+| **3 FIRES** | The side's batteries: <kbd>B</kbd> places one at the cursor, LMB selects and drags it, <kbd>Del</kbd> removes it; rows pick the battery, its type, its HE and smoke stock and its **RESTOCK LOADS** (basic loads in the trains). The selected battery shows its minimum and maximum range |
 | **4 VICTORY** | On / off, time limit, the objective the attacker must seize (alone on it for 2 minutes), the attacking side, and the share of its vehicles at which a side loses |
-| **5 OBST** | The side's obstacles: <kbd>X</kbd> at one end and <kbd>X</kbd> again at the other places a band, LMB selects and drags it, <kbd>Del</kbd> removes it; rows set the **KIND** (ditch, wire, abatis, dragon's teeth, minefield), the **MINES** type and **DENSITY** of a minefield (mines per metre of front: about 0.5 disrupts, 1.0 turns, over 1.1 blocks) and the **WIDTH** of the band |
+| **5 OBST** | The side's obstacles: <kbd>X</kbd> at one end and <kbd>X</kbd> again at the other places a band, LMB selects and drags it, <kbd>Del</kbd> removes it; rows set the **KIND** (ditch, wire, abatis, dragon's teeth, minefield), the **MINES** type and **DENSITY** of a minefield (mines per metre of front: about 0.5 disrupts, 1.0 turns, over 1.1 blocks) and the **WIDTH** of the band. **Demolitions**: <kbd>D</kbd> puts a charge at the cursor (put it on a bridge: the bridge nearest it is blown); rows set when: **BLOW AT** a time, **BLOW ON WORD** (the doctrine's code words), **ENEMY WITHIN** a distance. It fires at the first trigger met; none set means never |
+| **6 TEXT** | Click a row and type: the **scenario name**, the side's **name**, an **objective** (select it, or click it on the map) and its **name** (the victory condition and AI tasks that name it follow), and the **BRIEFING** (Enter breaks a line, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> keeps it). Enter keeps a one-line field, <kbd>Esc</kbd> drops the edit, a click elsewhere keeps it, <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes |
+| **7 COMMS** | **Jammers**: <kbd>J</kbd> places one at the cursor; rows set its class (by the side's year) and when it is **switched on** (from the start, on first contact, or 5 to 60 minutes in); the selected one shows its radius. **FRATRICIDE** and **POSITION LAG**: the scenario's realism options |
+| **8 LOGI** | **Re-arm events**: an off-map LOGPAC at a time. Add or remove an event, then set its time, side, kind (re-arm, refuel, battery rounds), target (all platoons, one platoon, or a battery) and amount |
+| **9 CARGO** | The selected supply truck: **CARGO** toggles the type's default fill and a custom one; then fuel, smoke salvos, and the rounds of each type |
+| **0 AI** | The side's **commander AI tasks**: add a task, choose its **mission** (attack along an axis to an objective, defend a battle position with alternates and an optional counter-attack, recon, reserve), the **platoons** that carry it out, **start** time and **release on contact** (with a latest time). On the map <kbd>A</kbd> adds an axis point, <kbd>B</kbd> puts the battle position and <kbd>N</kbd> adds an alternate position, all at the cursor; the radius and facing are rows. The panel warns about a task with no platoon or axis and platoons with no task |
 
 ::fig g-scened-wx | crop=0,30,360,340 | w=45 | The TIME / WX page: fog at dawn, with the visibility and light it gives.
 
@@ -511,12 +538,13 @@ Anything that would stop the scenario from starting (a side with no units, a veh
 | <kbd>T</kbd> | Start time +30 min |
 | <kbd>B</kbd> | Battery of the side at the cursor |
 | <kbd>X</kbd> | Obstacle: first end, then second end |
-| <kbd>1</kbd>–<kbd>5</kbd> | Panel page |
+| <kbd>D</kbd> / <kbd>J</kbd> | Bridge demolition / jammer at the cursor |
+| <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> | Panel page |
 | <kbd>PgUp</kbd> / <kbd>PgDn</kbd>, <kbd>-</kbd> / <kbd>=</kbd> | Highlight a row, step its value |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save as `data/scenarios/<id>-custom.ron` |
 | <kbd>F9</kbd> | Play test, and back |
 
-Enemy AI plans (the computer side's tasks), bridge demolitions, supply truck cargo, side and objective names and the briefing text are edited in the scenario file itself for now. Phase lines, TRPs and contingencies are not part of a scenario: you draw them in the game.
+Phase lines, TRPs and contingencies are not part of a scenario: you draw them in the game.
 
 ## Terrain editor
 
@@ -529,6 +557,8 @@ Enemy AI plans (the computer side's tasks), bridge demolitions, supply truck car
 | <kbd>1</kbd>–<kbd>4</kbd> | Raise, lower, smooth, flatten (LMB paints; <kbd>[</kbd> <kbd>]</kbd> radius, <kbd>-</kbd> <kbd>=</kbd> rate) |
 | <kbd>5</kbd> / <kbd>6</kbd> / <kbd>7</kbd> | Draw river / road / forest: LMB points, <kbd>Enter</kbd> finish, <kbd>Backspace</kbd> undo point |
 | <kbd>8</kbd> | Building: LMB centre, LMB end of the long axis |
+| <kbd>9</kbd> | Bridge: LMB one end, LMB the other (along a road over water); <kbd>-</kbd> <kbd>=</kbd> step its military load class (MLC 20–80) |
+| <kbd>0</kbd> | Settlement: LMB the points of a polygon, <kbd>Enter</kbd> fills it with streets and blocks (the street stage of the market-town generator, kept inside the polygon; it replaces the streets and buildings the area held; undo restores them) |
 | <kbd>Del</kbd> | Delete the feature under the cursor |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
 | <kbd>B</kbd> | Bake now |

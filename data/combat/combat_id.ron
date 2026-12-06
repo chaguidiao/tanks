@@ -12,12 +12,17 @@
     clear_s: (value: 60.0, source: "estimate", confidence: estimate),
     drift_mps: (value: 6.0, source: "estimate", confidence: estimate,
         notes: "Crews know the scheme of manoeuvre and that friends move between reports; tuned so fratricide is an occasional event, a few per cent of losses (OTA-ISC-537: 24 % of US killed in the 1991 Gulf War, where own losses were very low; Shrader 1982: about 2 % in earlier wars), not a common one."),
+    // A side carries the aids its doctrine pack lists (combat_id_aids), each in its years. An
+    // aid only helps through the kinds of sight that show it (seen_by; empty = all).
     aids: [
-        (name: "INVERTED-V MARKINGS AND THERMAL TAPE", in_service: (from: 1991),
+        (id: "markings", name: "INVERTED-V MARKINGS AND THERMAL TAPE", in_service: (from: 1991),
             identify_factor: (value: 0.85, source: "OTA-ISC-537 (1993): Gulf War expedient markings helped by day, little at thermal ranges", confidence: estimate)),
-        (name: "COMBAT IDENTIFICATION PANELS", in_service: (from: 2003),
+        (id: "cip", name: "COMBAT IDENTIFICATION PANELS", in_service: (from: 2003), seen_by: [thermal],
             identify_factor: (value: 0.65, source: "estimate", confidence: estimate,
-                notes: "Thermal-reflective panels on the hull sides and turret read as cold patches in a thermal sight to a few kilometres.")),
+                notes: "Thermal-reflective panels on the hull sides and turret read as cold patches in a thermal sight to a few kilometres. The Joint Combat Identification Marking System was fielded in increments from 1995 (army.mil, 2010); panels on nearly all coalition vehicles in Iraq in 2003 (Wikipedia, Combat Identification Panel). Dust covered them unless washed (StrategyPage, 2010).")),
+        (id: "jcims", name: "JCIMS PANELS AND BEACONS", in_service: (from: 2011), seen_by: [thermal, night_channel],
+            identify_factor: (value: 0.5, source: "army.mil, Technology continues to combat friendly fire casualties (17 Feb 2010): JCIMS (combat ID panels, thermal ID panels, Phoenix infrared beacons) fielded since 1995, more than 80,000 sets, 8-12 brigades a year, fielding complete in FY2011; factor estimate", confidence: estimate,
+                notes: "The 2010s standard: every vehicle with panels read through thermal sights and infrared beacons seen through image intensifiers (the Phoenix light does not show in a thermal sight, StrategyPage 2010). Question-and-answer IFF (BTID, STANAG 4579) was trialled from 2005 (Coalition Combat ID ACTD) but not fielded by the US Army, so it is not modelled.")),
     ],
     reporting: [
         (id: "voice_map", name: "VOICE REPORTS (MAP)", in_service: (from: 1940),

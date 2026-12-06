@@ -236,6 +236,8 @@ pub struct ShotOutcome {
     pub sights_damaged: bool,
     /// An ERA tile fired (and is spent on impact).
     pub era_fired: bool,
+    /// A shaped charge set off by branches before it reached the target (N8): a miss.
+    pub predetonated: bool,
 }
 
 /// Inputs describing the shot geometry.
@@ -387,16 +389,21 @@ pub fn resolve(
     let (face, obliq) = hit_face(g, ammo, dmg.top_hit_above_deg.get().to_radians());
     let chemical = ammo.kind.is_chemical();
     let mut armour = line_of_sight_armour(target, face, obliq, chemical, Some(turret));
-    let mut p = penetration_mm(pen, ammo, velocity_at(ammo, g.range));
+    // A warhead that strikes inside its arming distance does not function (B32: RPG-7 5 m,
+    // TRADOC Bulletin 3 (1976); M72 and AT4 10 m, FM 3-23.25 (2001)): a blind hit.
+    let armed = ammo.min_range_m.as_ref().is_none_or(|m| g.range >= m.get());
+    let mut p = if armed { penetration_mm(pen, ammo, velocity_at(ammo, g.range)) } else { 0.0 };
     let u_dmg = uniform(rng);
     let u_sight = uniform(rng);
     let u_era = uniform(rng);
     let mut era_fired = false;
     if hit
+        && armed
         && era_left > 0
-        && matches!(face, Face::Front | Face::Side)
+        && face != Face::Rear
         && let Some(era) = &target.armour.era
-        && u_era < era.coverage.get()
+        && let Some(cov) = era.coverage_of(face == Face::Top)
+        && u_era < cov
     {
         era_fired = true;
         // A tandem precursor fires the tile ahead of the main jet (plan M8B-AT-TEAMS §2.4).
@@ -417,6 +424,7 @@ pub fn resolve(
             kill: None,
             sights_damaged: false,
             era_fired: false,
+            predetonated: false,
         };
     }
     let penetrated = p > armour;
@@ -432,7 +440,55 @@ pub fn resolve(
     let (exposed, behind) = if penetrated { (exposed, ammo.behind_armour_factor()) } else { (1.0, 1.0) };
     let kill = roll(table, exposed, behind, u_dmg);
     let sights_damaged = !penetrated && u_sight < dmg.non_penetration_sights.get();
-    ShotOutcome { hit, turret, face, penetration_mm: p, armour_mm: armour, penetrated, kill, sights_damaged, era_fired }
+    ShotOutcome {
+        hit,
+        turret,
+        face,
+        penetration_mm: p,
+        armour_mm: armour,
+        penetrated,
+        kill,
+        sights_damaged,
+        era_fired,
+        predetonated: false,
+    }
+}
+
+/// Optical depth of tree canopy a round crosses on its way to the target (N8, TERRAIN.md §5.3):
+/// along the line of fire from `from_agl` above the shooter's ground to `mid_agl` above the
+/// target's, or, for a top-attack missile diving at `dive` (rad), through the canopy above the
+/// target's roof (`roof_agl`).
+pub fn canopy_depth(
+    g: &terrain::ground::Ground,
+    from: crate::Vec2,
+    from_agl: f64,
+    to: crate::Vec2,
+    mid_agl: f64,
+    roof_agl: f64,
+    dive: Option<f64>,
+) -> f64 {
+    match dive {
+        Some(d) => {
+            let (h, k) = g.canopy(to[0], to[1]);
+            if h > roof_agl && k > 0.0 { k * (h - roof_agl) / libm::sin(d.max(0.1)) } else { 0.0 }
+        }
+        None => {
+            let t = terrain::los::sight(g, from, from_agl, to, &[mid_agl]).transmittance;
+            -libm::log(t.max(1e-6))
+        }
+    }
+}
+
+/// A shaped charge that hit is set off early by branches with chance `1 - exp(-share · τ)` (N8);
+/// one draw, only when the line of fire crosses canopy. Returns the outcome as a miss if so.
+pub fn screen_by_trees(o: ShotOutcome, a: &AmmoDef, share: f64, tau: f64, rng: &mut ChaCha8Rng) -> ShotOutcome {
+    if !o.hit || a.kind != AmmoKind::Heat || tau <= 0.0 {
+        return o;
+    }
+    if uniform(rng) < 1.0 - libm::exp(-share * tau) {
+        return ShotOutcome { hit: false, penetrated: false, kill: None, era_fired: false, predetonated: true, ..o };
+    }
+    o
 }
 
 /// Expected penetration over the armour round `a` meets on `target` from `geo` (hull and turret
@@ -451,10 +507,11 @@ pub fn round_margin(
     if chem
         && !a.tandem
         && era_left > 0
-        && matches!(face, Face::Front | Face::Side)
+        && face != Face::Rear
         && let Some(era) = &target.armour.era
+        && let Some(cov) = era.coverage_of(face == Face::Top)
     {
-        p *= 1.0 - era.coverage.get() * era.ce_defeat.get();
+        p *= 1.0 - cov * era.ce_defeat.get();
     }
     p / line_of_sight_armour(target, face, obliq, chem, None)
 }
@@ -488,6 +545,7 @@ pub fn select_round(
         g.stock[li] > 0
             && a.kind != AmmoKind::Smoke
             && a.max_range_m.as_ref().is_none_or(|m| geo.range <= m.get())
+            && a.min_range_m.as_ref().is_none_or(|m| geo.range >= m.get())
             && (geo.range <= open_fire_m || beyond.get(li).copied().flatten().is_some())
     };
     let margin = |li: usize| round_margin(&ammo[loadout[li]], pen, target, era_left, geo, top_above);
@@ -549,8 +607,8 @@ pub struct Projectile {
 /// A round an active protection system can act on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Threat {
-    /// A missile; command-guided ones can also be jammed by soft kill; top-attack ones meet a
-    /// roof screen.
+    /// A missile; `command_guided` ones (SACLOS with an infrared tracker) can also be jammed by
+    /// soft kill; top-attack ones meet a roof screen.
     Missile {
         command_guided: bool,
         top_attack: bool,
@@ -564,7 +622,10 @@ impl Threat {
     /// shoulder-launched round).
     pub fn of(a: &sim_data::AmmoDef, rocket: bool) -> Option<Threat> {
         if a.guided || a.top_attack_deg.is_some() {
-            Some(Threat::Missile { command_guided: a.guided, top_attack: a.top_attack_deg.is_some() })
+            // Only a SACLOS missile with an infrared tracker can be jammed: not fire-and-forget
+            // seekers, not laser beam riders.
+            let jammable = a.guided && !a.fire_and_forget && !a.beam_riding;
+            Some(Threat::Missile { command_guided: jammable, top_attack: a.top_attack_deg.is_some() })
         } else if rocket {
             Some(Threat::Rocket)
         } else if a.kind == sim_data::AmmoKind::Heat {
@@ -756,6 +817,7 @@ pub fn step(
     engage_range: &[f64],
     inf: &InfantryGunnery,
     slow_gain: f64,
+    guidance_lost_above: f64,
     tick: u64,
     rng: &mut ChaCha8Rng,
 ) -> Vec<FireEvent> {
@@ -888,6 +950,13 @@ pub fn step(
             continue;
         };
         let a = &ammo[loadouts[vi][li]];
+        // Operator in the loop (B30): a gunner who must guide the missile all the way does not
+        // launch while his crew is suppressed beyond holding the sight on the target.
+        let command_guided = a.guided && !a.fire_and_forget;
+        if command_guided && world.suppression[k] > guidance_lost_above {
+            continue;
+        }
+        let g = world.gun[k].as_mut().expect("checked");
         if g.rounds_at_target == 0 {
             let bs = bias_sigma_mrad(&def.fire_control, a, r);
             g.bias = (gauss(rng) * bs, gauss(rng) * bs * 0.5);
@@ -901,6 +970,15 @@ pub fn step(
         let reload = a.reload_s.as_ref().map_or(def.armament.reload_s.get(), |x| x.get());
         g.phase = Phase::Reloading { left: reload * slow };
         let outcome = resolve(&def.fire_control, tdef, era_left, a, pen, dmg, &geo, bias, rng);
+        let outcome = if outcome.hit && a.kind == AmmoKind::Heat {
+            let g = terrain::ground::Ground::new(inf.map, inf.td);
+            let (mid, roof) = (0.5 * tdef.dimensions.height_m.get(), tdef.dimensions.height_m.get());
+            let dive = a.top_attack_deg.as_ref().map(|d| d.get().to_radians());
+            let tau = canopy_depth(&g, pos, def.dimensions.sight_height_m.get(), tp, mid, roof, dive);
+            screen_by_trees(outcome, a, dmg.canopy_fuze_share.get(), tau, rng)
+        } else {
+            outcome
+        };
         let tof = time_of_flight(a, r);
         let miss_offset = if outcome.hit { [0.0, 0.0] } else { [gauss(rng) * 6.0, gauss(rng) * 6.0 + 8.0] };
         world.last_fired[k] = Some(tick);
@@ -909,7 +987,7 @@ pub fn step(
             projectile: Projectile {
                 impact_tick: tick + (tof / DT).ceil() as u64,
                 shooter: k,
-                operator: None,
+                operator: command_guided.then_some(k),
                 guidance_lost: false,
                 from: pos,
                 to: [tp[0] + miss_offset[0], tp[1] + miss_offset[1]],
@@ -1274,6 +1352,32 @@ mod tests {
             }
         }
         assert!(fired.0 > 100 && fired.1 > 100, "tiles fire on most side hits: {fired:?}");
+    }
+
+    #[test]
+    fn a_rocket_inside_its_arming_distance_does_not_function() {
+        // B32: the RPG-7's warhead arms 5 m from the muzzle (TRADOC Bulletin 3, 1976), the M72's
+        // and AT4's 10 m (FM 3-23.25, 2001). Inside that a hit is a blind strike; beyond it the
+        // same shot penetrates a BMP-2's side. Gunners do not fire inside it.
+        use rand_chacha::rand_core::SeedableRng;
+        let ds = ds();
+        let bmp = ds.vehicle("bmp2").unwrap();
+        let fc = perfect_sight();
+        for (id, arm) in [("rkt_pg7v", 5.0), ("rkt_66", 10.0), ("rkt_84", 10.0)] {
+            let a = ds.ammo(id).unwrap();
+            assert_eq!(a.min_range_m.as_ref().map(|m| m.get()), Some(arm), "{id}");
+            for (r, works) in [(arm * 0.6, false), (arm + 20.0, true)] {
+                let g = ShotGeometry { range: r, ..side_shot() };
+                let mut rng = ChaCha8Rng::seed_from_u64(3);
+                let o = resolve(&fc, bmp, 0, a, &ds.penetration, &ds.damage, &g, (0.0, 0.0), &mut rng);
+                assert!(o.hit && o.penetrated == works && !o.era_fired, "{id} at {r} m: {o:?}");
+            }
+            let g = GunState::new(0.0, vec![1]);
+            let ammo = vec![a.clone()];
+            let geo = ShotGeometry { range: arm * 0.6, ..side_shot() };
+            let pick = select_round(&g, &[0], &[None], 3000.0, &ammo, &ds.penetration, bmp, 0, &geo, 1.0);
+            assert_eq!(pick, None, "{id} is not fired inside its arming distance");
+        }
     }
 
     #[test]

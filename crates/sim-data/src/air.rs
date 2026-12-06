@@ -193,6 +193,7 @@ impl AircraftDef {
                 fuel_capacity_l: na(0.0),
                 fuel_idle_lph: na(0.0),
                 fuel_per_kwh_l: na(0.0),
+                wheeled: None,
             },
             gun: GunLimits { depression_rad: na(1.2), elevation_rad: na(0.3) },
             crew: self.crew,

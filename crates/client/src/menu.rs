@@ -25,6 +25,9 @@ pub enum Opt {
     PauseOnMenu,
     PauseOnReady,
     AutoPause,
+    Fratricide,
+    PositionLag,
+    Keys,
     MapTheme,
     UiScale,
     Volume,
@@ -383,7 +386,7 @@ fn panel(f: &mut Frame, r: Rect) {
 }
 
 /// Centred modal panel of the given size.
-fn modal(screen: P2, w: f32, h: f32) -> Rect {
+pub fn modal(screen: P2, w: f32, h: f32) -> Rect {
     Rect::new(((screen[0] - w) / 2.0).round(), ((screen[1] - h) / 2.0).round(), w, h)
 }
 
@@ -784,9 +787,10 @@ pub fn draw_loading(
 // ---------------------------------------------------------------- overlays
 
 pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
-    let r = modal(screen, 600.0, OPTIONS_H);
+    let (oh, step) = options_geometry(screen);
+    let r = modal(screen, 600.0, oh);
     let on = |b: bool| if b { "ON" } else { "OFF" }.to_owned();
-    let rows: [(&str, String, Opt, &str); 13] = [
+    let rows: [(&str, String, Opt, &str); 16] = [
         (
             "SOUND",
             s.volume_label(),
@@ -840,13 +844,31 @@ pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
             Opt::AutoPause,
             "THE CLOCK STOPS ON A NEW CONTACT, AND OPTIONALLY ON A VEHICLE LOST OR INDIRECT FIRE",
         ),
+        (
+            "FRATRICIDE",
+            s.fratricide.label().into(),
+            Opt::Fratricide,
+            "CREWS CAN MISTAKE FRIENDS FOR ENEMIES. SCENARIO DEFAULT: EACH SCENARIO'S OWN SETTING; ON OR OFF FORCES IT FOR EVERY BATTLE",
+        ),
+        (
+            "POSITION LAG",
+            s.position_lag.label().into(),
+            Opt::PositionLag,
+            "OWN UNITS SHOW WHERE THEY LAST REPORTED, BY THE ERA'S POSITION REPORTING. SCENARIO DEFAULT, ON OR OFF AS ABOVE",
+        ),
+        (
+            "KEYS",
+            if s.keys.is_empty() { "DEFAULT".into() } else { format!("{} REBOUND", s.keys.len()) },
+            Opt::Keys,
+            "REBIND GAME KEYS ON THIS SCREEN",
+        ),
     ];
     let mut out: Vec<Button<MenuAction>> = rows
         .into_iter()
         .enumerate()
         .map(|(k, (l, v, o, tip))| {
             menu_button(
-                Rect::new(r.x + 20.0, r.y + 70.0 + k as f32 * (ROW_H + ROW_GAP), r.w - 40.0, ROW_H),
+                Rect::new(r.x + 20.0, r.y + 66.0 + k as f32 * step, r.w - 40.0, step - OPT_GAP),
                 l,
                 MenuAction::Opt(o),
                 "",
@@ -861,11 +883,20 @@ pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
     out
 }
 
-/// Height of the OPTIONS modal (13 rows).
-const OPTIONS_H: f32 = 799.0;
+/// OPTIONS rows are tighter than the menus' so that sixteen fit.
+const OPT_ROW_H: f32 = 32.0;
+const OPT_GAP: f32 = 4.0;
+const OPTION_ROWS: f32 = 16.0;
+
+/// Modal height and row pitch of OPTIONS: the rows shrink to fit a short (scaled-up) screen.
+fn options_geometry(screen: P2) -> (f32, f32) {
+    let avail = screen[1] - 24.0;
+    let step = ((avail - 66.0 - 100.0) / OPTION_ROWS).clamp(OPT_ROW_H * 0.6, OPT_ROW_H + OPT_GAP);
+    ((66.0 + OPTION_ROWS * step + 100.0).min(avail), step)
+}
 
 pub fn draw_options(f: &mut Frame, screen: P2, note: &str) {
-    let r = modal(screen, 600.0, OPTIONS_H);
+    let r = modal(screen, 600.0, options_geometry(screen).0);
     f.rect(0.0, 0.0, screen[0], screen[1], Rgba(0, 0, 0, 120));
     panel(f, r);
     f.text("OPTIONS", r.x + 20.0, r.y + 20.0, style::FONT_L, style::AMBER);

@@ -21,6 +21,7 @@ mod editor;
 mod format;
 mod game;
 mod hud;
+mod keys;
 mod mapscreen;
 mod menu;
 mod quick;
@@ -259,6 +260,8 @@ enum Overlay {
     Options { over_pause: bool },
     /// Unsaved edits would be lost.
     Confirm(Leave),
+    /// Key rebinding (J15), opened from OPTIONS.
+    Keys(keys::KeysScreen),
 }
 
 /// What a finished load opens.
@@ -342,6 +345,20 @@ fn parse_keys(s: &str) -> Result<std::collections::VecDeque<Option<Key>>, String
             "del" => Key::Delete,
             "lbracket" => Key::LeftBracket,
             "rbracket" => Key::RightBracket,
+            w if w.starts_with("type=") => {
+                // `type=north_ridge`: each letter, digit, `_` (space) or `-` as one key
+                for c in w[5..].chars() {
+                    out.push_back(Some(match c {
+                        '_' => Key::Space,
+                        '-' => Key::Minus,
+                        c => match c.to_digit(10) {
+                            Some(d) => Key::Num(d as u8),
+                            None => Key::Char(c),
+                        },
+                    }));
+                }
+                continue;
+            }
             w if w.starts_with("wait") => {
                 let n: usize = w[4..].parse().map_err(|_| format!("bad --keys token {t}"))?;
                 out.extend(std::iter::repeat_n(None, n));
@@ -447,6 +464,10 @@ fn run() -> Result<(), String> {
             "options" => {
                 app.screen = Screen::Main;
                 app.overlay = Some(Overlay::Options { over_pause: false });
+            }
+            "keys" => {
+                app.screen = Screen::Main;
+                app.overlay = Some(Overlay::Keys(keys::KeysScreen::default()));
             }
             _ => return Err(format!("unknown --screen {s}")),
         }
@@ -703,11 +724,20 @@ impl App {
             Opt::PauseOnMenu => s.pause_on_menu = !s.pause_on_menu,
             Opt::PauseOnReady => s.pause_on_ready = !s.pause_on_ready,
             Opt::AutoPause => s.auto_pause = s.auto_pause.next(),
+            Opt::Fratricide => s.fratricide = s.fratricide.next(),
+            Opt::PositionLag => s.position_lag = s.position_lag.next(),
+            Opt::Keys => {
+                let over_pause = matches!(self.overlay, Some(Overlay::Options { over_pause: true }));
+                self.overlay = Some(Overlay::Keys(keys::KeysScreen { waiting: None, over_pause }));
+                self.focus = None;
+                return;
+            }
         }
         self.settings_changed();
     }
 
     fn settings_changed(&mut self) {
+        crate::render::set_key_remap(self.settings.keys.clone());
         self.gfx.set_scale(self.settings.ui_scale);
         self.gfx.set_fullscreen(self.settings.fullscreen);
         self.gfx.set_fps(self.settings.fps_cap);
@@ -792,6 +822,15 @@ impl App {
             && let Some(Some(k)) = self.script_keys.pop_front()
         {
             inp.pressed.push(k);
+            inp.raw.push(k);
+            // Scripted keys also type their character (text fields).
+            match k {
+                Key::Char(c) => inp.typed.push(c),
+                Key::Num(n) => inp.typed.push(char::from_digit(u32::from(n), 10).unwrap_or('0')),
+                Key::Space => inp.typed.push(' '),
+                Key::Minus => inp.typed.push('-'),
+                _ => {}
+            }
         }
         self.t += inp.frame_time;
         if inp.hit(Key::F(11)) {
@@ -840,6 +879,15 @@ impl App {
 
     fn overlay_input(&mut self, o: Overlay, inp: &Input) {
         let screen = inp.screen;
+        if let Overlay::Keys(mut k) = o {
+            let (close, changed) = k.update(inp, &mut self.settings);
+            if changed {
+                self.settings_changed();
+            }
+            self.overlay =
+                if close { Some(Overlay::Options { over_pause: k.over_pause }) } else { Some(Overlay::Keys(k)) };
+            return;
+        }
         let mut b = match o {
             Overlay::Pause => match &self.screen {
                 Screen::Map(ms) => menu::pause_buttons(screen, &ms.menu_items()),
@@ -847,6 +895,7 @@ impl App {
             },
             Overlay::Options { .. } => menu::options_buttons(screen, &self.settings),
             Overlay::Confirm(_) => menu::confirm_buttons(screen),
+            Overlay::Keys(_) => Vec::new(),
         };
         let key = menu::nav(&mut b, &mut self.focus, inp);
         let a = key.or_else(|| hud::clicked(&b, inp.mouse, inp.left_pressed));
@@ -1158,6 +1207,7 @@ impl App {
                     menu::draw_options(f, screen, &note);
                     menu::draw_buttons(f, &focused(menu::options_buttons(screen, settings)), mouse, screen);
                 }
+                Some(Overlay::Keys(k)) => k.draw(f, inp, settings),
                 Some(Overlay::Confirm(_)) => {
                     menu::draw_confirm(f, screen);
                     menu::draw_buttons(f, &focused(menu::confirm_buttons(screen)), mouse, screen);
