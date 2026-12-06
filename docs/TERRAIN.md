@@ -290,9 +290,21 @@ Pipeline: `headless import --dem … --osm … --bbox … → maps/<id>/` (autho
 - Runtime memory for a 16 × 16 km baked map: **< 500 MB**.
 - Point-to-point LOS: **< 20 µs** average at 4 km.
 
+Measured 2026-12-07 (`tanks-headless perf --size <m>`, release, `taskset -c 0-3` on an i5-13500T; a 2013 4-core is roughly half as fast per core):
+
+| Map | Generate + bake | Re-bake after a brush stroke | Loaded (rasters packed) | + 6 planning rasters | Route 2 km / 4 km / corner |
+|---|---|---|---|---|---|
+| 8 km | 6.3 s | 0.28 s | 167 MB | 191 MB | 0.12 s / – / 1.3 s |
+| 12 km | 13.3 s | 0.48 s | 285 MB | 361 MB | 0.07 s / 0.25 s / 0.9 s |
+| 16 km | 19.7 s | 0.81 s | 377 MB | 477 MB | 0.08 s / 0.25 s / 3.5 s |
+
+The baked package keeps one planning raster per vehicle class compressed until a unit of that class needs it (`terrain::lazy`); the route planner's scratch is 9 bytes per cell (144 MB at 16 km). Full A* is kept (no HPA*): orders are a few kilometres, where a search takes a quarter of a second.
+
 ---
 
 ## 9. Implementation order
+Baker (2026-12-07): carving runs over the whole map, planning rasters and contours per 256-cell tile on worker threads; a re-bake reuses unchanged tiles and equals a full bake bit for bit. Layers stay one zstd block per file (a map loads whole). Vegetation: baked `canopy` and `veg_density` rasters from the land-cover class, forest stands and the optional authoring overrides.
+
 Done: 1, 2, 3 (implicit bridges only, no fords/lakes), 4 partly (land cover, soil, moisture, forest stands, field parcels; no hedgerows), 5 (roads and villages, no rail), 7 partly (one generated market town with streets and zoned blocks; no 1 m surface layer, no settlement polygons), 6 not started (micro-relief exists as `terrain::micro::h_micro` but is not tuned).
 
 1. Map format + heightfield + bake skeleton + contours/heatmap rendering (M0).
