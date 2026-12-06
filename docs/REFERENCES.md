@@ -77,6 +77,10 @@ A reading list grouped by subsystem. ★ = read first. Public sources only — n
 - Launcher and round data, `low`, from Wikipedia: [RPG-7](https://en.wikipedia.org/wiki/RPG-7) (rocket table; the 1976 US Army 5 x 2.5 m moving-panel hit table), [RPG-18](https://en.wikipedia.org/wiki/RPG-18), [RPG-26](https://en.wikipedia.org/wiki/RPG-26), [M72 LAW](https://en.wikipedia.org/wiki/M72_LAW) (FM 3-23.25 and FM 7-7 figures; effective range = hit chance one half), [M47 Dragon](https://en.wikipedia.org/wiki/M47_Dragon) (Dragon II 1988, 610 mm), [9K111 Fagot](https://en.wikipedia.org/wiki/9K111_Fagot), [9M133 Kornet](https://en.wikipedia.org/wiki/9M133_Kornet), [FGM-148 Javelin](https://en.wikipedia.org/wiki/FGM-148_Javelin). Fetched 2026-10-28.
 - ATGM performance: Sagger 1973 (Iyer 1995, via [Wikipedia, MCLOS](https://en.wikipedia.org/wiki/Manual_command_to_line_of_sight)); Javelin in Ukraine, 100 hits from 112 shots ([National Interest](https://nationalinterest.org/node/213728)); system data from [CSIS Missile Threat](https://missilethreat.csis.org/missile/fgm-148-javelin/) and the Wikipedia articles on the Dragon, Fagot, Kornet, Kontakt-5 and AT4, plus [GlobalSecurity AT-7](https://www.globalsecurity.org/military/world/russia/at-7.htm) (`low`).
 
+- TRADOC Bulletin 3, *Soviet RPG-7 Antitank Grenade Launcher: Capabilities and Countermeasures* (US Army TRADOC, Nov 1976; archive.org): hit chance under 30 % at 300 m, 15-20 % range error, arming distance 5 m (LAW 9 m). Primary check of the RPG-7 table (TODO B27).
+- FM 3-23.25 (2001) para 2-2b, 3-2b: M72 and AT4 minimum arming range 10 m (TODO B32).
+- FAS, *AT-7 Metis / AT-13 Metis-M* (man.fas.org): ranges, flight times, penetration, emplacement time; Wikipedia, 9K115 Metis (citing US Army Infantry School subcourse IN0546, 1996: three launchers per motor rifle company), 9K115-2 Metis-M, RPG-29 (TODO B28).
+
 ## Engineers, obstacles and mines (M8d; plan docs/plans/M8D-ENGINEERS.md)
 - ★ **FM 20-32, *Mine/Countermine Operations*** (1998, changes 1-3 to 2002) — linear and area density, standard row minefields (figs. 6-10 to 6-12), probability of encounter and kill by obstacle effect (ch. 2-3), mine plough and roller paths and speeds, lane width and marking, manual breaching (ch. 10). Read from the archive.org full text (November 2026); tables G-1/G-2 not yet read.
 - **FM 3-34.2, *Combined-Arms Breaching Operations*** (2000) — SOSRA, breach organisation; **ATP 3-90.4, *Combined Arms Mobility*** (2016) — breaching, bypass, gap crossing.
@@ -141,3 +145,10 @@ A reading list grouped by subsystem. ★ = read first. Public sources only — n
 - 73 Easting (1991) — the IDA/DARPA SIMNET reconstruction.
 - Golan Heights, 1973 (Valley of Tears) — Kahalani, *The Heights of Courage*.
 - Medina Ridge (1991); Norfolk (1991).
+
+## Electronic warfare and combat identification (TODO E9, E10)
+- D. B. Lawrence, "Soviet Radioelectronic Combat", *Air Force Magazine* (March 1982): mobile direction finders within about ±3.5 deg; low-power tactical VHF-FM heard beyond 10 km.
+- DVIDS, "Army receives last Teammate" and FAS (AN/TRQ-32 Teammate): first fielded 1988, netted direction finding, needs radio line of sight.
+- army.mil, "Technology continues to combat friendly fire casualties" (17 Feb 2010): JCIMS (combat ID panels, thermal ID panels, Phoenix beacons) fielded since 1995, complete in FY2011; StrategyPage (2010): panels covered by dust, Phoenix lights not seen in thermal sights; Coalition Combat ID ACTD (2005) for BTID trials.
+- D. E. Schmieder and M. R. Weathersby, "Detection performance in clutter with variable resolution", *IEEE Trans. AES* 19 (1983): target-to-clutter ratio in search (TODO B26).
+- TM 9-2320-279-10-1 (HEMTT operator's manual, via tpub.com): M977 turning circle 105 ft wall to wall; Wong, *Theory of Ground Vehicles*: tyre rolling resistance on concrete, medium soil and sand after Bekker (TODO N12).

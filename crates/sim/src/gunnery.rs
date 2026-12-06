@@ -607,8 +607,8 @@ pub struct Projectile {
 /// A round an active protection system can act on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Threat {
-    /// A missile; command-guided ones can also be jammed by soft kill; top-attack ones meet a
-    /// roof screen.
+    /// A missile; `command_guided` ones (SACLOS with an infrared tracker) can also be jammed by
+    /// soft kill; top-attack ones meet a roof screen.
     Missile {
         command_guided: bool,
         top_attack: bool,
@@ -622,7 +622,10 @@ impl Threat {
     /// shoulder-launched round).
     pub fn of(a: &sim_data::AmmoDef, rocket: bool) -> Option<Threat> {
         if a.guided || a.top_attack_deg.is_some() {
-            Some(Threat::Missile { command_guided: a.guided, top_attack: a.top_attack_deg.is_some() })
+            // Only a SACLOS missile with an infrared tracker can be jammed: not fire-and-forget
+            // seekers, not laser beam riders.
+            let jammable = a.guided && !a.fire_and_forget && !a.beam_riding;
+            Some(Threat::Missile { command_guided: jammable, top_attack: a.top_attack_deg.is_some() })
         } else if rocket {
             Some(Threat::Rocket)
         } else if a.kind == sim_data::AmmoKind::Heat {

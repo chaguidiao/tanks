@@ -422,6 +422,10 @@ pub struct AmmoDef {
     /// to keep tracking (plan M8B-AT-TEAMS §2.2).
     #[serde(default)]
     pub fire_and_forget: bool,
+    /// Laser beam-riding missile: the gunner still guides it (operator in the loop), but it has
+    /// no infrared tracker for a soft-kill jammer to blind (Shtora class; T8).
+    #[serde(default)]
+    pub beam_riding: bool,
     /// Top-attack missile: dives onto the roof at this angle below the horizontal (deg).
     #[serde(default)]
     pub top_attack_deg: Option<Stat<f64>>,

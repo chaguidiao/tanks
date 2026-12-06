@@ -195,3 +195,24 @@ fn a_wheeled_vehicle_turns_on_a_circle_not_on_the_spot() {
     assert!(truck_t.is_finite(), "the truck gets there");
     assert!(truck_off > tank_off + 5.0, "the truck swings wide");
 }
+
+#[test]
+fn a_soft_kill_jammer_sees_only_infrared_tracked_missiles() {
+    // T8: Shtora-1 on the T-90A as built jams SACLOS missiles with an infrared tracker (TOW,
+    // Konkurs), not fire-and-forget seekers (Javelin) or laser beam riders (Kornet, Refleks).
+    let ds = data();
+    assert!(ds.vehicle("t90a").unwrap().armour.aps.is_some(), "Shtora-1 as built");
+    for (id, jammable) in [
+        ("atgm_tow2", true),
+        ("atgm_sk5", true),
+        ("atgm_javelin", false),
+        ("atgm_kornet", false),
+        ("atgm_refleks", false),
+    ] {
+        let th = gunnery::Threat::of(ds.ammo(id).unwrap(), false);
+        assert!(
+            matches!(th, Some(gunnery::Threat::Missile { command_guided, .. }) if command_guided == jammable),
+            "{id}: {th:?}"
+        );
+    }
+}

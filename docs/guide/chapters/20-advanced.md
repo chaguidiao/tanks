@@ -145,11 +145,13 @@ Some scenarios give the enemy a ground **jammer** (AN/TLQ-17A, R-330B, Borisogle
 | `NO ACK` on the code-word strip | The platoon missed the word: send it again |
 | **JAMMED** wait and branch condition | A plan can switch to a fallback leg when the net is jammed ({{ch:The checkpoint menu}}) |
 
+**Direction finding.** A scenario can also give a side direction-finding stations (AN/TRQ-32 TEAMMATE from 1988, a Soviet mobile VHF direction finder from 1970). When two of them hear a transmission (a platoon's report, a jammer on the air) their bearings cross into a fix, a contact marked as a radio or a jammer a few hundred metres from where the emitter really is; the enemy does the same to your platoons, so a talkative platoon gives away its headquarters. A jammer located this way can be silenced with a fire mission on the fix: it is a truck, and once knocked out it stays off the air.
+
 Plans already sent need no transmission, so a plan that holds its own checkpoints keeps working under jamming. The DATABASE (COMBAT MODELS: **RADIOS**, **JAMMERS**) lists radios and jammers with their sources. The scenario editor places jammers on the COMMS page.
 
 # Realism options
 
-Two options change every engagement, so they are off unless the scenario or you turn them on. **FRATRICIDE**: crews can mistake your vehicles for enemies, so friends are engaged unless identified or seen where your picture puts your own units. **POSITION LAG**: your own units show where they last reported, by the era's position reporting, instead of exactly. Authored scenarios carry their own setting (scenario editor, COMMS page); quick battles set them in the setup; OPTIONS can force either on or off. In the after-action review a fratricide hit is drawn as a dashed amber line from the shooter to the victim with the words `FRIENDLY FIRE`, an `FF` tick on the timeline and a count in the side's statistics.
+Two options change every engagement, so they are off unless the scenario or you turn them on. **FRATRICIDE**: crews can mistake your vehicles for enemies, so friends are engaged unless identified or seen where your picture puts your own units. **POSITION LAG**: your own units show where they last reported, by the era's position reporting, instead of exactly. Authored scenarios carry their own setting (scenario editor, COMMS page); quick battles set them in the setup; OPTIONS can force either on or off. Your thermal sights identify your own vehicles faster from 2003 with combat identification panels and from 2011 with the full set of panels and infrared beacons (Blue only). Own artillery bursts that hurt your own units count as fratricide too. In the after-action review a fratricide hit is drawn as a dashed amber line from the shooter to the victim with the words `FRIENDLY FIRE`, an `FF` tick on the timeline and a count in the side's statistics.
 
 # Control measures and contingencies
 
