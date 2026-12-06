@@ -62,6 +62,8 @@ pub struct Input {
     pub held: Vec<Key>,
     pub screen: P2,
     pub frame_time: f32,
+    /// Physical keys pressed this frame, before rebinding (the key rebinding screen).
+    pub raw: Vec<Key>,
     /// Printable ASCII typed this frame, as the keyboard layout gives it (text fields).
     pub typed: Vec<char>,
     /// Clipboard text when Ctrl+V was pressed this frame (text fields).
@@ -463,19 +465,24 @@ impl Gfx {
             ..Default::default()
         };
         for &(rk, k) in KEYMAP {
-            if rl.is_key_pressed(rk)
-                && let Some(k) = logical(k)
-            {
-                inp.pressed.push(k);
+            if rl.is_key_pressed(rk) {
+                inp.raw.push(k);
+                if let Some(k) = logical(k) {
+                    inp.pressed.push(k);
+                }
             }
         }
         // A tap shorter than the frame is gone from the key state, but stays in raylib's queue.
         while let Some(rk) = rl.get_key_pressed() {
-            if let Some(&(_, k)) = KEYMAP.iter().find(|(m, _)| *m == rk)
-                && let Some(k) = logical(k)
-                && !inp.pressed.contains(&k)
-            {
-                inp.pressed.push(k);
+            if let Some(&(_, k)) = KEYMAP.iter().find(|(m, _)| *m == rk) {
+                if !inp.raw.contains(&k) {
+                    inp.raw.push(k);
+                }
+                if let Some(k) = logical(k)
+                    && !inp.pressed.contains(&k)
+                {
+                    inp.pressed.push(k);
+                }
             }
         }
         while let Some(c) = rl.get_char_pressed() {

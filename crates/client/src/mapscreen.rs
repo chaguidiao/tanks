@@ -133,6 +133,8 @@ impl MapScreen {
 
     pub fn game(map: Arc<BakedMap>, def: sim_data::ScenarioDef, ctx: &Ctx) -> Result<Self, String> {
         let (id, class) = (def.map.id.clone(), traffic_class(&def));
+        let mut def = def;
+        ctx.settings.apply_realism(&mut def);
         let game = Box::new(Game::new(def, ctx.ds.clone(), map.clone())?);
         let mode = Mode::Game { game, from_editor: None, end_closed: false };
         let mut ms = Self::new(id, map, &class, mode, ctx.settings);
@@ -209,7 +211,9 @@ impl MapScreen {
         let Mode::Scenario { mut editor } = mode else {
             return Self { map_id, map, view, cam, mode, fit_pending: false };
         };
-        let mode = match Game::new(editor.def.clone(), ctx.ds.clone(), map.clone()) {
+        let mut def = editor.def.clone();
+        ctx.settings.apply_realism(&mut def);
+        let mode = match Game::new(def, ctx.ds.clone(), map.clone()) {
             Ok(mut g) => {
                 g.radio("PLAY TEST. F9 RETURNS TO THE SCENARIO EDITOR.".into());
                 Mode::Game { game: Box::new(g), from_editor: Some(editor), end_closed: false }
