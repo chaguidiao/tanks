@@ -346,6 +346,10 @@ pub struct ObstacleDef {
     /// Minefields: (mine type id, linear density in mines per metre of front; FM 20-32 ch. 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mines: Vec<(String, f64)>,
+    /// Known to the other sides from the start: reported by reconnaissance or intelligence
+    /// before the battle (TODO D10; FM 3-34.2 (2000) ch. 2, obstacle intelligence).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reported: bool,
 }
 
 /// A supply point placed for a side: a scenario item with a stock, not an entity

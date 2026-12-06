@@ -285,3 +285,114 @@ pub fn town_legs(
         plan.steps.push(s);
     }
 }
+
+/// Step ids of the breach (TODO D10): short of the obstacle, then its far side.
+pub const BREACH_NEAR_STEP: u16 = 140;
+pub const BREACH_FAR_STEP: u16 = 150;
+
+/// A lane the attack plans through an obstacle (TODO D10): the platoon that reduces it, the point
+/// of breach, the direction of attack across it and the depth of the obstacle band.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BreachLane {
+    pub breacher: crate::picture::PlatoonId,
+    pub at: Vec2,
+    pub dir: f64,
+    pub depth_m: f64,
+}
+
+impl BreachLane {
+    /// Where the breach force halts to start the breach, and the support waits in overwatch.
+    pub fn near(&self, back_m: f64, lateral: f64) -> Vec2 {
+        slot_position(self.at, self.dir, (lateral, -(self.depth_m / 2.0 + back_m)))
+    }
+
+    /// The far side of the obstacle, clear of the band.
+    pub fn far(&self) -> Vec2 {
+        slot_position(self.at, self.dir, (0.0, self.depth_m / 2.0 + 60.0))
+    }
+}
+
+/// The first point where segment a-b crosses the polyline `points`, nearest to `a`.
+pub fn crossing(a: Vec2, b: Vec2, points: &[Vec2]) -> Option<Vec2> {
+    let mut best: Option<(f64, Vec2)> = None;
+    for w in points.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        let r = [b[0] - a[0], b[1] - a[1]];
+        let s = [q[0] - p[0], q[1] - p[1]];
+        let den = r[0] * s[1] - r[1] * s[0];
+        if den.abs() < 1e-9 {
+            continue;
+        }
+        let ap = [p[0] - a[0], p[1] - a[1]];
+        let t = (ap[0] * s[1] - ap[1] * s[0]) / den;
+        let u = (ap[0] * r[1] - ap[1] * r[0]) / den;
+        if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) && best.is_none_or(|(bt, _)| t < bt) {
+            best = Some((t, [a[0] + t * r[0], a[1] + t * r[1]]));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// Breach legs in an assault plan, after the assault position (FM 3-34.2 (2000) ch. 2-3, SOSRA:
+/// suppress, obscure, secure, reduce, assault; ATP 3-90.4 (2016) ch. 3, the breach organisation).
+///
+/// - The breach force (`breacher`) moves in column to the point of breach, pops its smoke there
+///   (obscure) and reduces the lane with ON OBSTACLE: BREACH, then goes on through it.
+/// - Every other assault platoon is support and assault force: it halts in a hull-down position
+///   `overwatch_m` short of the obstacle facing across it (suppress, secure the breach) and waits
+///   until the breach force is through (`PlatoonAt` its far step) or `timeout_s`, then follows
+///   in column through the lane, which its route takes once open (ON OBSTACLE: HALT, so it waits
+///   at the band for the lane rather than looking for a way round).
+///
+/// The assault code word's branches now lead to the breach. A dismount point short of the far
+/// side moves to it: the carriers take their squads through the lane.
+pub fn breach_legs(plan: &mut Plan, lane: &BreachLane, breacher: bool, lateral: f64, overwatch_m: f64, timeout_s: f64) {
+    let Some(i) = plan.index_of(AP_STEP).map(|i| i + 1) else { return };
+    let column = |on: crate::picture::ObstacleReaction| LegSettings {
+        formation: Some(sim_data::Formation::Column),
+        technique: Some(Technique::Traveling),
+        on_obstacle: Some(on),
+        ..LegSettings::default()
+    };
+    use crate::picture::ObstacleReaction;
+    let mut near;
+    if breacher {
+        near = PlanStep::new(BREACH_NEAR_STEP, lane.near(150.0, 0.0));
+        near.leg = column(ObstacleReaction::Breach);
+        near.actions = vec![StepAction::Face { bearing: lane.dir }, StepAction::SmokeScreen];
+    } else {
+        near = PlanStep::new(BREACH_NEAR_STEP, lane.near(overwatch_m, lateral * 200.0));
+        near.leg = LegSettings { formation: Some(sim_data::Formation::Line), ..LegSettings::default() };
+        near.actions = vec![StepAction::OccupyBp { radius_m: 150.0, facing: lane.dir, kind: PositionKind::HullDown }];
+        near.wait = Some(ConditionSet {
+            all: false,
+            conditions: vec![
+                TriggerCondition::PlatoonAt { platoon: lane.breacher, step: BREACH_FAR_STEP },
+                TriggerCondition::Elapsed { s: timeout_s },
+            ],
+        });
+    }
+    let mut far = PlanStep::new(BREACH_FAR_STEP, lane.far());
+    far.leg = column(if breacher { ObstacleReaction::Breach } else { ObstacleReaction::Halt });
+    for s in plan.steps.iter_mut() {
+        if let Some(b) = s.branch.as_mut()
+            && (b.goto == DISMOUNT_STEP || b.goto == OBJ_STEP || b.goto >= TOWN_STEP)
+        {
+            b.goto = BREACH_NEAR_STEP;
+        }
+    }
+    // A dismount point short of the far side: the carriers go through first.
+    let along = |p: Vec2| libm::sin(lane.dir) * (p[0] - lane.at[0]) + libm::cos(lane.dir) * (p[1] - lane.at[1]);
+    let far_at = far.at;
+    if let Some(d) = plan.steps.iter_mut().find(|s| s.id == DISMOUNT_STEP)
+        && along(d.at) < along(far_at)
+    {
+        d.at = far_at;
+    }
+    // Through the lane, the support force goes back to its default drill for what lies beyond.
+    if !breacher && let Some(next) = plan.steps.get_mut(i) {
+        next.leg.on_obstacle = Some(ObstacleReaction::Bypass);
+    }
+    plan.steps.insert(i, far);
+    plan.steps.insert(i, near);
+}

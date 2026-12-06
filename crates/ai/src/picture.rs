@@ -650,6 +650,11 @@ pub struct ObstacleView {
     pub width_m: f64,
     /// Built by this side.
     pub own: bool,
+    /// Closes the ground to vehicles until a lane is opened (wire, ditch, teeth, minefield; not
+    /// an obstacle that only slows them) (TODO D10).
+    pub blocks: bool,
+    /// A plough, roller or engineers can open a lane in it (not a blown bridge).
+    pub breachable: bool,
     pub lanes: Vec<LaneView>,
 }
 

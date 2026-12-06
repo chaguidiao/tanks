@@ -98,6 +98,16 @@
             outnumbered: (value: 0.3, source: "FM 3-90 (2023) ch. 6; estimate", confidence: estimate, notes: "Per unit of ln(enemy/own): a weaker defender trades ground and range for survival."),
         ),
     ),
+    breach: (
+        overwatch_m: (value: 600.0, source: "FM 3-34.2 (2000) ch. 2: the support force occupies positions from which it suppresses the enemy overwatching the obstacle", confidence: estimate,
+            notes: "Far enough back to stay out of the band and its covering mines, close enough to see the point of breach and the far side."),
+        wait_timeout_s: (value: 900.0, source: "estimate", confidence: estimate,
+            notes: "A plough or roller reduces a lane in a few minutes (FM 20-32 ch. 10); after 15 minutes the breach has failed and the platoons fall back on their own drill."),
+        screen_beyond_m: (value: 250.0, source: "FM 3-34.2 (2000) ch. 2, obscure: smoke between the point of breach and the enemy's observation", confidence: estimate),
+        fires_at_m: (value: 600.0, source: "FM 3-34.2 (2000) ch. 2: suppression and obscuration are in place before the reduction starts", confidence: estimate,
+            notes: "About the time of flight plus the FDC delay ahead of a column at march speed."),
+    ),
+    obstacle_fires_m: (value: 300.0, source: "ATP 3-90.8 (2014) ch. 1: obstacles are integrated with direct and indirect fires; fires fall on the enemy held at the obstacle", confidence: estimate),
     urban: (
         min_buildings: 12,
         clear_bound_m: (value: 250.0, source: "FM 3-06.11 (2002) ch. 4 (clearing by blocks); estimate", confidence: estimate, notes: "Two or three blocks of an old core or residential quarter (street lattice about 85 m in the generated towns): what a platoon of squads takes before the next bound."),

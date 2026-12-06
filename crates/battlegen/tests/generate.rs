@@ -226,3 +226,40 @@ fn a_generated_battle_replays_from_the_replay_alone() {
     rep.play(&mut again, |_, _| {});
     assert_eq!(again.state_hash(), rep.final_hash);
 }
+
+#[test]
+fn bridges_on_the_attackers_route_are_prepared_for_demolition() {
+    // TODO D10: a defender with obstacles prepares the bridges the attacker's route crosses inside
+    // its depth as reserve demolitions (FM 3-34.214 ch. 4); each is a real bridge and the battle
+    // starts with it.
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let mut found = 0;
+    for (m, baked) in &maps(&ds) {
+        for mission in [BattleMission::Attack, BattleMission::Defend] {
+            for seed in 1..=8 {
+                let mut p = params(m, mission, seed, 1987, Mix::Combined);
+                p.player.obstacles = true;
+                p.enemy.obstacles = true;
+                let s = battlegen::generate(&p, &ds, baked).unwrap();
+                for side in &s.sides {
+                    for d in &side.demolitions {
+                        assert!(
+                            baked.bridges.iter().any(|b| {
+                                ((b.centre[0] as f64 - d.at[0]).powi(2) + (b.centre[1] as f64 - d.at[1]).powi(2)).sqrt()
+                                    < 1.0
+                            }),
+                            "{} {mission:?} {seed}: demolition off a bridge",
+                            m.id
+                        );
+                        found += 1;
+                    }
+                }
+                if s.sides.iter().any(|x| !x.demolitions.is_empty()) {
+                    let map = Arc::new(baked.clone());
+                    sim::Sim::new(&s, ds.clone(), map).expect("the battle starts with its demolitions");
+                }
+            }
+        }
+    }
+    println!("demolitions prepared: {found}");
+}

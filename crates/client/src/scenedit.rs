@@ -1934,6 +1934,7 @@ impl ScenarioEditor {
             width_m: None,
             height_m: None,
             mines,
+            reported: false,
         });
         self.sel = Some(Sel::Obstacle(side, self.def.sides[side].obstacles.len() - 1));
         self.status = format!("{} PLACED", self.ob_kind.to_uppercase());
@@ -2049,6 +2050,8 @@ impl ScenarioEditor {
                     points: o.points.clone(),
                     width_m: o.width_m.unwrap_or_else(|| kd.map_or(10.0, |d| d.width_m.get())),
                     own: si == 0,
+                    blocks: kd.is_none_or(|d| !matches!(d.vehicle, sim_data::VehicleRule::Slow(_))),
+                    breachable: true,
                     lanes: Vec::new(),
                 };
                 let sel = self.sel == Some(Sel::Obstacle(si, k));

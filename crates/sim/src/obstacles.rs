@@ -211,7 +211,7 @@ impl ObstacleField {
                 let points: Vec<Vec2> = o.points.clone();
                 let half = width / 2.0;
                 let cells = band_cells(&points, half, cell, w, h);
-                let mut known = vec![false; n_sides];
+                let mut known = vec![o.reported; n_sides];
                 known[si] = true;
                 list.push(Obstacle {
                     side: SideId(si as u8),

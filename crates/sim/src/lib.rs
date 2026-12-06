@@ -2861,6 +2861,10 @@ impl Sim {
                         points: o.points.clone(),
                         width_m: o.half * 2.0,
                         own: o.side == dst.side,
+                        blocks: !matches!(kd.vehicle, sim_data::VehicleRule::Slow(_)),
+                        breachable: kd.kit_breach
+                            || kd.hand_breach_s.is_some()
+                            || kd.vehicle == sim_data::VehicleRule::Mined,
                         lanes: o
                             .lanes
                             .iter()

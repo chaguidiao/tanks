@@ -34,10 +34,12 @@ use terrain::ground::Ground;
 
 use crate::coa::{self, AttackCoa, AttackInput, DefendCoa, DefendInput};
 use crate::picture::{
-    BatteryStatus, Condition, LegSettings, PerceivedWorld, Plan, PlanStep, PlatoonId, PositionKind, SquadPosture,
-    StepAction, Vec2,
+    BatteryStatus, Condition, LegSettings, ObstacleReaction, PerceivedWorld, Plan, PlanStep, PlatoonId, PositionKind,
+    SquadPosture, StepAction, Vec2,
 };
-use crate::scheme::{self, AP_STEP, CLEAR_STEP, DISMOUNT_STEP, OBJ_STEP, SBF_STEP, TOWN_STEP, Words};
+use crate::scheme::{
+    self, AP_STEP, CLEAR_STEP, DISMOUNT_STEP, OBJ_STEP, PREBATTLE_SPREAD_M, SBF_STEP, TOWN_STEP, Words,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Order {
@@ -204,6 +206,10 @@ pub struct TaskState {
     /// positions it has reported a bypass for (TODO E7).
     pub recon_target: Option<Vec2>,
     pub bypasses: Vec<Vec2>,
+    /// The attack's breach (TODO D10): the obstacle and its lanes, once planned; smoke called.
+    pub breach_obstacle: Option<u32>,
+    pub breach: Vec<scheme::BreachLane>,
+    pub breach_fired: bool,
 }
 
 impl TaskState {
@@ -253,6 +259,9 @@ impl TaskState {
             consolidated_s: 0.0,
             recon_target: None,
             bypasses: Vec::new(),
+            breach_obstacle: None,
+            breach: Vec::new(),
+            breach_fired: false,
         }
     }
 }
@@ -279,6 +288,17 @@ const ORDER_TIMEOUT_S: f64 = 120.0;
 
 fn dist(a: Vec2, b: Vec2) -> f64 {
     libm::sqrt((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2))
+}
+
+/// Is `p` within `r` of the polyline `line`?
+fn near_line(line: &[Vec2], p: Vec2, r: f64) -> bool {
+    line.windows(2).any(|w| {
+        let (a, b) = (w[0], w[1]);
+        let ab = [b[0] - a[0], b[1] - a[1]];
+        let l2 = (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-9);
+        let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l2).clamp(0.0, 1.0);
+        dist(p, [a[0] + t * ab[0], a[1] + t * ab[1]]) <= r
+    })
 }
 
 impl Commander {
@@ -878,7 +898,25 @@ impl Commander {
             }
         }
         // Fire support: reconnaissance targets first (TODO E7), then the nearest threat.
-        let prefer: Vec<Vec2> = self.tasks.iter().filter_map(|t| t.recon_target).collect();
+        let mut prefer: Vec<Vec2> = self.tasks.iter().filter_map(|t| t.recon_target).collect();
+        // Then the enemy covering a breach in progress (FM 3-34.2: suppress), and the enemy held
+        // at the side's own obstacles (ATP 3-90.8: obstacles integrated with fires) (TODO D10).
+        let lanes: Vec<Vec2> =
+            self.tasks.iter().filter(|t| !t.consolidated).flat_map(|t| t.breach.iter().map(|l| l.at)).collect();
+        let cover = d.breach.as_ref().map_or(0.0, |_| d.battle_distance_m.get());
+        let at_own = d.obstacle_fires_m.as_ref().map_or(0.0, |s| s.get());
+        for c in pic.live_contacts() {
+            let covering = lanes.iter().any(|l| dist(*l, c.pos) < cover);
+            let held = at_own > 0.0
+                && pic
+                    .obstacles
+                    .iter()
+                    .filter(|o| o.own)
+                    .any(|o| near_line(&o.points, c.pos, at_own + o.width_m / 2.0));
+            if covering || held {
+                prefer.push(c.pos);
+            }
+        }
         if let Some(o) = self.adjust_fire(pic, d) {
             out.push(o);
         } else if let Some(o) = self.call_fire(pic, d, &prefer) {
@@ -1179,8 +1217,48 @@ fn send_attack(
                 t.dismounted.push(*p);
             }
         }
+        // The breach (TODO D10): a platoon with its own lane reduces it, the others overwatch and
+        // follow through the nearest lane.
+        let mut past_breach = false;
+        if let Some(b) = d.breach.as_ref()
+            && !t.breach.is_empty()
+        {
+            let own = t.breach.iter().find(|l| l.breacher == *p);
+            let lane = own.or_else(|| {
+                let at = scheme::objective_slot(obj, coa.dir, lateral);
+                t.breach.iter().min_by(|x, y| dist(x.at, at).total_cmp(&dist(y.at, at)))
+            });
+            if let Some(lane) = lane {
+                scheme::breach_legs(
+                    &mut plan,
+                    lane,
+                    own.is_some(),
+                    lateral,
+                    b.overwatch_m.get(),
+                    b.wait_timeout_s.get(),
+                );
+                let along =
+                    |q: Vec2| libm::sin(lane.dir) * (q[0] - lane.at[0]) + libm::cos(lane.dir) * (q[1] - lane.at[1]);
+                if let Some((c, ..)) = Commander::centroid(pic, *p) {
+                    // Already through: do not send it back.
+                    past_breach = along(c) > lane.depth_m / 2.0;
+                    // Already closer than its place short of the obstacle (it met the obstacle on
+                    // the move): it breaches or overwatches from where it is.
+                    if let Some(i) = plan.index_of(scheme::BREACH_NEAR_STEP)
+                        && along(c) > along(plan.steps[i].at)
+                    {
+                        plan.steps[i].at = c;
+                    }
+                }
+            }
+        }
         let has = |id: u16| plan.index_of(id).is_some();
+        let after_breach = plan.index_of(scheme::BREACH_FAR_STEP).and_then(|i| plan.steps.get(i + 1)).map(|s| s.id);
         let start = match stage {
+            Stage::Assault | Stage::AssaultPosition if past_breach && after_breach.is_some() => {
+                after_breach.expect("checked")
+            }
+            Stage::Assault if has(scheme::BREACH_NEAR_STEP) => scheme::BREACH_NEAR_STEP,
             Stage::Begin => plan.steps[0].id,
             Stage::AssaultPosition if has(AP_STEP) => AP_STEP,
             Stage::Assault if has(DISMOUNT_STEP) => DISMOUNT_STEP,
@@ -1332,6 +1410,46 @@ fn attack_task(
         out.push(Order::Plan { platoon: p, plan, start: DISMOUNT_STEP });
     }
 
+    // A known obstacle across the approach: plan the breach and re-issue the plans (TODO D10).
+    if t.breach_obstacle.is_none()
+        && let Some((o, lanes)) = plan_breach(cx, &assault, obj, &coa)
+    {
+        t.breach_obstacle = Some(o);
+        t.breach = lanes;
+        let stage = if t.assault_s.is_some() {
+            Stage::Assault
+        } else if t.deployed || t.sync_since_s.is_some() {
+            Stage::AssaultPosition
+        } else {
+            Stage::Begin
+        };
+        send_attack(t, cx, active, obj, &coa, stage, None, out);
+        return;
+    }
+    // Obscure the breach as the breach force closes on it (FM 3-34.2 SOSRA); suppression of the
+    // enemy covering it goes first in the side's call for fire.
+    if !t.breach_fired
+        && let Some(b) = d.breach.as_ref()
+        && let Some(lane) = t
+            .breach
+            .iter()
+            .find(|l| Commander::centroid(pic, l.breacher).is_some_and(|(c, ..)| dist(c, l.at) < b.fires_at_m.get()))
+    {
+        t.breach_fired = true;
+        let screen =
+            crate::formation::slot_position(lane.at, lane.dir, (0.0, lane.depth_m / 2.0 + b.screen_beyond_m.get()));
+        if let Some(fs) = d.fire_support.as_ref().filter(|f| f.smoke_volleys > 0)
+            && let Some(bt) = pic.fire_support.iter().find(|bt| {
+                bt.status == BatteryStatus::Ready
+                    && bt.smoke_rounds > 0
+                    && (bt.min_range_m..=bt.max_range_m).contains(&dist(bt.pos, screen))
+            })
+        {
+            *last_call_s = pic.time_s;
+            out.push(Order::CallFire { battery: bt.id, at: screen, volleys: fs.smoke_volleys, smoke: true });
+        }
+    }
+
     match t.assault_s {
         None => {
             let ap_m = coa::assault_distance(d);
@@ -1451,6 +1569,67 @@ fn attack_task(
     if !idle.is_empty() {
         send_attack(t, cx, active, obj, &coa, stage, Some(&idle), out);
     }
+}
+
+/// The breach of the first known enemy obstacle that closes the approach (TODO D10; FM 3-34.2
+/// (2000) ch. 2, ATP 3-90.4 (2016) ch. 3): each assault platoon that can breach (a plough,
+/// roller or engineers: ON OBSTACLE BREACH) gets a lane where its own approach crosses the
+/// obstacle, at least one lane per attack. None without a breach force: the platoons then meet
+/// the obstacle with their drill (bypass).
+fn plan_breach(
+    cx: &Ctx,
+    assault: &[PlatoonId],
+    obj: &ObjectiveDef,
+    coa: &AttackCoa,
+) -> Option<(u32, Vec<scheme::BreachLane>)> {
+    let (pic, d) = (cx.pic, cx.d);
+    d.breach.as_ref()?;
+    let n = assault.len() as f64;
+    let ap_m = coa::assault_distance(d);
+    let lines: Vec<(PlatoonId, Vec2, Vec2)> = assault
+        .iter()
+        .enumerate()
+        .map(|(k, p)| {
+            let lateral = k as f64 - (n - 1.0) / 2.0;
+            let from = crate::formation::slot_position(obj.centre, coa.dir, (lateral * PREBATTLE_SPREAD_M, -ap_m));
+            (*p, from, scheme::objective_slot(obj, coa.dir, lateral))
+        })
+        .collect();
+    let breachers: Vec<PlatoonId> = assault
+        .iter()
+        .copied()
+        .filter(|p| pic.platoon(*p).is_some_and(|v| v.obstacle_reaction == ObstacleReaction::Breach))
+        .filter(|p| Commander::centroid(pic, *p).is_some())
+        .collect();
+    if breachers.is_empty() {
+        return None;
+    }
+    // The obstacle met first on the approach.
+    let along = |q: Vec2| libm::sin(coa.dir) * (q[0] - obj.centre[0]) + libm::cos(coa.dir) * (q[1] - obj.centre[1]);
+    let o = pic
+        .obstacles
+        .iter()
+        .filter(|o| !o.own && o.blocks && o.breachable)
+        .filter_map(|o| {
+            let hit =
+                lines.iter().filter_map(|(_, a, b)| scheme::crossing(*a, *b, &o.points)).map(along).reduce(f64::min)?;
+            Some((o, hit))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))?
+        .0;
+    let centre =
+        scheme::crossing(crate::formation::slot_position(obj.centre, coa.dir, (0.0, -ap_m)), obj.centre, &o.points);
+    let lanes: Vec<scheme::BreachLane> = breachers
+        .iter()
+        .filter_map(|p| {
+            let (_, a, b) = lines.iter().find(|l| l.0 == *p)?;
+            let at = scheme::crossing(*a, *b, &o.points)
+                .or(centre)
+                .or_else(|| lines.iter().find_map(|(_, a, b)| scheme::crossing(*a, *b, &o.points)))?;
+            Some(scheme::BreachLane { breacher: *p, at, dir: coa.dir, depth_m: o.width_m })
+        })
+        .collect();
+    (!lanes.is_empty()).then_some((o.id, lanes))
 }
 
 /// The defence courses of action for the task's position, best first (TODO F1).

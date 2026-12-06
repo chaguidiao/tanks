@@ -131,6 +131,14 @@ pub struct DoctrinePack {
     /// edge only and tanks stay outside.
     #[serde(default)]
     pub urban: Option<UrbanDoctrine>,
+    /// The commander's breach of a known obstacle on the approach (TODO D10); `None` = only the
+    /// platoon drill (bypass or breach where it meets it).
+    #[serde(default)]
+    pub breach: Option<BreachDoctrine>,
+    /// Fires on enemy at the side's own obstacles first (TODO D10; ATP 3-90.8 (2014) ch. 1,
+    /// obstacle and fire integration): a contact within this distance of an own obstacle (m).
+    #[serde(default)]
+    pub obstacle_fires_m: Option<Stat<f64>>,
 }
 
 /// Clearing a built-up objective (TODO B37, F12; FM 3-06.11 (2002) ch. 4-5, ATP 3-06 (2022)):
@@ -328,6 +336,21 @@ pub struct FireSupportDoctrine {
     /// Counterfire on enemy batteries the side's radars locate (TODO F13); None = never.
     #[serde(default)]
     pub counterfire: Option<CounterfireDoctrine>,
+}
+
+/// The commander's deliberate breach (TODO D10; FM 3-34.2 (2000) SOSRA, ATP 3-90.4 (2016)).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BreachDoctrine {
+    /// The support force waits hull-down this far short of the obstacle, overwatching the breach.
+    pub overwatch_m: Stat<f64>,
+    /// It follows through the lane after this long even if the breach force has not reported
+    /// through (s).
+    pub wait_timeout_s: Stat<f64>,
+    /// Smoke is laid this far beyond the point of breach, between it and the defenders (m).
+    pub screen_beyond_m: Stat<f64>,
+    /// Smoke and suppression are called when the breach force is this close to the point of
+    /// breach (m).
+    pub fires_at_m: Stat<f64>,
 }
 
 /// Reactive counterfire (ATP 3-09.12 (2021) ch. 1 and FM 3-09 (2020) ch. 3: counterfire on
