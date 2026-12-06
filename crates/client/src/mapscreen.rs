@@ -532,6 +532,27 @@ impl MapScreen {
 
     /// One frame of input. Returns what the app should do (menu, help, screen change).
     pub fn update(&mut self, inp: &Input, gfx: &mut Gfx, ctx: &Ctx) -> Option<Request> {
+        // A text field of the scenario editor owns the keyboard: everything else sees an input
+        // without keys (F-keys excepted) until the field closes.
+        let quiet;
+        let inp = match &mut self.mode {
+            Mode::Scenario { editor } if editor.editing() => {
+                editor.edit_text(inp, ctx.ds);
+                let mut q = inp.clone();
+                q.pressed.retain(|k| matches!(k, Key::F(_)));
+                q.held.clear();
+                q.typed.clear();
+                q.paste = None;
+                q.ctrl = false;
+                quiet = q;
+                &quiet
+            }
+            Mode::Scenario { editor } => {
+                editor.edit_text(inp, ctx.ds);
+                inp
+            }
+            _ => inp,
+        };
         self.cam.screen = inp.screen;
         if std::mem::take(&mut self.fit_pending) {
             self.cam.fit_free(self.map.manifest.width_m(), self.map.manifest.height_m());
@@ -785,6 +806,9 @@ impl MapScreen {
         hud::draw(f, &game_buttons, inp.mouse);
         hud::draw(f, &scen_buttons, inp.mouse);
         hud::draw(f, &screen_buttons, inp.mouse);
+        if let Mode::Scenario { editor } = &self.mode {
+            editor.draw_overlay(f, ds);
+        }
         if view.base == BaseLayer::Trafficability {
             traffic_legend(f, inp.screen);
         }

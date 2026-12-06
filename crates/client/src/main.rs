@@ -341,6 +341,20 @@ fn parse_keys(s: &str) -> Result<std::collections::VecDeque<Option<Key>>, String
             "del" => Key::Delete,
             "lbracket" => Key::LeftBracket,
             "rbracket" => Key::RightBracket,
+            w if w.starts_with("type=") => {
+                // `type=north_ridge`: each letter, digit, `_` (space) or `-` as one key
+                for c in w[5..].chars() {
+                    out.push_back(Some(match c {
+                        '_' => Key::Space,
+                        '-' => Key::Minus,
+                        c => match c.to_digit(10) {
+                            Some(d) => Key::Num(d as u8),
+                            None => Key::Char(c),
+                        },
+                    }));
+                }
+                continue;
+            }
             w if w.starts_with("wait") => {
                 let n: usize = w[4..].parse().map_err(|_| format!("bad --keys token {t}"))?;
                 out.extend(std::iter::repeat_n(None, n));
@@ -791,6 +805,14 @@ impl App {
             && let Some(Some(k)) = self.script_keys.pop_front()
         {
             inp.pressed.push(k);
+            // Scripted keys also type their character (text fields).
+            match k {
+                Key::Char(c) => inp.typed.push(c),
+                Key::Num(n) => inp.typed.push(char::from_digit(u32::from(n), 10).unwrap_or('0')),
+                Key::Space => inp.typed.push(' '),
+                Key::Minus => inp.typed.push('-'),
+                _ => {}
+            }
         }
         self.t += inp.frame_time;
         if inp.hit(Key::F(11)) {
