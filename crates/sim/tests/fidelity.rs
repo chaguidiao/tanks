@@ -132,3 +132,66 @@ fn trees_set_off_shaped_charges_but_not_rods() {
     let want = k * (lc.canopy_height_m.get() - 2.3) / 45f64.to_radians().sin();
     assert!((dive - want).abs() < 1e-9, "dive {dive} vs {want}");
 }
+
+/// One vehicle `id` on a flat map of soil `soil` (land cover grassland), ordered 600 m north.
+fn drive_on(id: &str, soil: u8, to: [f64; 2]) -> (sim::Sim, Vec<sim::Event>) {
+    let ds = data();
+    let m = map_with(&ds, 400, 400, "grassland", |p| p.soil.data.fill(soil));
+    let s = scenario(12 * 3600, vec![unit("1-1", id, [800.0, 400.0], 0.0, None)], vec![]);
+    let mut sim = sim::Sim::new(&s, ds, m).unwrap();
+    let u = sim.truth().id[0];
+    sim.submit_immediate(
+        sim::SideId(0),
+        sim::Command::Move { unit: u, destination: to, via: vec![], speed_limit_mps: None },
+    );
+    let ev = run(&mut sim, 120.0);
+    (sim, ev)
+}
+
+#[test]
+fn a_truck_bogs_in_peat_where_a_tank_gets_through() {
+    // N12: tyres sink and slip on organic soil (Wong): the Ural-4320's resistance beats its grip
+    // on peat and it reports stuck; a T-72A on tracks drives on. On loam the truck is fine.
+    let stuck = |ev: &[sim::Event]| ev.iter().any(|e| matches!(e, sim::Event::Stuck { .. }));
+    let (truck, ev) = drive_on("ural4320", 3, [800.0, 1000.0]);
+    assert!(stuck(&ev) && dist(truck.truth().transform[0].pos, [800.0, 400.0]) < 50.0, "the truck bogs in peat");
+    let (tank, ev) = drive_on("t72a", 3, [800.0, 1000.0]);
+    assert!(!stuck(&ev) && dist(tank.truth().transform[0].pos, [800.0, 1000.0]) < 100.0, "the tank gets through");
+    let (truck, ev) = drive_on("ural4320", 0, [800.0, 1000.0]);
+    assert!(!stuck(&ev) && dist(truck.truth().transform[0].pos, [800.0, 1000.0]) < 100.0, "on loam the truck drives");
+}
+
+#[test]
+fn a_wheeled_vehicle_turns_on_a_circle_not_on_the_spot() {
+    // N12: ordered to a point behind it, a tank pivots and drives straight; the truck needs its
+    // turning circle (a wide arc or a slow multi-point turn), so it is later and further off the
+    // straight line.
+    let reach = |id: &str| {
+        let ds = data();
+        let m = map(&ds, 400, 400, "grassland", |_, _| 0.0);
+        let s = scenario(12 * 3600, vec![unit("1-1", id, [800.0, 800.0], 0.0, None)], vec![]);
+        let mut sim = sim::Sim::new(&s, ds, m).unwrap();
+        let u = sim.truth().id[0];
+        sim.submit_immediate(
+            sim::SideId(0),
+            sim::Command::Move { unit: u, destination: [800.0, 500.0], via: vec![], speed_limit_mps: Some(5.0) },
+        );
+        let mut max_off = 0.0f64;
+        for t in 0..(240 * sim::TICK_HZ) {
+            sim.step();
+            let p = sim.truth().transform[0].pos;
+            max_off = max_off.max((p[0] - 800.0).abs());
+            if dist(p, [800.0, 500.0]) < 15.0 {
+                return (t as f64 / sim::TICK_HZ as f64, max_off);
+            }
+        }
+        (f64::INFINITY, max_off)
+    };
+    let (tank_t, tank_off) = reach("t72a");
+    let (truck_t, truck_off) = reach("ural4320");
+    println!(
+        "about-turn and 300 m: tank {tank_t:.0} s ({tank_off:.0} m off line), truck {truck_t:.0} s ({truck_off:.0} m)"
+    );
+    assert!(truck_t.is_finite(), "the truck gets there");
+    assert!(truck_off > tank_off + 5.0, "the truck swings wide");
+}

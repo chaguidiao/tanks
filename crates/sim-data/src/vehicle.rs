@@ -510,6 +510,21 @@ pub struct MobilityDef {
     pub fuel_idle_lph: Stat<f64>,
     /// Brake-specific fuel consumption at load (L/kWh).
     pub fuel_per_kwh_l: Stat<f64>,
+    /// Wheeled running gear (N12): steered wheels instead of skid steering, tyres on the soil.
+    /// None = tracked.
+    #[serde(default)]
+    pub wheeled: Option<WheeledDef>,
+}
+
+/// Wheeled running gear (N12, Wong, Theory of Ground Vehicles: steering of wheeled vehicles,
+/// tyre-soil interaction).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WheeledDef {
+    /// Smallest turning radius (m): the yaw rate is at most speed / radius.
+    pub turning_radius_m: Stat<f64>,
+    /// Effective yaw rate of a multi-point turn at a crawl (rad/s), when the bearing to the
+    /// route is too far round for one sweep: backing and filling.
+    pub manoeuvre_turn_rate_rad_s: Stat<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
