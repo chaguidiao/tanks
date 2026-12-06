@@ -324,7 +324,7 @@ Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §1
 - [x] T2 Top-attack munitions and counters. **Done 2026-12-06**: top attack existed (Javelin, B12); counter: ROOF SCREEN module (field-made cages, 2021)
 - [x] T6 Multispectral camouflage and signature management. **Done 2026-12-06**: CAMOUFLAGE modules (Barracuda, Nakidka)
 - [x] T7 Networked fire control (hand-off between platoons). **Done 2026-12-06**: cueing across platoons on a digital network (FBCB2, ESU TZ)
-- [x] T8 (2026-12-06) The T-90A's historical Shtora-1 in the authored 2005 scenarios, with a balance re-run of DUSK ATTACK, FOG MEETING and DELAY IN DEPTH **Done 2026-12-07**: Shtora-1 is in `t90a.ron` as built and the T-90A's stock APS module; balance re-run in DESIGN.md §13.1
+- [x] T8 (2026-12-06) The T-90A's historical Shtora-1 in the authored 2005 scenarios, with a balance re-run of DUSK ATTACK, FOG MEETING and DELAY IN DEPTH **Done 2026-12-07**: Shtora-1 is in `t90a.ron` as built and the T-90A's stock APS module; duel re-run in DESIGN.md §13.1; the balance re-run of the three 2005 scenarios is still to do
 
 ## AIR — Air support (manned aircraft only)
 Added 2026-12-06 at the user's request. Manned attack aircraft and attack helicopters only (CLAUDE.md scope rule). Built like fire support (M7d): a side asset with dated data, requested through the picture, never a code branch per era. Needs a plan with sources (JP 3-09.3 *Close Air Support*, ATP 3-09.32 *JFIRE*, FM 3-04 *Army Aviation*, ATP 3-04.1 *Aviation Tactical Employment*; FM 100-2-1/-2 for the OPFOR) and its decisions agreed before code.
