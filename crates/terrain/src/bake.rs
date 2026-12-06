@@ -23,7 +23,7 @@ use crate::raster;
 use crate::{AuthoringPackage, Features, Grid, Heightfield, MapManifest, Result, TerrainError, Vec2};
 
 /// Bump when baker output changes for the same input.
-pub const BAKER_VERSION: u32 = 6;
+pub const BAKER_VERSION: u32 = 7;
 
 /// Elevation quantisation step (m) in the baked package.
 pub const ELEVATION_STEP: f64 = 0.02;
@@ -526,6 +526,8 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
 
     // Roads: flatten the corridor to a smoothed longitudinal profile (cut and fill).
     let water_before = water.clone();
+    // Load class of the deck cells, from the class of the road that bridged them (D9).
+    let mut deck_mlc: std::collections::BTreeMap<u32, f32> = std::collections::BTreeMap::new();
     for r in &pkg.features.roads {
         if r.points.len() < 2 {
             continue;
@@ -539,6 +541,7 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
         let profile: Vec<(f64, f64)> = samples.iter().zip(&prof).map(|((s, _), &z)| (*s, z)).collect();
         let half = r.props.width_m as f64 / 2.0;
         let shoulder = (cell * 2.0).max(6.0);
+        let road_mlc = td.bridges.mlc_for(road_class_name(r.props.class)) as f32;
         let (road_lc, road_soil) = match r.props.class {
             RoadClass::Main => (lc("road"), Some(soil_id("paved"))),
             RoadClass::Secondary => (lc("road"), Some(soil_id("gravel"))),
@@ -563,6 +566,10 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
             // Implicit bridge / culvert: the deck spans at least 1.5 cells either side of the
             // centreline so the crossing is never narrower than a vehicle's tracking error.
             if d <= half.max(cell * 1.5) {
+                if water.data[k] > 0.0 {
+                    let e = deck_mlc.entry(k as u32).or_insert(0.0f32);
+                    *e = e.max(road_mlc);
+                }
                 water.data[k] = 0.0;
             }
         }
@@ -592,7 +599,8 @@ fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
     }
     let (buildings_list, foot_open) = identify_buildings(pkg, &building_id, &water, td.foot.fording_depth_m.get());
     drop(buildings);
-    let bridges = find_bridges(&water_before, &water, &pkg.features.bridges, cell, td.bridges.default_mlc.get());
+    let bridges =
+        find_bridges(&water_before, &water, &pkg.features.bridges, cell, &deck_mlc, td.bridges.default_mlc.get());
 
     // Vegetation (H4): class canopy and full density, then stands and the authored overrides.
     let class_canopy: Vec<u8> = (0..=255u8).map(|id| canopy_steps(td.landcover(id).canopy_height_m.get())).collect();
@@ -846,6 +854,7 @@ fn find_bridges(
     after: &Grid<f32>,
     authored: &[crate::features::Bridge],
     cell: f64,
+    deck_mlc: &std::collections::BTreeMap<u32, f32>,
     default_mlc: f64,
 ) -> Vec<BakedBridge> {
     let (w, h) = (before.w, before.h);
@@ -904,12 +913,14 @@ fn find_bridges(
             })
         };
         let own = authored.iter().find(|b| near(b));
+        let road_mlc = cells.iter().filter_map(|k| deck_mlc.get(k).copied()).reduce(f32::max);
         out.push(BakedBridge {
             id: out.len() as u32 + 1,
             cells,
             centre: [centre[0] as f32, centre[1] as f32],
             ends: [[e0[0] as f32, e0[1] as f32], [e1[0] as f32, e1[1] as f32]],
-            mlc: own.map_or(default_mlc as f32, |b| b.props.mlc),
+            // Unauthored: the heaviest road class over the piece sets its class.
+            mlc: own.map_or(road_mlc.unwrap_or(default_mlc as f32), |b| b.props.mlc),
             authored: own.is_some(),
         });
     }
@@ -1011,6 +1022,16 @@ fn identify_buildings(
         })
         .collect();
     (list, open)
+}
+
+/// Name of a road class in `bridges.ron` (`mlc_by_road_class`).
+pub fn road_class_name(c: RoadClass) -> &'static str {
+    match c {
+        RoadClass::Main => "main",
+        RoadClass::Secondary => "secondary",
+        RoadClass::Track => "track",
+        RoadClass::Street => "street",
+    }
 }
 
 /// Shortest wall that gets an entrance: a door and room to reach it.

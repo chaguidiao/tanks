@@ -6,5 +6,21 @@
 (
     default_mlc: (value: 80.0, source: "estimate", confidence: estimate,
         notes: "Generated road bridges carry no class of their own. A modern European road bridge on a main or secondary road takes the heaviest tanks of the period; 80 keeps every vehicle in the data able to cross, so generated maps play as before. Authored bridges (features/bridges.geojson) set their own class."),
+    // TODO D9: unauthored bridges take a class by the road they carry. Basis: the German bridge
+    // load standard DIN 1072 (1952/1985) designed federal and state road bridges to Brückenklasse
+    // 60/30, district roads mostly to 30/30 and farm and forest tracks to 16/16 or lower; NATO
+    // classified civil bridges for military traffic with MLC signs (STANAG 2021). No public table
+    // converts DIN classes to MLC one to one, so the values are estimates.
+    mlc_by_road_class: [
+        (road_class: "main", mlc: (value: 80.0, source: "DIN 1072 Brückenklasse 60/30 for main roads; estimate", confidence: estimate,
+            notes: "Main-road bridges take every tank in the data (as the previous default), so main routes stay open.")),
+        (road_class: "street", mlc: (value: 80.0, source: "DIN 1072 Brückenklasse 60/30 for town through-roads; estimate", confidence: estimate,
+            notes: "A market town's bridges carry its through traffic, as a main road's do.")),
+        (road_class: "secondary", mlc: (value: 50.0, source: "DIN 1072 Brückenklasse 30/30 typical of district (Kreis) roads; estimate", confidence: estimate,
+            notes: "Takes IFVs, trucks and T-72/T-80-class tanks (about 45-50 short tons); closed to M1 and Leopard 2-class tanks (about 60-70)."))
+        ,
+        (road_class: "track", mlc: (value: 30.0, source: "DIN 1072 Brückenklasse 16/16 to 12/12 for farm and forest tracks; estimate", confidence: estimate,
+            notes: "Light bridges and culverts: wheeled vehicles and IFVs only.")),
+    ],
     mlc_per_kg: (value: 0.0011023, source: "1 short ton = 907.18 kg; DTIC AD1151141: tracked MLC = weight in short tons", confidence: medium),
 )

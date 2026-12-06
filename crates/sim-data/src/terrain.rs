@@ -104,10 +104,31 @@ pub struct FootMobilityDef {
 /// Bridges (M8d, TERRAIN.md §5.2; `data/terrain/bridges.ron`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BridgeData {
-    /// Military load class of a road bridge with no authored class (generated maps).
+    /// Military load class of a road bridge with no authored class whose road class has no
+    /// entry in `mlc_by_road_class`.
     pub default_mlc: Stat<f64>,
+    /// Class of an unauthored bridge by the class of the road over it (TODO D9): `main`,
+    /// `secondary`, `track`, `street`, `rail`.
+    #[serde(default)]
+    pub mlc_by_road_class: Vec<RoadClassMlc>,
     /// Short tons per kilogram: a tracked vehicle's class is about its weight in short tons.
     pub mlc_per_kg: Stat<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoadClassMlc {
+    pub road_class: String,
+    pub mlc: Stat<f64>,
+}
+
+impl BridgeData {
+    /// Class of an unauthored bridge carrying a road of this class.
+    pub fn mlc_for(&self, road_class: &str) -> f64 {
+        self.mlc_by_road_class
+            .iter()
+            .find(|r| r.road_class == road_class)
+            .map_or(self.default_mlc.get(), |r| r.mlc.get())
+    }
 }
 
 #[derive(Debug, Clone)]
