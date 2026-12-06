@@ -251,6 +251,7 @@ impl ScenarioEditor {
                 obstacles: vec![],
                 demolitions: vec![],
                 jammers: vec![],
+                air_support: vec![],
             });
         }
         let vehicle =

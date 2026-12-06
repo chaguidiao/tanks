@@ -1,0 +1,24 @@
+// 80 mm S-8KO rocket with a shaped-charge fragmentation warhead, fired by the Su-25 and the Mi-24.
+(
+    id: "rkt_80_s8",
+    name: "S-8KO 80 MM",
+    mirrors: "S-8KO (B-8M1 pod)",
+    kind: heat,
+    in_service: (from: 1984),
+    muzzle_velocity_mps: (value: 550.0, source: "open-source summaries of the S-8 (about 450-600 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "Shaped charge: penetration does not depend on speed."),
+    flat_penetration_mm: (value: 400.0, source: "open-source summaries of the S-8KO: 400 mm", confidence: low),
+    dispersion_mrad: (value: 10.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 4000.0, source: "open-source summaries: 1.3-4 km", confidence: low),
+    reload_s: (value: 3.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support, infantry],
+    lethal_radius_m: (value: 8.0, source: "estimate", confidence: estimate),
+    delivery: (
+        mode: rockets,
+        dive_deg: (value: 15.0, source: "estimate", confidence: estimate),
+        release_m: (value: 2000.0, source: "estimate", confidence: estimate),
+        per_pass: 10,
+        charge_kg: (value: 1.0, source: "estimate", confidence: estimate),
+        risk_m: (value: 200.0, source: "estimate", confidence: estimate),
+    ),
+)

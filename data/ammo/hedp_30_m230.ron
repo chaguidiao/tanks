@@ -1,0 +1,17 @@
+// 30x113 mm high-explosive dual-purpose round (M789 class) of the AH-64's M230 chain gun.
+(
+    id: "hedp_30_m230",
+    name: "HEDP 30 MM (M230)",
+    mirrors: "M789 HEDP 30x113 mm",
+    kind: heat,
+    stow: autocannon,
+    in_service: (from: 1984),
+    muzzle_velocity_mps: (value: 805.0, source: "open-source summaries of the M230 (about 805 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "Shaped-charge liner: penetration does not depend on speed."),
+    flat_penetration_mm: (value: 25.0, source: "open-source summaries: about 25 mm RHA", confidence: low),
+    dispersion_mrad: (value: 3.0, source: "estimate", confidence: estimate, notes: "Flexible mount on a hovering helicopter."),
+    max_range_m: (value: 1700.0, source: "open-source summaries: about 1.5-1.7 km effective", confidence: low),
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate, notes: "One 'round' is a short burst."),
+    preferred_vs: [ifv, recon, support, infantry, aircraft],
+    lethal_radius_m: (value: 4.0, source: "estimate", confidence: estimate),
+)

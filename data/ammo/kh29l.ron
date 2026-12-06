@@ -1,0 +1,23 @@
+// Heavy laser-guided air-to-ground missile (Kh-29L), Su-25. Plan §3.4.
+(
+    id: "kh29l",
+    name: "KH-29L",
+    mirrors: "Kh-29L",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1980),
+    muzzle_velocity_mps: (value: 400.0, source: "estimate", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 1000.0, source: "estimate", confidence: estimate, notes: "317 kg warhead (open sources): any direct hit destroys a vehicle."),
+    dispersion_mrad: (value: 0.4, source: "estimate", confidence: estimate),
+    max_range_m: (value: 10000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt],
+    delivery: (
+        mode: missile,
+        dive_deg: (value: 15.0, source: "estimate", confidence: estimate),
+        release_m: (value: 5000.0, source: "estimate", confidence: estimate),
+        per_pass: 1,
+        charge_kg: (value: 110.0, source: "estimate", confidence: estimate),
+        risk_m: (value: 500.0, source: "estimate", confidence: estimate),
+    ),
+)

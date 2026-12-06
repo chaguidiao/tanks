@@ -3,6 +3,7 @@
 //! Every numeric stat is a [`Stat`] carrying its source and confidence (CLAUDE.md data rules).
 //! Units are SI throughout (m, s, kg, W, rad).
 
+pub mod air;
 pub mod battle;
 pub mod combat;
 pub mod combat_id;
@@ -24,6 +25,7 @@ pub mod vehicle;
 
 use std::path::{Path, PathBuf};
 
+pub use air::*;
 pub use battle::*;
 pub use combat::*;
 pub use combat_id::*;
@@ -91,6 +93,10 @@ pub struct DataSet {
     pub comms: CommsModel,
     /// Combat identification and position reporting (M8e2, `data/combat/combat_id.ron`).
     pub combat_id: CombatIdModel,
+    /// Attack aircraft and attack helicopters (`data/aircraft`), sorted by id (plan AIR-SUPPORT).
+    pub aircraft: Vec<AircraftDef>,
+    /// Air support and air defence model (`data/combat/air.ron`).
+    pub air: AirModel,
     pub terrain: TerrainData,
 }
 
@@ -148,6 +154,14 @@ impl DataSet {
             }
         }
         modules.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut aircraft = Vec::new();
+        let adir = root.join("aircraft");
+        if adir.is_dir() {
+            for p in ron_files(&adir)? {
+                aircraft.push(load_ron::<AircraftDef>(&p)?);
+            }
+        }
+        aircraft.sort_by(|a, b| a.id.cmp(&b.id));
         let terrain = TerrainData {
             landcover: load_ron(&root.join("terrain/landcover.ron"))?,
             soils: load_ron(&root.join("terrain/soils.ron"))?,
@@ -174,6 +188,8 @@ impl DataSet {
             infantry: load_ron(&root.join("combat/infantry.ron"))?,
             comms: load_ron(&root.join("combat/comms.ron"))?,
             combat_id: load_ron(&root.join("combat/combat_id.ron"))?,
+            aircraft,
+            air: load_ron(&root.join("combat/air.ron"))?,
             terrain,
         };
         ds.obstacles.validate().map_err(|message| DataError { path: root.join("combat/obstacles.ron"), message })?;
@@ -189,6 +205,27 @@ impl DataSet {
                     _ => return Err(bad("smoke round needs a known smoke kind")),
                 },
                 _ => {}
+            }
+        }
+        // Aircraft loads name known rounds; jet stores say how they are delivered (plan AIR §3.4).
+        for ac in &ds.aircraft {
+            let bad = |msg: String| DataError { path: root.join("aircraft"), message: format!("{}: {msg}", ac.id) };
+            if ac.loads.is_empty() {
+                return Err(bad("no loads".into()));
+            }
+            for l in ac.loads.iter().flat_map(|l| &l.items) {
+                let a = ds.ammo(&l.ammo).ok_or_else(|| bad(format!("unknown ammunition '{}'", l.ammo)))?;
+                if ac.kind == AirKind::FixedWing && a.delivery.is_none() {
+                    return Err(bad(format!("'{}' has no air delivery", a.id)));
+                }
+            }
+            if ac.kind == AirKind::Helicopter && (ac.flight.masked_hover_m.is_none() || ac.flight.unmask_m.is_none()) {
+                return Err(bad("a helicopter needs masked_hover_m and unmask_m".into()));
+            }
+            if ac.kind == AirKind::FixedWing
+                && (ac.flight.ip_m.is_none() || ac.flight.popup_m.is_none() || ac.flight.apex_m.is_none())
+            {
+                return Err(bad("a jet needs ip_m, popup_m and apex_m".into()));
             }
         }
         for m in &ds.modules {
@@ -363,6 +400,10 @@ impl DataSet {
 
     pub fn vehicle(&self, id: &str) -> Option<&VehicleDef> {
         self.vehicles.iter().find(|v| v.id == id)
+    }
+
+    pub fn aircraft(&self, id: &str) -> Option<&AircraftDef> {
+        self.aircraft.iter().find(|a| a.id == id)
     }
 
     pub fn squad(&self, id: &str) -> Option<&SquadDef> {

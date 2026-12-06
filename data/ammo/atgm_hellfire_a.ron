@@ -1,0 +1,18 @@
+// Semi-active laser anti-tank missile (AGM-114A Hellfire), fired by the AH-64A designating for
+// itself: the gunner keeps the laser on the target until impact.
+(
+    id: "atgm_hellfire_a",
+    name: "AGM-114A HELLFIRE",
+    mirrors: "AGM-114A Hellfire",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1984),
+    muzzle_velocity_mps: (value: 400.0, source: "Wikipedia, AGM-114 Hellfire (read December 2026): up to Mach 1.3", confidence: low, notes: "Mean speed over the flight, below the peak."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 800.0, source: "estimate", confidence: estimate, notes: "8 kg shaped charge; Wikipedia gives no figure and notes it cannot defeat reactive armour."),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reload_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "Next missile and laser on the next target."),
+    min_range_m: (value: 500.0, source: "Wikipedia, AGM-114 Hellfire: 0.5 km", confidence: low),
+    max_range_m: (value: 7000.0, source: "Wikipedia, AGM-114 Hellfire: about 8 km for the 114A", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

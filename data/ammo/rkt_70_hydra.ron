@@ -1,0 +1,25 @@
+// 70 mm (2.75 in) folding-fin rocket with a high-explosive warhead (Hydra 70 / FFAR class),
+// fired by the A-10, the AH-1 and the AH-64. Plan AIR-SUPPORT §3.4.
+(
+    id: "rkt_70_hydra",
+    name: "70 MM ROCKET HE",
+    mirrors: "Hydra 70 / FFAR 2.75 in with an M151 HE warhead",
+    kind: he_frag,
+    in_service: (from: 1970),
+    muzzle_velocity_mps: (value: 600.0, source: "open-source summaries: burnout speed about 700 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 20.0, source: "estimate", confidence: estimate, notes: "HE warhead: light vehicles only on a direct hit."),
+    dispersion_mrad: (value: 12.0, source: "estimate", confidence: estimate, notes: "Unguided area weapon: salvos rather than single shots."),
+    max_range_m: (value: 4000.0, source: "open-source summaries: effective out to about 4-5 km against area targets", confidence: low),
+    reload_s: (value: 3.0, source: "estimate", confidence: estimate, notes: "A pair of rockets per pull of the trigger."),
+    preferred_vs: [infantry, support, recon],
+    lethal_radius_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "About 1 kg of explosive: a burst a little larger than a 30 mm round's."),
+    delivery: (
+        mode: rockets,
+        dive_deg: (value: 10.0, source: "estimate", confidence: estimate),
+        release_m: (value: 2500.0, source: "estimate", confidence: estimate),
+        per_pass: 7,
+        charge_kg: (value: 1.0, source: "open-source summaries: M151 warhead about 1 kg of Composition B", confidence: low),
+        risk_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "ATP 3-09.32 table not yet read."),
+    ),
+)

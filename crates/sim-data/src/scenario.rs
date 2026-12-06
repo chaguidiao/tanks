@@ -278,6 +278,9 @@ pub struct SideDef {
     /// Ground jammers the side runs against the enemy's nets (M8e, plan M8E-RECON-COMMS §3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jammers: Vec<JammerAssign>,
+    /// Attack aircraft and attack helicopters on call (plan AIR-SUPPORT §8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_support: Vec<crate::AirAssign>,
 }
 
 /// A jammer given to a side: class (`data/combat/comms.ron`), position and when it starts.

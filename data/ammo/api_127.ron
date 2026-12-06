@@ -1,0 +1,16 @@
+// 12.7 mm armour-piercing incendiary round (B-32 class) of the Mi-24V's Yak-B turret gun.
+(
+    id: "api_127",
+    name: "API 12.7 MM",
+    mirrors: "12.7x108 mm B-32",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1950),
+    muzzle_velocity_mps: (value: 820.0, source: "open-source summaries of the 12.7x108 mm round", confidence: low),
+    velocity_loss_mps_per_km: (value: 200.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 20.0, source: "open-source summaries: about 20 mm at 500 m", confidence: low),
+    dispersion_mrad: (value: 3.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 1500.0, source: "estimate", confidence: estimate),
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate, notes: "One 'round' is a short burst."),
+    preferred_vs: [recon, support, aircraft],
+)

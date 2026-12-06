@@ -1,0 +1,24 @@
+// 30 mm armour-piercing round of the GSh-30-2 (Su-25 gun). Plan AIR-SUPPORT §3.4.
+(
+    id: "api_30_gsh",
+    name: "AP-T 30 MM (GSH-30-2)",
+    mirrors: "30x165 mm AP-T for the GSh-30-2",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1981),
+    muzzle_velocity_mps: (value: 870.0, source: "open-source summaries of the GSh-30-2 (about 850-900 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 110.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 45.0, source: "estimate", confidence: estimate, notes: "A 30x165 armour-piercing round: light armour and tank roofs only."),
+    dispersion_mrad: (value: 2.0, source: "estimate", confidence: estimate, notes: "Wider than the GAU-8: a twin-barrel gun on a lighter mount."),
+    max_range_m: (value: 1800.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support],
+    delivery: (
+        mode: gun,
+        dive_deg: (value: 20.0, source: "estimate", confidence: estimate),
+        release_m: (value: 1200.0, source: "estimate", confidence: estimate),
+        per_pass: 1,
+        burst_s: (value: 1.5, source: "estimate", confidence: estimate),
+        rate_rps: (value: 50.0, source: "open-source summaries: about 3,000 rounds per minute", confidence: low),
+        risk_m: (value: 150.0, source: "estimate", confidence: estimate, notes: "As the GAU-8."),
+    ),
+)

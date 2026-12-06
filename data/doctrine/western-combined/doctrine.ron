@@ -44,6 +44,12 @@
         adjust_min_m: (value: 60.0, source: "ATP 3-09.42 (2017) adjust fire: the observer spots the burst and sends a correction", confidence: estimate,
             notes: "About one lethal radius of a 152-155 mm burst against armour: closer than this, a correction is not worth the delay."),
     ),
+    air_support: (
+        repeat_s: (value: 300.0, source: "estimate", confidence: estimate, notes: "FM 90-21 (1983) JAAT: attack helicopters and CAS massed against the enemy's armour where the ground commander needs them."),
+        max_contact_age_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Aircraft find the target themselves, so an older report still gives a briefed point."),
+        defence_trigger_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "Request when the enemy closes on a defended position."),
+        engagement_radius_m: (value: 600.0, source: "estimate", confidence: estimate),
+    ),
     assault: (
         assault_position_m: (value: 3000.0, source: "FM 3-90 ch. 3 (attack position); ATP 3-20.15 ch. 5", confidence: low, notes: "Between the pre-battle distance (4 km) and the battle distance (1.5 km): the platoons stop here, close up abreast and shake out together."),
         in_position_m: (value: 150.0, source: "estimate", confidence: estimate),

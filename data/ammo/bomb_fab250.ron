@@ -1,0 +1,20 @@
+// 250 kg general-purpose bomb (FAB-250), Su-25. Plan §3.4.
+(
+    id: "bomb_fab250",
+    name: "FAB-250",
+    mirrors: "FAB-250 M-62 general-purpose bomb",
+    kind: he_frag,
+    in_service: (from: 1962),
+    muzzle_velocity_mps: (value: 200.0, source: "estimate", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 60.0, source: "estimate", confidence: estimate, notes: "Unused: a bomb works by its burst."),
+    dispersion_mrad: (value: 14.0, source: "estimate", confidence: estimate),
+    delivery: (
+        mode: bomb,
+        dive_deg: (value: 20.0, source: "estimate", confidence: estimate),
+        release_m: (value: 1200.0, source: "estimate", confidence: estimate),
+        per_pass: 2,
+        charge_kg: (value: 100.0, source: "open-source summaries: about 100 kg of TNT", confidence: low),
+        risk_m: (value: 425.0, source: "estimate", confidence: estimate),
+    ),
+)

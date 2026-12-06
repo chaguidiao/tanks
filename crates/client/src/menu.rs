@@ -87,28 +87,32 @@ pub struct ScenarioEntry {
 }
 
 /// Count a side's vehicles by class, e.g. `8 TANKS · 3 IFVS`. Classes appear in the order
-/// MBT, IFV, RECON, SUPPORT, RECOVERY; a vehicle id the data set does not know counts as `UNKNOWN`.
+/// MBT, IFV, RECON, AIR DEFENCE, SUPPORT, RECOVERY; a vehicle id the data set does not know counts as `UNKNOWN`.
 pub fn force_summary<'a>(
     vehicles: impl IntoIterator<Item = &'a str>,
     class_of: impl Fn(&str) -> Option<VehicleClass>,
 ) -> String {
-    let mut counts = [0usize; 6];
+    let mut counts = [0usize; 8];
     for v in vehicles {
         counts[match class_of(v) {
             Some(VehicleClass::Mbt) => 0,
             Some(VehicleClass::Ifv) => 1,
             Some(VehicleClass::Recon) => 2,
-            Some(VehicleClass::Support) => 3,
-            Some(VehicleClass::Recovery) => 4,
-            None => 5,
+            Some(VehicleClass::AirDefence) => 3,
+            Some(VehicleClass::Support) => 4,
+            Some(VehicleClass::Recovery) => 5,
+            Some(VehicleClass::Helicopter | VehicleClass::FixedWing) => 6,
+            None => 7,
         }] += 1;
     }
     let names = [
         ("TANK", "TANKS"),
         ("IFV", "IFVS"),
         ("RECON", "RECON"),
+        ("AD", "AD"),
         ("TRUCK", "TRUCKS"),
         ("ARV", "ARVS"),
+        ("AIRCRAFT", "AIRCRAFT"),
         ("UNKNOWN", "UNKNOWN"),
     ];
     let parts: Vec<String> = counts

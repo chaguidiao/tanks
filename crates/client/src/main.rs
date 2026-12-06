@@ -201,6 +201,7 @@ fn blank_scenario() -> sim_data::ScenarioDef {
         obstacles: Vec::new(),
         demolitions: Vec::new(),
         jammers: Vec::new(),
+        air_support: Vec::new(),
     };
     sim_data::ScenarioDef {
         id: "new-scenario".into(),

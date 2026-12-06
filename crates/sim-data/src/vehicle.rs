@@ -42,6 +42,9 @@ pub struct VehicleDef {
     /// Signature management (M9 T6): a multispectral camouflage system.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camouflage: Option<CamouflageDef>,
+    /// Air defence guns and missiles (plan AIR-SUPPORT §5, `AirDefence` class).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_defence: Option<crate::AirDefenceDef>,
 }
 
 /// What a vehicle is, as a crew would call it when recognising it.
@@ -60,6 +63,12 @@ pub enum VehicleClass {
     /// Armoured recovery vehicle (M8c): tows immobilised vehicles to the collection point, fights
     /// nothing, does not count as a fighting vehicle for victory.
     Recovery,
+    /// Air defence vehicle (plan AIR-SUPPORT §5): guns or missiles against aircraft.
+    AirDefence,
+    /// Attack helicopter (plan AIR-SUPPORT §2.1): a side asset, not force for victory.
+    Helicopter,
+    /// Fixed-wing attack aircraft (plan AIR-SUPPORT §2.1): a side asset, on the map only for its passes.
+    FixedWing,
 }
 
 /// Tow gear of a recovery vehicle (plan M8C-RECOVERY §3).
@@ -110,6 +119,8 @@ pub enum TargetClass {
     Infantry,
     Support,
     Recovery,
+    /// Helicopters (and aircraft generally) as targets of ground weapons (plan AIR-SUPPORT §2.4).
+    Aircraft,
 }
 
 impl From<VehicleClass> for TargetClass {
@@ -120,6 +131,9 @@ impl From<VehicleClass> for TargetClass {
             VehicleClass::Recon => TargetClass::Recon,
             VehicleClass::Support => TargetClass::Support,
             VehicleClass::Recovery => TargetClass::Recovery,
+            // Light armour: rounds are chosen as against an IFV.
+            VehicleClass::AirDefence => TargetClass::Ifv,
+            VehicleClass::Helicopter | VehicleClass::FixedWing => TargetClass::Aircraft,
         }
     }
 }
@@ -132,6 +146,9 @@ impl VehicleClass {
             VehicleClass::Recon => "RECON",
             VehicleClass::Support => "SUPPORT",
             VehicleClass::Recovery => "RECOVERY",
+            VehicleClass::AirDefence => "AIR DEFENCE",
+            VehicleClass::Helicopter => "HELICOPTER",
+            VehicleClass::FixedWing => "AIRCRAFT",
         }
     }
 }
@@ -427,6 +444,9 @@ pub struct AmmoDef {
     /// Published/estimated penetration at 2 km into RHA at normal (mm), for validation only.
     #[serde(default)]
     pub reference_penetration_2km_mm: Option<Stat<f64>>,
+    /// How a jet delivers this store on an attack pass (plan AIR-SUPPORT §3.4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<crate::AirDelivery>,
 }
 
 impl AmmoDef {

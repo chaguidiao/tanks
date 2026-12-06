@@ -1699,6 +1699,7 @@ mod tests {
             obstacles: vec![],
             demolitions: vec![],
             jammers: vec![],
+            air_support: vec![],
         };
         let sc = ScenarioDef {
             id: "t".into(),

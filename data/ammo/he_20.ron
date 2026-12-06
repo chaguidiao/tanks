@@ -1,0 +1,18 @@
+// 20 mm high-explosive incendiary round (M56 / M246 class) of the M61-family guns: the M197 on the
+// AH-1 and the M168 on the M163 VADS.
+(
+    id: "he_20",
+    name: "HEI 20 MM",
+    mirrors: "M56 / M246 20x102 mm HEI",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1960),
+    muzzle_velocity_mps: (value: 1030.0, source: "open-source summaries of the 20x102 mm round", confidence: low),
+    velocity_loss_mps_per_km: (value: 150.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 12.0, source: "estimate", confidence: estimate, notes: "HEI: soft and very light targets."),
+    dispersion_mrad: (value: 3.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 1500.0, source: "Wikipedia, M163 VADS: about 1,200 m effective with HEI", confidence: low),
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate, notes: "One 'round' is a short burst."),
+    preferred_vs: [recon, support, infantry, aircraft],
+    lethal_radius_m: (value: 3.0, source: "estimate", confidence: estimate),
+)

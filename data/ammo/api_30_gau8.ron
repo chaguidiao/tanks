@@ -1,0 +1,28 @@
+// 30 mm armour-piercing incendiary round of the GAU-8/A Avenger (A-10 gun), PGU-14/B class.
+// One "round" is one projectile; a pass fires a burst (see `delivery`). Plan AIR-SUPPORT §3.4.
+(
+    id: "api_30_gau8",
+    name: "PGU-14/B API 30 MM",
+    mirrors: "PGU-14/B API (GAU-8/A Avenger)",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1977),
+    muzzle_velocity_mps: (value: 1010.0, source: "Wikipedia, GAU-8 Avenger (read December 2026): 1,010 m/s with API", confidence: low),
+    velocity_loss_mps_per_km: (value: 120.0, source: "estimate", confidence: estimate, notes: "Fitted so the (v/v0)^2 scaling gives about the published fall from 76 mm at 300 m to 55 mm at 1,220 m."),
+    flat_penetration_mm: (value: 85.0, source: "Wikipedia, GAU-8 Avenger: 76 mm at 300 m, 69 mm at 600 m, 59 mm at 1,000 m (30 deg attack angle)", confidence: low,
+        notes: "Muzzle figure for the sim's (v/v0)^2 scaling; the published values already include the obliquity of a 30 deg dive, so the roof hit is slightly understated."),
+    dispersion_mrad: (value: 2.79, source: "Wikipedia, GAU-8 Avenger: 80 % of rounds within a 12 m circle at 1,220 m (5 mil, 80 %)", confidence: low,
+        notes: "A 12.2 m circle at 1,220 m is 5 mrad in radius: sigma = R80 / sqrt(-2 ln 0.2) = 5 mrad / 1.794."),
+    max_range_m: (value: 1800.0, source: "Wikipedia, GAU-8 Avenger: effective range 1,220 m", confidence: low),
+    preferred_vs: [mbt, ifv, recon, support],
+    delivery: (
+        mode: gun,
+        dive_deg: (value: 30.0, source: "Wikipedia, GAU-8 Avenger: gun optimised for a 4,000 ft slant range in a 30 deg dive", confidence: low),
+        release_m: (value: 1220.0, source: "Wikipedia, GAU-8 Avenger: 4,000 ft slant range", confidence: low),
+        per_pass: 1,
+        burst_s: (value: 2.0, source: "Wikipedia, GAU-8 Avenger: bursts limited to 1-2 s in practice", confidence: low),
+        rate_rps: (value: 65.0, source: "Wikipedia, GAU-8 Avenger: 3,900 rounds per minute", confidence: low),
+        risk_m: (value: 150.0, source: "estimate", confidence: estimate,
+            notes: "ATP 3-09.32 risk-estimate distance table not yet read (plan AIR-SUPPORT, Sources); set from the dispersion and a margin for ricochets."),
+    ),
+)
