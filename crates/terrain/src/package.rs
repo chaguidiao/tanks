@@ -51,6 +51,12 @@ pub struct AuthoringPackage {
     pub soil: Grid<u8>,
     /// Base wetness 0–255.
     pub moisture: Grid<u8>,
+    /// Optional canopy-height override (TERRAIN.md §2.2, `canopy_height.tif`), in
+    /// `bake::CANOPY_STEP` units; 0 keeps the land-cover class's canopy height.
+    pub canopy_height: Option<Grid<u8>>,
+    /// Optional vegetation density (`veg_density.tif`), 0–255: scales the class's attenuation
+    /// (255 = the class value). Absent = 255 everywhere.
+    pub veg_density: Option<Grid<u8>>,
     pub features: Features,
 }
 
@@ -65,6 +71,8 @@ impl AuthoringPackage {
             landcover: Grid::new(w, h, 0),
             soil: Grid::new(w, h, 0),
             moisture: Grid::new(w, h, 96),
+            canopy_height: None,
+            veg_density: None,
             features: Features::default(),
         }
     }
@@ -94,6 +102,14 @@ impl AuthoringPackage {
         geotiff::write_u8(&rd.join("landcover.tif"), &self.landcover, c)?;
         geotiff::write_u8(&rd.join("soil.tif"), &self.soil, c)?;
         geotiff::write_u8(&rd.join("moisture.tif"), &self.moisture, c)?;
+        for (name, g) in [("canopy_height.tif", &self.canopy_height), ("veg_density.tif", &self.veg_density)] {
+            let p = rd.join(name);
+            match g {
+                Some(g) => geotiff::write_u8(&p, g, c)?,
+                None if p.exists() => std::fs::remove_file(&p).map_err(|e| TerrainError::io(&p, e))?,
+                None => {}
+            }
+        }
         self.features.save(&dir.join("features"))
     }
 
@@ -103,6 +119,10 @@ impl AuthoringPackage {
         let manifest: MapManifest = toml::from_str(&text).map_err(|e| TerrainError::io(&mp, e))?;
         let recipe_ron = std::fs::read_to_string(dir.join("recipe.ron")).ok();
         let rd = dir.join("rasters");
+        let optional = |name: &str| -> Result<Option<Grid<u8>>> {
+            let p = rd.join(name);
+            if p.exists() { geotiff::read_u8(&p).map(Some) } else { Ok(None) }
+        };
         let pkg = Self {
             recipe_ron,
             elevation_base: geotiff::read_f32(&rd.join("elevation_base.tif"))?,
@@ -110,6 +130,8 @@ impl AuthoringPackage {
             landcover: geotiff::read_u8(&rd.join("landcover.tif"))?,
             soil: geotiff::read_u8(&rd.join("soil.tif"))?,
             moisture: geotiff::read_u8(&rd.join("moisture.tif"))?,
+            canopy_height: optional("canopy_height.tif")?,
+            veg_density: optional("veg_density.tif")?,
             features: Features::load(&dir.join("features"))?,
             manifest,
         };
@@ -120,7 +142,11 @@ impl AuthoringPackage {
             ("landcover", pkg.landcover.w, pkg.landcover.h),
             ("soil", pkg.soil.w, pkg.soil.h),
             ("moisture", pkg.moisture.w, pkg.moisture.h),
-        ] {
+        ]
+        .into_iter()
+        .chain(pkg.canopy_height.as_ref().map(|g| ("canopy_height", g.w, g.h)))
+        .chain(pkg.veg_density.as_ref().map(|g| ("veg_density", g.w, g.h)))
+        {
             if (gw, gh) != (w, h) {
                 return Err(TerrainError(format!("{name}: raster is {gw}x{gh}, manifest says {w}x{h}")));
             }
@@ -144,6 +170,14 @@ impl AuthoringPackage {
         }
         for g in [&self.landcover, &self.soil, &self.moisture] {
             h.write(&g.data);
+        }
+        // Optional layers and feature kinds added after the first baker versions hash only when
+        // present, so packages without them keep their hash.
+        for (tag, g) in [(1u8, &self.canopy_height), (2, &self.veg_density)] {
+            if let Some(g) = g {
+                h.u8(tag);
+                h.write(&g.data);
+            }
         }
         let f = &self.features;
         for r in &f.rivers {
@@ -180,6 +214,14 @@ impl AuthoringPackage {
             });
             h.u8(r.props.kind as u8);
             h.f32(r.props.height_m);
+        }
+        for b in &f.bridges {
+            h.u32(b.id);
+            b.points.iter().for_each(|p| {
+                h.f64(p[0]);
+                h.f64(p[1])
+            });
+            h.f32(b.props.mlc);
         }
         h.finish()
     }

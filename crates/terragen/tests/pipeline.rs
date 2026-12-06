@@ -100,7 +100,7 @@ fn villages_get_building_footprints_that_block_movement() {
     let b = &pkg.features.buildings[0];
     let c = [b.ring.iter().map(|p| p[0]).sum::<f64>() / 4.0, b.ring.iter().map(|p| p[1]).sum::<f64>() / 4.0];
     let (i, j) = baked.elevation.cell_of(c[0], c[1]);
-    assert!(baked.building_height.get(i, j) > 4.0);
+    assert!(baked.building_height_at(i, j) > 4.0);
     assert_eq!(baked.mobility[0].speed.get(i, j), 0, "buildings are no-go");
 }
 

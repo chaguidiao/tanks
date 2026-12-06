@@ -1,11 +1,12 @@
 //! Baker: a pure function `(authoring package, data) -> baked package` (TERRAIN.md §1, §2.3).
 //!
-//! Steps: edited elevation → carve rivers → cut/fill roads → rasterise forests → buildings
-//! (height, identity, entrances) → quantise elevation → water depth → per-class speed rasters →
-//! contours → hashes.
+//! Steps: edited elevation → rasterise forests → carve rivers → cut/fill roads → buildings
+//! (identity, entrances) → quantise elevation → water depth → vegetation (canopy height,
+//! density) → per-class speed rasters and contours tile by tile (`TILE` cells, worker threads,
+//! reused from the previous bake where their inputs did not change) → hashes.
 //!
-//! Simplifications in this version (see TERRAIN.md §9): layers are stored as single zstd blocks
-//! instead of 256² tiles, and a road crossing a river acts as an implicit bridge.
+//! Layers are stored as one zstd block each, not as tiles: a map loads whole (DESIGN.md §14,
+//! tiled bake decision). A road crossing a river acts as an implicit bridge.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -16,12 +17,13 @@ use sim_data::TerrainData;
 use crate::contour::{self, ContourKind, ContourLine, ContourSpec};
 use crate::features::{BuildingClass, ForestKind, RoadClass};
 use crate::hash::StableHasher;
+use crate::lazy::LazyGrid;
 use crate::mobility::{self, MobilityClass};
 use crate::raster;
 use crate::{AuthoringPackage, Features, Grid, Heightfield, MapManifest, Result, TerrainError, Vec2};
 
 /// Bump when baker output changes for the same input.
-pub const BAKER_VERSION: u32 = 5;
+pub const BAKER_VERSION: u32 = 6;
 
 /// Elevation quantisation step (m) in the baked package.
 pub const ELEVATION_STEP: f64 = 0.02;
@@ -29,8 +31,8 @@ pub const ELEVATION_STEP: f64 = 0.02;
 #[derive(Debug, Clone, PartialEq)]
 pub struct MobilityLayer {
     pub class: MobilityClass,
-    /// Planning speed, units of `mobility::SPEED_QUANTUM` m/s.
-    pub speed: Grid<u8>,
+    /// Planning speed, units of `mobility::SPEED_QUANTUM` m/s. Decoded on first use.
+    pub speed: LazyGrid,
 }
 
 /// A building in the baked map (TODO H8): identity, construction and entrances, for infantry
@@ -80,15 +82,26 @@ pub struct BakedMap {
     pub soil: Grid<u8>,
     /// Water depth (m), quantised to centimetres.
     pub water_depth: Grid<f32>,
-    /// Building height above ground (m, decimetre steps); 0 = no building.
-    pub building_height: Grid<f32>,
-    /// Building owning each cell (`BakedBuilding::id`); 0 = none.
+    /// Building owning each cell (`BakedBuilding::id`); 0 = none. Where footprints overlap the
+    /// tallest owns the cell, so the cell's building height is its owner's
+    /// (`building_height_at`).
     pub building_id: Grid<u32>,
     pub buildings: Vec<BakedBuilding>,
     /// Bridges, in raster order (M8d).
     pub bridges: Vec<BakedBridge>,
+    /// Canopy / obstruction height above ground per cell, `CANOPY_STEP` m units (TERRAIN.md
+    /// §5.3): the land-cover class's height unless a forest stand or the authored
+    /// `canopy_height` layer sets it.
+    pub canopy: Grid<u8>,
+    /// Vegetation density 0–255 scaling the class's attenuation (255 = class value).
+    pub veg_density: Grid<u8>,
     pub mobility: Vec<MobilityLayer>,
+    /// Fingerprint of the mobility data the rasters were computed with (incremental bake).
+    pub mobility_key: u64,
+    /// Contours, tile by tile (lines end at tile borders, where the next tile's lines continue).
     pub contours: Vec<ContourLine>,
+    /// Index of each tile's first line in `contours` (tiles in raster order, plus an end entry).
+    pub contour_tile_start: Vec<u32>,
     pub features: Features,
 }
 
@@ -105,6 +118,15 @@ impl BakedMap {
     pub fn building_at(&self, x: f64, y: f64) -> Option<&BakedBuilding> {
         let (i, j) = self.elevation.cell_of(x, y);
         self.building(self.building_id.get(i, j))
+    }
+
+    /// Building height above ground at a cell (m, decimetre steps; 0 = no building).
+    #[inline]
+    pub fn building_height_at(&self, i: usize, j: usize) -> f32 {
+        match self.building_id.get(i, j) {
+            0 => 0.0,
+            id => self.buildings.get(id as usize - 1).map_or(0.0, |b| b.height_m),
+        }
     }
 
     pub fn building(&self, id: u32) -> Option<&BakedBuilding> {
@@ -161,9 +183,8 @@ impl BakedMap {
         for &v in &self.water_depth.data {
             h.f32(v);
         }
-        for &v in &self.building_height.data {
-            h.f32(v);
-        }
+        h.write(&self.canopy.data);
+        h.write(&self.veg_density.data);
         for &v in &self.building_id.data {
             h.u32(v);
         }
@@ -190,9 +211,13 @@ impl BakedMap {
                 h.f32(e[1]);
             }
         }
+        h.u64(self.mobility_key);
         for m in &self.mobility {
             h.str(&m.class.id);
-            h.write(&m.speed.data);
+            h.u64(m.speed.hash());
+        }
+        for &t in &self.contour_tile_start {
+            h.u32(t);
         }
         for c in &self.contours {
             h.f32(c.level);
@@ -287,6 +312,133 @@ fn smooth(v: &mut [f64], radius: usize) {
 }
 
 pub fn bake(pkg: &AuthoringPackage, td: &TerrainData, classes: &[MobilityClass]) -> BakedMap {
+    rebake(None, pkg, td, classes, &[], &mut BakeTimes::default())
+}
+
+/// Wall-clock time per bake stage (s), for `tanks-headless perf` (TODO H6).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BakeTimes {
+    pub carve: f64,
+    pub tiles: f64,
+    pub total: f64,
+    /// Tiles whose planning rasters / contours were recomputed, of `tiles_total`.
+    pub mobility_tiles: usize,
+    pub contour_tiles: usize,
+    pub tiles_total: usize,
+}
+
+/// Bake, reusing the planning-raster and contour tiles of `prev` whose inputs did not change
+/// (TERRAIN.md §2.1, §4.2 live preview). The result is identical to a full bake: carving runs
+/// over the whole map (a river's water surface depends on its whole course), and a tile is
+/// recomputed when any cell its outputs read (the tile plus a one-cell margin for slopes) or the
+/// mobility data changed. `touched`: cell rectangles `[i0, j0, i1, j1)` where `prev` was changed
+/// after its bake (the editor's live brush preview writes into the baked elevation); their tiles
+/// are always recomputed.
+pub fn rebake(
+    prev: Option<&BakedMap>,
+    pkg: &AuthoringPackage,
+    td: &TerrainData,
+    classes: &[MobilityClass],
+    touched: &[[usize; 4]],
+    times: &mut BakeTimes,
+) -> BakedMap {
+    let t0 = std::time::Instant::now();
+    let m = &pkg.manifest;
+    let c = carve(pkg, td);
+    times.carve = t0.elapsed().as_secs_f64();
+    let t1 = std::time::Instant::now();
+    let interior = mobility::quantise(td.foot.building_interior_speed_mps.get());
+    let per_kg = td.bridges.mlc_per_kg.get();
+    let luts: Vec<ClassLut> = classes.iter().map(|k| ClassLut::new(k, td)).collect();
+    let key = mobility_key(&luts, interior, per_kg);
+    let grid = TileGrid::new(m.width_cells, m.height_cells);
+    let prev = prev.filter(|p| {
+        p.elevation.z.w == m.width_cells
+            && p.elevation.z.h == m.height_cells
+            && p.manifest.cell_size_m == m.cell_size_m
+            && p.mobility_key == key
+            && p.mobility.len() == classes.len()
+            && p.mobility.iter().zip(classes).all(|(l, k)| l.class == *k)
+            && p.contour_tile_start.len() == grid.count() + 1
+    });
+    let (mut mob_dirty, mut con_dirty) = match prev {
+        Some(p) => dirty_tiles(&grid, p, &c),
+        None => (vec![true; grid.count()], vec![true; grid.count()]),
+    };
+    for &[i0, j0, i1, j1] in touched {
+        let (i1, j1) = (i1.min(grid.w), j1.min(grid.h));
+        if i0 < i1 && j0 < j1 {
+            for ty in j0.saturating_sub(1) / TILE..=(j1).min(grid.h - 1) / TILE {
+                for tx in i0.saturating_sub(1) / TILE..=(i1).min(grid.w - 1) / TILE {
+                    mob_dirty[ty * grid.tw + tx] = true;
+                    con_dirty[ty * grid.tw + tx] = true;
+                }
+            }
+        }
+    }
+    times.tiles_total = grid.count();
+    times.mobility_tiles = mob_dirty.iter().filter(|&&d| d).count();
+    times.contour_tiles = con_dirty.iter().filter(|&&d| d).count();
+    let tiles = bake_tiles(&grid, &c, &luts, interior, per_kg, prev, &mob_dirty, &con_dirty);
+    times.tiles = t1.elapsed().as_secs_f64();
+    let mobility = classes
+        .iter()
+        .zip(tiles.speed)
+        .map(|(k, g)| MobilityLayer { class: k.clone(), speed: LazyGrid::new(g) })
+        .collect();
+    let mut contour_tile_start = Vec::with_capacity(grid.count() + 1);
+    let mut contours = Vec::new();
+    for lines in tiles.contours {
+        contour_tile_start.push(contours.len() as u32);
+        contours.extend(lines);
+    }
+    contour_tile_start.push(contours.len() as u32);
+    let out = BakedMap {
+        manifest: m.clone(),
+        input_hash: pkg.input_hash(),
+        elevation: c.hf,
+        landcover: c.landcover,
+        soil: c.soil,
+        water_depth: c.water,
+        building_id: c.building_id,
+        buildings: c.buildings,
+        bridges: c.bridges,
+        canopy: c.canopy,
+        veg_density: c.veg,
+        mobility,
+        mobility_key: key,
+        contours,
+        contour_tile_start,
+        features: pkg.features.clone(),
+    };
+    times.total = t0.elapsed().as_secs_f64();
+    out
+}
+
+/// Everything the tiles read: the carved layers of the whole map.
+struct Carved {
+    hf: Heightfield,
+    landcover: Grid<u8>,
+    soil: Grid<u8>,
+    water: Grid<f32>,
+    building_id: Grid<u32>,
+    /// Building cells open to foot movement (interior and entrance cells).
+    foot_open: Vec<bool>,
+    buildings: Vec<BakedBuilding>,
+    bridges: Vec<BakedBridge>,
+    canopy: Grid<u8>,
+    veg: Grid<u8>,
+}
+
+/// Canopy heights are stored in steps of this many metres (u8: up to 63.75 m). Every class
+/// height in `landcover.ron` is a multiple, so the raster reproduces the class values exactly.
+pub const CANOPY_STEP: f64 = 0.25;
+
+pub fn canopy_steps(m: f64) -> u8 {
+    libm::round(m / CANOPY_STEP).clamp(0.0, 255.0) as u8
+}
+
+fn carve(pkg: &AuthoringPackage, td: &TerrainData) -> Carved {
     let m = &pkg.manifest;
     let cell = m.cell_size_m;
     let (w, h) = (m.width_cells, m.height_cells);
@@ -298,15 +450,21 @@ pub fn bake(pkg: &AuthoringPackage, td: &TerrainData, classes: &[MobilityClass])
     let lc = |name: &str| td.landcover_id(name).unwrap_or(0);
     let soil_id = |name: &str| td.soils.iter().find(|s| s.name == name).map_or(0, |s| s.id);
 
-    // Forests first so rivers and roads cut through them.
+    // Forests first so rivers and roads cut through them. A stand's canopy height overrides the
+    // class height where the cell is still forest after carving.
+    let mut stand_height: Option<Grid<u8>> = None;
     for f in &pkg.features.forests {
         let id = match f.props.kind {
             ForestKind::Deciduous => lc("deciduous_forest"),
             ForestKind::Coniferous => lc("coniferous_forest"),
         };
-        raster::fill_polygon(&f.ring, cell, w, h, |i, j| landcover.set(i, j, id));
+        let q = canopy_steps(f.props.height_m as f64).max(1);
+        let sh = stand_height.get_or_insert_with(|| Grid::new(w, h, 0));
+        raster::fill_polygon(&f.ring, cell, w, h, |i, j| {
+            landcover.set(i, j, id);
+            sh.set(i, j, q);
+        });
     }
-
     // Rivers: trapezoidal channel below a water surface that never rises downstream.
     let water_lc = lc("water");
     for r in &pkg.features.rivers {
@@ -412,7 +570,7 @@ pub fn bake(pkg: &AuthoringPackage, td: &TerrainData, classes: &[MobilityClass])
 
     // Buildings: footprint cells carry the building height (LOS obstruction, no-go for vehicles)
     // and the id of the building owning them (the tallest where footprints overlap).
-    let mut buildings = Grid::new(w, h, 0.0f32);
+    let mut buildings = Grid::new(w, h, 0.0f32); // tallest footprint height per cell (scratch)
     let mut building_id = Grid::new(w, h, 0u32);
     for (n, b) in pkg.features.buildings.iter().enumerate() {
         let hgt = (libm::round(b.props.height_m as f64 * 10.0) / 10.0) as f32;
@@ -432,48 +590,253 @@ pub fn bake(pkg: &AuthoringPackage, td: &TerrainData, classes: &[MobilityClass])
     for v in water.data.iter_mut() {
         *v = (libm::round(*v as f64 * 100.0) / 100.0) as f32;
     }
-    let (building_list, foot_open) = identify_buildings(pkg, &building_id, &water, td.foot.fording_depth_m.get());
-    let interior = mobility::quantise(td.foot.building_interior_speed_mps.get());
-
+    let (buildings_list, foot_open) = identify_buildings(pkg, &building_id, &water, td.foot.fording_depth_m.get());
+    drop(buildings);
     let bridges = find_bridges(&water_before, &water, &pkg.features.bridges, cell, td.bridges.default_mlc.get());
-    let per_kg = td.bridges.mlc_per_kg.get();
-    let mobility = classes
-        .iter()
-        .map(|c| {
-            let mut speed = mobility::speed_raster(c, td, &hf, &landcover, &water);
-            // A bridge below the vehicle's class is closed to it (TERRAIN.md §5.2).
-            for b in bridges.iter().filter(|b| (b.mlc as f64) < c.mass_kg * per_kg) {
-                for &k in &b.cells {
-                    speed.data[k as usize] = 0;
-                }
-            }
-            for (k, v) in speed.data.iter_mut().enumerate() {
-                if building_id.data[k] != 0 {
-                    // Vehicles: no-go (TERRAIN.md §5.4). Foot: walls are no-go, so a squad gets
-                    // in only through an entrance cell and then moves at the interior speed.
-                    *v = if c.foot && foot_open[k] { interior } else { 0 };
-                }
-            }
-            MobilityLayer { class: c.clone(), speed }
-        })
-        .collect();
-    let contours = contour::extract(&hf, &ContourSpec::default());
 
-    BakedMap {
-        manifest: m.clone(),
-        input_hash: pkg.input_hash(),
-        elevation: hf,
-        landcover,
-        soil,
-        water_depth: water,
-        building_height: buildings,
-        building_id,
-        buildings: building_list,
-        bridges,
-        mobility,
-        contours,
-        features: pkg.features.clone(),
+    // Vegetation (H4): class canopy and full density, then stands and the authored overrides.
+    let class_canopy: Vec<u8> = (0..=255u8).map(|id| canopy_steps(td.landcover(id).canopy_height_m.get())).collect();
+    let mut canopy = landcover.map(|id| class_canopy[id as usize]);
+    if let Some(sh) = &stand_height {
+        for (k, &q) in sh.data.iter().enumerate() {
+            if q > 0 && td.landcover(landcover.data[k]).is_forest {
+                canopy.data[k] = q;
+            }
+        }
     }
+    if let Some(g) = &pkg.canopy_height {
+        for (c, &q) in canopy.data.iter_mut().zip(&g.data) {
+            if q > 0 {
+                *c = q;
+            }
+        }
+    }
+    let veg = pkg.veg_density.clone().unwrap_or_else(|| Grid::new(w, h, 255));
+    Carved { hf, landcover, soil, water, building_id, foot_open, buildings: buildings_list, bridges, canopy, veg }
+}
+
+/// Planning-speed lookup of one class: terrain cap per land-cover id (dry), fording depth.
+struct ClassLut {
+    cap: [f64; 256],
+    class: MobilityClass,
+}
+
+impl ClassLut {
+    fn new(class: &MobilityClass, td: &TerrainData) -> Self {
+        let mut cap = [0.0; 256];
+        for (id, c) in cap.iter_mut().enumerate() {
+            *c = mobility::terrain_cap(class, td, id as u8, 0.0);
+        }
+        Self { cap, class: class.clone() }
+    }
+
+    /// `mobility::speed_raster` for one cell.
+    #[inline]
+    fn speed(&self, landcover: u8, water: f32, slope: f64) -> u8 {
+        let cap = if water as f64 > self.class.fording_depth { 0.0 } else { self.cap[landcover as usize] };
+        mobility::quantise(cap * mobility::slope_factor(&self.class, slope))
+    }
+}
+
+fn mobility_key(luts: &[ClassLut], interior: u8, per_kg: f64) -> u64 {
+    let mut h = StableHasher::new();
+    h.u8(interior);
+    h.f64(per_kg);
+    for l in luts {
+        l.cap.iter().for_each(|&v| h.f64(v));
+    }
+    h.finish()
+}
+
+/// Square processing tiles of `TILE` cells (TERRAIN.md §2.1).
+pub const TILE: usize = 256;
+
+struct TileGrid {
+    w: usize,
+    h: usize,
+    tw: usize,
+    th: usize,
+}
+
+impl TileGrid {
+    fn new(w: usize, h: usize) -> Self {
+        Self { w, h, tw: w.div_ceil(TILE), th: h.div_ceil(TILE) }
+    }
+    fn count(&self) -> usize {
+        self.tw * self.th
+    }
+    /// Cell range [i0, i1) × [j0, j1) of tile t.
+    fn rect(&self, t: usize) -> [usize; 4] {
+        let (tx, ty) = (t % self.tw, t / self.tw);
+        [tx * TILE, ty * TILE, ((tx + 1) * TILE).min(self.w), ((ty + 1) * TILE).min(self.h)]
+    }
+    fn of_cell(&self, i: usize, j: usize) -> usize {
+        (j / TILE) * self.tw + i / TILE
+    }
+    /// Mark every tile whose cells lie within `margin` cells of (i, j).
+    fn mark(&self, dirty: &mut [bool], i: usize, j: usize, margin: usize) {
+        let (ia, ib) = (i.saturating_sub(margin), (i + margin).min(self.w - 1));
+        let (ja, jb) = (j.saturating_sub(margin), (j + margin).min(self.h - 1));
+        for ty in ja / TILE..=jb / TILE {
+            for tx in ia / TILE..=ib / TILE {
+                dirty[ty * self.tw + tx] = true;
+            }
+        }
+    }
+}
+
+/// Tiles to recompute: (planning rasters, contours). A planning cell reads its own land cover,
+/// water, building and bridge state and the elevation of its four neighbours (slope); contours
+/// read the nodes of their cells. Every changed cell marks the tiles within one cell of it.
+fn dirty_tiles(g: &TileGrid, prev: &BakedMap, c: &Carved) -> (Vec<bool>, Vec<bool>) {
+    let mut mob = vec![false; g.count()];
+    let mut con = vec![false; g.count()];
+    let w = g.w;
+    for k in 0..w * g.h {
+        let (i, j) = (k % w, k / w);
+        if prev.elevation.z.data[k] != c.hf.z.data[k] {
+            g.mark(&mut mob, i, j, 1);
+            g.mark(&mut con, i, j, 1);
+        } else if prev.landcover.data[k] != c.landcover.data[k]
+            || prev.water_depth.data[k] != c.water.data[k]
+            || prev.building_id.data[k] != c.building_id.data[k]
+        {
+            g.mark(&mut mob, i, j, 1);
+        }
+    }
+    // Entrances open building cells to foot movement; a moved entrance marks its tiles.
+    let n = prev.buildings.len().max(c.buildings.len());
+    for b in 0..n {
+        let (old, new) = (prev.buildings.get(b), c.buildings.get(b));
+        if old.map(|x| &x.entrances) != new.map(|x| &x.entrances) {
+            for e in old.iter().chain(new.iter()).flat_map(|x| &x.entrances) {
+                let (i, j) = c.hf.cell_of(e[0] as f64, e[1] as f64);
+                g.mark(&mut mob, i, j, 2);
+            }
+        }
+    }
+    if prev.bridges != c.bridges {
+        for b in prev.bridges.iter().chain(&c.bridges) {
+            for &k in &b.cells {
+                g.mark(&mut mob, k as usize % w, k as usize / w, 0);
+            }
+        }
+    }
+    (mob, con)
+}
+
+struct TileOut {
+    speed: Vec<Grid<u8>>,
+    contours: Vec<Vec<ContourLine>>,
+}
+
+/// Planning rasters and contours, tile by tile on worker threads. Each worker owns whole rows
+/// of tiles, so it writes a contiguous band of every raster; results do not depend on
+/// scheduling.
+#[allow(clippy::too_many_arguments)]
+fn bake_tiles(
+    g: &TileGrid,
+    c: &Carved,
+    luts: &[ClassLut],
+    interior: u8,
+    per_kg: f64,
+    prev: Option<&BakedMap>,
+    mob_dirty: &[bool],
+    con_dirty: &[bool],
+) -> TileOut {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let (w, h) = (g.w, g.h);
+    let mut speed: Vec<Grid<u8>> = luts.iter().map(|_| Grid::new(w, h, 0u8)).collect();
+    // Bridge cells per tile with their class.
+    let mut closures: Vec<Vec<(u32, f32)>> = vec![Vec::new(); g.count()];
+    for b in &c.bridges {
+        for &k in &b.cells {
+            closures[g.of_cell(k as usize % w, k as usize / w)].push((k, b.mlc));
+        }
+    }
+    let spec = ContourSpec::default();
+    let contours: Vec<Mutex<Vec<ContourLine>>> = (0..g.count()).map(|_| Mutex::new(Vec::new())).collect();
+    // One work item per row of tiles: the matching band of every class raster.
+    let mut bands: Vec<Vec<&mut [u8]>> = (0..g.th).map(|_| Vec::with_capacity(luts.len())).collect();
+    for s in speed.iter_mut() {
+        for (b, chunk) in s.data.chunks_mut(TILE * w).enumerate() {
+            bands[b].push(chunk);
+        }
+    }
+    let bands: Vec<Mutex<Option<Vec<&mut [u8]>>>> = bands.into_iter().map(|b| Mutex::new(Some(b))).collect();
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 16).min(g.th.max(1));
+    let prev_speed: Option<Vec<&Grid<u8>>> = prev.map(|p| p.mobility.iter().map(|l| &*l.speed).collect());
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                let mut slope = Vec::new();
+                loop {
+                    let ty = next.fetch_add(1, Ordering::Relaxed);
+                    if ty >= g.th {
+                        break;
+                    }
+                    let mut band = bands[ty].lock().expect("band").take().expect("each band once");
+                    let j_band = ty * TILE;
+                    for tx in 0..g.tw {
+                        let t = ty * g.tw + tx;
+                        let [i0, j0, i1, j1] = g.rect(t);
+                        if con_dirty[t] {
+                            let lines = contour::extract_window(&c.hf, &spec, [i0, j0, i1, j1]);
+                            *contours[t].lock().expect("tile") = lines;
+                        } else if let Some(p) = prev {
+                            let (a, b) = (p.contour_tile_start[t] as usize, p.contour_tile_start[t + 1] as usize);
+                            *contours[t].lock().expect("tile") = p.contours[a..b].to_vec();
+                        }
+                        if !mob_dirty[t] {
+                            let ps = prev_speed.as_ref().expect("clean tiles need a previous bake");
+                            for (out, src) in band.iter_mut().zip(ps) {
+                                for j in j0..j1 {
+                                    let row = (j - j_band) * w;
+                                    out[row + i0..row + i1].copy_from_slice(&src.data[j * w + i0..j * w + i1]);
+                                }
+                            }
+                            continue;
+                        }
+                        slope.clear();
+                        for j in j0..j1 {
+                            for i in i0..i1 {
+                                slope.push(c.hf.node_slope(i, j));
+                            }
+                        }
+                        let tw = i1 - i0;
+                        for (out, lut) in band.iter_mut().zip(luts) {
+                            let mass_class = lut.class.mass_kg * per_kg;
+                            for j in j0..j1 {
+                                let row = (j - j_band) * w;
+                                for i in i0..i1 {
+                                    let k = j * w + i;
+                                    out[row + i] = if c.building_id.data[k] != 0 {
+                                        // Vehicles: no-go (TERRAIN.md §5.4). Foot: walls are no-go,
+                                        // so a squad gets in only through an entrance cell and
+                                        // then moves at the interior speed.
+                                        if lut.class.foot && c.foot_open[k] { interior } else { 0 }
+                                    } else {
+                                        lut.speed(c.landcover.data[k], c.water.data[k], slope[(j - j0) * tw + i - i0])
+                                    };
+                                }
+                            }
+                            // A bridge below the vehicle's class is closed to it (TERRAIN.md §5.2).
+                            for &(k, mlc) in &closures[t] {
+                                let k = k as usize;
+                                if (mlc as f64) < mass_class && c.building_id.data[k] == 0 {
+                                    out[(k / w - j_band) * w + k % w] = 0;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+    TileOut { speed, contours: contours.into_iter().map(|m| m.into_inner().expect("tile")).collect() }
 }
 
 /// Bridges: cells that held water before the roads were cut and are dry decks after, grouped
@@ -664,6 +1027,8 @@ pub struct BakedManifest {
     /// Elevation = (offset_steps + stored u16) × ELEVATION_STEP.
     pub elevation_offset_steps: i64,
     pub mobility_classes: Vec<BakedClass>,
+    #[serde(default)]
+    pub mobility_key: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -677,22 +1042,30 @@ pub struct BakedClass {
     pub foot: bool,
     #[serde(default)]
     pub mass_kg: f64,
+    /// Hash of the decoded planning raster (checked at load).
+    #[serde(default)]
+    pub speed_hash: u64,
 }
 
 const MAGIC: &[u8; 4] = b"TKL1";
 
 fn write_layer(path: &Path, w: usize, h: usize, bytes: &[u8]) -> Result<()> {
+    let z = zstd::encode_all(bytes, 9).map_err(|e| TerrainError::io(path, e))?;
+    write_packed(path, w, h, &z)
+}
+
+fn write_packed(path: &Path, w: usize, h: usize, z: &[u8]) -> Result<()> {
     let mut f = std::fs::File::create(path).map_err(|e| TerrainError::io(path, e))?;
     let mut head = Vec::with_capacity(12);
     head.extend_from_slice(MAGIC);
     head.extend_from_slice(&(w as u32).to_le_bytes());
     head.extend_from_slice(&(h as u32).to_le_bytes());
     f.write_all(&head).map_err(|e| TerrainError::io(path, e))?;
-    let z = zstd::encode_all(bytes, 9).map_err(|e| TerrainError::io(path, e))?;
-    f.write_all(&z).map_err(|e| TerrainError::io(path, e))
+    f.write_all(z).map_err(|e| TerrainError::io(path, e))
 }
 
-fn read_layer(path: &Path) -> Result<(usize, usize, Vec<u8>)> {
+/// (w, h, compressed bytes) of a layer file.
+fn read_packed(path: &Path) -> Result<(usize, usize, Vec<u8>)> {
     let mut f = std::fs::File::open(path).map_err(|e| TerrainError::io(path, e))?;
     let mut head = [0u8; 12];
     f.read_exact(&mut head).map_err(|e| TerrainError::io(path, e))?;
@@ -701,7 +1074,14 @@ fn read_layer(path: &Path) -> Result<(usize, usize, Vec<u8>)> {
     }
     let w = u32::from_le_bytes(head[4..8].try_into().unwrap()) as usize;
     let h = u32::from_le_bytes(head[8..12].try_into().unwrap()) as usize;
-    let bytes = zstd::decode_all(f).map_err(|e| TerrainError::io(path, e))?;
+    let mut z = Vec::new();
+    f.read_to_end(&mut z).map_err(|e| TerrainError::io(path, e))?;
+    Ok((w, h, z))
+}
+
+fn read_layer(path: &Path) -> Result<(usize, usize, Vec<u8>)> {
+    let (w, h, z) = read_packed(path)?;
+    let bytes = zstd::decode_all(&z[..]).map_err(|e| TerrainError::io(path, e))?;
     Ok((w, h, bytes))
 }
 
@@ -733,6 +1113,31 @@ fn u16_bytes(g: &Grid<u16>) -> Vec<u8> {
     g.data.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
+/// A planning raster read from disk and checked against its hash, kept compressed. The check
+/// streams through a small buffer, so verifying a layer allocates no raster.
+fn lazy_layer(path: &Path, hash: u64) -> Result<LazyGrid> {
+    let (w, h, z) = read_packed(path)?;
+    let mut dec = zstd::stream::read::Decoder::new(&z[..]).map_err(|e| TerrainError::io(path, e))?;
+    let mut buf = vec![0u8; 1 << 16];
+    let mut hasher = StableHasher::new();
+    let mut n = 0usize;
+    loop {
+        let got = dec.read(&mut buf).map_err(|e| TerrainError::io(path, e))?;
+        if got == 0 {
+            break;
+        }
+        hasher.write(&buf[..got]);
+        n += got;
+    }
+    if n != w * h {
+        return Err(TerrainError::io(path, "layer size mismatch"));
+    }
+    if hasher.finish() != hash {
+        return Err(TerrainError::io(path, "planning raster hash mismatch; re-bake"));
+    }
+    Ok(LazyGrid::packed(w, h, z, hash))
+}
+
 impl BakedMap {
     pub fn save(&self, dir: &Path) -> Result<()> {
         let md = dir.join("mobility");
@@ -745,12 +1150,16 @@ impl BakedMap {
         write_layer(&dir.join("elevation.bin"), w, h, &u16_bytes(&q))?;
         write_layer(&dir.join("landcover.bin"), w, h, &self.landcover.data)?;
         write_layer(&dir.join("soil.bin"), w, h, &self.soil.data)?;
+        write_layer(&dir.join("canopy.bin"), w, h, &self.canopy.data)?;
+        write_layer(&dir.join("veg_density.bin"), w, h, &self.veg_density.data)?;
         let wd = self.water_depth.map(|v| libm::round(v as f64 * 100.0).clamp(0.0, 65535.0) as u16);
         write_layer(&dir.join("water_depth.bin"), w, h, &u16_bytes(&wd))?;
-        let bh = self.building_height.map(|v| libm::round(v as f64 * 10.0).clamp(0.0, 65535.0) as u16);
-        write_layer(&dir.join("buildings.bin"), w, h, &u16_bytes(&bh))?;
         let ids: Vec<u8> = self.building_id.data.iter().flat_map(|v| v.to_le_bytes()).collect();
         write_layer(&dir.join("building_id.bin"), w, h, &ids)?;
+        let old = dir.join("buildings.bin"); // building heights before baker v6
+        if old.exists() {
+            std::fs::remove_file(&old).map_err(|e| TerrainError::io(&old, e))?;
+        }
         let list = ron::ser::to_string_pretty(&self.buildings, ron::ser::PrettyConfig::default())
             .map_err(|e| TerrainError::io(dir, e))?;
         let lp = dir.join("buildings.ron");
@@ -759,9 +1168,13 @@ impl BakedMap {
         let bp = dir.join("bridges.ron");
         std::fs::write(&bp, bl).map_err(|e| TerrainError::io(&bp, e))?;
         for m in &self.mobility {
-            write_layer(&md.join(format!("{}.bin", m.class.id)), w, h, &m.speed.data)?;
+            let p = md.join(format!("{}.bin", m.class.id));
+            match m.speed.packed_bytes() {
+                Some(z) => write_packed(&p, w, h, z)?,
+                None => write_layer(&p, w, h, &m.speed.data)?,
+            }
         }
-        write_contours(&dir.join("contours.bin"), &self.contours)?;
+        write_contours(&dir.join("contours.bin"), &self.contours, &self.contour_tile_start)?;
         self.features.save(&dir.join("features"))?;
         let manifest = BakedManifest {
             map: self.manifest.clone(),
@@ -780,8 +1193,10 @@ impl BakedMap {
                     fording_depth: m.class.fording_depth,
                     foot: m.class.foot,
                     mass_kg: m.class.mass_kg,
+                    speed_hash: m.speed.hash(),
                 })
                 .collect(),
+            mobility_key: self.mobility_key,
         };
         let text = ron::ser::to_string_pretty(&manifest, ron::ser::PrettyConfig::default())
             .map_err(|e| TerrainError::io(dir, e))?;
@@ -802,16 +1217,29 @@ impl BakedMap {
         }
         let q = u16_grid(&dir.join("elevation.bin"))?;
         let z = q.map(|v| ((man.elevation_offset_steps + v as i64) as f64 * ELEVATION_STEP) as f32);
+        drop(q);
         let wd = u16_grid(&dir.join("water_depth.bin"))?.map(|v| (v as f64 / 100.0) as f32);
-        let bh = u16_grid(&dir.join("buildings.bin"))?.map(|v| (v as f64 / 10.0) as f32);
         let lp = dir.join("buildings.ron");
         let list = std::fs::read_to_string(&lp).map_err(|e| TerrainError::io(&lp, e))?;
         let buildings: Vec<BakedBuilding> = ron::from_str(&list).map_err(|e| TerrainError::io(&lp, e))?;
         let bp = dir.join("bridges.ron");
         let bl = std::fs::read_to_string(&bp).map_err(|e| TerrainError::io(&bp, e))?;
         let bridges: Vec<BakedBridge> = ron::from_str(&bl).map_err(|e| TerrainError::io(&bp, e))?;
+        // Planning rasters: verified on worker threads, then kept compressed until used.
+        let md = dir.join("mobility");
+        let layers: Vec<Result<LazyGrid>> = std::thread::scope(|s| {
+            let jobs: Vec<_> = man
+                .mobility_classes
+                .iter()
+                .map(|c| {
+                    let p = md.join(format!("{}.bin", c.id));
+                    s.spawn(move || lazy_layer(&p, c.speed_hash))
+                })
+                .collect();
+            jobs.into_iter().map(|j| j.join().expect("layer thread")).collect()
+        });
         let mut mobility = Vec::new();
-        for c in &man.mobility_classes {
+        for (c, speed) in man.mobility_classes.iter().zip(layers) {
             mobility.push(MobilityLayer {
                 class: MobilityClass {
                     id: c.id.clone(),
@@ -822,20 +1250,24 @@ impl BakedMap {
                     foot: c.foot,
                     mass_kg: c.mass_kg,
                 },
-                speed: u8_grid(&dir.join("mobility").join(format!("{}.bin", c.id)))?,
+                speed: speed?,
             });
         }
+        let (contours, contour_tile_start) = read_contours(&dir.join("contours.bin"))?;
         let baked = Self {
             elevation: Heightfield::new(z, man.map.cell_size_m),
             landcover: u8_grid(&dir.join("landcover.bin"))?,
             soil: u8_grid(&dir.join("soil.bin"))?,
             water_depth: wd,
-            building_height: bh,
             building_id: u32_grid(&dir.join("building_id.bin"))?,
             buildings,
             bridges,
+            canopy: u8_grid(&dir.join("canopy.bin"))?,
+            veg_density: u8_grid(&dir.join("veg_density.bin"))?,
             mobility,
-            contours: read_contours(&dir.join("contours.bin"))?,
+            mobility_key: man.mobility_key,
+            contours,
+            contour_tile_start,
             features: Features::load(&dir.join("features"))?,
             input_hash: man.input_hash,
             manifest: man.map,
@@ -847,9 +1279,14 @@ impl BakedMap {
     }
 }
 
-fn write_contours(path: &Path, lines: &[ContourLine]) -> Result<()> {
+/// Contour file: line count, then per line its tile, level, kind, closed flag and points.
+fn write_contours(path: &Path, lines: &[ContourLine], tile_start: &[u32]) -> Result<()> {
     let mut b = Vec::new();
     b.extend_from_slice(&(lines.len() as u32).to_le_bytes());
+    b.extend_from_slice(&(tile_start.len() as u32).to_le_bytes());
+    for &t in tile_start {
+        b.extend_from_slice(&t.to_le_bytes());
+    }
     for l in lines {
         b.extend_from_slice(&l.level.to_le_bytes());
         b.push(l.kind as u8);
@@ -863,7 +1300,7 @@ fn write_contours(path: &Path, lines: &[ContourLine]) -> Result<()> {
     write_layer(path, lines.len(), 1, &b)
 }
 
-fn read_contours(path: &Path) -> Result<Vec<ContourLine>> {
+fn read_contours(path: &Path) -> Result<(Vec<ContourLine>, Vec<u32>)> {
     let (_, _, b) = read_layer(path)?;
     let bad = || TerrainError::io(path, "truncated contour file");
     let mut at = 0usize;
@@ -875,6 +1312,11 @@ fn read_contours(path: &Path) -> Result<Vec<ContourLine>> {
     let f32_of = |s: &[u8]| f32::from_le_bytes(s.try_into().unwrap());
     let u32_of = |s: &[u8]| u32::from_le_bytes(s.try_into().unwrap());
     let n = u32_of(take(4)?) as usize;
+    let nt = u32_of(take(4)?) as usize;
+    let mut tile_start = Vec::with_capacity(nt);
+    for _ in 0..nt {
+        tile_start.push(u32_of(take(4)?));
+    }
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
         let level = f32_of(take(4)?);
@@ -893,5 +1335,5 @@ fn read_contours(path: &Path) -> Result<Vec<ContourLine>> {
         }
         out.push(ContourLine { level, kind, closed, points });
     }
-    Ok(out)
+    Ok((out, tile_start))
 }

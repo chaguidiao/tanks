@@ -30,6 +30,10 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
                                                                        scenario; --summary runs each seed AI against AI
   replay  --file <replay.ron>                                          re-simulate a replay, verify its hash
   bench   [--samples <n>] [--ticks <n>] [--csv]                        timings: LOS, viewshed, battle-position search, sim throughput
+  perf    [--recipe <preset>] [--seed <n>] [--size <m>] [--classes <n>] terrain targets (TERRAIN.md §8): generate, bake,
+                                                                       incremental re-bake after a brush stroke, load,
+                                                                       resident memory, long route (run under taskset to
+                                                                       emulate fewer cores)
   duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side]
           [--year <y>] [--out <csv>]                                   Monte-Carlo duel validation harness (a squad
                                                                        shooter fires its rockets or missiles, set up
@@ -147,6 +151,8 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
             }
         }
         "bench" => bench(&data, &ds, &a)?,
+        "perf" => perf(&data, &ds, &a)?,
+        "perf-load" => perf_load(&ds, &a)?,
         "duel" => duel(&ds, &a)?,
         "detect" => detect(&ds, &a)?,
         "firefight" => firefight(&ds, &a)?,
@@ -1325,5 +1331,141 @@ fn bench(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
         },
     ];
     print_tables(&tables, csv);
+    Ok(())
+}
+
+/// Resident and peak memory of this process (MB), from /proc (Linux only).
+fn memory_mb() -> Option<(f64, f64)> {
+    let s = std::fs::read_to_string("/proc/self/status").ok()?;
+    let field = |name: &str| -> Option<f64> {
+        let line = s.lines().find(|l| l.starts_with(name))?;
+        let kb: f64 = line.split_whitespace().nth(1)?.parse().ok()?;
+        Some(kb / 1024.0)
+    };
+    Some((field("VmRSS:")?, field("VmHWM:")?))
+}
+
+/// Terrain performance targets (TERRAIN.md §8, TODO H6).
+fn perf(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
+    use terrain::bake::{BakeTimes, rebake};
+    use terrain::path::Pathfinder;
+
+    let preset = a.get("--recipe").unwrap_or("rolling-farmland");
+    let seed: u64 = a.get("--seed").unwrap_or("42").parse().map_err(|_| "bad --seed")?;
+    let size: f64 = a.get("--size").unwrap_or("12000").parse().map_err(|_| "bad --size")?;
+    let used: usize = a.get("--classes").unwrap_or("6").parse().map_err(|_| "bad --classes")?;
+    let profile = if cfg!(debug_assertions) { "DEBUG (use --release)" } else { "release" };
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    println!("perf: {preset} seed {seed}, {:.0} km, build {profile}, {threads} hardware threads", size / 1000.0);
+    let (recipe, text) = workflow::load_recipe(data, preset).map_err(|e| e.to_string())?;
+    let classes = workflow::mobility_classes(ds);
+    let t = Instant::now();
+    let p = terragen::GenParams { id: "perf", name: "perf", seed, size_m: size, cell_m: 4.0 };
+    let mut pkg = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+    let gen_s = t.elapsed().as_secs_f64();
+    let mut bt = BakeTimes::default();
+    let baked = rebake(None, &pkg, &ds.terrain, &classes, &[], &mut bt);
+    println!("generate                           {gen_s:7.2} s");
+    println!(
+        "bake (full)                        {:7.2} s   carve {:.2} s, tiles {:.2} s ({} tiles, {} classes)",
+        bt.total,
+        bt.carve,
+        bt.tiles,
+        bt.tiles_total,
+        classes.len()
+    );
+    println!("generate + bake                    {:7.2} s   target < 60 s on a 2013 4-core", gen_s + bt.total);
+    // A 30 m brush stroke at the map centre, as the editor's raise brush leaves it.
+    let n = pkg.manifest.width_cells;
+    let c = n / 2;
+    let r = (30.0 / pkg.manifest.cell_size_m) as i64;
+    for dj in -r..=r {
+        for di in -r..=r {
+            let d2 = (di * di + dj * dj) as f64 / (r * r) as f64;
+            if d2 <= 1.0 {
+                let (i, j) = ((c as i64 + di) as usize, (c as i64 + dj) as usize);
+                let v = pkg.edit_height.get(i, j) + (2.0 * (1.0 - d2)) as f32;
+                pkg.edit_height.set(i, j, v);
+            }
+        }
+    }
+    let mut it = BakeTimes::default();
+    let inc = rebake(Some(&baked), &pkg, &ds.terrain, &classes, &[], &mut it);
+    println!(
+        "re-bake after a brush stroke       {:7.2} s   carve {:.2} s, tiles {:.2} s ({} + {} of {} tiles); target < 1 s",
+        it.total, it.carve, it.tiles, it.mobility_tiles, it.contour_tiles, it.tiles_total
+    );
+    let dir = std::env::temp_dir().join(format!("tanks-perf-{}", std::process::id()));
+    let t = Instant::now();
+    inc.save(&dir).map_err(|e| e.to_string())?;
+    println!("save                               {:7.2} s", t.elapsed().as_secs_f64());
+    drop((pkg, baked, inc));
+    // Memory in a fresh process, so the numbers hold only what a loaded map keeps.
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let out = std::process::Command::new(exe)
+        .args(["perf-load", &dir.display().to_string(), &used.to_string()])
+        .args(["--data", &data.display().to_string()])
+        .output()
+        .map_err(|e| e.to_string())?;
+    print!("{}", String::from_utf8_lossy(&out.stdout));
+    let map = BakedMap::load(&dir).map_err(|e| e.to_string())?;
+    // Routes (DESIGN.md §9.3: HPA* only if large maps need it): straight-line lengths from the
+    // map centre in eight directions, plus corner to corner, for the first vehicle class.
+    let layer = &map.mobility[0];
+    let m = map.manifest.width_m();
+    let mut pf = Pathfinder::new();
+    let mut lengths = vec![1000.0, 2000.0, 4000.0];
+    lengths.retain(|&d| d < m * 0.45);
+    for d in lengths {
+        let t = Instant::now();
+        let mut found = 0;
+        for k in 0..8 {
+            let a = k as f64 * std::f64::consts::FRAC_PI_4;
+            let goal = [m / 2.0 + d * a.sin(), m / 2.0 + d * a.cos()];
+            found += pf.find(&layer.speed, map.manifest.cell_size_m, [m / 2.0, m / 2.0], goal).is_some() as usize;
+        }
+        println!(
+            "route {:>4.0} m ({}, mean of 8)       {:7.3} s   {found}/8 found",
+            d,
+            layer.class.id,
+            t.elapsed().as_secs_f64() / 8.0
+        );
+    }
+    let t = Instant::now();
+    let route = pf.find(&layer.speed, map.manifest.cell_size_m, [m * 0.05, m * 0.05], [m * 0.95, m * 0.95]);
+    println!(
+        "route corner to corner ({})        {:7.2} s   {}",
+        layer.class.id,
+        t.elapsed().as_secs_f64(),
+        route.map_or("no route".to_string(), |r| format!("{} waypoints", r.len()))
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    Ok(())
+}
+
+/// `perf` helper: load a baked map in this fresh process and report its memory.
+fn perf_load(ds: &DataSet, a: &Args) -> Result<(), String> {
+    let dir = a.0.get(1).ok_or("perf-load <dir> <classes>")?;
+    let used: usize = a.0.get(2).and_then(|s| s.parse().ok()).unwrap_or(6);
+    let mem = |label: &str| {
+        if let Some((rss, hwm)) = memory_mb() {
+            println!("{label:<34} resident {rss:7.0} MB   peak {hwm:7.0} MB");
+        }
+    };
+    mem("before load");
+    let t = Instant::now();
+    let map = BakedMap::load(std::path::Path::new(dir)).map_err(|e| e.to_string())?;
+    println!("load (verify all layers)           {:7.2} s", t.elapsed().as_secs_f64());
+    mem("loaded, planning rasters packed");
+    for l in map.mobility.iter().take(used) {
+        std::hint::black_box(l.speed.get(0, 0));
+    }
+    mem(&format!("{used} planning rasters decoded"));
+    let ground = terrain::ground::Ground::new(&map, &ds.terrain);
+    std::hint::black_box(ground.height(1.0, 1.0));
+    for l in &map.mobility {
+        std::hint::black_box(l.speed.get(0, 0));
+    }
+    mem(&format!("all {} planning rasters decoded", map.mobility.len()));
     Ok(())
 }

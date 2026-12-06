@@ -9,7 +9,6 @@ use crate::{BakedMap, micro};
 #[derive(Debug, Clone)]
 struct ClassInfo {
     micro: f64,
-    canopy: f64,
     k: f64,
 }
 
@@ -24,11 +23,7 @@ impl<'a> Ground<'a> {
         let classes = td
             .landcover
             .iter()
-            .map(|l| ClassInfo {
-                micro: l.micro_relief_m.get(),
-                canopy: l.canopy_height_m.get(),
-                k: l.attenuation_per_m.get(),
-            })
+            .map(|l| ClassInfo { micro: l.micro_relief_m.get(), k: l.attenuation_per_m.get() })
             .collect();
         Self { map, classes, seed: map.manifest.seed }
     }
@@ -53,12 +48,16 @@ impl<'a> Ground<'a> {
     /// Building height above ground at a point (0 if none).
     pub fn building(&self, x: f64, y: f64) -> f64 {
         let (i, j) = self.map.elevation.cell_of(x, y);
-        self.map.building_height.get(i, j) as f64
+        self.map.building_height_at(i, j) as f64
     }
 
-    /// (canopy height above ground, attenuation per metre) at a point.
+    /// (canopy height above ground, attenuation per metre) at a point: the baked canopy and
+    /// density rasters (TODO H4) on the class's attenuation.
     pub fn canopy(&self, x: f64, y: f64) -> (f64, f64) {
-        let c = self.class(x, y);
-        (c.canopy, c.k)
+        let (i, j) = self.map.elevation.cell_of(x, y);
+        let k = self.map.canopy.idx(i, j);
+        let c = &self.classes[(self.map.landcover.data[k] as usize).min(self.classes.len() - 1)];
+        let density = self.map.veg_density.data[k] as f64 / 255.0;
+        (self.map.canopy.data[k] as f64 * crate::bake::CANOPY_STEP, c.k * density)
     }
 }

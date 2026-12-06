@@ -57,7 +57,7 @@ struct Placed {
 
 fn speed_of<'a>(map: &'a BakedMap, vehicle: &str) -> Result<&'a Grid<u8>, String> {
     map.mobility(base_id(vehicle))
-        .map(|l| &l.speed)
+        .map(|l| &*l.speed)
         .ok_or_else(|| format!("MAP HAS NO MOBILITY LAYER FOR {}; RE-BAKE", base_id(vehicle)))
 }
 

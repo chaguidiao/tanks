@@ -612,9 +612,22 @@ impl<T: Send + 'static> BakeQueue<T> {
     }
 }
 
-/// Re-bake helper used by the app (kept here so the editor owns its package).
+/// Re-bake helper used by the app (kept here so the editor owns its package): a full bake.
 pub fn rebake(pkg: &AuthoringPackage, td: &TerrainData, classes: &[terrain::mobility::MobilityClass]) -> BakedMap {
     terrain::bake(pkg, td, classes)
+}
+
+/// Incremental re-bake (TODO H4): reuses the tiles of the map on screen whose inputs did not
+/// change. `previewed` are the cells live brush previews wrote into that map since its bake.
+pub fn rebake_from(
+    shown: &BakedMap,
+    previewed: &[CellRect],
+    pkg: &AuthoringPackage,
+    td: &TerrainData,
+    classes: &[terrain::mobility::MobilityClass],
+) -> BakedMap {
+    let touched: Vec<[usize; 4]> = previewed.iter().map(|r| [r.i0, r.j0, r.i1, r.j1]).collect();
+    terrain::rebake(Some(shown), pkg, td, classes, &touched, &mut terrain::bake::BakeTimes::default())
 }
 
 #[cfg(test)]
