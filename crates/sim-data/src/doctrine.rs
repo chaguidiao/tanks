@@ -101,6 +101,10 @@ pub struct DoctrinePack {
     /// Position reporting systems by preference (`data/combat/combat_id.ron`; M8e2).
     #[serde(default)]
     pub position_reporting: Vec<String>,
+    /// Combat identification aids the side's vehicles carry when in service
+    /// (`data/combat/combat_id.ron`; E10). None listed = no aid.
+    #[serde(default)]
+    pub combat_id_aids: Vec<String>,
     /// Pre-arranged code words (FM 6-0 execution matrix): the index is the word's number on the
     /// command card (Ctrl+1..9).
     #[serde(default)]

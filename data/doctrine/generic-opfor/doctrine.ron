@@ -69,6 +69,10 @@
     ),
     radios: ["r168", "r123"],
     position_reporting: ["esu_tz", "voice_map"],
+    // Combat identification aids (E10): none listed. Open sources describe no thermal panels or
+    // infrared beacons on Soviet or Russian vehicles; painted tactical markings do not help a
+    // crew identify a vehicle at gun ranges.
+    combat_id_aids: [],
     code_words: ["HAMMER", "ANVIL", "SWORD", "SHIELD", "FALCON", "RAVEN", "COBRA", "TIGER", "EAGLE"],
     break_off_losses: (value: 0.67, source: "estimate", confidence: estimate),
     // Ordered march speeds (m/s): 40, 25 and 15 km/h.

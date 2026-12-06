@@ -130,8 +130,9 @@ pub struct FriendLook<'a> {
     /// `drift` m per second of the report's age.
     pub radius: Vec<f64>,
     pub drift_mps: f64,
-    /// Per side: multiplier on the identification cycles for an own vehicle (aids in service).
-    pub identify_factor: Vec<f64>,
+    /// Per side: multiplier on the identification cycles for an own vehicle (aids in service),
+    /// by the kind of sight the crew identifies with (optical, night channel, thermal; E10).
+    pub identify_factor: Vec<[f64; 3]>,
     /// Ticks a vehicle taken for a friend is left alone.
     pub clear_ticks: u64,
 }
@@ -378,7 +379,8 @@ pub fn step(
                     tr.last_seen_tick = tick;
                     tr.visible_fraction = f;
                     tr.range_m = r;
-                    let id_factor = if friend { friends.map_or(1.0, |f| f.identify_factor[oside]) } else { 1.0 };
+                    let id_factor =
+                        if friend { friends.map_or(1.0, |f| f.identify_factor[oside][sensor_slot(best)]) } else { 1.0 };
                     let next = match tr.level {
                         ContactLevel::Detected => Some((ContactLevel::Recognised, m.n50_recognise.get())),
                         ContactLevel::Recognised => Some((ContactLevel::Identified, m.n50_identify.get() * id_factor)),
@@ -441,6 +443,15 @@ pub fn step(
         }
     }
     out
+}
+
+/// Index of a sight kind in per-kind arrays (optical, night channel, thermal).
+pub fn sensor_slot(kind: SensorKind) -> usize {
+    match kind {
+        SensorKind::Optical => 0,
+        SensorKind::NightChannel => 1,
+        SensorKind::Thermal => 2,
+    }
 }
 
 #[cfg(test)]

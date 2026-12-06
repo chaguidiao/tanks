@@ -1,5 +1,5 @@
-//! Radios and jammers (plan M8E-RECON-COMMS §3, TODO E3): dated classes, jamming by distance
-//! and terrain masking, repeated transmissions.
+//! Radios, jammers and direction finders (plan M8E-RECON-COMMS §3, TODO E3, E9): dated classes,
+//! jamming by distance and terrain masking, repeated transmissions, bearings on emitters.
 
 use serde::{Deserialize, Serialize};
 
@@ -17,19 +17,44 @@ pub struct RadioDef {
     pub jam_factor: Stat<f64>,
 }
 
-/// A ground jammer class.
+/// A ground electronic-warfare station class: a jammer, a direction finder, or both (E9).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JammerDef {
     pub id: String,
     pub name: String,
     pub mirrors: String,
     pub in_service: ServiceDates,
-    /// Radius within which it can deny a single-channel VHF net (m).
+    /// Radius within which it can deny a single-channel VHF net (m); 0 for a station that only
+    /// listens (a direction finder), which emits nothing an enemy could locate.
     pub radius_m: Stat<f64>,
     /// Antenna mast height (m): terrain between the mast and a radio masks the jamming.
     pub mast_m: Stat<f64>,
     /// Multiplier on its radius against frequency-hopping radios (follower jammers do better).
     pub vs_hopping: Stat<f64>,
+    /// Direction finding on enemy transmissions (E9); None = the station cannot take bearings.
+    #[serde(default)]
+    pub df: Option<DirectionFindingDef>,
+}
+
+/// Radio direction finding (E9): each station takes a bearing on a transmission it hears; two
+/// stations' bearings crossing give a fix.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DirectionFindingDef {
+    /// 1σ bearing error (deg).
+    pub bearing_sigma_deg: Stat<f64>,
+    /// Farthest a tactical VHF transmission is heard and a bearing taken (m), with radio line of
+    /// sight from the mast.
+    pub range_m: Stat<f64>,
+    /// Shortest time between two fixes on the same emitter (s): a bearing needs a transmission
+    /// long enough to tune to and measure.
+    pub fix_interval_s: Stat<f64>,
+}
+
+impl JammerDef {
+    /// The station radiates (a jammer), so an enemy direction finder can locate it.
+    pub fn emits(&self) -> bool {
+        self.radius_m.get() > 0.0
+    }
 }
 
 /// All radios, jammers and the shared rules (`data/combat/comms.ron`).

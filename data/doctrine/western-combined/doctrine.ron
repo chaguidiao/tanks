@@ -69,6 +69,9 @@
     ),
     radios: ["sincgars", "vrc12"],
     position_reporting: ["fbcb2", "voice_gps", "voice_map"],
+    // Combat identification aids on own vehicles (E10): US Joint Combat Identification Marking
+    // System (army.mil, 2010).
+    combat_id_aids: ["jcims", "cip", "markings"],
     code_words: ["HAMMER", "ANVIL", "SWORD", "SHIELD", "FALCON", "RAVEN", "COBRA", "TIGER", "EAGLE"],
     break_off_losses: (value: 0.5, source: "estimate", confidence: estimate),
     // Ordered march speeds (m/s): 40, 25 and 15 km/h.
