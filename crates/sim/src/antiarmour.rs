@@ -399,6 +399,10 @@ mod tests {
             ("atgm_fagot", "m1", 0),
             ("atgm_fagot_m", "m1a1", 0),
             ("atgm_kornet", "m1a2_sep", 0),
+            // B28: Metis against the M1 (1980s), RPG-29 and Metis-M (tandem) against the M1A1.
+            ("atgm_metis", "m1", 0),
+            ("rkt_pg29v", "m1a1", 0),
+            ("atgm_metis_m", "m1a1", 0),
         ] {
             let (f, s) = (margin(round, target, era, front), margin(round, target, era, side));
             assert!(f < 1.0 && s > 2.0, "{round} vs {target}: front {f:.2}, side {s:.2}");

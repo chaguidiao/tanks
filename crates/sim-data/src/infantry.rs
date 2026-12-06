@@ -447,6 +447,11 @@ mod tests {
         assert_eq!(loads("at_team_r", 1985), ["atgm_fagot"]);
         assert_eq!(loads("at_team_r", 1995), ["atgm_fagot_m"]);
         assert_eq!(loads("at_team_r", 2005), ["atgm_kornet"]);
+        // B28: the company Metis team and the RPG-29 team, dated.
+        assert_eq!(loads("metis_team", 1985), ["atgm_metis"]);
+        assert_eq!(loads("metis_team", 2005), ["atgm_metis_m"]);
+        assert_eq!(loads("rpg29_team", 1990), ["rkt_pg29v"]);
+        assert!(ds.squad("rpg29_team").unwrap().anti_armour_in(1985).next().is_none());
         let mr = ds.squad("mr_squad").unwrap();
         let men: u8 = mr.weapons_in(1990).map(|w| w.count).sum::<u8>() + 1;
         assert_eq!(men, mr.men, "one rifle swapped for the RPG");
