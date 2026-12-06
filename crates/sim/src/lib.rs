@@ -818,6 +818,11 @@ impl Sim {
         self.ai_enabled.get(side.0 as usize).copied().unwrap_or(false)
     }
 
+    /// Course of action per task (TODO F1), for display/debugging (AI side only).
+    pub fn commander_coas(&self, side: SideId) -> Vec<Option<&'static str>> {
+        self.commanders.get(side.0 as usize).and_then(|c| c.as_ref()).map_or(Vec::new(), |c| c.courses_of_action())
+    }
+
     /// Commander phase per task, for display/debugging (AI side only).
     pub fn commander_phases(&self, side: SideId) -> Vec<ai::commander::Phase> {
         self.commanders
@@ -990,7 +995,8 @@ impl Sim {
                     continue;
                 }
                 let Some(cmdr) = self.commanders[si].as_mut() else { continue };
-                let orders = cmdr.step(&self.pictures[si], &self.sides[si].doctrine, &self.scenario.objectives);
+                let g = Ground::new(&self.map, &self.data.terrain);
+                let orders = cmdr.step(&self.pictures[si], &self.sides[si].doctrine, &self.scenario.objectives, &g);
                 let side = SideId(si as u8);
                 for o in orders {
                     let cmd = match o {
@@ -1015,10 +1021,10 @@ impl Sim {
                         }
                         ai::commander::Order::Halt { platoon } => Command::Halt { to: Addressee::Platoon(platoon) },
                         ai::commander::Order::Dismount { platoon } => Command::Dismount { platoon },
-                        ai::commander::Order::Plan { platoon, plan } => {
-                            let start = plan.steps.first().map_or(1, |s| s.id);
+                        ai::commander::Order::Plan { platoon, plan, start } => {
                             Command::SetPlan { platoon, plan, start }
                         }
+                        ai::commander::Order::CodeWord { word } => Command::CodeWord { word },
                         ai::commander::Order::Resupply { platoon, point } => Command::Resupply { platoon, point },
                         ai::commander::Order::Tailgate { platoon, trucks } => Command::Tailgate { platoon, trucks },
                         ai::commander::Order::Recover { platoon, by } => Command::Recover { platoon, by },

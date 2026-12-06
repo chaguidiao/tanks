@@ -30,10 +30,14 @@
 //! Orders are issued only on phase changes, so the radio order delay applies once per change.
 
 use sim_data::{BattlePosition, DoctrinePack, Formation, Mission, ObjectiveDef, Technique};
+use terrain::ground::Ground;
 
+use crate::coa::{self, AttackCoa, AttackInput, DefendCoa, DefendInput};
 use crate::picture::{
-    BatteryStatus, Condition, PerceivedWorld, Plan, PlanStep, PlatoonId, PositionKind, SquadPosture, StepAction, Vec2,
+    BatteryStatus, Condition, LegSettings, PerceivedWorld, Plan, PlanStep, PlatoonId, PositionKind, SquadPosture,
+    StepAction, Vec2,
 };
+use crate::scheme::{self, AP_STEP, DISMOUNT_STEP, OBJ_STEP, SBF_STEP, Words};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Order {
@@ -64,10 +68,17 @@ pub enum Order {
     Dismount {
         platoon: PlatoonId,
     },
-    /// A checkpoint plan (dismount platoons, and carriers that must pick up their squads).
+    /// A checkpoint plan (TODO F2: the commander's scheme of manoeuvre, as the player's plans),
+    /// started at step id `start` (a re-plan keeps the progress of a platoon at that step).
     Plan {
         platoon: PlatoonId,
         plan: Plan,
+        start: u16,
+    },
+    /// Send code word `word` (index into the doctrine's list) on the side's net (FM 6-0
+    /// execution by code word): releases plan waits and branches.
+    CodeWord {
+        word: u8,
     },
     /// Service-station resupply at supply point `point`.
     Resupply {
@@ -157,6 +168,23 @@ pub struct TaskState {
     pub resupplied_s: Vec<(PlatoonId, f64)>,
     /// Defend: waiting in the hide position behind the primary battle position (F8).
     pub hiding: bool,
+    /// Attack: the course of action being carried out (F1) and its support-by-fire platoon.
+    pub attack: Option<AttackCoa>,
+    pub sbf: Option<PlatoonId>,
+    /// Defend: the course of action taken (F1) and the platoons sent to the depth position.
+    pub defend: Option<DefendCoa>,
+    pub depth: Vec<PlatoonId>,
+    /// When the courses of action were last scored (s), and switches made since.
+    pub scored_s: f64,
+    pub replans: u32,
+    /// Attack: sent to the assault positions early on contact; assault and consolidation words
+    /// sent (s); carriers dismounted early on contact; plans re-sent to idle platoons (s).
+    pub deployed: bool,
+    pub assault_s: Option<f64>,
+    pub assault_repeats: u32,
+    pub consolidated: bool,
+    pub early: Vec<PlatoonId>,
+    pub reissued: Vec<(PlatoonId, f64)>,
 }
 
 impl TaskState {
@@ -187,6 +215,18 @@ impl TaskState {
             resupplying: None,
             resupplied_s: Vec::new(),
             hiding: false,
+            attack: None,
+            sbf: None,
+            defend: None,
+            depth: Vec::new(),
+            scored_s: f64::NEG_INFINITY,
+            replans: 0,
+            deployed: false,
+            assault_s: None,
+            assault_repeats: 0,
+            consolidated: false,
+            early: Vec::new(),
+            reissued: Vec::new(),
         }
     }
 }
@@ -205,8 +245,6 @@ pub struct Commander {
 /// Defending squads take buildings this far beyond the battle position's radius (m; plan
 /// M8F1-INFANTRY-AI §5: within about 300 m of the position).
 const SQUAD_BUILDINGS_M: f64 = 150.0;
-/// Carriers are sent to their dismount point when this much short of it (m).
-const DISMOUNT_LEAD_M: f64 = 400.0;
 /// An ordered resupply or recovery that has not shown in the picture by then has failed (s): the
 /// radio delay is well under this.
 const ORDER_TIMEOUT_S: f64 = 120.0;
@@ -216,6 +254,14 @@ fn dist(a: Vec2, b: Vec2) -> f64 {
 }
 
 impl Commander {
+    /// The course of action each task is carrying out, for display and the AAR (TODO F1).
+    pub fn courses_of_action(&self) -> Vec<Option<&'static str>> {
+        self.tasks
+            .iter()
+            .map(|t| t.attack.as_ref().map(|c| c.method.label()).or(t.defend.as_ref().map(|c| c.method.label())))
+            .collect()
+    }
+
     pub fn new(tasks: Vec<TaskState>) -> Self {
         Self { tasks, last_call_s: f64::NEG_INFINITY, recovery_sent: Vec::new(), last_mission: None }
     }
@@ -393,7 +439,7 @@ impl Commander {
             StepAction::OccupyBp { radius_m: pos.radius_m, facing: f, kind: PositionKind::HullDown },
         ];
         steps.push(s);
-        out.push(Order::Plan { platoon: p, plan: Plan { steps } });
+        out.push(Order::Plan { platoon: p, plan: Plan { steps }, start: 1 });
         let mut sq = PlanStep::new(1, c);
         sq.actions = vec![StepAction::OccupyBuildings { radius_m: pos.radius_m + SQUAD_BUILDINGS_M, facing: f }];
         t.squad_plans.retain(|(q, ..)| *q != p);
@@ -419,7 +465,13 @@ impl Commander {
     }
 
     /// One decision step. Returns new orders.
-    pub fn step(&mut self, pic: &PerceivedWorld, d: &DoctrinePack, objectives: &[ObjectiveDef]) -> Vec<Order> {
+    pub fn step(
+        &mut self,
+        pic: &PerceivedWorld,
+        d: &DoctrinePack,
+        objectives: &[ObjectiveDef],
+        g: &Ground,
+    ) -> Vec<Order> {
         let mut out = Vec::new();
         let fresh: Vec<Vec2> =
             pic.live_contacts().filter(|c| pic.time_s - c.last_report_s < 30.0).map(|c| c.pos).collect();
@@ -476,7 +528,7 @@ impl Commander {
             for (p, plan, seen) in std::mem::take(&mut t.squad_plans) {
                 match Self::troops(pic, p) {
                     Some((_, true)) => keep.push((p, plan, true)),
-                    Some((dp, false)) if seen => out.push(Order::Plan { platoon: dp, plan }),
+                    Some((dp, false)) if seen => out.push(Order::Plan { platoon: dp, plan, start: 1 }),
                     Some(_) => keep.push((p, plan, false)),
                     None => {}
                 }
@@ -484,21 +536,49 @@ impl Commander {
             t.squad_plans = keep;
             match t.mission.clone() {
                 Mission::Defend { centre, radius_m, facing_deg, alternates, counterattack } => {
+                    let given = BattlePosition { centre, radius_m, facing_deg };
+                    let has_troops = active.iter().any(|(_, p)| Self::troops(pic, *p).is_some());
+                    let cx = Ctx { pic, d, g, fresh: &fresh, under_fire };
+                    // Course of action (TODO F1), chosen once at the start; not for a task with
+                    // squads, whose houses belong to the given position.
+                    if t.phase != Phase::Defending && t.defend.is_none() && !has_troops {
+                        t.scored_s = pic.time_s;
+                        t.defend = defend_options(&cx, &active, &given, &alternates).into_iter().next();
+                    }
+                    let primary = t.defend.as_ref().map_or(given.clone(), |c| c.primary.clone());
                     let position = |i: usize| -> BattlePosition {
-                        if i == 0 { BattlePosition { centre, radius_m, facing_deg } } else { alternates[i - 1].clone() }
+                        if i == 0 { primary.clone() } else { alternates[i - 1].clone() }
                     };
+                    // In depth: the rear platoons hold the depth position until the task displaces.
+                    let fwd: Vec<(usize, PlatoonId)> =
+                        active.iter().copied().filter(|(_, p)| t.bp_index > 0 || !t.depth.contains(p)).collect();
+                    let orders_before = out.len();
                     if t.phase != Phase::Defending {
                         t.phase = Phase::Defending;
                         t.bp_index = 0;
                         // The hold time only spaces displacements; the first one may come at once.
                         t.bp_since_s = f64::NEG_INFINITY;
                         let pos = position(0);
+                        let mut fwd = active.clone();
+                        if let Some(deep) = t.defend.as_ref().and_then(|c| c.depth.clone()) {
+                            let rear = fwd.split_off(active.len().div_ceil(2));
+                            t.depth = rear.iter().map(|x| x.1).collect();
+                            for (p, c, f) in Self::bp_slots(&rear, &deep) {
+                                out.push(Order::Occupy {
+                                    platoon: p,
+                                    centre: c,
+                                    radius: deep.radius_m,
+                                    facing: f,
+                                    hide: false,
+                                });
+                            }
+                        }
+                        let active = fwd;
                         // ATP 3-20.15 ch. 5: wait in a hide position behind the battle position and
                         // move up when the enemy closes; not when he is already near, and not with
                         // squads to put into buildings.
                         let hide =
                             d.defence.as_ref().and_then(|df| df.hide_back_m.as_ref().zip(df.hide_until_m.as_ref()));
-                        let has_troops = active.iter().any(|(_, p)| Self::troops(pic, *p).is_some());
                         let near = |r: f64| fresh.iter().any(|c| dist(*c, pos.centre) < r);
                         // A hide needs someone else watching (ATP 3-20.15 ch. 5: an observation
                         // post or scouts report the enemy's approach): a reconnaissance task on
@@ -517,14 +597,10 @@ impl Commander {
                                 ],
                                 ..pos.clone()
                             };
-                            for (p, c, f) in Self::bp_slots(&active, &hide_pos) {
-                                out.push(Order::Occupy {
-                                    platoon: p,
-                                    centre: c,
-                                    radius: hide_pos.radius_m,
-                                    facing: f,
-                                    hide: true,
-                                });
+                            let slots = Self::bp_slots(&active, &pos);
+                            for ((p, c, _), (_, bp, _)) in Self::bp_slots(&active, &hide_pos).into_iter().zip(slots) {
+                                let plan = hide_plan(c, bp, &pos, until.get() + back.get(), p);
+                                out.push(Order::Plan { platoon: p, plan, start: 1 });
                             }
                         } else {
                             for (p, c, f) in Self::bp_slots(&active, &pos) {
@@ -555,7 +631,8 @@ impl Commander {
                                 t.bp_index = 1;
                             }
                             let pos = position(t.bp_index);
-                            for (p, c, f) in Self::bp_slots(&active, &pos) {
+                            let who = if t.bp_index == 0 { &fwd } else { &active };
+                            for (p, c, f) in Self::bp_slots(who, &pos) {
                                 out.push(Order::Occupy {
                                     platoon: p,
                                     centre: c,
@@ -592,6 +669,7 @@ impl Commander {
                         let lost = Self::lost_fraction(pic, &t.platoons);
                         if close || (lost >= def.displace_losses.get() && lost > t.displace_loss_mark) {
                             t.bp_index += 1;
+                            t.depth.clear();
                             t.bp_since_s = pic.time_s;
                             t.displace_loss_mark = lost;
                             let pos = position(t.bp_index);
@@ -611,6 +689,35 @@ impl Commander {
                                     }),
                                 }
                             }
+                        }
+                    }
+                    // Re-plan the defence while the enemy is not yet close (TODO F1): e.g. his
+                    // artillery on a forward slope makes the reverse slope worth the move.
+                    let quiet = d.defence.as_ref().is_none_or(|df| {
+                        !fresh.iter().any(|c| dist(*c, primary.centre) < df.displace_contact_range_m.get() * 1.5)
+                    });
+                    if out.len() == orders_before
+                        && t.phase == Phase::Defending
+                        && t.bp_index == 0
+                        && !t.hiding
+                        && !has_troops
+                        && quiet
+                        && let (Some(cd), Some(cur)) = (d.coa.as_ref(), t.defend.clone())
+                        && t.replans < cd.max_replans
+                        && pic.time_s - t.scored_s >= cd.replan_s.get()
+                    {
+                        t.scored_s = pic.time_s;
+                        let opts = defend_options(&cx, &active, &given, &alternates);
+                        let now = opts.iter().find(|o| o.method == cur.method).map_or(f64::NEG_INFINITY, |o| o.utility);
+                        if let Some(best) = opts.first()
+                            && best.method != cur.method
+                            && best.utility > now + cd.replan_margin.get()
+                        {
+                            t.replans += 1;
+                            t.bp_since_s = pic.time_s;
+                            let best = best.clone();
+                            defend_layout(t, &active, &best, &mut out);
+                            t.defend = Some(best);
                         }
                     }
                 }
@@ -636,7 +743,7 @@ impl Commander {
                     let Some(lead) = lead else { continue };
                     match t.phase {
                         Phase::Observing => {}
-                        Phase::March { waypoint } => {
+                        Phase::March { .. } => {
                             // Stop at the first contact inside engagement range and observe it (FM 3-98:
                             // gain contact, do not become decisively engaged).
                             let contact = fresh
@@ -652,232 +759,52 @@ impl Commander {
                                     facing_deg: crate::drive::bearing(lead, c).to_degrees(),
                                 };
                                 Self::occupy_all(&mut out, &active, &here);
-                            } else if dist(lead, axis.get(waypoint).copied().unwrap_or(observe.centre)) < 250.0 {
-                                if waypoint + 1 < axis.len() {
-                                    t.phase = Phase::March { waypoint: waypoint + 1 };
-                                    Self::recon_move(&mut out, &active, axis[waypoint + 1], d);
-                                } else {
-                                    t.phase = Phase::Observing;
-                                    Self::occupy_all(&mut out, &active, &observe);
-                                }
+                            } else if dist(lead, observe.centre) < 250.0
+                                || active.iter().all(|(_, p)| {
+                                    pic.platoon(*p).is_none_or(|v| v.plan.is_none() && !v.plan_done.is_empty())
+                                })
+                            {
+                                // The plan has set the platoons in the observation position.
+                                t.phase = Phase::Observing;
                             }
                         }
-                        _ => match axis.first() {
-                            Some(&wp) => {
-                                t.phase = Phase::March { waypoint: 0 };
-                                Self::recon_move(&mut out, &active, wp, d);
+                        _ => {
+                            // The move as a plan (TODO F2): the axis, then the observation
+                            // position, the platoons side by side.
+                            t.phase = Phase::March { waypoint: 0 };
+                            let facing = observe.facing_deg.to_radians();
+                            let n = active.len() as f64;
+                            for ((k, (_, p)), (_, at, _)) in
+                                active.iter().enumerate().zip(Self::bp_slots(&active, &observe))
+                            {
+                                let off = (k as f64 - (n - 1.0) / 2.0) * 300.0;
+                                let plan = recon_plan(&axis, at, observe.radius_m, facing, off, d);
+                                out.push(Order::Plan { platoon: *p, plan, start: 1 });
                             }
-                            None => {
-                                t.phase = Phase::Observing;
-                                Self::occupy_all(&mut out, &active, &observe);
-                            }
-                        },
+                        }
                     }
                 }
                 Mission::Attack { axis, objective } => {
                     let Some(obj) = objectives.iter().find(|o| o.name == objective) else { continue };
-                    // The task's squads on foot count as its lead too: the IFVs consolidate on the
-                    // objective once their squads hold it.
-                    let squads_out = active
-                        .iter()
-                        .filter(|(_, p)| t.dismounted.contains(p))
-                        .filter_map(|(_, p)| Self::troops(pic, *p))
-                        .filter(|(_, aboard)| !aboard)
-                        .filter_map(|(dp, _)| Self::centroid(pic, dp).map(|c| c.0));
-                    let lead = active
-                        .iter()
-                        .filter_map(|(_, p)| Self::centroid(pic, *p).map(|c| c.0))
-                        .chain(squads_out)
-                        .min_by(|a, b| dist(*a, obj.centre).total_cmp(&dist(*b, obj.centre)));
-                    let Some(lead) = lead else { continue };
-                    let d_obj = dist(lead, obj.centre);
-                    let contact_near = |r: f64| fresh.iter().any(|c| dist(*c, lead) < r);
-                    let want = if d_obj < obj.radius_m {
-                        Phase::Consolidate
-                    } else if d_obj < d.battle_distance_m.get()
-                        || contact_near(d.battle_distance_m.get() + 500.0)
-                        || under_fire
-                    {
-                        Phase::Battle
-                    } else if d_obj < d.prebattle_distance_m.get() || contact_near(d.prebattle_distance_m.get()) {
-                        Phase::PreBattle
-                    } else {
-                        match t.phase {
-                            Phase::March { waypoint } => {
-                                let wp = axis.get(waypoint).copied().unwrap_or(obj.centre);
-                                // Past the last axis waypoint the march goes on to the objective (an axis
-                                // that stops short of the pre-battle distance must not stall the attack).
-                                if dist(lead, wp) < 250.0 && waypoint < axis.len() {
-                                    Phase::March { waypoint: waypoint + 1 }
-                                } else {
-                                    Phase::March { waypoint }
-                                }
-                            }
-                            _ => Phase::March { waypoint: 0 },
-                        }
-                    };
-                    // Never step back from a deployed phase to the march.
-                    let want = if t.phase >= Phase::PreBattle && want < t.phase && want != Phase::Consolidate {
-                        t.phase
-                    } else {
-                        want
-                    };
-                    // Attack position: while closing up, hold the assault until every platoon is in
-                    // position, then go together (the line of departure); the timeout since the first
-                    // arrival releases it anyway, and so does coming under fire (FM 3-90 ch. 3).
-                    let want = match (&d.assault, want, t.phase) {
-                        (Some(a), Phase::PreBattle | Phase::Battle, Phase::PreBattle) if !under_fire => {
-                            let in_position = |p: PlatoonId| -> bool {
-                                let Some((c, _, _)) = Self::centroid(pic, p) else { return true };
-                                // Already inside the assault position distance counts as there.
-                                dist(c, obj.centre) <= a.assault_position_m.get() + a.in_position_m.get()
-                                    || t.assault_pos
-                                        .iter()
-                                        .find(|(q, _)| *q == p)
-                                        .is_some_and(|(_, ap)| dist(c, *ap) <= a.in_position_m.get())
-                            };
-                            let arrived = active.iter().filter(|(_, p)| in_position(*p)).count();
-                            if arrived > 0 && t.sync_since_s.is_none() {
-                                t.sync_since_s = Some(pic.time_s);
-                            }
-                            let late = t.sync_since_s.is_some_and(|s0| pic.time_s - s0 >= a.sync_timeout_s.get());
-                            if arrived == active.len() || late { Phase::Battle } else { Phase::PreBattle }
-                        }
-                        _ => want,
-                    };
-                    // Dismount point (plan M8F1-INFANTRY-AI §4): the squads go on foot short of the
-                    // objective, or when a fresh contact is as close; the carriers overwatch from
-                    // there and move up only to consolidate.
-                    let dm = d.infantry.dismount.attack_m.get();
-                    for &(_, p) in &active {
-                        if t.dismounted.contains(&p) || want == Phase::Consolidate {
-                            continue;
-                        }
-                        let (Some((_, true)), Some((c, ..))) = (Self::troops(pic, p), Self::centroid(pic, p)) else {
-                            continue;
-                        };
-                        // The carriers get a plan ending at the dismount point a little before they
-                        // reach it, so the order is through and they stop on the point.
-                        let to_obj = dist(c, obj.centre);
-                        let at = dm + obj.radius_m;
-                        if to_obj > at + DISMOUNT_LEAD_M && !fresh.iter().any(|f| dist(*f, c) <= dm) {
-                            continue;
-                        }
-                        t.dismounted.push(p);
-                        let point = if to_obj > at {
-                            crate::formation::slot_position(
-                                obj.centre,
-                                crate::drive::bearing(c, obj.centre),
-                                (0.0, -at),
-                            )
-                        } else {
-                            c
-                        };
-                        let mut stop = PlanStep::new(1, point);
-                        stop.actions = vec![StepAction::Dismount];
-                        out.push(Order::Plan { platoon: p, plan: Plan { steps: vec![stop] } });
-                        let edge = crate::formation::slot_position(
-                            obj.centre,
-                            crate::drive::bearing(c, obj.centre),
-                            (0.0, -obj.radius_m * 0.5),
-                        );
-                        let mut s = PlanStep::new(1, edge);
-                        s.actions = vec![StepAction::OccupyBuildings {
-                            radius_m: obj.radius_m,
-                            facing: crate::drive::bearing(c, obj.centre),
-                        }];
-                        t.squad_plans.push((p, Plan { steps: vec![s] }, true));
-                    }
-                    if want == t.phase {
-                        continue;
-                    }
-                    t.phase = want;
-                    if want == Phase::Battle
-                        && let Some(o) = Self::smoke_mission(&mut self.last_call_s, pic, d, lead)
-                    {
-                        out.push(o);
-                    }
-                    let dir = crate::drive::bearing(lead, obj.centre);
-                    let n = active.len() as f64;
-                    t.assault_pos.clear();
-                    t.sync_since_s = None;
-                    for (k, (_, p)) in active.iter().enumerate() {
-                        let lateral = k as f64 - (n - 1.0) / 2.0;
-                        if t.dismounted.contains(p) && want != Phase::Consolidate {
-                            continue; // overwatching its squads from the dismount point
-                        }
-                        match want {
-                            Phase::March { waypoint } => {
-                                let wp = axis.get(waypoint).copied().unwrap_or(obj.centre);
-                                out.push(Order::Move {
-                                    platoon: *p,
-                                    destination: wp,
-                                    formation: d.march_formation,
-                                    technique: Technique::Traveling,
-                                });
-                            }
-                            Phase::PreBattle | Phase::Battle => {
-                                let (spread, f) = if want == Phase::PreBattle {
-                                    (450.0, d.prebattle_formation)
-                                } else {
-                                    (300.0, d.battle_formation)
-                                };
-                                if want == Phase::PreBattle
-                                    && let Some(a) = &d.assault
-                                {
-                                    // Close up on the assault position abreast; a platoon already
-                                    // nearer to the objective than that stops where it is.
-                                    let ap = crate::formation::slot_position(
-                                        obj.centre,
-                                        dir,
-                                        (lateral * spread, -a.assault_position_m.get()),
-                                    );
-                                    let here = Self::centroid(pic, *p).map(|c| c.0);
-                                    if here.is_some_and(|h| dist(h, obj.centre) <= a.assault_position_m.get()) {
-                                        out.push(Order::Halt { platoon: *p });
-                                    } else {
-                                        t.assault_pos.push((*p, ap));
-                                        out.push(Order::Move {
-                                            platoon: *p,
-                                            destination: ap,
-                                            formation: f,
-                                            technique: Technique::Traveling,
-                                        });
-                                    }
-                                    continue;
-                                }
-                                // Assault through: aim beyond the objective centre.
-                                let dest = crate::formation::slot_position(
-                                    obj.centre,
-                                    dir,
-                                    (lateral * spread, obj.radius_m * 0.5),
-                                );
-                                out.push(Order::Move {
-                                    platoon: *p,
-                                    destination: dest,
-                                    formation: f,
-                                    technique: Technique::Traveling,
-                                });
-                            }
-                            Phase::Consolidate => {
-                                let c = crate::formation::slot_position(obj.centre, dir, (lateral * obj.radius_m, 0.0));
-                                out.push(Order::Occupy {
-                                    platoon: *p,
-                                    centre: c,
-                                    radius: obj.radius_m * 0.8,
-                                    facing: dir,
-                                    hide: false,
-                                });
-                            }
-                            _ => {}
-                        }
-                    }
+                    let cx = Ctx { pic, d, g, fresh: &fresh, under_fire };
+                    attack_task(t, &cx, &active, &axis, obj, &mut out, &mut self.last_call_s);
                 }
             }
         }
         // Where each platoon was posted, for its return from a supply point.
         for o in &out {
-            if let Order::Occupy { platoon, centre, radius, facing, .. } = *o
+            let post = match o {
+                Order::Occupy { platoon, centre, radius, facing, .. } => Some((*platoon, *centre, *radius, *facing)),
+                // A plan that ends in a battle position posts the platoon there.
+                Order::Plan { platoon, plan, .. } => plan.steps.last().and_then(|s| {
+                    s.actions.iter().find_map(|a| match a {
+                        StepAction::OccupyBp { radius_m, facing, .. } => Some((*platoon, s.at, *radius_m, *facing)),
+                        _ => None,
+                    })
+                }),
+                _ => None,
+            };
+            if let Some((platoon, centre, radius, facing)) = post
                 && let Some(t) = self.tasks.iter_mut().find(|t| t.platoons.contains(&platoon))
             {
                 t.posts.retain(|(q, ..)| *q != platoon);
@@ -899,7 +826,7 @@ impl Commander {
             | Order::Resupply { platoon, .. }
             | Order::Tailgate { platoon, .. }
             | Order::Recover { platoon, .. } => Some(platoon),
-            Order::CallFire { .. } | Order::Adjust { .. } => None,
+            Order::CallFire { .. } | Order::Adjust { .. } | Order::CodeWord { .. } => None,
         }
     }
 
@@ -1010,18 +937,410 @@ impl Commander {
             }
         }
     }
+}
 
-    /// Reconnaissance move: traveling overwatch in the march formation, platoons side by side.
-    fn recon_move(out: &mut Vec<Order>, active: &[(usize, PlatoonId)], to: Vec2, d: &DoctrinePack) {
-        let n = active.len() as f64;
-        for (k, (_, p)) in active.iter().enumerate() {
-            let off = (k as f64 - (n - 1.0) / 2.0) * 300.0;
-            out.push(Order::Move {
-                platoon: *p,
-                destination: [to[0] + off, to[1]],
-                formation: d.march_formation,
-                technique: Technique::TravelingOverwatch,
-            });
+/// What one commander step reads.
+struct Ctx<'a> {
+    pic: &'a PerceivedWorld,
+    d: &'a DoctrinePack,
+    g: &'a Ground<'a>,
+    /// Contacts reported in the last 30 s.
+    fresh: &'a [Vec2],
+    /// The side knows of enemy fire.
+    under_fire: bool,
+}
+
+/// Where a re-sent attack plan starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Begin,
+    AssaultPosition,
+    Assault,
+}
+
+/// A vehicle type of the task (its mobility class, for the going) and its vehicles fit to fight.
+fn task_strength(pic: &PerceivedWorld, active: &[(usize, PlatoonId)]) -> (Option<String>, usize) {
+    let mut class = None;
+    let mut n = 0;
+    for (_, p) in active {
+        let Some(pv) = pic.platoon(*p) else { continue };
+        for u in pv.members.iter().filter_map(|m| pic.unit(*m)) {
+            if matches!(u.condition, Condition::Operational | Condition::MobilityKill) && u.squad.is_none() {
+                n += 1;
+                class.get_or_insert_with(|| u.vehicle_id.clone());
+            }
         }
     }
+    (class, n)
+}
+
+/// Axis waypoints still ahead of the lead.
+fn remaining_axis(axis: &[Vec2], lead: Vec2, obj: &ObjectiveDef) -> Vec<Vec2> {
+    let here = dist(lead, obj.centre);
+    axis.iter().copied().filter(|w| dist(*w, obj.centre) < here - 100.0).collect()
+}
+
+/// The attack courses of action from here, best first (F1).
+fn attack_options(
+    cx: &Ctx,
+    active: &[(usize, PlatoonId)],
+    axis: &[Vec2],
+    obj: &ObjectiveDef,
+    lead: Vec2,
+) -> Vec<AttackCoa> {
+    let remaining = remaining_axis(axis, lead, obj);
+    let Some(cd) = cx.d.coa.as_ref() else { return vec![coa::frontal(cx.d, lead, &remaining, obj)] };
+    let (class, own) = task_strength(cx.pic, active);
+    let inp = AttackInput {
+        g: cx.g,
+        pic: cx.pic,
+        d: cx.d,
+        coa: cd,
+        lead,
+        axis: &remaining,
+        obj,
+        platoons: active.len(),
+        own,
+        class: class.as_deref(),
+    };
+    coa::attack_options(&inp)
+}
+
+/// Send the attack plans for `coa` (F2), all platoons or `only` these, starting at `stage`.
+#[allow(clippy::too_many_arguments)]
+fn send_attack(
+    t: &mut TaskState,
+    cx: &Ctx,
+    active: &[(usize, PlatoonId)],
+    obj: &ObjectiveDef,
+    coa: &AttackCoa,
+    stage: Stage,
+    only: Option<&[PlatoonId]>,
+    out: &mut Vec<Order>,
+) {
+    let (pic, d) = (cx.pic, cx.d);
+    let words = Words::of(d);
+    // Support by fire: a platoon without squads, the last such (FM 3-90 ch. 3).
+    let sbf = coa.sbf.and_then(|_| {
+        active.iter().rev().map(|x| x.1).find(|p| Commander::troops(pic, *p).is_none()).filter(|_| active.len() > 1)
+    });
+    t.sbf = sbf;
+    let assault: Vec<PlatoonId> = active.iter().map(|x| x.1).filter(|p| Some(*p) != sbf).collect();
+    let n = assault.len() as f64;
+    let wanted = |p: &PlatoonId| only.is_none_or(|o| o.contains(p));
+    for (k, p) in assault.iter().enumerate() {
+        if !wanted(p) {
+            continue;
+        }
+        let lateral = k as f64 - (n - 1.0) / 2.0;
+        let carrier = matches!(Commander::troops(pic, *p), Some((_, true)));
+        let dm = carrier.then(|| d.infantry.dismount.attack_m.get());
+        let plan = scheme::assault_plan(coa, d, obj, lateral, words, dm);
+        if carrier {
+            // The squads take the near edge of the objective once they are out (plan
+            // M8F1-INFANTRY-AI §5).
+            let edge = crate::formation::slot_position(obj.centre, coa.dir, (0.0, -obj.radius_m * 0.5));
+            let mut s = PlanStep::new(1, edge);
+            s.actions = vec![StepAction::OccupyBuildings { radius_m: obj.radius_m, facing: coa.dir }];
+            t.squad_plans.retain(|(q, ..)| q != p);
+            t.squad_plans.push((*p, Plan { steps: vec![s] }, true));
+            if !t.dismounted.contains(p) {
+                t.dismounted.push(*p);
+            }
+        }
+        let has = |id: u16| plan.index_of(id).is_some();
+        let start = match stage {
+            Stage::Begin => plan.steps[0].id,
+            Stage::AssaultPosition if has(AP_STEP) => AP_STEP,
+            Stage::Assault if has(DISMOUNT_STEP) => DISMOUNT_STEP,
+            Stage::Assault if has(OBJ_STEP) => OBJ_STEP,
+            _ => plan.steps.last().map_or(1, |s| s.id),
+        };
+        out.push(Order::Plan { platoon: *p, plan, start });
+        t.reissued.retain(|(q, _)| q != p);
+        t.reissued.push((*p, pic.time_s));
+    }
+    if let Some(p) = sbf
+        && wanted(&p)
+        && let Some(plan) = scheme::sbf_plan(coa, d, 150.0)
+    {
+        let start = if stage == Stage::Begin { plan.steps[0].id } else { SBF_STEP };
+        out.push(Order::Plan { platoon: p, plan, start });
+        t.reissued.retain(|(q, _)| *q != p);
+        t.reissued.push((p, pic.time_s));
+    }
+}
+
+/// Attack template as plans (module doc; TODO F1, F2): choose the course of action, send each
+/// platoon its plan, then watch the picture: deploy early on contact, start the assault by code
+/// word when the platoons are in position (or under fire), re-plan while marching when a better
+/// course of action appears, consolidate on the objective.
+fn attack_task(
+    t: &mut TaskState,
+    cx: &Ctx,
+    active: &[(usize, PlatoonId)],
+    axis: &[Vec2],
+    obj: &ObjectiveDef,
+    out: &mut Vec<Order>,
+    last_call_s: &mut f64,
+) {
+    let (pic, d) = (cx.pic, cx.d);
+    // The task's squads on foot count as its lead too: the IFVs consolidate on the objective once
+    // their squads hold it.
+    let squads_out = active
+        .iter()
+        .filter(|(_, p)| t.dismounted.contains(p))
+        .filter_map(|(_, p)| Commander::troops(pic, *p))
+        .filter(|(_, aboard)| !aboard)
+        .filter_map(|(dp, _)| Commander::centroid(pic, dp).map(|c| c.0));
+    let lead = active
+        .iter()
+        .filter_map(|(_, p)| Commander::centroid(pic, *p).map(|c| c.0))
+        .chain(squads_out)
+        .min_by(|a, b| dist(*a, obj.centre).total_cmp(&dist(*b, obj.centre)));
+    let Some(lead) = lead else { return };
+    let Some(coa) = t.attack.clone() else {
+        let Some(coa) = attack_options(cx, active, axis, obj, lead).into_iter().next() else { return };
+        t.scored_s = pic.time_s;
+        send_attack(t, cx, active, obj, &coa, Stage::Begin, None, out);
+        t.attack = Some(coa);
+        t.phase = Phase::March { waypoint: 0 };
+        return;
+    };
+    let words = Words::of(d);
+    let d_obj = dist(lead, obj.centre);
+    let contact_near = |r: f64| cx.fresh.iter().any(|c| dist(*c, lead) < r);
+    let assault: Vec<PlatoonId> = active.iter().map(|x| x.1).filter(|p| Some(*p) != t.sbf).collect();
+    let plan_of = |p: PlatoonId| pic.platoon(p).and_then(|v| v.plan.as_ref());
+
+    // Consolidate on the objective (FM 3-90 ch. 3).
+    if d_obj < obj.radius_m || t.consolidated {
+        if !t.consolidated {
+            t.consolidated = true;
+            t.phase = Phase::Consolidate;
+            if let Some(w) = words.consolidate {
+                out.push(Order::CodeWord { word: w });
+            }
+            let n = active.len() as f64;
+            for (k, (_, p)) in active.iter().enumerate() {
+                if plan_of(*p).is_some_and(|pl| pl.plan.index_of(OBJ_STEP).is_some()) {
+                    continue; // on its way to its place on the objective already
+                }
+                let c = scheme::objective_slot(obj, coa.dir, k as f64 - (n - 1.0) / 2.0);
+                out.push(Order::Occupy {
+                    platoon: *p,
+                    centre: c,
+                    radius: obj.radius_m * 0.8,
+                    facing: coa.dir,
+                    hide: false,
+                });
+            }
+        }
+        return;
+    }
+
+    // Carriers that meet the enemy closer than the dismount distance put their squads out where
+    // they are (plan M8F1-INFANTRY-AI §4).
+    let dm = d.infantry.dismount.attack_m.get();
+    for &p in &assault {
+        if t.early.contains(&p) {
+            continue;
+        }
+        let (Some((_, true)), Some((c, ..)), Some(pl)) =
+            (Commander::troops(pic, p), Commander::centroid(pic, p), plan_of(p))
+        else {
+            continue;
+        };
+        let Some(i) = pl.plan.index_of(DISMOUNT_STEP) else { continue };
+        let point = pl.plan.steps[i].at;
+        if pl.passed.contains(&DISMOUNT_STEP) || (pl.cursor_id == DISMOUNT_STEP && dist(c, point) < 150.0) {
+            continue;
+        }
+        if !cx.fresh.iter().any(|f| dist(*f, c) <= dm) {
+            continue;
+        }
+        let mut plan = pl.plan.clone();
+        plan.steps[i].at = c;
+        t.early.push(p);
+        out.push(Order::Plan { platoon: p, plan, start: DISMOUNT_STEP });
+    }
+
+    match t.assault_s {
+        None => {
+            let ap_m = coa::assault_distance(d);
+            let in_pos = d.assault.as_ref().map_or(150.0, |a| a.in_position_m.get());
+            let at_ap = |p: PlatoonId| {
+                plan_of(p)
+                    .is_some_and(|pl| (pl.cursor_id == AP_STEP && pl.waiting.is_some()) || pl.passed.contains(&AP_STEP))
+                    || Commander::centroid(pic, p).is_some_and(|(c, ..)| dist(c, obj.centre) <= ap_m + in_pos)
+            };
+            let arrived = assault.iter().filter(|p| at_ap(**p)).count();
+            if arrived > 0 && t.sync_since_s.is_none() {
+                t.sync_since_s = Some(pic.time_s);
+                t.phase = Phase::PreBattle;
+            }
+            let timeout = d.assault.as_ref().map_or(0.0, |a| a.sync_timeout_s.get());
+            let late = t.sync_since_s.is_some_and(|s0| pic.time_s - s0 >= timeout);
+            // FM 3-90 ch. 3: the assault crosses the line of departure together once the platoons
+            // are in position; being fired on, or meeting the enemy on the march at battle range,
+            // starts it at once.
+            let marching = !t.deployed && t.sync_since_s.is_none();
+            let go = cx.under_fire
+                || (marching && (d_obj < d.battle_distance_m.get() || contact_near(d.battle_distance_m.get() + 500.0)))
+                || (arrived > 0 && arrived == assault.len())
+                || late;
+            if go {
+                t.assault_s = Some(pic.time_s);
+                t.phase = Phase::Battle;
+                if let Some(w) = words.assault {
+                    out.push(Order::CodeWord { word: w });
+                }
+                if let Some(o) = Commander::smoke_mission(last_call_s, pic, d, lead) {
+                    out.push(o);
+                }
+                return;
+            }
+            // Contact on the march: deploy straight to the assault positions (FM 100-2-1 ch. 5).
+            if !t.deployed && contact_near(d.prebattle_distance_m.get()) {
+                t.deployed = true;
+                t.phase = Phase::PreBattle;
+                let marching: Vec<PlatoonId> = active
+                    .iter()
+                    .map(|x| x.1)
+                    .filter(|p| plan_of(*p).is_some_and(|pl| pl.cursor_id < AP_STEP))
+                    .collect();
+                send_attack(t, cx, active, obj, &coa, Stage::AssaultPosition, Some(&marching), out);
+                return;
+            }
+            // Re-plan while marching when the picture has changed enough (TODO F1).
+            if marching
+                && let Some(cd) = d.coa.as_ref()
+                && t.replans < cd.max_replans
+                && pic.time_s - t.scored_s >= cd.replan_s.get()
+            {
+                t.scored_s = pic.time_s;
+                let opts = attack_options(cx, active, axis, obj, lead);
+                let cur = opts.iter().find(|o| o.method == coa.method).map_or(f64::NEG_INFINITY, |o| o.utility);
+                if let Some(best) = opts.first()
+                    && best.method != coa.method
+                    && best.utility > cur + cd.replan_margin.get()
+                {
+                    t.replans += 1;
+                    let best = best.clone();
+                    send_attack(t, cx, active, obj, &best, Stage::Begin, None, out);
+                    t.attack = Some(best);
+                    return;
+                }
+            }
+        }
+        Some(s0) => {
+            // A platoon that did not hear the word (jamming, or passing a checkpoint as it came)
+            // hears it again.
+            if let Some(w) = words.assault
+                && t.assault_repeats < 3
+                && pic.time_s - s0 >= 30.0 * (t.assault_repeats + 1) as f64
+                && assault.iter().any(|p| plan_of(*p).is_some_and(|pl| pl.cursor_id <= AP_STEP))
+            {
+                t.assault_repeats += 1;
+                out.push(Order::CodeWord { word: w });
+            }
+        }
+    }
+
+    // A platoon whose plan was dropped (a route that failed) gets it again.
+    let stage = if t.assault_s.is_some() {
+        Stage::Assault
+    } else if t.deployed || t.sync_since_s.is_some() {
+        Stage::AssaultPosition
+    } else {
+        Stage::Begin
+    };
+    let idle: Vec<PlatoonId> = active
+        .iter()
+        .map(|x| x.1)
+        .filter(|p| {
+            pic.platoon(*p).is_some_and(|v| {
+                v.plan.is_none()
+                    && v.idle
+                    && !v.held
+                    && ![SBF_STEP, OBJ_STEP, DISMOUNT_STEP].iter().any(|s| v.plan_done.contains(s))
+            }) && t.reissued.iter().find(|(q, _)| q == p).is_none_or(|(_, s)| pic.time_s - s >= ORDER_TIMEOUT_S)
+        })
+        .collect();
+    if !idle.is_empty() {
+        send_attack(t, cx, active, obj, &coa, stage, Some(&idle), out);
+    }
+}
+
+/// The defence courses of action for the task's position, best first (TODO F1).
+fn defend_options(
+    cx: &Ctx,
+    active: &[(usize, PlatoonId)],
+    bp: &BattlePosition,
+    alternates: &[BattlePosition],
+) -> Vec<DefendCoa> {
+    let Some(cd) = cx.d.coa.as_ref() else { return Vec::new() };
+    let (_, own) = task_strength(cx.pic, active);
+    coa::defend_options(&DefendInput { g: cx.g, pic: cx.pic, coa: cd, bp, alternates, platoons: active.len(), own })
+}
+
+/// Split the platoons between the battle position and the depth position (in depth: the rear
+/// half, FM 3-90 ch. 6), and order them onto both.
+fn defend_layout(t: &mut TaskState, active: &[(usize, PlatoonId)], coa: &DefendCoa, out: &mut Vec<Order>) {
+    t.depth.clear();
+    let mut fwd = active.to_vec();
+    if let Some(deep) = &coa.depth {
+        let keep = active.len().div_ceil(2);
+        let rear = fwd.split_off(keep);
+        t.depth = rear.iter().map(|x| x.1).collect();
+        for (p, c, f) in Commander::bp_slots(&rear, deep) {
+            out.push(Order::Occupy { platoon: p, centre: c, radius: deep.radius_m, facing: f, hide: false });
+        }
+    }
+    for (p, c, f) in Commander::bp_slots(&fwd, &coa.primary) {
+        out.push(Order::Occupy { platoon: p, centre: c, radius: coa.primary.radius_m, facing: f, hide: false });
+    }
+}
+
+/// Plans for a hide position (F8) and the battle position in front of it: wait turret-down until
+/// the enemy is near or fire comes in, then move up and set hull-down (ATP 3-20.15 ch. 5).
+fn hide_plan(hide: Vec2, bp: Vec2, pos: &BattlePosition, until_m: f64, p: PlatoonId) -> Plan {
+    use crate::picture::{ConditionSet, TriggerCondition};
+    let f = pos.facing_deg.to_radians();
+    let mut h = PlanStep::new(1, hide);
+    h.actions = vec![StepAction::OccupyBp { radius_m: pos.radius_m, facing: f, kind: PositionKind::TurretDown }];
+    h.wait = Some(ConditionSet {
+        all: false,
+        conditions: vec![
+            TriggerCondition::ContactWithin { platoon: p, range_m: until_m },
+            TriggerCondition::UnderFire { platoon: p },
+        ],
+    });
+    let mut s = PlanStep::new(2, bp);
+    s.actions = vec![StepAction::OccupyBp { radius_m: pos.radius_m, facing: f, kind: PositionKind::HullDown }];
+    Plan { steps: vec![h, s] }
+}
+
+/// Reconnaissance plan (FM 3-98): along the axis in traveling overwatch, the platoon `off` m to
+/// the side, then set in the observation position.
+fn recon_plan(axis: &[Vec2], observe: Vec2, observe_r: f64, facing: f64, off: f64, d: &DoctrinePack) -> Plan {
+    let leg = LegSettings {
+        formation: Some(d.march_formation),
+        technique: Some(Technique::TravelingOverwatch),
+        ..LegSettings::default()
+    };
+    let mut steps: Vec<PlanStep> = axis
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let mut s = PlanStep::new(i as u16 + 1, [w[0] + off, w[1]]);
+            s.leg = leg.clone();
+            s
+        })
+        .collect();
+    let mut s = PlanStep::new(steps.len() as u16 + 1, observe);
+    s.leg = leg;
+    s.actions = vec![StepAction::OccupyBp { radius_m: observe_r, facing, kind: PositionKind::HullDown }];
+    steps.push(s);
+    Plan { steps }
 }

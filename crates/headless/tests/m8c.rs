@@ -1,5 +1,5 @@
 //! M8c exit (TODO M8c "a long scenario where ammunition decides the outcome"): in
-//! `m8c-long-defence` the Blue platoons start with a quarter of their rounds. Played by both
+//! `m8c-long-defence` the Blue platoons start with about a third of their rounds. Played by both
 //! commander AIs, Blue holds with its supply trucks, supply point and recovery vehicle, and loses
 //! with its rounds spent when they are taken away (seed 1; the batch over seeds 1-6 is in
 //! DESIGN.md §13.1).

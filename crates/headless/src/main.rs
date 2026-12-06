@@ -390,9 +390,16 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
     let mut end = None;
     // Men lost by cause (small arms, HE, with the carrier): calibration notes §1.3 V4.
     let mut men_lost = [0u32; 3];
+    // Courses of action the commanders chose (TODO F1), printed as they change.
+    let mut coas: Vec<Vec<Option<&'static str>>> = Vec::new();
     for _ in 0..ticks {
         if sim.ended() {
             break;
+        }
+        let now: Vec<_> = (0..sim.side_names().len()).map(|s| sim.commander_coas(SideId(s as u8))).collect();
+        if !summary && now != coas {
+            println!("t={:7.1}s  COURSES OF ACTION {now:?}", sim.time_s());
+            coas = now;
         }
         for e in sim.step() {
             if let Event::ScenarioEnd { winner, reason } = &e {
