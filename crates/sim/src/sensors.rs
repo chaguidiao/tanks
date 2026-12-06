@@ -119,6 +119,8 @@ pub struct InfantryLook<'a> {
     pub td: &'a TerrainData,
     /// Scenario month (tall crops are seasonal).
     pub month: u8,
+    /// Per building id: other buildings within the clutter radius (B26).
+    pub clutter: &'a [u16],
 }
 
 /// Own vehicles as possible targets (M8e2, TODO E5): what each side believes about where its
@@ -221,7 +223,16 @@ pub fn step(
             // seen only through the facade facing the observer; low in standing crops).
             enum Look<'a> {
                 Vehicle(&'a VehicleDef),
-                Squad { w: f64, h: f64, floor: f64, building: Option<u32>, crops: f64, camo: f64, launch: bool },
+                Squad {
+                    w: f64,
+                    h: f64,
+                    floor: f64,
+                    building: Option<u32>,
+                    crops: f64,
+                    camo: f64,
+                    launch: bool,
+                    clutter: f64,
+                },
             }
             let look = match (world.vehicle[t], world.squad[t].as_ref()) {
                 (Some(tvi), _) => Look::Vehicle(&vehicles[tvi]),
@@ -252,6 +263,12 @@ pub fn step(
                         crops: if launch { 1.0 } else { crops },
                         camo: if launch { 1.0 } else { camo },
                         launch,
+                        // Built-up clutter (B26): every house near this one is a possible
+                        // position the observer must search as well.
+                        clutter: s.in_building.map_or(1.0, |id| {
+                            let n = inf.clutter.get(id as usize).copied().unwrap_or(0) as f64;
+                            1.0 / (1.0 + inf.model.clutter_per_building.get() * n)
+                        }),
                     }
                 }
                 _ => continue,
@@ -369,8 +386,15 @@ pub fn step(
                             && (cues.digital[oside] || (by.is_some() && by == world.platoon[o]))
                     })
                 });
+            let clutter = match &look {
+                Look::Squad { clutter, .. } => *clutter,
+                Look::Vehicle(_) => 1.0,
+            };
             let search = |n50: f64| {
-                looks.iter().map(|&(n, _, s)| ttpf(n, n50) * if fired || cued { 1.0 } else { s }).fold(0.0, f64::max)
+                looks
+                    .iter()
+                    .map(|&(n, _, s)| ttpf(n, n50) * if fired || cued { 1.0 } else { s * clutter })
+                    .fold(0.0, f64::max)
             };
             let sens = world.sensors[o].as_mut().expect("checked");
             let mut identified_friend = false;

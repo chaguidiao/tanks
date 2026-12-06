@@ -168,9 +168,33 @@ fn a_destroyed_tank_is_no_target_and_rounds_are_counted() {
 /// on y = 600 + `offset`. An unaware crew holds fire; an `alert` one has its weapons free and
 /// searches for the house (TODO B26, B33).
 fn house_ambush(offset: f64, seed: u64, alert: bool) -> Sim {
+    ambush_in(offset, seed, alert, false)
+}
+
+/// As `house_ambush`; with `village`, the house stands in the front row of a village of 17
+/// more houses on and behind its row (B26: built-up clutter), none between it and the road.
+fn ambush_in(offset: f64, seed: u64, alert: bool, village: bool) -> Sim {
     let ds = data();
     let m = map_with(&ds, 300, 400, "grassland", |p| {
         p.features.buildings.push(building(1, 594.0, 594.0, 606.0, 606.0, sim_data::BuildingClass::Masonry));
+        if village {
+            let mut id = 2;
+            for y in [540.0, 570.0, 600.0] {
+                for x in [510.0, 540.0, 570.0, 600.0, 630.0, 660.0] {
+                    if (x, y) != (600.0, 600.0) {
+                        p.features.buildings.push(building(
+                            id,
+                            x - 6.0,
+                            y - 6.0,
+                            x + 6.0,
+                            y + 6.0,
+                            sim_data::BuildingClass::Masonry,
+                        ));
+                        id += 1;
+                    }
+                }
+            }
+        }
     });
     let blue = vec![unit("1-1", "m1", [150.0, 600.0 + offset], 90.0, None)];
     let red = vec![squad("A", "mr_squad", [600.0, 586.0], Some("2-D"), None)];
@@ -419,4 +443,38 @@ fn a_sprung_rpg_keeps_its_rockets_for_a_front_it_cannot_defeat_unless_it_is_clos
     };
     assert_eq!(shots(180.0), 0, "front at 180 m: rockets kept");
     assert!(shots(70.0) > 0, "front at 70 m: fired in self-defence");
+}
+
+#[test]
+fn an_alert_crew_meets_the_ambush_more_often_in_a_village() {
+    // B26: with every neighbouring house to search as well (built-up clutter), an alert crew
+    // finds the RPG squad's house later than a lone house, and the ambush is sprung more often.
+    let run_case = |village: bool| {
+        let (mut out, mut found_first) = (0, 0);
+        for seed in 1..=16 {
+            let offset = 100.0 + (seed % 3) as f64 * 25.0;
+            let mut sim = ambush_in(offset, seed, true, village);
+            let squad = sim.truth().id[1];
+            let mut fired_first = None;
+            for _ in 0..(180 * sim::TICK_HZ) {
+                for e in sim.step() {
+                    if let Event::Fired { unit, .. } = e
+                        && fired_first.is_none()
+                    {
+                        fired_first = Some(unit != squad);
+                    }
+                }
+            }
+            found_first += u32::from(fired_first == Some(true));
+            out += u32::from(sim.truth().condition[0] != Condition::Operational);
+        }
+        (out, found_first)
+    };
+    let (lone, village) = (run_case(false), run_case(true));
+    println!(
+        "B26 alert crew: lone house {}/16 out ({} found first), village {}/16 out ({} found first)",
+        lone.0, lone.1, village.0, village.1
+    );
+    assert!(village.1 < lone.1, "the tank finds the house first less often in a village");
+    assert!(village.0 > lone.0, "and the ambush succeeds more often");
 }

@@ -254,6 +254,11 @@ pub struct InfantryModel {
     /// The same multiplier for a squad in a building: men fire from back in the room, in its
     /// shadow, so the window shows little (TODO B33).
     pub camouflage_in_building: Stat<f64>,
+    /// Built-up clutter (B26): an observer searching for a squad in a building has every other
+    /// building within this radius of it to search as well (m)...
+    pub clutter_radius_m: Stat<f64>,
+    /// ...and each one slows the first detection: search rate / (1 + this × buildings).
+    pub clutter_per_building: Stat<f64>,
     pub tall_crops: TallCrops,
     pub mounted_loss: MountedLoss,
     /// Small-arms aiming error multiplier in full darkness without an aiming aid; scaled by

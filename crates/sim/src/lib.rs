@@ -147,6 +147,8 @@ pub struct Sim {
     comms: comms::Comms,
     /// Some station takes bearings (E9).
     has_df: bool,
+    /// Per building id: other buildings within the clutter radius (B26).
+    clutter: Vec<u16>,
     /// Per (fixing side, emitter key): the first tick it may fix that emitter again (E9).
     df_next: std::collections::BTreeMap<(u8, u64), u64>,
     /// Code-word acknowledgements on their way: (tick, side, platoon, word).
@@ -486,6 +488,7 @@ impl Sim {
                 .collect::<Vec<_>>(),
         )?;
         let has_df = comms.has_df(&data.comms);
+        let clutter = building_clutter(&map, data.infantry.clutter_radius_m.get());
         let reporting: Vec<(u64, f64)> = scenario
             .sides
             .iter()
@@ -721,6 +724,7 @@ impl Sim {
             repairs: Vec::new(),
             impacts: Vec::new(),
             has_df,
+            clutter,
             comms,
             df_next: std::collections::BTreeMap::new(),
             acks: Vec::new(),
@@ -1147,6 +1151,7 @@ impl Sim {
                 model: &self.data.infantry,
                 td: &self.data.terrain,
                 month: self.scenario.date.1,
+                clutter: &self.clutter,
             };
             let ci = &self.data.combat_id;
             let friends = self.scenario.realism.fratricide.then(|| sensors::FriendLook {
@@ -3077,4 +3082,24 @@ impl Replay {
             each(sim, &ev);
         }
     }
+}
+
+/// Per building id (1-based, index 0 unused): how many other buildings have their centroid within
+/// `radius` of its own (B26, built-up clutter).
+fn building_clutter(map: &BakedMap, radius: f64) -> Vec<u16> {
+    let b = &map.buildings;
+    let max_id = b.iter().map(|x| x.id as usize).max().unwrap_or(0);
+    let mut out = vec![0u16; max_id + 1];
+    let r2 = (radius * radius) as f32;
+    for x in b {
+        let n = b
+            .iter()
+            .filter(|y| {
+                let (dx, dy) = (x.centroid[0] - y.centroid[0], x.centroid[1] - y.centroid[1]);
+                y.id != x.id && dx * dx + dy * dy <= r2
+            })
+            .count();
+        out[x.id as usize] = n.min(u16::MAX as usize) as u16;
+    }
+    out
 }
