@@ -275,7 +275,7 @@ and clearing with dismounts.
 | 9 | Content | new tech demo `m8b-ambush` (village, Red AT teams and MR squads in houses, Blue tank platoon); AT teams in v1 scenarios later in M8i / now | **Tech demo now, v1 scenarios later.** The v1 balance stays independent of AI that does not yet use infantry (F11) |
 | 10 | Crosswind on unguided rockets | in the ballistic error (data) / per-shot from the scenario wind | **In the ballistic error for v1.** A per-shot wind term is a small later refinement (ENG backlog) |
 | 11 | Behind-armour effect of small warheads (added with the calibration) | per-round `behind_armour` factor on kill outcomes / one table for all rounds | **Per-round factor** (§2.3). Without it one RPG penetration kills a T-72 60 % of the time, against 3–6 hits per kill in Grozny |
-| 12 | Active protection and drones (added with the calibration) | model now / defer | **Defer.** The scenarios end in 2005. Drozd (1983) was fitted only to a few T-55AD; Arena and Trophy came later; loitering munitions are outside the era. Noted in TODO.md as later items |
+| 12 | Active protection (added with the calibration) | model now / defer | **Defer.** The scenarios end in 2005. Drozd (1983) was fitted only to a few T-55AD; Arena and Trophy came later. Noted in TODO.md as later items |
 
 ## 10. Order of work (each line is about one reviewable commit)
 

@@ -39,6 +39,9 @@ pub struct VehicleDef {
     /// Tow gear of a recovery vehicle (M8c recovery, `Recovery` class only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recovery: Option<RecoveryDef>,
+    /// Signature management (M9 T6): a multispectral camouflage system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camouflage: Option<CamouflageDef>,
 }
 
 /// What a vehicle is, as a crew would call it when recognising it.
@@ -225,6 +228,12 @@ pub struct ArmourDef {
     /// Explosive reactive armour fitted to the front and sides.
     #[serde(default)]
     pub era: Option<EraDef>,
+    /// Active protection (M9 T1): hard-kill launchers or a soft-kill jammer and smoke system.
+    #[serde(default)]
+    pub aps: Option<ApsDef>,
+    /// Roof screen against top attack (M9 T2: slat or mesh "cope cage" over the turret).
+    #[serde(default)]
+    pub roof_screen: Option<RoofScreenDef>,
     pub turret_front: Stat<f64>,
     pub turret_side: Stat<f64>,
     pub turret_rear: Stat<f64>,
@@ -249,6 +258,51 @@ pub struct EraDef {
     pub ce_defeat: Stat<f64>,
     /// RHA equivalence added against kinetic rounds when a tile fires (mm).
     pub ke_gain_mm: Stat<f64>,
+}
+
+/// Active protection system (M9 T1, Tier 3: `estimate` with a speculative note where no public
+/// figure exists).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApsDef {
+    pub name: String,
+    pub in_service: ServiceDates,
+    pub kind: ApsKind,
+    /// Interceptions before the launchers are empty (hard kill; ignored for soft kill).
+    #[serde(default)]
+    pub charges: u32,
+    /// Chance an incoming threat of each class is defeated while the system can act.
+    pub vs_missile: Stat<f64>,
+    pub vs_rocket: Stat<f64>,
+    pub vs_heat_round: Stat<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApsKind {
+    /// Launches a countermeasure that destroys or deflects the round (Trophy, Arena class).
+    HardKill,
+    /// Jams the missile's guidance and screens with aerosol (Shtora class): command-guided
+    /// missiles only.
+    SoftKill,
+}
+
+/// Multispectral camouflage (M9 T6): factors on the optical contrast and the thermal contrast an
+/// observer sees (1 = none).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CamouflageDef {
+    pub name: String,
+    pub in_service: ServiceDates,
+    pub optical: Stat<f64>,
+    pub thermal: Stat<f64>,
+}
+
+/// A screen over the turret roof that detonates top-attack warheads early (M9 T2).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoofScreenDef {
+    pub name: String,
+    pub in_service: ServiceDates,
+    /// Chance a top-attack warhead is set off on the screen, its jet spent before the roof.
+    pub defeat: Stat<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

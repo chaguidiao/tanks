@@ -8,6 +8,7 @@
 (
     id: "mod-dusk-attack",
     name: "DUSK ATTACK",
+    campaign: Some((order: 18, difficulty: Hard)),
     date: (2005, 10, 3),
     start_time_s: 63000, // 17:30
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),

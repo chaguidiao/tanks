@@ -213,7 +213,7 @@ pub fn draw<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2) {
             Look::Card => {
                 if !b.key.is_empty() {
                     let kc = if b.enabled { style::AMBER } else { style::TEXT_OFF };
-                    f.text(b.key, r.x + 4.0, r.y + 3.0, style::FONT, kc);
+                    f.text(&crate::render::shown_key(b.key), r.x + 4.0, r.y + 3.0, style::FONT, kc);
                 }
                 let tw = f.text_width(&b.label, style::FONT);
                 f.text(&b.label, r.x + (r.w - tw) / 2.0, r.y + r.h / 2.0 - 6.0, style::FONT, text);
@@ -239,9 +239,10 @@ pub fn draw<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2) {
                 f.text(&b.label, r.x + 16.0, ty, style::FONT_M, text);
                 let mut right = r.x + r.w - 12.0;
                 if !b.key.is_empty() {
-                    let kw = f.text_width(b.key, style::FONT_S);
+                    let key = crate::render::shown_key(b.key);
+                    let kw = f.text_width(&key, style::FONT_S);
                     let kc = if b.enabled { style::AMBER } else { style::TEXT_OFF };
-                    f.text(b.key, right - kw, r.y + (r.h - style::FONT_S as f32) / 2.0, style::FONT_S, kc);
+                    f.text(&key, right - kw, r.y + (r.h - style::FONT_S as f32) / 2.0, style::FONT_S, kc);
                     right -= kw + 16.0;
                 }
                 if !b.value.is_empty() {
@@ -260,7 +261,8 @@ pub fn tooltip<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2, screen: P2) {
     if b.tip.is_empty() {
         return;
     }
-    let text = if b.key.is_empty() { b.tip.clone() } else { format!("{}   [{}]", b.tip, b.key) };
+    let text =
+        if b.key.is_empty() { b.tip.clone() } else { format!("{}   [{}]", b.tip, crate::render::shown_key(b.key)) };
     let w = f.text_width(&text, style::FONT_S) + 16.0;
     let h = 22.0;
     let x = (mouse[0] + 14.0).min(screen[0] - w - 4.0).max(4.0);

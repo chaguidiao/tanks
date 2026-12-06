@@ -25,6 +25,9 @@ pub enum Opt {
     PauseOnMenu,
     PauseOnReady,
     AutoPause,
+    MapTheme,
+    UiScale,
+    Volume,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,11 +70,12 @@ pub enum Purpose {
 /// The scenario the guide's first battle plays: first in the list.
 const TUTORIAL: &str = "m5-hold-the-village";
 
-/// List order: the tutorial, then by date, then by name; unreadable files last.
+/// List order: the campaign order (TODO I4; the tutorial is first), then the other scenarios by
+/// date and name; unreadable files last.
 pub fn sort_scenarios(entries: &mut [ScenarioEntry]) {
     entries.sort_by_key(|e| match &e.def {
-        Ok(d) => (d.id != TUTORIAL, false, d.date, d.name.clone()),
-        Err(_) => (true, true, (0, 0, 0), e.id.clone()),
+        Ok(d) => (d.id != TUTORIAL, false, d.campaign.map_or(u32::MAX, |c| c.order), d.date, d.name.clone()),
+        Err(_) => (true, true, u32::MAX, (0, 0, 0), e.id.clone()),
     });
 }
 
@@ -120,6 +124,8 @@ pub struct ScenarioList {
     pub purpose: Purpose,
     pub entries: Vec<ScenarioEntry>,
     pub sel: usize,
+    /// The campaign record (J2): scenario id, won.
+    pub progress: std::collections::BTreeMap<String, bool>,
 }
 
 pub struct MapEntry {
@@ -127,6 +133,8 @@ pub struct MapEntry {
     pub generated: bool,
     /// Names of the scenarios played on it.
     pub used_by: Vec<String>,
+    /// A new map to generate from its recipe and seed (TODO J1).
+    pub new: bool,
 }
 
 pub struct MapList {
@@ -519,8 +527,24 @@ impl ScenarioList {
             .entries
             .iter()
             .map(|e| match &e.def {
-                Ok(d) if d.id == TUTORIAL => (d.name.to_uppercase(), format!("START HERE · {}", d.date.0)),
-                Ok(d) => (d.name.to_uppercase(), format!("{}", d.date.0)),
+                Ok(d) if e.id.is_empty() => ("NEW SCENARIO".into(), format!("BLANK · {} MAP", d.map.id.to_uppercase())),
+                Ok(d) => {
+                    let mut v = Vec::new();
+                    if d.id == TUTORIAL {
+                        v.push("START HERE".to_owned());
+                    }
+                    match self.progress.get(&d.id) {
+                        Some(true) => v.push("WON".into()),
+                        Some(false) => v.push("PLAYED".into()),
+                        None => {}
+                    }
+                    if let Some(c) = d.campaign {
+                        v.push(c.difficulty.label().into());
+                    }
+                    v.push(format!("{}", d.date.0));
+                    let n = d.campaign.map_or(String::new(), |c| format!("{:02}  ", c.order));
+                    (format!("{n}{}", d.name.to_uppercase()), v.join(" · "))
+                }
                 Err(_) => (e.id.to_uppercase(), "ERROR".into()),
             })
             .collect();
@@ -653,7 +677,13 @@ impl MapList {
         let rows = self
             .entries
             .iter()
-            .map(|e| (e.map.id.to_uppercase(), if e.generated { "ON DISK" } else { "NOT GENERATED" }.to_owned()))
+            .map(|e| {
+                if e.new {
+                    (format!("NEW MAP: {}", e.map.recipe.to_uppercase()), format!("SEED {} · GENERATE", e.map.seed))
+                } else {
+                    (e.map.id.to_uppercase(), if e.generated { "ON DISK" } else { "NOT GENERATED" }.to_owned())
+                }
+            })
             .collect();
         list_buttons(screen, rows, self.sel, "EDIT MAP", !self.entries.is_empty())
     }
@@ -750,9 +780,27 @@ pub fn draw_loading(
 // ---------------------------------------------------------------- overlays
 
 pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
-    let r = modal(screen, 600.0, 661.0);
+    let r = modal(screen, 600.0, OPTIONS_H);
     let on = |b: bool| if b { "ON" } else { "OFF" }.to_owned();
-    let rows: [(&str, String, Opt, &str); 10] = [
+    let rows: [(&str, String, Opt, &str); 13] = [
+        (
+            "SOUND",
+            s.volume_label(),
+            Opt::Volume,
+            "RADIO SQUELCH, DISTANT GUNFIRE AND BURSTS, HEARD FROM THE MAP CENTRE",
+        ),
+        (
+            "UI SCALE",
+            s.ui_scale_label(),
+            Opt::UiScale,
+            "SIZE OF THE WHOLE INTERFACE: 75 TO 200 %. KEYS ARE REBOUND IN THE OPTIONS FILE (key.m = j)",
+        ),
+        (
+            "MAP STYLE",
+            s.map_theme.label().into(),
+            Opt::MapTheme,
+            "NIGHT OPS: THE DARK TACTICAL DISPLAY. PAPER MAP: A PRINTED 1:50 000 SHEET (FROM THE NEXT MAP OPENED)",
+        ),
         (
             "DISPLAY",
             if s.fullscreen { "FULLSCREEN".into() } else { "WINDOW".into() },
@@ -809,8 +857,11 @@ pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
     out
 }
 
+/// Height of the OPTIONS modal (13 rows).
+const OPTIONS_H: f32 = 799.0;
+
 pub fn draw_options(f: &mut Frame, screen: P2, note: &str) {
-    let r = modal(screen, 600.0, 661.0);
+    let r = modal(screen, 600.0, OPTIONS_H);
     f.rect(0.0, 0.0, screen[0], screen[1], Rgba(0, 0, 0, 120));
     panel(f, r);
     f.text("OPTIONS", r.x + 20.0, r.y + 20.0, style::FONT_L, style::AMBER);

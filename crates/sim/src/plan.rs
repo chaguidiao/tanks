@@ -242,7 +242,7 @@ fn run(st: &mut PlanState, p: &mut Platoon, ctx: &mut Ctx) -> bool {
                     continue;
                 };
                 let pic = &ctx.pictures[p.side.0 as usize];
-                if !set_met(pic, set, &signs, since, ctx.tick) {
+                if !set_met(pic, set, &signs, since, ctx.tick, Some(p.id)) {
                     return true;
                 }
                 let (actions, at) = (step.on_release.clone(), step.at);
@@ -414,7 +414,7 @@ fn branch(st: &mut PlanState, p: &mut Platoon, ctx: &mut Ctx) -> bool {
         st.branch_ref = Some((step.id, ctx.tick, signs));
     }
     let (_, since, signs) = st.branch_ref.clone().expect("set above");
-    if !set_met(pic, &b.when, &signs, since, ctx.tick) {
+    if !set_met(pic, &b.when, &signs, since, ctx.tick, Some(p.id)) {
         return false;
     }
     ctx.report(p, PlatoonReport::PlanBranch { to: idx as u16 + 1 });
@@ -575,11 +575,22 @@ fn troops_busy(p: &Platoon, ctx: &Ctx) -> bool {
 }
 
 /// Is the wait / branch condition set met in the side's picture (fog of war: picture only)?
-pub fn set_met(pic: &ai::picture::PerceivedWorld, set: &ConditionSet, signs: &[f64], since: u64, tick: u64) -> bool {
+pub fn set_met(
+    pic: &ai::picture::PerceivedWorld,
+    set: &ConditionSet,
+    signs: &[f64],
+    since: u64,
+    tick: u64,
+    platoon: Option<ai::picture::PlatoonId>,
+) -> bool {
     let one = |(i, c): (usize, &TriggerCondition)| match c {
         TriggerCondition::Elapsed { s } => (tick.saturating_sub(since)) as f64 * DT >= *s,
-        // Sent after the platoon began to wait: a word is a transmission, not a state.
-        TriggerCondition::CodeWord { word } => pic.code_words.iter().any(|c| c.word == *word && c.tick >= since),
+        // Sent after the platoon began to wait: a word is a transmission, not a state. A platoon
+        // that did not hear it (jamming, M8e E4) waits for the word to be sent again.
+        TriggerCondition::CodeWord { word } => pic
+            .code_words
+            .iter()
+            .any(|c| c.word == *word && c.tick >= since && platoon.is_none_or(|p| !c.missed.contains(&p))),
         TriggerCondition::Ambushed { platoon } => {
             let since_s = since as f64 * DT;
             pic.platoon(*platoon).and_then(|v| v.ambushed_tick).is_some_and(|t| t as f64 * DT >= since_s)

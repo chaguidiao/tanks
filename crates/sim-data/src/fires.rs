@@ -120,6 +120,9 @@ pub struct FireSupportModel {
     pub batteries: Vec<BatteryDef>,
     pub effects: HeEffects,
     pub suppression: SuppressionModel,
+    /// Furthest a burst is seen (flash, dust and smoke column) with a line of sight to it, in
+    /// clear daylight (m; TODO E2). Cut to the visibility and by poor light.
+    pub burst_seen_m: Stat<f64>,
 }
 
 impl FireSupportModel {

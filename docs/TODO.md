@@ -9,7 +9,8 @@ Rules for every item (CLAUDE.md): data in `data/**/*.ron` with source and confid
 ## Waiting on the user (decisions; check here first)
 Added 2026-10-21. Remove a line when it is decided, and record the decision on the item it belongs to.
 - (2026-11-29, closed) Quick battle and workshop plan: recommendations accepted, design left to Claude, target 0.1.4 (DESIGN.md §14 #42)
-- (2026-11-29) **M8e plan decisions**: `docs/plans/M8E-RECON-COMMS.md` §8, ten recommendations (scope E1–E4; E5/E6 to an M8e2 slice; E7 to M8f2). Nothing is built until they are agreed
+- (2026-12-06, closed) M8e plan decisions: the user handed the lead to Claude (`docs/plans/PRODUCTION-ROADMAP.md`); the recommendations of `M8E-RECON-COMMS.md` §7 accepted
+- (2026-12-06) Production roadmap R1–R11 to 1.0 (`docs/plans/PRODUCTION-ROADMAP.md`); tags and pushes wait for the user
 - (Earlier, closed) The user hand-played M8d (DELIBERATE BREACH) and did the hand checks (PT18, PT23, PT24, PT28); 0.1.4 release deferred by the user (K5)
 
 ## Phase map (v1.x = M8, v1.5 = M9, then v2+)
@@ -25,7 +26,7 @@ Added 2026-10-21. Remove a line when it is decided, and record the decision on t
 | M8c | Logistics: resupply, recovery | none (placed here by priority) |
 | PT | Newcomer playtest findings (2026-11-06): bugs, UX, balance checks | none; order not agreed |
 | M8d | Engineers, obstacles, minefields, bridges, destruction | M8b, M8c optional |
-| M8e | Recon, UAS, communications, identification | M8b |
+| M8e | Recon, communications, identification | M8b |
 | M8f2 | Commander AI proper (COA, OPFOR plans, auto-commander, fire-support AI, cross/depth fire, hides) | M8b–e |
 | M8g2 | Remaining plans and control UX | M8f2 |
 | M8h2 | Real-world import, generator, seasons | independent; before big map content |
@@ -35,6 +36,7 @@ Added 2026-10-21. Remove a line when it is decided, and record the decision on t
 | M8k | Release and platform | first tag in M8-0 (Z3); rest independent |
 | ENG | Engine, performance, fidelity backlog | N2/N6 in M8-0, rest as touched |
 | M9 | Tier 3 speculative systems | M8 |
+| AIR | Air support: manned attack aircraft and attack helicopters (no unmanned systems, CLAUDE.md scope rule) | M8f2 (fire-support AI), M7d call for fire |
 | V2+ | Campaign, multiplayer, aviation, optional extras | later |
 
 **Order:** M8-0 → M8h1a → M8b-a → M8b-b → M8f1 + M8g1 → M8h1b → M8c → M8d → M8e → M8f2 → M8g2. M8h2, M8i, M8j, M8k interleave (M8i after each capability phase).
@@ -108,7 +110,7 @@ Plan: `docs/plans/M8B-AT-TEAMS.md`. Agreed 2026-10-24, with all 12 recommendatio
 - Deferred by the plan (§9 #7, #10, #12):
   - ~~AT teams moving after firing (F11)~~ done 2026-10-29 (shoot and move, M8f1);
   - per-shot crosswind on rockets (ENG);
-  - active protection (Drozd/Arena/Trophy class) and loitering munitions, for scenarios after 2005.
+  - active protection (Drozd/Arena/Trophy class) for scenarios after 2005.
 - Deferred or open after M8b-b (2026-10-28):
   - [ ] B26 (2026-10-28, after B33 and the rifle-hold fix: alert crew 3/16; test `an_alert_crew_still_meets_the_house_ambush_often`. Next levers: clutter of many houses in a village, B34 hand-off) With its weapons free, a tank finds a squad hidden in a house at 350-450 m within about 15 s and clears it with HE before the ambush is sprung (A10 then 1/16). Re-check A10 with the crew alert once B24 D2 (search time with narrow-field sights) is in; the test scripts an unaware crew until then. 2026-10-28, after D2: unchanged (alert crew 1/32): the commander's unaided view finds the window at 450 m in about 6 s; see B33
   - [ ] B27 Check against primary copies: Isby's RPG-7 table (only a forum transcription seen), the 9M111M service date (1991 is an estimate), the AN/TAS-5 Dragon night tracker date (1981 estimate)
@@ -121,7 +123,7 @@ Plan: `docs/plans/M8B-AT-TEAMS.md`. Agreed 2026-10-24, with all 12 recommendatio
   - [x] B35 (2026-10-29) Client ETA and the draft route line do not use the built-up avoidance rasters, so a tank platoon's ETA through a village is shorter than the route it will drive; expose `sim::builtup` to the client planner. **Done 2026-11-23**: `Sim::planning_speed` and `PlatoonView.unsupported`; plan ETAs follow each leg's BUILT-UP setting, the ghost order time uses the same raster (its line stays straight, as draft lines do); test `eta_legs_go_round_built_up_ground_like_the_sim`
   - [x] B36 (2026-10-29) An AMBUSHED branch is carried out at once; other branch conditions met during a contact drill still wait until the drill goes quiet (existing semantics). Decide whether every branch should interrupt the drill. **Done 2026-11-29** (decided by the user, DESIGN.md §14 #41): every branch cuts the contact drill short, with a `branch_grace_s` of no contact halts; troop drills finish first. Tests `plans.rs` `a_contact_branch_leaves_at_once_under_the_default_drill`, `m8g.rs` `a_branch_during_a_mount_waits_for_the_squads`, `a_branch_during_a_dismount_waits_for_the_ramp_drill`
   - [ ] B37 (2026-10-29) Commander attack: squads take the objective's near edge only (decision #6); no remount after consolidation, no clearing beyond the edge
-  - [ ] B34 Target hand-off: a contact already in the side's picture could be searched for without the D2 penalty by other crews (TC 3-20.31 fire commands, platoon fire distribution); today each crew searches on its own
+  - [x] B34 Target hand-off: a contact already in the side's picture could be searched for without the D2 penalty by other crews (TC 3-20.31 fire commands, platoon fire distribution); today each crew searches on its own. **Done 2026-12-06** with T7: cueing within the reporting platoon in every era
 
 ## M8c — Logistics
 **Finished 2026-11-04 (release 0.1.3):** slices 1–9 of `docs/plans/M8C-LOGISTICS.md` §5 are done: supply points, LOGPACs, battery resupply, tailgate trucks (PR #5, plan `M8C-TAILGATE-TRUCKS.md`), recovery (plan `M8C-RECOVERY.md`, §8 defaults accepted by the user 2026-11-04), commander AI resupply and the exit scenario `m8c-long-defence`. Open follow-ups: C1 (client), C5, C6, C7.
@@ -193,29 +195,33 @@ Plan: `docs/plans/M8D-ENGINEERS.md` (agreed 2026-11-24, DESIGN.md §14 #40). **D
 - [ ] D10 (2026-11-24) AI: defending commanders site obstacles and cover them; attacking commanders plan the breach (SOSRA: support by fire, smoke, then reduce) instead of relying on the platoon drill; a blown bridge as a planned chokepoint
 - Exit (met 2026-11-24): `m8d-deliberate-breach`, with and without kits (`crates/headless/tests/m8d.rs`); planner honours known obstacles and bridge classes; mobility, mine and breach tests (`crates/sim/tests/m8d.rs`, `crates/terrain/tests/bridges.rs`).
 
-## M8e — Recon, UAS, communications
-Plan: `docs/plans/M8E-RECON-COMMS.md` (draft 2026-11-29, decisions §8 waiting on the user).
-- [ ] E1 Cheap UAS reconnaissance feeding the picture (via `PerceivedWorld` only) — §13.2
-- [ ] E2 Recon vehicles observe artillery bursts beyond 1.5 km — retired issue 8
-- [ ] E3 Electronic and communications effects on reporting — §13.2
-- [ ] E4 Code-word acknowledgement and missed transmissions — §13.1 Plans, guide ch. 20
-- [ ] E5 Misidentification and fratricide — §13.1 M2, guide glossary (more relevant once dismounts work near tanks; can move up to right after M8f1)
-- [ ] E6 Era-dependent own-position lag — §13.1 M2
-- [ ] E7 Recon handles contact by calling fire or reporting a bypass — §13.1 Phase 2
-- Exit: UAS and degraded-comms scenarios; tests that UAS contacts arrive only via the picture.
+## M8e — Recon, communications
+Plan: `docs/plans/M8E-RECON-COMMS.md` (decisions §7 accepted 2026-12-06, roadmap R1).
+- [x] E2 Recon vehicles observe artillery bursts beyond 1.5 km — retired issue 8. **Done 2026-12-06**: line of sight within `burst_seen_m`
+- [x] E3 Electronic and communications effects on reporting — §13.2. **Done 2026-12-06**: jammers, repeats, JAMMING report, JAMMED condition
+- [x] E4 Code-word acknowledgement and missed transmissions — §13.1 Plans, guide ch. 20. **Done 2026-12-06** (sim; strip display in E8)
+- [ ] E8 (2026-12-06) Client UI for M8e: the code-word strip with ACK counts and NO ACK, a JAMMED mark on the roster, DATABASE rows for radios and jammers, scenario editor rows for jammers, guide section. Radio text and the JAMMED branch item are done
+- [ ] E9 (2026-12-06) Jamming follow-ups: direction finding on emitters, jammers as targetable vehicles
+- E5 and E6 form M8e2 (roadmap R2); E7 moved to M8f2 (roadmap R3).
+- [x] E5 Misidentification and fratricide — §13.1 M2, guide glossary (M8e2). **Done 2026-12-06** as a realism option (DESIGN.md §13.1 M8e2, §14 #45)
+- [x] E6 Era-dependent own-position lag — §13.1 M2 (M8e2). **Done 2026-12-06** as a realism option
+- [ ] E10 (2026-12-06) M8e2 follow-ups: realism options in the OPTIONS screen and the scenario editor (QUICK BATTLE only today), a guide section, AAR marking of friendly-fire hits, IFF/thermal beacons for the 2010s, fratricide by artillery called on false contacts (it happens, not yet counted)
+- [ ] E7 Recon handles contact by calling fire or reporting a bypass — §13.1 Phase 2 (M8f2)
+- Exit (met 2026-12-06 for the sim): `crates/sim/tests/m8e.rs`; DESIGN.md §13.1 M8e.
 
 ## M8f1 / M8f2 — Commander AI and fire-support AI
 M8f1 (right after infantry, kept small so infantry is playable): F11, F5, plus B13 as the exit scenario. Plan: `docs/plans/M8F1-INFANTRY-AI.md`, decisions agreed 2026-10-28 (§7: ON AMBUSH and BUILT-UP leg settings and an AMBUSHED branch condition; tank-only platoons always avoid built-up ground unless a leg says ENTER; B33 factor 0.5). M8f2 (after M8c–e): F1, F2, F3, F4, F6, F7, F8, F10. F9 is tracked as Z4.
 - [x] F11 Reaction to infantry contacts: tanks use HE/coax and reverse out of close ambush, platoon avoids buildings without dismounted support, IFVs dismount at the right time — new. **Done 2026-10-29**: ON AMBUSH SOP (REVERSE OUT default, DRIVE THROUGH, HALT) and AMBUSHED branch condition; tank-only platoons always route round built-up ground unless BUILT-UP ENTER or squads are near; commander IFVs dismount at doctrine distances (attack: overwatch, then consolidate; defend: squads into covering houses, mount before displacing); DESIGN.md §13.1 M8f1, §14 #34
 - [ ] F1 Re-planning and COA choice (HTN/utility), HTN method library — §13.1 M5, M4, Phase 2
 - [ ] F2 OPFOR use of plans — §13.1 Plans, Phase 2
-- [ ] F3 Blue auto-commander option in the UI — §13.1 M5, Phase 2, content
-- [ ] F4 Cross and depth fire patterns — §13.1 M4, Phase 2
+- [x] F3 Blue auto-commander option in the UI — §13.1 M5, Phase 2, content. **Done 2026-12-06**: AUTO (F9) in the game's top bar when the scenario has a plan for the player's side; `Command::AutoCommander` (logged, replays); replays record the sides the player held at the start
+- [x] F4 Cross and depth fire patterns — §13.1 M4, Phase 2. **Done 2026-12-06**: `ai::firedist::distribute` picks depth for a column (spread along the line of fire > 2× across), frontal otherwise; a crew that cannot see its frontal target takes the cross target (ATP 3-20.15 ch. 4)
 - [x] F5 AI use of buildings — §13.1 M4, M6, Phase 2. **Done 2026-10-29** (M8f1 scope: defend and the near edge in attack): `infantry::choose_buildings`, plan action OCCUPY BUILDINGS (player: OCCUPY BUILDINGS FACING...), AT teams shoot and move. Block-by-block clearing stays with H3 / M8f2
-- [ ] F6 Route choice around smoke clouds — §13.1 M7a
-- [ ] F7 AI adjusting fires, counter-battery, danger-close checks — §13.1 M7d
-- [ ] F8 Hide positions, skyline/military-crest scoring — §13.1 M4
-- [ ] F10 Fire-on-the-move doctrine differences — §13.1 M3
+- [x] F6 Route choice around smoke clouds — §13.1 M7a. **Decided 2026-12-06: not done.** Screens are laid to move behind and through them (ATP 3-20.15: obscuration covers movement); routing round them would defeat the screen. Enemy smoke already blinds sights
+- [x] F7 AI adjusting fires, counter-battery, danger-close checks — §13.1 M7d. **Done 2026-12-06** (adjust and danger close): the commander adjusts each HE mission once from the bursts its side has seen (`fire_support.adjust_min_m`, ATP 3-09.42), not danger close. Counter-battery needs enemy battery locations (radar): F13
+- [x] F8 Hide positions, skyline/military-crest scoring — §13.1 M4. **Done 2026-12-06** (hide positions): defend tasks wait turret-down `hide_back_m` behind the battle position and move up when a contact is within `hide_until_m` or they are fired on; straight to the alternate if the primary is already inside the displacement trigger (ATP 3-20.15 ch. 5; FM 100-2-1 ch. 6). Skyline scoring stays with the BP finder (`ai::position`)
+- [x] F10 Fire-on-the-move doctrine differences — §13.1 M3. **Covered 2026-12-06** by existing mechanics: per-vehicle `moving_error_mrad` by fire-control date and the doctrine's `halt_on_contact` (Western halts, OPFOR fires on the move)
+- [ ] F13 (2026-12-06) Counter-battery: enemy batteries located by weapon-locating radar (dated data), counter-fire by the commander AI
 - [ ] F12 (2026-10-29) Tanks in a town: move in column with sections overwatching intersections, block-by-block clearing with squads (TERRAIN.md §5.4 AI; plan M8H1B §7 #4 deferred; with B37)
 - [x] B13 Ambush test scenario: dismounted ATGM/RPG teams in a village vs a tank platoon with and without dismounted support; first infantry scenario (feeds I2). Needs F11, G8 and G9; exit of M8f1/M8g1. **Done 2026-10-29**: tech demo `m8f-ambush`; `crates/headless/tests/b13.rs` (16 seeds, ignored by default): alone 21 tanks lost (13/16 runs), ambushed 15/16; supported 6 (6/16), 0/16
 - Exit (M8f1) (met 2026-10-29, see DESIGN.md §13.1 M8f1): B13 plays with assertions; scripted AI scenario tests with explicit assertions; balance batches across seeds; no hidden-information leaks. Exit (M8f2): same for the remaining items.
@@ -245,9 +251,9 @@ M8g1 (with M8f1): G8 and G9. M8g2: G1–G7 after M8f2.
 ## M8i — Content and scenarios
 Run alongside the capability phases: each phase ends with at least one scenario that exercises it.
 - [x] I1 Vehicles: T-64/T-80 classes (BMP-1 moved to B17), early-1980s Red and Blue recon, modern recon — §13.1 M7e (data only, sourced, duel harness re-run). **Done 2026-10-24**: `t64b` (T-64B/BV, 1976–95), `t80b` (T-80B/BV, 1978-), `brdm2` (BRDM-2), `m3_bradley` (M3 CFV, 1983-, M3A3 sensors from 2000), `brm3k` (BRM-3K, 1995-); rounds `atgm_kobra`, `api_145`. Not wired into any scenario. Limits: no wheeled running gear (the BRDM-2 uses the tracked going model), no radar sensor (BRM-3K), armour not dated (M3A2 appliqué)
-- [ ] I2 Scenarios for dismounts, engineers, UAS, logistics once those exist; more on `demo` and `uplands`
+- [ ] I2 Scenarios for dismounts, engineers, logistics once those exist; more on `demo` and `uplands`
 - [ ] I3 Mutual-engagement duel mode — §13.1 M7e
-- [ ] I4 Campaign ordering and difficulty labels in the scenario list — §13.1 M7e
+- [x] I4 Campaign ordering and difficulty labels in the scenario list — §13.1 M7e. **Done 2026-12-06**: `ScenarioDef.campaign` (order, TRAINING / STANDARD / HARD from the AI batches and hand play); the list is numbered in campaign order, the tutorial first
 - [ ] I5 Database: filter by scenario date, side-by-side comparison, silhouettes — §13.1 database
 - [ ] I6 National doctrine packs as mods (never code branches) — decision #5
 - [ ] I10 (2026-10-29) `m8h-town` balance: AI against AI Blue wins 8/8 (Blue loses 2–6 of 10); the Red commander attack never wins against a prepared defence, here or in the v1 set. Re-run after F1/F12 and tune then (plan M8H1B §7a)
@@ -255,10 +261,11 @@ Run alongside the capability phases: each phase ends with at least one scenario 
 - [x] I9 Decided 2026-10-24: `mod-dusk-attack` keeps its harder dusk balance (Blue's passive AI wins 11/16); the briefing says it is a hard scenario. Re-run `run --summary` seeds 1–4 after any later change
 
 ## M8j — Shell, editors, AAR, accessibility
-- [ ] J1 Menus: new map from a recipe, new blank scenario, map preview in select screens — §13.1 shell
-- [ ] J2 Campaign/scenario progress — §13.1 shell
-- [ ] J3 Key rebinding, UI scaling, colour-blind-safe check — §11 accessibility
-- [ ] J4 Audio (none yet): radio clicks, squelch, distant fire, volume option — §10.5
+- [x] J1 Menus: new map from a recipe, new blank scenario, map preview in select screens — §13.1 shell. **Done 2026-12-06**: the terrain editor list offers NEW MAP per recipe with the first free seed (generated and baked on open); the scenario editor list starts with NEW SCENARIO (blank, demo map, both doctrine packs, 45 min); select screens already show map previews (QB)
+- [x] J2 Campaign/scenario progress — §13.1 shell. **Done 2026-12-06**: `progress.ron` next to the options file records WON / PLAYED per authored scenario (quick battles are not recorded); shown in the list
+- [x] J3 Key rebinding, UI scaling, colour-blind-safe check — §11 accessibility. **Done 2026-12-06**: OPTIONS UI SCALE 75–200 % (one scale matrix per frame, layout on the scaled screen); key rebinding as `key.<game key> = <your key>` lines in the options file, buttons and tooltips show the rebound key; a colour-vision test (Viénot 1999 protan/deutan, tritan approximation) keeps friendly, hostile and selection apart and above 4.5:1 against the background. An in-game rebinding screen is not built (J15)
+- [ ] J15 (2026-12-06) In-game key rebinding screen (today: the options file)
+- [x] J4 Audio (none yet): radio clicks, squelch, distant fire, volume option — §10.5. **Done 2026-12-06**: sounds synthesised at start-up (`client::sfx`: radio squelch and click, tank gun, artillery burst, small arms, UI tick; no recorded assets), heard from the map centre with distance falloff, at most two of a kind per frame; bursts only those in the side's picture; OPTIONS SOUND 0–100 %. raylib's audio module is now built on every platform (miniaudio loads the system backend at run time)
 - [x] J5 Scenario editor: weather / date / time / wind / latitude / moon, fire support batteries per side, victory conditions (editor pages UNITS, TIME / WX, FIRES, VICTORY); graphics and contingencies edited after placement in the game (move / resize / turn a graphic, re-time / re-attach / cancel a contingency) — §13.1 scenario editor completion, §14 #28
 - [ ] J11 Weather changing during a scenario (needs a sim weather timeline; then a schedule in the editor) — split from J5, §13.1 M7c
 - [ ] J12 Author commander AI plans in the scenario editor (`SideDef.ai`: tasks, missions, axes, battle positions, release on contact); still hand-edited RON — split from J5, §13.1 M6
@@ -299,18 +306,26 @@ Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §1
 - [ ] N7 Offline tuning of utility weights with the headless harness (possible, optional) — §9.5
 
 ## M9 — Tier 3 (speculative; data/era packs, never code branches; `estimate` + "speculative" note)
-- [ ] T1 Active protection (hard-kill with finite magazine, soft-kill jammers)
-- [ ] T2 Top-attack munitions and counters
-- [ ] T3 Loitering munitions
-- [ ] T4 Directed-energy dazzlers
-- [ ] T5 Unmanned ground vehicles as platoon members
-- [ ] T6 Multispectral camouflage and signature management
-- [ ] T7 Networked fire control (hand-off between platoons)
+- [x] T1 Active protection (hard-kill with finite magazine, soft-kill jammers). **Done 2026-12-06** (DESIGN.md §13.1 M9 part 1): Trophy, Arena, Shtora-1 as WORKSHOP APS modules
+- [x] T2 Top-attack munitions and counters. **Done 2026-12-06**: top attack existed (Javelin, B12); counter: ROOF SCREEN module (field-made cages, 2021)
+- [x] T6 Multispectral camouflage and signature management. **Done 2026-12-06**: CAMOUFLAGE modules (Barracuda, Nakidka)
+- [x] T7 Networked fire control (hand-off between platoons). **Done 2026-12-06**: cueing across platoons on a digital network (FBCB2, ESU TZ)
+- [ ] T8 (2026-12-06) The T-90A's historical Shtora-1 in the authored 2005 scenarios, with a balance re-run of DUSK ATTACK, FOG MEETING and DELAY IN DEPTH
+
+## AIR — Air support (manned aircraft only)
+Added 2026-12-06 at the user's request. Manned attack aircraft and attack helicopters only (CLAUDE.md scope rule). Built like fire support (M7d): a side asset with dated data, requested through the picture, never a code branch per era. Needs a plan with sources (JP 3-09.3 *Close Air Support*, ATP 3-09.32 *JFIRE*, FM 3-04 *Army Aviation*, ATP 3-04.1 *Aviation Tactical Employment*; FM 100-2-1/-2 for the OPFOR) and its decisions agreed before code.
+- [ ] AS1 Air data: fixed-wing attack aircraft (A-10A/C, Su-25, Tornado/Harrier-class) and attack helicopters (AH-1, AH-64A/D, Mi-24, Ka-50/52) with in-service dates, speeds, time on station, weapons loads; aircraft weapons as ammunition data (GAU-8 and 30 mm guns, rockets, unguided and laser-guided bombs, AGM-65 Maverick, TOW, Hellfire, 9K114 Shturm / 9M120 Ataka, Vikhr) with source and confidence
+- [ ] AS2 Close air support by fixed-wing aircraft: a request through the side's net (target, mark, friendly positions), time to arrive, a run-in heading and attack pass, weapons effects through the existing gunnery and HE models, danger-close checks (ATP 3-09.32), abort; FIRE SUPPORT-style panel and context-menu request
+- [ ] AS3 Attack helicopters on call: holding area, battle position behind cover, pop-up engagements with ATGMs and guns, return to rearm and refuel; a helicopter is seen and engaged like any target (mast or hover height for line of sight)
+- [ ] AS4 Air defence against them: SHORAD guns and missiles (ZSU-23-4, 2K22 Tunguska, 9K35 Strela-10, M163 VADS, Stinger teams), tank and IFV guns and machine guns at helicopters; aircraft losses and aborts
+- [ ] AS5 Airspace coordination: an air corridor or restricted-fire area as a graphic, artillery check-fire while aircraft are in it (JP 3-09.3)
+- [ ] AS6 Commander AI use: request CAS on a defended objective in the attack and on a breakthrough in the defence; scenario air assets with times available (`SideDef`), quick-battle availability by year
+- [ ] AS7 Terrain for aviation: power lines and pylons as hazards — TERRAIN.md §5.7
+- [ ] AS8 Client: APP-6D fixed- and rotary-wing symbols, attack runs and helicopter battle positions on the map, DATABASE sheets, scenario editor rows, guide section; an exit scenario per kind with tests
 
 ## V2+ (out of scope until v1.x is done)
 - [ ] V1 Campaign layer with persistent crews and vehicle damage
 - [ ] V2 Multiplayer lockstep (sim is already deterministic)
-- [ ] V3 Aviation (power lines/pylons then matter) — TERRAIN.md §5.7
 - [ ] V4 Optional menu music
 
 ## Done

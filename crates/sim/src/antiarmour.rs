@@ -229,6 +229,7 @@ fn fire(ctx: &mut Ctx, k: usize, wi: usize, c: &Choice) -> Option<FireEvent> {
             from,
             to: [tp[0] + miss_offset[0], tp[1] + miss_offset[1]],
             effect: Effect::Shot { target: t, outcome },
+            threat: crate::gunnery::Threat::of(a, !a.guided && a.top_attack_deg.is_none()),
         },
     })
 }

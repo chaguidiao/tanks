@@ -6,6 +6,7 @@
 (
     id: "mod-delay-in-depth",
     name: "DELAY IN DEPTH",
+    campaign: Some((order: 17, difficulty: Hard)),
     date: (2005, 4, 8),
     start_time_s: 36000, // 10:00
     map: (id: "uplands", recipe: "wooded-uplands", seed: 7, size_m: 8000.0),

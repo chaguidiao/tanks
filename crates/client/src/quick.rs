@@ -41,6 +41,8 @@ pub enum Field {
     Fast,
     Resupply,
     Short,
+    Fratricide,
+    Lag,
     Runs,
     PSide,
     PTech,
@@ -336,6 +338,7 @@ impl QuickSetup {
             ),
             ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Obstacles]),
             ("ASSISTS (LISTED ON EVERY RESULT)", vec![Field::Fast, Field::Resupply, Field::Short]),
+            ("REALISM", vec![Field::Fratricide, Field::Lag]),
             ("WHAT-IF BATCH", vec![Field::Runs]),
         ];
         let mut force = vec![Field::PSide, Field::PTech];
@@ -374,6 +377,8 @@ impl QuickSetup {
             Field::Fast => "FAST REPORTS".into(),
             Field::Resupply => "FULL RESUPPLY".into(),
             Field::Short => "SHORT BATTLE".into(),
+            Field::Fratricide => "FRATRICIDE".into(),
+            Field::Lag => "POSITION LAG".into(),
             Field::Runs => "RUNS".into(),
             Field::PSide => "SIDE".into(),
             Field::PTech => "TECH YEAR".into(),
@@ -399,6 +404,8 @@ impl QuickSetup {
             Field::Fast => "YOUR REPORTS AND ORDERS TAKE THE DOCTRINE'S SHORTEST DELAY",
             Field::Resupply => "AN UNLIMITED SUPPLY POINT BEHIND YOUR START",
             Field::Short => "A 20-MINUTE BATTLE WITH THE FORCES PLACED CLOSER",
+            Field::Fratricide => "CREWS CAN TAKE FRIENDS FOR ENEMIES: WEAPONS TIGHT FIRES ONLY ON IDENTIFIED ENEMY",
+            Field::Lag => "OWN UNITS SHOW WHERE THEY LAST REPORTED, BY THE ERA'S POSITION REPORTING",
             Field::Runs => "HOW MANY TIMES RUN BATCH PLAYS THIS BATTLE AI AGAINST AI",
             Field::PTech | Field::ETech => "PRETEND THE SIDE LIVES IN ANOTHER YEAR: THE WAY TO ASK FOR ANACHRONISMS",
             Field::Platoon(_) => {
@@ -543,6 +550,8 @@ impl QuickSetup {
             Field::Fast => Self::on(p.assists.fast_reports),
             Field::Resupply => Self::on(p.assists.full_resupply),
             Field::Short => Self::on(p.assists.short_battle),
+            Field::Fratricide => Self::on(p.realism.fratricide),
+            Field::Lag => Self::on(p.realism.position_lag),
             Field::Runs => self.runs.to_string(),
             Field::PSide => self.pack_name(&p.player.doctrine),
             Field::ESide => self.pack_name(&p.enemy.doctrine),
@@ -603,6 +612,8 @@ impl QuickSetup {
             Field::Fast => self.p.assists.fast_reports = !self.p.assists.fast_reports,
             Field::Resupply => self.p.assists.full_resupply = !self.p.assists.full_resupply,
             Field::Short => self.p.assists.short_battle = !self.p.assists.short_battle,
+            Field::Fratricide => self.p.realism.fratricide = !self.p.realism.fratricide,
+            Field::Lag => self.p.realism.position_lag = !self.p.realism.position_lag,
             Field::Runs => self.runs = Self::step_index(&RUNS, &self.runs, d),
             Field::PSide if !packs.is_empty() => {
                 self.p.player.doctrine = Self::step_index(&packs, &self.p.player.doctrine, d);

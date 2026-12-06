@@ -90,4 +90,6 @@
         react_window_s: (value: 8, source: "estimate", confidence: estimate),
         react_cooldown_s: (value: 60, source: "estimate", confidence: estimate),
     ),
+    burst_seen_m: (value: 5000.0, source: "estimate", confidence: estimate,
+        notes: "A medium-calibre HE burst throws a dust and smoke column tens of metres high that an observer with binoculars sees to several kilometres; FM 3-09.30 (observed fire) has forward observers adjusting at 2-5 km. Beyond this only the sound reaches, which gives no position."),
 )

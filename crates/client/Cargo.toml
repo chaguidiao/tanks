@@ -13,7 +13,7 @@ gl21 = ["raylib/opengl_21"]
 debug-truth = []
 
 [dependencies]
-raylib = { workspace = true, features = ["GLFW_BUILD_X11", "SUPPORT_MODULE_RSHAPES", "SUPPORT_MODULE_RTEXTURES", "SUPPORT_MODULE_RTEXT", "SUPPORT_FILEFORMAT_PNG", "SUPPORT_FILEFORMAT_TTF", "SUPPORT_IMAGE_EXPORT", "SUPPORT_SCREEN_CAPTURE", "SUPPORT_TRACELOG", "SUPPORT_IMAGE_GENERATION"] }
+raylib = { workspace = true, features = ["GLFW_BUILD_X11", "SUPPORT_MODULE_RSHAPES", "SUPPORT_MODULE_RTEXTURES", "SUPPORT_MODULE_RTEXT", "SUPPORT_FILEFORMAT_PNG", "SUPPORT_FILEFORMAT_TTF", "SUPPORT_IMAGE_EXPORT", "SUPPORT_SCREEN_CAPTURE", "SUPPORT_TRACELOG", "SUPPORT_IMAGE_GENERATION", "SUPPORT_MODULE_RAUDIO", "SUPPORT_FILEFORMAT_WAV"] }
 sim-data.workspace = true
 terrain.workspace = true
 terragen.workspace = true
@@ -23,7 +23,8 @@ battlegen.workspace = true
 analysis.workspace = true
 ron.workspace = true
 
-# MSVC's linker does not drop raylib-rs wrappers for modules we leave out (audio, models), so the
-# Windows build fails with unresolved externals. Build those modules there; they stay unused.
+# MSVC's linker does not drop raylib-rs wrappers for modules we leave out (models), so the Windows
+# build fails with unresolved externals. Build that module there; it stays unused. (Audio is
+# built everywhere since J4.)
 [target.'cfg(windows)'.dependencies]
-raylib = { workspace = true, features = ["SUPPORT_MODULE_RAUDIO", "SUPPORT_MODULE_RMODELS"] }
+raylib = { workspace = true, features = ["SUPPORT_MODULE_RMODELS"] }

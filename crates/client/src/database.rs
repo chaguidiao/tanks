@@ -1564,7 +1564,7 @@ mod tests {
         let v = ds.vehicles.iter().find(|v| v.armour.era.is_some()).expect("an ERA vehicle");
         let era = v.armour.era.as_ref().unwrap();
         let ke = ds.ammo.iter().find(|a| a.kind == sim_data::AmmoKind::Apfsds).unwrap();
-        let ce = ds.ammo.iter().find(|a| a.kind.is_chemical()).unwrap();
+        let ce = ds.ammo.iter().find(|a| a.kind.is_chemical() && !a.tandem).unwrap();
         let mm = v.armour.turret_front.get();
         let f = front_vs(ke, v, mm);
         assert_eq!((f.armour_mm, f.pen_factor), (mm + era.ke_gain_mm.get(), 1.0));

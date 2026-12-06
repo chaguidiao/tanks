@@ -176,6 +176,10 @@ pub struct Platoon {
     pub dismount: bool,
     /// The carrier platoon a dismount platoon belongs to (`1-D` belongs to `1`).
     pub carrier_platoon: Option<PlatoonId>,
+    /// Chance a transmission on its net fails now (M8e jamming), and whether it has reported
+    /// the jamming.
+    pub jam_p: f64,
+    pub jam_reported: bool,
 }
 
 impl PlatoonOrder {
@@ -342,6 +346,7 @@ impl Platoon {
                 _ => None,
             },
             idle: self.is_idle(w),
+            jammed: self.jam_reported,
         }
     }
 

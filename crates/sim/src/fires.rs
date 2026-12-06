@@ -236,6 +236,8 @@ pub struct Impact {
     pub tick: u64,
     pub pos: Vec2,
     pub smoke: bool,
+    /// Bit per side: the burst was seen or heard close by (TODO E2); None until worked out.
+    pub seen: Option<u8>,
 }
 
 pub struct Ctx<'a> {
@@ -341,7 +343,7 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
                     report: FireReport::Splash,
                 });
             }
-            ctx.impacts.push(Impact { tick, pos: f.at, smoke: f.kind == FireKind::Smoke });
+            ctx.impacts.push(Impact { tick, pos: f.at, smoke: f.kind == FireKind::Smoke, seen: None });
             match f.kind {
                 FireKind::Smoke => ctx.smoke.add(b.smoke_kind, f.at),
                 FireKind::He => destroyed.extend(burst(ctx, b.side, f.at)),
@@ -459,10 +461,10 @@ pub fn cease(b: &mut Battery) -> bool {
 }
 
 /// Bursts in a side's picture: within `range` of one of its units, for `window_s`.
-pub fn impact_views(impacts: &[Impact], own: impl Fn(Vec2) -> bool, tick: u64, window_s: f64) -> Vec<ImpactView> {
+pub fn impact_views(impacts: &[Impact], side: usize, tick: u64, window_s: f64) -> Vec<ImpactView> {
     impacts
         .iter()
-        .filter(|i| (tick - i.tick) as f64 * DT <= window_s && own(i.pos))
+        .filter(|i| (tick - i.tick) as f64 * DT <= window_s && i.seen.is_some_and(|m| m & (1 << side) != 0))
         .map(|i| ImpactView { pos: i.pos, time_s: i.tick as f64 * DT, smoke: i.smoke })
         .collect()
 }

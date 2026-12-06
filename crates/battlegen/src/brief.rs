@@ -124,5 +124,7 @@ pub fn briefing(
     );
     let assists = p.assists.names();
     let assists = format!("ASSISTS: {}.", if assists.is_empty() { "NONE".to_owned() } else { assists.join(", ") });
-    format!("{situation}\n\n{mission}\n\nSUPPORT: {}\n\n{conditions}\n{assists}", support.join(" "))
+    let realism = p.realism.names();
+    let realism = if realism.is_empty() { String::new() } else { format!("\nREALISM: {}.", realism.join(", ")) };
+    format!("{situation}\n\n{mission}\n\nSUPPORT: {}\n\n{conditions}\n{assists}{realism}", support.join(" "))
 }

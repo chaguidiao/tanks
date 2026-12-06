@@ -94,6 +94,13 @@ pub struct DoctrinePack {
     /// After a plan branch is taken, the contact drill does not halt the platoon again for this
     /// long (s): the branch is the decision for the contact in hand (FM 6-0; DESIGN.md §14 #41).
     pub branch_grace_s: Stat<f64>,
+    /// Radios by preference (`data/combat/comms.ron`): the first in service at the side's year
+    /// is the company net (M8e). None listed = single-channel.
+    #[serde(default)]
+    pub radios: Vec<String>,
+    /// Position reporting systems by preference (`data/combat/combat_id.ron`; M8e2).
+    #[serde(default)]
+    pub position_reporting: Vec<String>,
     /// Pre-arranged code words (FM 6-0 execution matrix): the index is the word's number on the
     /// command card (Ctrl+1..9).
     #[serde(default)]
@@ -160,6 +167,14 @@ pub struct DefenceDoctrine {
     pub counterattack_range_m: Stat<f64>,
     /// ... but not until this long after it was ordered to that position (s).
     pub counterattack_hold_s: Stat<f64>,
+    /// Hide position this far behind the primary battle position (m; ATP 3-20.15 ch. 5): the
+    /// platoons wait there turret-down and move up when the enemy closes. None = straight onto
+    /// the position.
+    #[serde(default)]
+    pub hide_back_m: Option<Stat<f64>>,
+    /// ... they move up when a fresh contact is this close to the battle position (m).
+    #[serde(default)]
+    pub hide_until_m: Option<Stat<f64>>,
 }
 
 /// When the commander AI calls its batteries (FM 6-20-30 / ATP 3-09.42: fire support is
@@ -178,6 +193,11 @@ pub struct FireSupportDoctrine {
     /// (ATP 3-09.42 / FM 3-90: obscure the enemy's observation of the assault force); 0 = never.
     #[serde(default)]
     pub smoke_volleys: u32,
+    /// Adjust a mission once when its bursts, as seen, fall at least this far from the target
+    /// (m; ATP 3-09.42 adjust fire: the observer sends a correction from the burst to the
+    /// target). None = fire for effect only.
+    #[serde(default)]
+    pub adjust_min_m: Option<Stat<f64>>,
 }
 
 impl DoctrinePack {

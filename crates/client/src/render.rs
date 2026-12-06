@@ -87,6 +87,119 @@ pub struct Gfx {
     fullscreen: bool,
     /// Window size to return to when leaving fullscreen.
     windowed: (i32, i32),
+    /// UI scale (J3): everything is drawn through a scale matrix and the layout sees a screen
+    /// `1 / scale` the window's size.
+    scale: f32,
+    /// Loaded sounds (J4): per sound, a few aliases so shots can overlap; empty without an audio
+    /// device.
+    sounds: Vec<Vec<ffi::Sound>>,
+    next_voice: Vec<usize>,
+}
+
+impl Drop for Gfx {
+    fn drop(&mut self) {
+        if self.sounds.is_empty() {
+            return;
+        }
+        // SAFETY: handles loaded by `init_audio`; aliases before their base, then the device.
+        unsafe {
+            for voices in self.sounds.drain(..) {
+                for a in &voices[1..] {
+                    ffi::UnloadSoundAlias(*a);
+                }
+                ffi::UnloadSound(voices[0]);
+            }
+            ffi::CloseAudioDevice();
+        }
+    }
+}
+
+// ---------------------------------------------------------------- key rebinding (J3)
+
+/// Rebound keys: (the key the game expects, the key the player presses).
+static REMAP: std::sync::RwLock<Vec<(Key, Key)>> = std::sync::RwLock::new(Vec::new());
+
+/// Set the rebindings (from the options file).
+pub fn set_key_remap(pairs: Vec<(Key, Key)>) {
+    if let Ok(mut r) = REMAP.write() {
+        *r = pairs;
+    }
+}
+
+/// What a pressed physical key means to the game: its rebinding, itself, or nothing when the key
+/// it stands for was moved elsewhere.
+fn logical(k: Key) -> Option<Key> {
+    let r = REMAP.read().map(|r| r.clone()).unwrap_or_default();
+    if let Some(&(d, _)) = r.iter().find(|(_, p)| *p == k) {
+        return Some(d);
+    }
+    if r.iter().any(|(d, _)| *d == k) { None } else { Some(k) }
+}
+
+/// Parse a key name as written in the options file and on buttons ("m", "F9", "SPACE").
+pub fn parse_key(s: &str) -> Option<Key> {
+    let l = s.trim().to_lowercase();
+    Some(match l.as_str() {
+        "space" => Key::Space,
+        "tab" => Key::Tab,
+        "enter" => Key::Enter,
+        "esc" | "escape" => Key::Escape,
+        "backspace" => Key::Backspace,
+        "up" => Key::Up,
+        "down" => Key::Down,
+        "left" => Key::Left,
+        "right" => Key::Right,
+        "del" | "delete" => Key::Delete,
+        "pgup" => Key::PageUp,
+        "pgdn" => Key::PageDown,
+        "[" => Key::LeftBracket,
+        "]" => Key::RightBracket,
+        "-" => Key::Minus,
+        "=" => Key::Equal,
+        _ if l.len() >= 2 && l.starts_with('f') && l[1..].parse::<u8>().is_ok() => Key::F(l[1..].parse().ok()?),
+        _ if l.len() == 1 => {
+            let c = l.chars().next()?;
+            if let Some(d) = c.to_digit(10) { Key::Num(d as u8) } else { Key::Char(c) }
+        }
+        _ => return None,
+    })
+}
+
+/// A key's label as buttons show it.
+pub fn key_name(k: Key) -> String {
+    match k {
+        Key::Space => "SPACE".into(),
+        Key::Tab => "TAB".into(),
+        Key::Enter => "ENTER".into(),
+        Key::Escape => "ESC".into(),
+        Key::Backspace => "BACKSPACE".into(),
+        Key::Up => "UP".into(),
+        Key::Down => "DOWN".into(),
+        Key::Left => "LEFT".into(),
+        Key::Right => "RIGHT".into(),
+        Key::F(n) => format!("F{n}"),
+        Key::Num(n) => format!("{n}"),
+        Key::Char(c) => c.to_uppercase().collect(),
+        Key::LeftBracket => "[".into(),
+        Key::RightBracket => "]".into(),
+        Key::Minus => "-".into(),
+        Key::Equal => "=".into(),
+        Key::Delete => "DEL".into(),
+        Key::PageUp => "PGUP".into(),
+        Key::PageDown => "PGDN".into(),
+    }
+}
+
+/// The label a button shows for its key, after rebinding.
+pub fn shown_key(label: &str) -> std::borrow::Cow<'_, str> {
+    let r = REMAP.read().map(|r| r.clone()).unwrap_or_default();
+    if r.is_empty() {
+        return label.into();
+    }
+    match parse_key(label).and_then(|d| r.iter().find(|(x, _)| *x == d).map(|&(_, p)| p)) {
+        Some(p) => key_name(p).into(),
+        None => label.into(),
+    }
 }
 
 /// UI font sizes (logical px, as used by `style::FONT*`) that get their own glyph atlas.
@@ -214,7 +327,16 @@ impl Gfx {
             rl.set_target_fps(60);
         }
         rl.set_exit_key(None);
-        Self { fonts: Fonts::default(), rl, thread, fullscreen: false, windowed: (w, h) }
+        Self {
+            fonts: Fonts::default(),
+            rl,
+            thread,
+            fullscreen: false,
+            windowed: (w, h),
+            scale: 1.0,
+            sounds: Vec::new(),
+            next_voice: Vec::new(),
+        }
     }
 
     /// Borderless fullscreen on the current monitor (no video-mode change), or back to a window.
@@ -269,10 +391,55 @@ impl Gfx {
         self.rl.window_should_close()
     }
 
+    /// Open the audio device and load sounds from in-memory WAV files; without a device (a
+    /// headless run) nothing is loaded and `play` does nothing.
+    pub fn init_audio(&mut self, wavs: &[Vec<u8>]) {
+        // SAFETY: raylib audio calls on the main thread; buffers outlive the load calls.
+        unsafe {
+            ffi::InitAudioDevice();
+            if !ffi::IsAudioDeviceReady() {
+                return;
+            }
+            for w in wavs {
+                let wave = ffi::LoadWaveFromMemory(c".wav".as_ptr(), w.as_ptr(), w.len() as i32);
+                let base = ffi::LoadSoundFromWave(wave);
+                ffi::UnloadWave(wave);
+                let mut voices = vec![base];
+                for _ in 0..3 {
+                    voices.push(ffi::LoadSoundAlias(base));
+                }
+                self.sounds.push(voices);
+                self.next_voice.push(0);
+            }
+        }
+    }
+
+    /// Play sound `id` (index in the list given to `init_audio`) at `volume` 0..1.
+    pub fn play(&mut self, id: usize, volume: f32) {
+        let Some(voices) = self.sounds.get(id) else { return };
+        if volume <= 0.01 {
+            return;
+        }
+        let k = self.next_voice[id];
+        self.next_voice[id] = (k + 1) % voices.len();
+        // SAFETY: a loaded sound handle owned by this struct.
+        unsafe {
+            ffi::SetSoundVolume(voices[k], volume.clamp(0.0, 1.0));
+            ffi::PlaySound(voices[k]);
+        }
+    }
+
+    /// UI scale (0.75–2): the whole frame is drawn through a scale matrix.
+    pub fn set_scale(&mut self, s: f32) {
+        self.scale = s.clamp(0.5, 3.0);
+    }
+
     pub fn input(&mut self) -> Input {
+        let sc = self.scale;
         let rl = &mut self.rl;
         let m = rl.get_mouse_position();
         let d = rl.get_mouse_delta();
+        let (m, d) = (Vector2::new(m.x / sc, m.y / sc), Vector2::new(d.x / sc, d.y / sc));
         let mut inp = Input {
             mouse: [m.x, m.y],
             wheel: rl.get_mouse_wheel_move(),
@@ -286,25 +453,30 @@ impl Gfx {
             mouse_delta: [d.x, d.y],
             ctrl: rl.is_key_down(KeyboardKey::KEY_LEFT_CONTROL) || rl.is_key_down(KeyboardKey::KEY_RIGHT_CONTROL),
             shift: rl.is_key_down(KeyboardKey::KEY_LEFT_SHIFT) || rl.is_key_down(KeyboardKey::KEY_RIGHT_SHIFT),
-            screen: [rl.get_screen_width() as f32, rl.get_screen_height() as f32],
+            screen: [rl.get_screen_width() as f32 / sc, rl.get_screen_height() as f32 / sc],
             frame_time: rl.get_frame_time(),
             ..Default::default()
         };
         for &(rk, k) in KEYMAP {
-            if rl.is_key_pressed(rk) {
+            if rl.is_key_pressed(rk)
+                && let Some(k) = logical(k)
+            {
                 inp.pressed.push(k);
             }
         }
         // A tap shorter than the frame is gone from the key state, but stays in raylib's queue.
         while let Some(rk) = rl.get_key_pressed() {
             if let Some(&(_, k)) = KEYMAP.iter().find(|(m, _)| *m == rk)
+                && let Some(k) = logical(k)
                 && !inp.pressed.contains(&k)
             {
                 inp.pressed.push(k);
             }
         }
         for &(rk, k) in HELD {
-            if rl.is_key_down(rk) {
+            if rl.is_key_down(rk)
+                && let Some(k) = logical(k)
+            {
                 inp.held.push(k);
             }
         }
@@ -337,9 +509,21 @@ impl Gfx {
     }
 
     pub fn frame(&mut self, draw: impl FnOnce(&mut Frame)) {
+        let sc = self.scale;
         let d = self.rl.begin_drawing(&self.thread);
-        let mut f = Frame { d, fonts: &self.fonts };
+        let mut f = Frame { d, fonts: &self.fonts, ink: None };
+        if sc != 1.0 {
+            // SAFETY: matrix stack calls inside a drawing frame, balanced below.
+            unsafe {
+                ffi::rlPushMatrix();
+                ffi::rlScalef(sc, sc, 1.0);
+            }
+        }
         draw(&mut f);
+        if sc != 1.0 {
+            // SAFETY: pops the matrix pushed above, before the frame ends.
+            unsafe { ffi::rlPopMatrix() };
+        }
     }
 
     pub fn screenshot(&mut self, path: &str) {
@@ -350,9 +534,20 @@ impl Gfx {
 pub struct Frame<'a> {
     d: RaylibDrawHandle<'a>,
     fonts: &'a Fonts,
+    /// Colour transform for everything but textures (map themes: `style::world_ink`).
+    ink: Option<fn(Rgba) -> Rgba>,
 }
 
 impl Frame<'_> {
+    /// Set (or clear) the colour transform applied to lines, shapes and text.
+    pub fn set_ink(&mut self, ink: Option<fn(Rgba) -> Rgba>) {
+        self.ink = ink;
+    }
+
+    fn tone(&self, c: Rgba) -> Color {
+        Color::from(self.ink.map_or(c, |f| f(c)))
+    }
+
     pub fn clear(&mut self, c: Rgba) {
         self.d.clear_background(Color::from(c));
     }
@@ -366,14 +561,14 @@ impl Frame<'_> {
 
     pub fn line(&mut self, a: P2, b: P2, width: f32, c: Rgba) {
         if width <= 1.0 {
-            self.d.draw_line_v(v(a), v(b), Color::from(c));
+            self.d.draw_line_v(v(a), v(b), self.tone(c));
         } else {
-            self.d.draw_line_ex(v(a), v(b), width, Color::from(c));
+            self.d.draw_line_ex(v(a), v(b), width, self.tone(c));
         }
     }
 
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgba) {
-        self.d.draw_rectangle_v(Vector2::new(x, y), Vector2::new(w, h), Color::from(c));
+        self.d.draw_rectangle_v(Vector2::new(x, y), Vector2::new(w, h), self.tone(c));
     }
 
     pub fn rect_lines(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgba) {
@@ -384,15 +579,15 @@ impl Frame<'_> {
     }
 
     pub fn circle(&mut self, p: P2, r: f32, c: Rgba) {
-        self.d.draw_circle_v(v(p), r, Color::from(c));
+        self.d.draw_circle_v(v(p), r, self.tone(c));
     }
 
     pub fn circle_lines(&mut self, p: P2, r: f32, c: Rgba) {
-        self.d.draw_circle_lines_v(v(p), r, Color::from(c));
+        self.d.draw_circle_lines_v(v(p), r, self.tone(c));
     }
 
     pub fn ellipse_lines(&mut self, p: P2, rx: f32, ry: f32, c: Rgba) {
-        self.d.draw_ellipse_lines(p[0] as i32, p[1] as i32, rx, ry, Color::from(c));
+        self.d.draw_ellipse_lines(p[0] as i32, p[1] as i32, rx, ry, self.tone(c));
     }
 
     /// Filled convex polygon (any winding).
@@ -411,7 +606,7 @@ impl Frame<'_> {
         if area > 0.0 {
             vs.reverse();
         }
-        self.d.draw_triangle_fan(&vs, Color::from(c));
+        self.d.draw_triangle_fan(&vs, self.tone(c));
     }
 
     pub fn text(&mut self, s: &str, x: f32, y: f32, size: i32, c: Rgba) {
@@ -420,9 +615,9 @@ impl Frame<'_> {
                 // Exact atlas size, whole-pixel position: crisp glyphs.
                 let px = f.px * size as f32 / f.logical as f32;
                 let pos = Vector2::new(x.round(), (y + f.dy).round());
-                self.d.draw_text_ex(&f.font, s, pos, px, 0.0, Color::from(c));
+                self.d.draw_text_ex(&f.font, s, pos, px, 0.0, self.tone(c));
             }
-            None => self.d.draw_text(s, x as i32, y as i32, size, Color::from(c)),
+            None => self.d.draw_text(s, x as i32, y as i32, size, self.tone(c)),
         }
     }
 

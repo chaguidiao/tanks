@@ -542,6 +542,37 @@ pub struct Projectile {
     pub from: [f64; 2],
     pub to: [f64; 2],
     pub effect: Effect,
+    /// What an active protection system sees coming (M9 T1); None for rounds it ignores.
+    pub threat: Option<Threat>,
+}
+
+/// A round an active protection system can act on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Threat {
+    /// A missile; command-guided ones can also be jammed by soft kill; top-attack ones meet a
+    /// roof screen.
+    Missile {
+        command_guided: bool,
+        top_attack: bool,
+    },
+    Rocket,
+    HeatRound,
+}
+
+impl Threat {
+    /// The threat class of a round fired from a gun or a launcher (`rocket` = an unguided
+    /// shoulder-launched round).
+    pub fn of(a: &sim_data::AmmoDef, rocket: bool) -> Option<Threat> {
+        if a.guided || a.top_attack_deg.is_some() {
+            Some(Threat::Missile { command_guided: a.guided, top_attack: a.top_attack_deg.is_some() })
+        } else if rocket {
+            Some(Threat::Rocket)
+        } else if a.kind == sim_data::AmmoKind::Heat {
+            Some(Threat::HeatRound)
+        } else {
+            None
+        }
+    }
 }
 
 /// Apply a damage result to the target. Returns the resulting kill kind for reporting.
@@ -883,6 +914,7 @@ pub fn step(
                 from: pos,
                 to: [tp[0] + miss_offset[0], tp[1] + miss_offset[1]],
                 effect: Effect::Shot { target: t, outcome },
+                threat: Threat::of(a, false),
             },
         });
     }
@@ -951,6 +983,7 @@ fn fire_he_at_infantry(
             from: pos,
             to,
             effect: Effect::Burst { lethal_radius_m: lethal },
+            threat: None,
         },
     })
 }
@@ -1007,6 +1040,7 @@ fn smoke_mission(
             from: pos,
             to,
             effect: Effect::Smoke { kind: kind.0, clouds: kind.1 },
+            threat: None,
         },
     })
 }

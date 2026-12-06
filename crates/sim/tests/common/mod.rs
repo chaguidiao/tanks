@@ -127,6 +127,7 @@ pub fn scenario(start_time_s: u32, blue: Vec<UnitDef>, red: Vec<UnitDef>) -> Sce
                 supply_points: vec![],
                 obstacles: vec![],
                 demolitions: vec![],
+                jammers: vec![],
             },
             SideDef {
                 name: "RED".into(),
@@ -138,6 +139,7 @@ pub fn scenario(start_time_s: u32, blue: Vec<UnitDef>, red: Vec<UnitDef>) -> Sce
                 supply_points: vec![],
                 obstacles: vec![],
                 demolitions: vec![],
+                jammers: vec![],
             },
         ],
         objectives: vec![],
@@ -146,6 +148,8 @@ pub fn scenario(start_time_s: u32, blue: Vec<UnitDef>, red: Vec<UnitDef>) -> Sce
         briefing: None,
         logistics: vec![],
         assists: Default::default(),
+        realism: Default::default(),
+        campaign: None,
         configs: Vec::new(),
         generated: None,
     }

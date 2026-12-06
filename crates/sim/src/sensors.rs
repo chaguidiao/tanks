@@ -121,6 +121,34 @@ pub struct InfantryLook<'a> {
     pub month: u8,
 }
 
+/// Own vehicles as possible targets (M8e2, TODO E5): what each side believes about where its
+/// units are, and how easily its crews identify a friend.
+pub struct FriendLook<'a> {
+    /// Per side: own units' last reported positions and when, by world index.
+    pub known: Vec<&'a [Option<(crate::Vec2, u64)>]>,
+    /// Per side: how close to a reported position a vehicle is taken for a friend (m), plus
+    /// `drift` m per second of the report's age.
+    pub radius: Vec<f64>,
+    pub drift_mps: f64,
+    /// Per side: multiplier on the identification cycles for an own vehicle (aids in service).
+    pub identify_factor: Vec<f64>,
+    /// Ticks a vehicle taken for a friend is left alone.
+    pub clear_ticks: u64,
+}
+
+/// Where each side's crews can be cued to look (TODO B34, M9 T7): fresh contacts in the side's
+/// picture, with the platoon whose crew reported them. A crew is cued onto a contact its own
+/// platoon reported (a voice fire command, TC 3-20.31), or any on a digital network.
+pub struct Cues {
+    /// Per side: (contact position, reporting platoon).
+    pub contacts: Vec<Vec<(crate::Vec2, Option<ai::picture::PlatoonId>)>>,
+    /// Per side: contacts are shared to every crew.
+    pub digital: Vec<bool>,
+}
+
+/// A cue counts this close to the target (m): about a report's position error.
+const CUE_RADIUS_M: f64 = 200.0;
+
 /// Squad sample heights for partial visibility: low, middle and top of the posture's silhouette
 /// (the first three entries are used).
 fn squad_heights(h: f64, floor: f64) -> ([f64; 5], usize) {
@@ -140,6 +168,8 @@ pub fn step(
     rng: &mut ChaCha8Rng,
     cache: &mut LosCache,
     smoke: &crate::smoke::SmokeField,
+    friends: Option<&FriendLook>,
+    cues: &Cues,
 ) -> Vec<Sighting> {
     let light = atm.light;
     let max_r = m.max_range_m.get();
@@ -163,9 +193,23 @@ pub fn step(
         let opos0 = world.transform[o].pos;
         let observer_moving = world.mobility[o].as_ref().is_some_and(|mv| mv.speed > 1.0)
             || world.squad[o].as_ref().is_some_and(|s| s.speed > 0.3);
+        let oside = world.side[o].0 as usize;
         for t in 0..n {
-            if world.side[t] == world.side[o] || !world.alive(t) || world.mounted(t) {
+            if !world.alive(t) || world.mounted(t) {
                 continue;
+            }
+            // Own vehicles: only with the fratricide option; never the crew's own platoon, which
+            // it sees and talks to; not one recently taken for a friend.
+            let friend = world.side[t] == world.side[o];
+            if friend {
+                let Some(fl) = friends else { continue };
+                if world.platoon[t].is_some() && world.platoon[t] == world.platoon[o] {
+                    continue;
+                }
+                let sens = world.sensors[o].as_ref().expect("checked");
+                if sens.cleared.iter().any(|&(c, at)| c == t && tick.saturating_sub(at) < fl.clear_ticks) {
+                    continue;
+                }
             }
             let tp = world.transform[t];
             let r = crate::dist(opos0, tp.pos);
@@ -246,7 +290,9 @@ pub fn step(
                     let bearing = libm::atan2(opos[0] - tp.pos[0], opos[1] - tp.pos[1]);
                     let w = projected_width(tdef, tp.heading, bearing);
                     let vis_h = tdef.dimensions.height_m.get() * f;
-                    (libm::sqrt(w * vis_h), atm.thermal, 1.0)
+                    // Multispectral camouflage (M9 T6) lowers both contrasts.
+                    let (co, ct) = world.camo[t];
+                    (libm::sqrt(w * vis_h), atm.thermal * ct, co)
                 }
                 // People stay warmer than their background through the crossover; a launch is hot
                 // and stands out in daylight.
@@ -314,31 +360,58 @@ pub fn step(
             // First detection: each sight finds a target outside its view only as fast as it
             // sweeps the search sector (NVESD field-of-regard search, B24 D2); the crew's best
             // look counts. A target that fires shows where to look. Upgrades are made in view.
+            // A crew told where to look (hand-off, B34/T7) does not sweep the sector either.
+            let cued = !friend
+                && cues.contacts.get(oside).is_some_and(|cs| {
+                    cs.iter().any(|&(p, by)| {
+                        crate::dist(p, tp.pos) < CUE_RADIUS_M
+                            && (cues.digital[oside] || (by.is_some() && by == world.platoon[o]))
+                    })
+                });
             let search = |n50: f64| {
-                looks.iter().map(|&(n, _, s)| ttpf(n, n50) * if fired { 1.0 } else { s }).fold(0.0, f64::max)
+                looks.iter().map(|&(n, _, s)| ttpf(n, n50) * if fired || cued { 1.0 } else { s }).fold(0.0, f64::max)
             };
             let sens = world.sensors[o].as_mut().expect("checked");
+            let mut identified_friend = false;
             match sens.tracks.iter_mut().find(|tr| tr.target == t) {
                 Some(tr) => {
                     tr.last_seen_tick = tick;
                     tr.visible_fraction = f;
                     tr.range_m = r;
+                    let id_factor = if friend { friends.map_or(1.0, |f| f.identify_factor[oside]) } else { 1.0 };
                     let next = match tr.level {
                         ContactLevel::Detected => Some((ContactLevel::Recognised, m.n50_recognise.get())),
-                        ContactLevel::Recognised => Some((ContactLevel::Identified, m.n50_identify.get())),
+                        ContactLevel::Recognised => Some((ContactLevel::Identified, m.n50_identify.get() * id_factor)),
                         ContactLevel::Identified => None,
                     };
                     if let Some((lvl, n50)) = next {
                         let u = uniform(rng);
                         if u < hazard(ttpf(cycles, n50)) {
-                            tr.level = lvl;
-                            out.push(Sighting { observer: o, target: t, level: lvl, new: false });
+                            if friend && lvl == ContactLevel::Identified {
+                                // Identified as one of ours: drop it and hold fire.
+                                identified_friend = true;
+                            } else {
+                                tr.level = lvl;
+                                out.push(Sighting { observer: o, target: t, level: lvl, new: false });
+                            }
                         }
                     }
                 }
                 None => {
                     let u = uniform(rng);
                     if u < hazard(search(m.n50_detect.get())) {
+                        // A vehicle seen where the side's picture puts an own unit is a friend.
+                        if friend
+                            && let Some(fl) = friends
+                            && fl.known[oside].iter().flatten().any(|&(p, at)| {
+                                let age = tick.saturating_sub(at) as f64 * crate::DT;
+                                crate::dist(p, tp.pos) <= fl.radius[oside] + fl.drift_mps * age
+                            })
+                        {
+                            sens.cleared.retain(|&(c, _)| c != t);
+                            sens.cleared.push((t, tick));
+                            continue;
+                        }
                         sens.tracks.push(LocalTrack {
                             target: t,
                             level: ContactLevel::Detected,
@@ -351,6 +424,11 @@ pub fn step(
                         out.push(Sighting { observer: o, target: t, level: ContactLevel::Detected, new: true });
                     }
                 }
+            }
+            if identified_friend {
+                sens.tracks.retain(|x| x.target != t);
+                sens.cleared.retain(|&(c, _)| c != t);
+                sens.cleared.push((t, tick));
             }
         }
         // Drop tracks not seen for a while, and tracks of dead targets.

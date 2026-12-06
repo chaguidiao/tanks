@@ -135,9 +135,15 @@ fn slot(b: BaseLayer) -> usize {
 pub fn build_layer(base: BaseLayer, traffic_class: &str, baked: &BakedMap, td: &TerrainData) -> Vec<u8> {
     let hf = &baked.elevation;
     match base {
-        BaseLayer::Tactical => {
-            shade::tactical(hf, &baked.landcover, &baked.water_depth, td, hf.min_max(), CellRect::full(hf.z.w, hf.z.h))
-        }
+        BaseLayer::Tactical => shade::tactical_with(
+            hf,
+            &baked.landcover,
+            &baked.water_depth,
+            td,
+            hf.min_max(),
+            CellRect::full(hf.z.w, hf.z.h),
+            &crate::style::map().base,
+        ),
         BaseLayer::Slope => shade::slope_view(hf),
         BaseLayer::LandCover => shade::landcover_view(&baked.landcover, td),
         BaseLayer::Trafficability => match baked.mobility(traffic_class).or(baked.mobility.first()) {
@@ -217,7 +223,9 @@ impl MapView {
             }
         }
         if let Some(t) = &mut self.textures[slot(BaseLayer::Tactical)] {
-            let img = shade::tactical(&baked.elevation, &baked.landcover, &baked.water_depth, td, self.range, r);
+            let pal = &crate::style::map().base;
+            let img =
+                shade::tactical_with(&baked.elevation, &baked.landcover, &baked.water_depth, td, self.range, r, pal);
             let h = baked.elevation.z.h;
             gfx.update_rect(t, r.i0, h - r.j1, r.w(), r.h(), &img);
         }
@@ -267,9 +275,9 @@ impl MapView {
         let label = cam.mpp < 3.0;
         for (c, bb) in baked.contours.iter().zip(&self.contour_bbox) {
             let (color, width) = match c.kind {
-                ContourKind::Index => (style::CONTOUR_INDEX, 1.6),
-                ContourKind::Intermediate if show_inter => (style::CONTOUR, 1.0),
-                ContourKind::Supplementary if show_supp => (style::CONTOUR_SUPP, 1.0),
+                ContourKind::Index => (style::map().contour_index, 1.6),
+                ContourKind::Intermediate if show_inter => (style::map().contour, 1.0),
+                ContourKind::Supplementary if show_supp => (style::map().contour_supp, 1.0),
                 _ => continue,
             };
             if (bb[2] as f64) < v[0] || (bb[0] as f64) > v[2] || (bb[3] as f64) < v[1] || (bb[1] as f64) > v[3] {
@@ -288,7 +296,7 @@ impl MapView {
             if label && c.kind == ContourKind::Index && c.points.len() > 2 {
                 let p = c.points[c.points.len() / 2];
                 let s = cam.to_screen([p[0] as f64, p[1] as f64]);
-                f.text(&format!("{:.0}", c.level), s[0] + 2.0, s[1] - 5.0, style::FONT, style::CONTOUR_INDEX);
+                f.text(&format!("{:.0}", c.level), s[0] + 2.0, s[1] - 5.0, style::FONT, style::map().contour_index);
             }
         }
     }
@@ -311,9 +319,9 @@ fn draw_buildings(f: &mut Frame, cam: &Camera, baked: &BakedMap) {
             continue;
         }
         let pts: Vec<P2> = b.ring.iter().map(|&p| cam.to_screen(p)).collect();
-        f.poly(&pts, style::BUILDING);
+        f.poly(&pts, style::map().building);
         for k in 0..pts.len() {
-            f.line(pts[k], pts[(k + 1) % pts.len()], 1.0, style::BUILDING_EDGE);
+            f.line(pts[k], pts[(k + 1) % pts.len()], 1.0, style::map().building_edge);
         }
     }
 }
@@ -322,30 +330,30 @@ fn draw_features(f: &mut Frame, cam: &Camera, baked: &BakedMap) {
     draw_buildings(f, cam, baked);
     for r in &baked.features.rivers {
         let w = r.props.width_m.iter().copied().fold(0.0f32, f32::max) as f64;
-        polyline(f, cam, &r.points, ((w / cam.mpp) as f32).max(1.2), style::WATER);
+        polyline(f, cam, &r.points, ((w / cam.mpp) as f32).max(1.2), style::map().water);
     }
     for f_ in &baked.features.forests {
         let mut ring = f_.ring.clone();
         if let Some(&p) = ring.first() {
             ring.push(p);
         }
-        polyline(f, cam, &ring, 1.0, style::FOREST_EDGE);
+        polyline(f, cam, &ring, 1.0, style::map().forest_edge);
     }
     for r in &baked.features.roads {
         let w_px = (r.props.width_m as f64 / cam.mpp) as f32;
         match r.props.class {
             RoadClass::Main => {
                 // Thin double line: light casing, dark fill.
-                polyline(f, cam, &r.points, (w_px + 2.0).max(3.0), style::ROAD);
-                polyline(f, cam, &r.points, w_px.max(1.0), style::ROAD_FILL);
+                polyline(f, cam, &r.points, (w_px + 2.0).max(3.0), style::map().road);
+                polyline(f, cam, &r.points, w_px.max(1.0), style::map().road_fill);
             }
-            RoadClass::Secondary => polyline(f, cam, &r.points, w_px.max(1.5), style::ROAD),
-            RoadClass::Street => polyline(f, cam, &r.points, w_px.max(1.0), style::STREET),
+            RoadClass::Secondary => polyline(f, cam, &r.points, w_px.max(1.5), style::map().road),
+            RoadClass::Street => polyline(f, cam, &r.points, w_px.max(1.0), style::map().street),
             RoadClass::Track => {
                 // Dashed.
                 for (k, w) in r.points.windows(2).enumerate() {
                     if k % 2 == 0 {
-                        f.line(cam.to_screen(w[0]), cam.to_screen(w[1]), w_px.max(1.0), style::TRACK);
+                        f.line(cam.to_screen(w[0]), cam.to_screen(w[1]), w_px.max(1.0), style::map().track);
                     }
                 }
             }
@@ -360,13 +368,13 @@ fn draw_grid(f: &mut Frame, cam: &Camera, w_m: f64, h_m: f64) {
     while x <= v[2].min(w_m) {
         let a = cam.to_screen([x, 0.0f64.max(v[1])]);
         let b = cam.to_screen([x, h_m.min(v[3])]);
-        f.line(a, b, 1.0, style::GRID);
+        f.line(a, b, 1.0, style::map().grid);
         f.text(
             &format!("{:02}", (x / 1000.0) as i64),
             a[0] + 2.0,
             crate::hud::TOP_H + 4.0,
             style::FONT,
-            style::GRID_LABEL,
+            style::map().grid_label,
         );
         x += step;
     }
@@ -374,8 +382,8 @@ fn draw_grid(f: &mut Frame, cam: &Camera, w_m: f64, h_m: f64) {
     while y <= v[3].min(h_m) {
         let a = cam.to_screen([0.0f64.max(v[0]), y]);
         let b = cam.to_screen([w_m.min(v[2]), y]);
-        f.line(a, b, 1.0, style::GRID);
-        f.text(&format!("{:02}", (y / 1000.0) as i64), 4.0, a[1] - 11.0, style::FONT, style::GRID_LABEL);
+        f.line(a, b, 1.0, style::map().grid);
+        f.text(&format!("{:02}", (y / 1000.0) as i64), 4.0, a[1] - 11.0, style::FONT, style::map().grid_label);
         y += step;
     }
 }

@@ -1,5 +1,6 @@
 //! Files the player keeps next to the options file (`<config dir>/tanks/`): saved vehicle
-//! configurations (`configs/*.ron`) and the last quick-battle setup (`quickbattle.ron`).
+//! configurations (`configs/*.ron`), the last quick-battle setup (`quickbattle.ron`) and the
+//! campaign record (`progress.ron`, TODO J2).
 //! Plain RON in the data format, so they can be shared or dropped into a mod.
 
 use std::path::PathBuf;
@@ -76,4 +77,23 @@ pub fn save_setup(p: &BattleParams) -> Result<(), String> {
 /// Where a batch's CSV is written.
 pub fn batch_csv() -> Option<PathBuf> {
     dir().map(|d| d.join("batch.csv"))
+}
+
+/// Best result per authored scenario (TODO J2): scenario id and whether the player has won it.
+pub type Progress = std::collections::BTreeMap<String, bool>;
+
+pub fn load_progress() -> Progress {
+    dir().and_then(|d| sim_data::load_ron(&d.join("progress.ron")).ok()).unwrap_or_default()
+}
+
+/// Record a finished scenario; a win is kept once won.
+pub fn record_result(scenario: &str, won: bool) -> Result<(), String> {
+    let d = dir().ok_or("NO CONFIG DIRECTORY")?;
+    let mut p = load_progress();
+    let e = p.entry(scenario.to_owned()).or_insert(false);
+    *e |= won;
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let text =
+        sim_data::ron_options().to_string_pretty(&p, ron::ser::PrettyConfig::default()).map_err(|e| e.to_string())?;
+    std::fs::write(d.join("progress.ron"), text).map_err(|e| e.to_string())
 }

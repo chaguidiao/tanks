@@ -9,6 +9,7 @@
 (
     id: "m8h-town",
     name: "THE MARKET TOWN",
+    campaign: Some((order: 13, difficulty: Standard)),
     date: (1987, 6, 15),
     start_time_s: 32400, // 09:00
     map: (id: "town", recipe: "market-town", seed: 42, size_m: 8000.0),

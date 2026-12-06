@@ -6,6 +6,7 @@
 (
     id: "cw-night-delay",
     name: "NIGHT DELAY",
+    campaign: Some((order: 8, difficulty: Standard)),
     date: (1987, 6, 15),
     start_time_s: 5400, // 01:30
     map: (id: "uplands", recipe: "wooded-uplands", seed: 7, size_m: 8000.0),

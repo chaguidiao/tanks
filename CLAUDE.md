@@ -21,6 +21,11 @@
 7. **Old hardware is a target.** The client must run on OpenGL 3.3 and on the OpenGL 2.1 build (~2013 GPUs). Every shader ships GLSL 330 + GLSL 100 variants. No compute shaders; heavy work goes to the CPU.
 8. **Author → bake → run for terrain.** The authoring package (GeoTIFF + GeoJSON) is the source of truth; the baked package is derived, deterministic and never hand-edited. Generator, importer and editor all write the authoring format.
 
+## Scope rule: conventional forces only (non-negotiable)
+- The simulation models **conventional, crewed** forces only. No unmanned or remotely operated systems of any kind: no UAS/drones (reconnaissance or armed), no loitering munitions, no unmanned ground vehicles. Also no laser dazzlers or other weapons that blind.
+- Air support, if added, is **manned attack aircraft and attack helicopters only** (air strikes called like fire support).
+- Don't add, plan, stub or suggest these features in code, data, scenarios, docs, TODO items or comments. If a task seems to need one, stop and ask the user.
+
 ## Data rules
 - All vehicle/ammo/doctrine numbers live in `data/**/*.ron`, never hard-coded.
 - Every numeric stat carries `source`, `confidence` (`high|medium|low|estimate`) and optional `notes`. If no public source exists, mark `estimate` and explain the reasoning.

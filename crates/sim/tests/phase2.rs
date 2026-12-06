@@ -385,3 +385,68 @@ fn platoons_close_up_on_the_assault_position_and_assault_together() {
     assert!(dist(b, obj) < 3000.0 + 300.0, "22 at {:.0} m", dist(b, obj));
     assert!((dist(a, obj) - dist(b, obj)).abs() < 300.0, "abreast: {:.0} vs {:.0}", dist(a, obj), dist(b, obj));
 }
+
+#[test]
+fn defenders_wait_in_a_hide_position_and_move_up_when_the_enemy_closes() {
+    // TODO F8, ATP 3-20.15 ch. 5: with a scout watching, hide 300 m behind the battle position,
+    // turret-down, until a contact is within 6 km of it (doctrine `hide_back_m`, `hide_until_m`).
+    let ds = data();
+    let m = map(&ds, 500, 2200, "cropland", |_, _| 0.0);
+    let mut blue = blue_platoon(4, [PRIMARY[0] - 135.0, PRIMARY[1] - 100.0], "1");
+    blue.push(unit("9-1", "m3_bradley", [1000.0, 3200.0], 0.0, Some("9")));
+    let red = vec![unit("R1", "t72b", [1000.0, 8600.0], 180.0, Some("21"))];
+    let mut sc = scenario(10 * 3600, blue, red);
+    let observe = BattlePosition { centre: [1000.0, 3200.0], radius_m: 80.0, facing_deg: 0.0 };
+    sc.sides[0].ai = Some(AiPlan {
+        tasks: vec![task(&["1"], defend_with_alternate()), task(&["9"], Mission::Recon { axis: vec![], observe })],
+    });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    hold_fire(&mut sim, BLUE);
+    hold_fire(&mut sim, RED);
+    run(&mut sim, 150.0);
+    let hide = [PRIMARY[0], PRIMARY[1] - 300.0];
+    let c = centroid(&sim, BLUE, "1");
+    assert!(dist(c, hide) < 200.0, "in the hide position: {c:?}");
+    // Red drives south; once the scout sees it within 6 km of the position Blue moves up.
+    let p21 = sim.perceived(RED).platoons.iter().find(|p| p.callsign == "21").unwrap().id;
+    sim.submit_immediate(
+        RED,
+        Command::PlatoonMove {
+            platoon: p21,
+            destination: [1000.0, 6200.0],
+            via: vec![],
+            formation: None,
+            technique: sim_data::Technique::Traveling,
+            speed_limit_mps: None,
+        },
+    );
+    run(&mut sim, 400.0);
+    let c = centroid(&sim, BLUE, "1");
+    assert!(dist(c, PRIMARY) < 250.0, "moved up onto the battle position: {c:?}");
+}
+
+#[test]
+fn without_an_observer_defenders_go_straight_onto_the_position() {
+    let mut sim = defence_scenario(vec![unit("R1", "t72b", [1000.0, 3800.0], 180.0, None)]);
+    run(&mut sim, 120.0);
+    assert!(dist(centroid(&sim, BLUE, "1"), PRIMARY) < 250.0);
+}
+
+#[test]
+fn handing_the_side_to_its_commander_mid_game_replays_the_same() {
+    // TODO F3: the player starts in command, hands the side to its AI plan, takes it back.
+    let mut sim = defence_scenario(vec![unit("R1", "t72b", [1000.0, 3800.0], 180.0, None)]);
+    sim.set_ai_enabled(BLUE, false);
+    run(&mut sim, 30.0);
+    assert!(!sim.ai_on(BLUE));
+    sim.submit_immediate(BLUE, Command::AutoCommander { on: true });
+    run(&mut sim, 120.0);
+    assert!(sim.ai_on(BLUE));
+    sim.submit_immediate(BLUE, Command::AutoCommander { on: false });
+    run(&mut sim, 60.0);
+    let rec = sim::Replay::record(&sim);
+    assert_eq!(rec.player_sides, vec![BLUE], "the player started in command");
+    let mut again = defence_scenario(vec![unit("R1", "t72b", [1000.0, 3800.0], 180.0, None)]);
+    rec.play(&mut again, |_, _| {});
+    assert_eq!(again.state_hash(), sim.state_hash());
+}

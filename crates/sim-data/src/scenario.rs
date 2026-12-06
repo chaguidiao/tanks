@@ -27,6 +27,12 @@ pub struct ScenarioDef {
     /// Arcade assists in force (quick battles; plan QB-QUICK-BATTLE-WORKSHOP §6).
     #[serde(default, skip_serializing_if = "is_no_assists")]
     pub assists: crate::Assists,
+    /// Realism options (M8e2): fratricide and own-position lag.
+    #[serde(default, skip_serializing_if = "is_plain")]
+    pub realism: crate::Realism,
+    /// Place in the campaign list and difficulty (TODO I4); unordered scenarios list after.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub campaign: Option<CampaignEntry>,
     /// Configured vehicles the units may name as `<base>~<config>` (plan
     /// QB-QUICK-BATTLE-WORKSHOP §3), resolved by `DataSet::with_configs` before the sim starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -38,6 +44,10 @@ pub struct ScenarioDef {
 
 fn is_no_assists(a: &crate::Assists) -> bool {
     !a.any()
+}
+
+fn is_plain(r: &crate::Realism) -> bool {
+    !r.any()
 }
 
 /// A scheduled off-map resupply (a LOGPAC from the trains, FM 17-15 (1996) / ATP 3-20.15 (2025)
@@ -114,6 +124,32 @@ impl Default for WeatherDef {
 impl WeatherDef {
     pub fn is_default(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+/// A scenario's place in the campaign list (TODO I4, J2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampaignEntry {
+    /// 1 = first.
+    pub order: u32,
+    pub difficulty: Difficulty,
+}
+
+/// How hard a scenario is for the player (judged from AI-against-AI batches and hand play).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Difficulty {
+    Training,
+    Standard,
+    Hard,
+}
+
+impl Difficulty {
+    pub fn label(self) -> &'static str {
+        match self {
+            Difficulty::Training => "TRAINING",
+            Difficulty::Standard => "STANDARD",
+            Difficulty::Hard => "HARD",
+        }
     }
 }
 
@@ -239,6 +275,23 @@ pub struct SideDef {
     /// Bridges the side has prepared for demolition (M8d; TERRAIN.md §5.2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub demolitions: Vec<DemolitionDef>,
+    /// Ground jammers the side runs against the enemy's nets (M8e, plan M8E-RECON-COMMS §3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jammers: Vec<JammerAssign>,
+}
+
+/// A jammer given to a side: class (`data/combat/comms.ron`), position and when it starts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JammerAssign {
+    pub class: String,
+    pub callsign: String,
+    pub at: [f64; 2],
+    /// Switched on at this time (s after the start); None = from the start unless `on_contact`.
+    #[serde(default)]
+    pub on_at_s: Option<f64>,
+    /// Switched on when the side first has an enemy contact.
+    #[serde(default)]
+    pub on_contact: bool,
 }
 
 /// A bridge prepared for demolition (plan M8D-ENGINEERS §4; FM 90-7 (1994) reserved demolition

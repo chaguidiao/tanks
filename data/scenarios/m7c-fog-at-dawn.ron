@@ -3,6 +3,7 @@
 (
     id: "m7c-fog-at-dawn",
     name: "FOG AT DAWN",
+    campaign: Some((order: 4, difficulty: Standard)),
     date: (1990, 10, 20),
     start_time_s: 23400, // 06:30
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),

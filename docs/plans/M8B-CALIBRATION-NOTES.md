@@ -211,7 +211,7 @@ most of this is data. Body armour and night aiming need small model changes.
 | **Machine guns** | M249 SAW from 1985 (already in the data); the M240B replaced the M60 in 1997, in weapons squads rather than Bradley dismount teams. | PKM; Pecheneg from 2001, few in units by 2005. | No change. |
 | **Engagement ranges** | Afghanistan: about half of engagements beyond 300 m (Ehrhart 2009, from returning soldiers' comments, mountain terrain). | | No change. Rifle reach stays 500 m and MGs 800–1,100 m. Do not generalise mountain ranges to the European scenario maps. |
 
-Out of scope until scenarios go past 2005: small drones, general issue of thermal weapon sights
+Out of scope until scenarios go past 2005: general issue of thermal weapon sights
 (2007), the M4 with MIL-STD-1913 rails as a separate row, and Russian Ratnik kit (2013 on).
 
 **Implemented 2026-10-24 (B21–B23):**

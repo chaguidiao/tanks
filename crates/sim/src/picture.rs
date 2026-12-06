@@ -42,6 +42,8 @@ pub struct PendingReport {
     pub anti_armour: bool,
     /// The crew saw the target destroyed before the report went out.
     pub destroyed: bool,
+    /// Times it has been repeated under jamming (M8e).
+    pub repeats: u32,
 }
 
 /// A squad seen launching this recently is reported as an anti-tank weapon (ticks, 60 s).
@@ -54,6 +56,10 @@ pub struct SideState {
     pub doctrine: DoctrinePack,
     pub triggers: Vec<crate::control::Trigger>,
     pub next_graphic: u32,
+    /// Own units' last reported positions by world index (M8e2; empty unless a realism option
+    /// needs them), and whether the picture shows them instead of the exact positions.
+    pub reported: Vec<Option<(Vec2, u64)>>,
+    pub show_reported: bool,
 }
 
 pub fn gauss(rng: &mut ChaCha8Rng) -> f64 {
@@ -72,6 +78,31 @@ impl SideState {
             doctrine,
             triggers: Vec::new(),
             next_graphic: 0,
+            reported: Vec::new(),
+            show_reported: false,
+        }
+    }
+
+    /// Own position reports (M8e2, TODO E6): every unit reports every `interval` ticks
+    /// (staggered by id) with a position error of `error_m` (1σ, keyed draws so nothing is taken
+    /// from the streams). At the start every unit is where the plan put it.
+    pub fn update_reports(&mut self, w: &World, tick: u64, interval: u64, error_m: f64, seed: u64) {
+        self.reported.resize(w.len(), None);
+        let interval = interval.max(1);
+        for k in 0..w.len() {
+            if w.side[k] != self.picture.side {
+                continue;
+            }
+            let due = (tick + w.id[k].0 as u64 * 97).is_multiple_of(interval);
+            if self.reported[k].is_none() || (due && w.alive(k)) {
+                let p = w.transform[k].pos;
+                let key = seed ^ (tick << 20) ^ ((w.id[k].0 as u64) << 2);
+                let (u1, u2) = (crate::comms::keyed_uniform(key).max(1e-12), crate::comms::keyed_uniform(key ^ 1));
+                let r = libm::sqrt(-2.0 * libm::log(u1)) * error_m;
+                let a = std::f64::consts::TAU * u2;
+                let err = if tick == 0 { 0.0 } else { 1.0 };
+                self.reported[k] = Some(([p[0] + libm::sin(a) * r * err, p[1] + libm::cos(a) * r * err], tick));
+            }
         }
     }
 
@@ -133,11 +164,22 @@ impl SideState {
             range_m: r,
             anti_armour: launched || missile_team,
             destroyed: false,
+            repeats: 0,
         });
     }
 
-    /// Deliver due reports into the picture. Returns events for this side.
-    pub fn deliver(&mut self, world: &mut World, tick: u64) -> Vec<Event> {
+    /// Deliver due reports into the picture. Returns events for this side. `jam` gives, per
+    /// world index, the chance its transmission fails (empty: no jamming); a failed report is
+    /// repeated after `repeat` ticks, up to `repeats` times, then lost (M8e).
+    pub fn deliver(
+        &mut self,
+        world: &mut World,
+        tick: u64,
+        jam: &[f64],
+        repeat: u64,
+        repeats: u32,
+        rng: &mut ChaCha8Rng,
+    ) -> Vec<Event> {
         let mut events = Vec::new();
         let now = tick as f64 * DT;
         let due: Vec<PendingReport> = {
@@ -145,7 +187,19 @@ impl SideState {
             self.pending = keep;
             due
         };
-        for r in due {
+        for mut r in due {
+            if let Some(&p) = jam.get(r.observer)
+                && p > 0.0
+                && world.alive(r.observer)
+                && uniform(rng) < p
+            {
+                if r.repeats < repeats {
+                    r.repeats += 1;
+                    r.deliver_tick = tick + repeat;
+                    self.pending.push(r);
+                }
+                continue;
+            }
             if !world.alive(r.observer) {
                 continue; // the reporting crew was knocked out before it got the report off
             }
@@ -362,7 +416,10 @@ impl SideState {
                 vehicle_id: vid,
                 vehicle_name: name,
                 platoon: w.platoon[k],
-                pos: t.pos,
+                pos: match self.reported.get(k).copied().flatten() {
+                    Some((r, _)) if self.show_reported => r,
+                    _ => t.pos,
+                },
                 heading: t.heading,
                 turret,
                 speed,

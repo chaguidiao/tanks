@@ -190,6 +190,37 @@ impl Assists {
     }
 }
 
+/// Realism options that change every engagement, off unless a scenario or the player turns them
+/// on (M8e2, roadmap R2): authored balance is tuned without them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Realism {
+    /// Crews can mistake friends for enemies (TODO E5): own vehicles are detected like enemies
+    /// and engaged unless identified or seen where the side's picture puts its own units.
+    #[serde(default)]
+    pub fratricide: bool,
+    /// Own units show where they last reported, by the era's position reporting (TODO E6),
+    /// instead of exactly.
+    #[serde(default)]
+    pub position_lag: bool,
+}
+
+impl Realism {
+    pub fn any(&self) -> bool {
+        self.fratricide || self.position_lag
+    }
+
+    pub fn names(&self) -> Vec<&'static str> {
+        let mut v = Vec::new();
+        if self.fratricide {
+            v.push("FRATRICIDE");
+        }
+        if self.position_lag {
+            v.push("POSITION LAG");
+        }
+        v
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BattleParams {
     /// Placement seed (axis, objective choice, wind); also the scenario's sim seed.
@@ -208,6 +239,9 @@ pub struct BattleParams {
     pub enemy: ForceParams,
     #[serde(default)]
     pub assists: Assists,
+    /// Realism options (M8e2).
+    #[serde(default)]
+    pub realism: Realism,
     /// Configured vehicles the platoon picks name (`<base>~<config>`); the generated scenario
     /// carries those its units use.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -252,6 +286,7 @@ impl BattleParams {
                 obstacles: true,
             },
             assists: Assists::default(),
+            realism: Realism::default(),
             configs: Vec::new(),
         }
     }

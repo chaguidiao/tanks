@@ -37,6 +37,8 @@ pub struct SideStats {
     pub hits: u32,
     pub kills: u32,
     pub men_lost: u32,
+    /// Own vehicles hit by own fire (M8e2 fratricide option).
+    pub fratricide_hits: u32,
     pub types: Vec<TypeStats>,
 }
 
@@ -65,6 +67,10 @@ impl BattleResult {
         for side in &self.sides {
             s.push_str(&format!(",{}/{}", side.lost, side.entities));
         }
+        if self.sides.iter().any(|x| x.fratricide_hits > 0) {
+            let f: Vec<String> = self.sides.iter().map(|x| x.fratricide_hits.to_string()).collect();
+            s.push_str(&format!(",fratricide {}", f.join("/")));
+        }
         s
     }
 }
@@ -84,6 +90,7 @@ pub fn run(
     let mut end = None;
     let mut fire: Vec<(u32, u32, u32)> = vec![(0, 0, 0); sim.truth().len()];
     let mut men_lost = vec![0u32; n];
+    let mut fratricide = vec![0u32; n];
     for _ in 0..ticks {
         if sim.ended() {
             break;
@@ -105,6 +112,7 @@ pub fn run(
                         fire[k].2 += 1;
                     }
                 }
+                Event::Fratricide { side, .. } => fratricide[side.0 as usize] += 1,
                 Event::Casualties { unit, lost, .. } => {
                     if let Some(k) = idx(*unit) {
                         men_lost[sim.truth().side[k].0 as usize] += *lost as u32;
@@ -147,8 +155,9 @@ pub fn run(
         t.hits += hits;
         t.kills += kills;
     }
-    for (s, m) in sides.iter_mut().zip(men_lost) {
+    for ((s, m), f) in sides.iter_mut().zip(men_lost).zip(fratricide) {
         s.men_lost = m;
+        s.fratricide_hits = f;
     }
     let (winner, reason) = end.unwrap_or((None, "TimeOut".into()));
     Ok(BattleResult {

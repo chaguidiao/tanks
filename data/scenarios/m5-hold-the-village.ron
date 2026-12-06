@@ -5,6 +5,7 @@
 (
     id: "m5-hold-the-village",
     name: "HOLD THE VILLAGE",
+    campaign: Some((order: 1, difficulty: Training)),
     date: (1990, 6, 15),
     start_time_s: 21600, // 06:00
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),

@@ -354,6 +354,16 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
         sc.seed = seed.parse().map_err(|_| "bad --seed")?;
     }
     let summary = a.0.iter().any(|x| x == "--summary");
+    // Realism options (M8e2): --realism fratricide,lag
+    if let Some(r) = a.get("--realism") {
+        for o in r.split(',') {
+            match o {
+                "fratricide" => sc.realism.fratricide = true,
+                "lag" => sc.realism.position_lag = true,
+                _ => return Err(format!("unknown realism option '{o}' (fratricide, lag)")),
+            }
+        }
+    }
     let map = Arc::new(workflow::ensure_map(data, ds, &sc.map, |s| eprintln!("{s}")).map_err(|e| e.to_string())?);
     if summary && a.get("--move").is_none() {
         let seconds = a.get("--seconds").map(|s| s.parse::<f64>().map_err(|_| "bad --seconds")).transpose()?;
@@ -542,6 +552,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         supply_points: vec![],
                         obstacles: vec![],
                         demolitions: vec![],
+                        jammers: vec![],
                     },
                     SideDef {
                         name: "B".into(),
@@ -565,6 +576,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         supply_points: vec![],
                         obstacles: vec![],
                         demolitions: vec![],
+                        jammers: vec![],
                     },
                 ],
                 objectives: vec![],
@@ -573,6 +585,8 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                 briefing: None,
                 logistics: vec![],
                 assists: Default::default(),
+                realism: Default::default(),
+                campaign: None,
                 configs: Vec::new(),
                 generated: None,
             };
@@ -722,6 +736,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
         supply_points: vec![],
         obstacles: vec![],
         demolitions: vec![],
+        jammers: vec![],
     };
     // The observer is a vehicle, or a squad (its eyes, binoculars and night devices).
     let observer_squad = ds.squad(&observer).is_some();
@@ -754,6 +769,8 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
                     briefing: None,
                     logistics: vec![],
                     assists: Default::default(),
+                    realism: Default::default(),
+                    campaign: None,
                     configs: Vec::new(),
                     generated: None,
                 };
@@ -908,6 +925,7 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
         supply_points: vec![],
         obstacles: vec![],
         demolitions: vec![],
+        jammers: vec![],
     };
     let mut csv = String::from(
         "posture,range_m,weapons,guns,trials,p_engaged,mean_first_volley_s,rounds,casualties,rounds_per_casualty,casualties_per_gun_min,shooter_casualties,exchange_ratio\n",
@@ -935,6 +953,8 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
                     briefing: None,
                     logistics: vec![],
                     assists: Default::default(),
+                    realism: Default::default(),
+                    campaign: None,
                     configs: Vec::new(),
                     generated: None,
                 };

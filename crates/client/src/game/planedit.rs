@@ -987,6 +987,7 @@ impl Game {
             ("UNDER FIRE", TriggerCondition::UnderFire { platoon: p }),
             ("AMBUSHED", TriggerCondition::Ambushed { platoon: p }),
             ("OBSTACLE", TriggerCondition::ObstacleMet { platoon: p }),
+            ("JAMMED", TriggerCondition::Jammed { platoon: p }),
             ("STRENGTH <= 3", TriggerCondition::StrengthAtMost { platoon: p, remaining: 3 }),
             ("STRENGTH <= 2", TriggerCondition::StrengthAtMost { platoon: p, remaining: 2 }),
         ];
@@ -1196,6 +1197,7 @@ impl Game {
             TriggerCondition::UnderFire { .. } => "UNDER FIRE".into(),
             TriggerCondition::Ambushed { .. } => "AMBUSHED".into(),
             TriggerCondition::ObstacleMet { .. } => "OBSTACLE".into(),
+            TriggerCondition::Jammed { .. } => "JAMMED".into(),
             TriggerCondition::PlatoonAt { platoon, step } => {
                 let v = pic.platoon(*platoon);
                 let n = v
@@ -1696,6 +1698,7 @@ mod tests {
             supply_points: vec![],
             obstacles: vec![],
             demolitions: vec![],
+            jammers: vec![],
         };
         let sc = ScenarioDef {
             id: "t".into(),
@@ -1714,6 +1717,8 @@ mod tests {
             briefing: None,
             logistics: vec![],
             assists: Default::default(),
+            realism: Default::default(),
+            campaign: None,
             configs: Vec::new(),
             generated: None,
         };

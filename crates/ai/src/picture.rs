@@ -283,6 +283,8 @@ pub struct PlatoonView {
     pub resupply_by: Option<PlatoonId>,
     /// Nothing left to do: no order or plan running, every vehicle halted.
     pub idle: bool,
+    /// Its net is being jammed (M8e).
+    pub jammed: bool,
 }
 
 /// Control measures (DESIGN.md §8.4; MIL-STD-2525D tactical graphics).
@@ -331,13 +333,18 @@ pub enum TriggerCondition {
     ObstacleMet { platoon: PlatoonId },
     /// Plan only: platoon `platoon` has reached (is at or has passed) its plan step `step`.
     PlatoonAt { platoon: PlatoonId, step: u16 },
+    /// The platoon's net is being jammed (M8e).
+    Jammed { platoon: PlatoonId },
 }
 
-/// A code word the side has sent (latest transmission).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A code word the side has sent (latest transmission), with who acknowledged it and who did
+/// not hear it (M8e: missed only under jamming).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodeWordView {
     pub word: u8,
     pub tick: u64,
+    pub acked: Vec<PlatoonId>,
+    pub missed: Vec<PlatoonId>,
 }
 
 /// Battle-position posture (ATP 3-20.15 ch. 5).

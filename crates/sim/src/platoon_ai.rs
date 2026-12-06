@@ -329,20 +329,24 @@ fn fire_distribution(p: &Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
         return;
     }
     let pos: Vec<Vec2> = shooters.iter().map(|&k| ctx.world.transform[k].pos).collect();
-    let plan = ai::firedist::frontal(&pos, &targets);
+    // ATP 3-20.15 ch. 4 fire patterns: frontal, or depth for a column; cross for a crew that
+    // cannot see its frontal target.
+    let plan = ai::firedist::distribute(&pos, &targets);
     for (i, &k) in shooters.iter().enumerate() {
-        let tpos = targets[plan[i]];
         // The crew lays on its own track closest to the reported contact.
-        let track = ctx.world.sensors[k].as_ref().and_then(|s| {
-            s.tracks
-                .iter()
-                .filter(|t| dist(ctx.world.transform[t.target].pos, tpos) < 250.0)
-                .min_by(|a, b| {
-                    dist(ctx.world.transform[a.target].pos, tpos)
-                        .total_cmp(&dist(ctx.world.transform[b.target].pos, tpos))
-                })
-                .map(|t| t.target)
-        });
+        let near = |tpos: Vec2| {
+            ctx.world.sensors[k].as_ref().and_then(|s| {
+                s.tracks
+                    .iter()
+                    .filter(|t| dist(ctx.world.transform[t.target].pos, tpos) < 250.0)
+                    .min_by(|a, b| {
+                        dist(ctx.world.transform[a.target].pos, tpos)
+                            .total_cmp(&dist(ctx.world.transform[b.target].pos, tpos))
+                    })
+                    .map(|t| t.target)
+            })
+        };
+        let track = near(targets[plan[i]]).or_else(|| near(targets[ai::firedist::cross_of(&pos, &targets, plan[i])]));
         // A target this crew has seen shrug off its rounds is not handed to it again: it picks
         // its own (`gunnery::choose_target`), which stays on it only if nothing else is in sight.
         let rule = crate::gunnery::NoEffectRule::of(d);

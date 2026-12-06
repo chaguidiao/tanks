@@ -151,7 +151,62 @@ pub fn tactical(
     range: (f32, f32),
     rect: CellRect,
 ) -> Vec<u8> {
-    const STOPS: [[f64; 3]; 4] = [[20.0, 30.0, 34.0], [38.0, 54.0, 52.0], [70.0, 80.0, 66.0], [108.0, 108.0, 90.0]];
+    tactical_with(hf, lc, water, td, range, rect, &NIGHT)
+}
+
+/// Colours of the tactical base map.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MapPalette {
+    /// Hypsometric tint, low to high (RGB).
+    pub stops: [[f64; 3]; 4],
+    pub water: [f64; 3],
+    /// Forest: colour × `forest_mul` + `forest_add`, stipple × `stipple`.
+    pub forest_mul: [f64; 3],
+    pub forest_add: [f64; 3],
+    pub stipple: [f64; 3],
+    /// Built-up ground: colour × `built_mul` + `built_add`.
+    pub built_mul: f64,
+    pub built_add: [f64; 3],
+    /// Hillshade range (darkest, brightest multiplier).
+    pub shade: (f64, f64),
+}
+
+/// The dark tactical display (default).
+pub const NIGHT: MapPalette = MapPalette {
+    stops: [[20.0, 30.0, 34.0], [38.0, 54.0, 52.0], [70.0, 80.0, 66.0], [108.0, 108.0, 90.0]],
+    water: [44.0, 66.0, 84.0],
+    forest_mul: [0.62, 0.78, 0.62],
+    forest_add: [2.0, 8.0, 2.0],
+    stipple: [0.45, 0.6, 0.45],
+    built_mul: 0.6,
+    built_add: [40.0, 38.0, 36.0],
+    shade: (0.3, 1.25),
+};
+
+/// A printed 1:50 000 topographic sheet: cream paper, green woods, blue water, grey settlements.
+pub const PAPER: MapPalette = MapPalette {
+    stops: [[236.0, 232.0, 214.0], [232.0, 226.0, 200.0], [226.0, 214.0, 184.0], [218.0, 202.0, 170.0]],
+    water: [150.0, 196.0, 222.0],
+    forest_mul: [0.78, 0.92, 0.72],
+    forest_add: [0.0, 6.0, 0.0],
+    stipple: [0.86, 0.92, 0.84],
+    built_mul: 0.72,
+    built_add: [20.0, 18.0, 18.0],
+    shade: (0.78, 1.06),
+};
+
+/// `tactical` with a palette.
+#[allow(clippy::too_many_arguments)]
+pub fn tactical_with(
+    hf: &Heightfield,
+    lc: &Grid<u8>,
+    water: &Grid<f32>,
+    td: &TerrainData,
+    range: (f32, f32),
+    rect: CellRect,
+    pal: &MapPalette,
+) -> Vec<u8> {
+    let stops = pal.stops;
     const Z_EXAGGERATION: f64 = 3.0;
     let (lo, hi) = range;
     let span = ((hi - lo) as f64).max(1.0);
@@ -166,23 +221,25 @@ pub fn tactical(
             let k = row * w + (i - rect.i0);
             let t = ((hf.z.get(i, j) - lo) as f64 / span).clamp(0.0, 1.0) * 3.0;
             let s = (t as usize).min(2);
-            let mut c = lerp3(STOPS[s], STOPS[s + 1], t - s as f64);
+            let mut c = lerp3(stops[s], stops[s + 1], t - s as f64);
             let (gx, gy) = hf.node_gradient(i, j);
             let n = [-gx * Z_EXAGGERATION, -gy * Z_EXAGGERATION, 1.0];
             let len = libm::sqrt(n[0] * n[0] + n[1] * n[1] + 1.0);
             let d = ((n[0] * l[0] + n[1] * l[1] + n[2] * l[2]) / len).max(0.0);
-            let shade = (d / libm::sin(alt)).clamp(0.3, 1.25);
+            let shade = (d / libm::sin(alt)).clamp(pal.shade.0, pal.shade.1);
             c = [c[0] * shade, c[1] * shade, c[2] * shade];
             let def = td.landcover(lc.get(i, j));
             if water.get(i, j) > 0.05 || def.is_water {
-                c = [44.0, 66.0, 84.0];
+                c = pal.water;
             } else if def.is_forest {
-                c = [c[0] * 0.62 + 2.0, c[1] * 0.78 + 8.0, c[2] * 0.62 + 2.0];
+                let (m, a) = (pal.forest_mul, pal.forest_add);
+                c = [c[0] * m[0] + a[0], c[1] * m[1] + a[1], c[2] * m[2] + a[2]];
                 if i % 3 == 0 && j % 3 == 0 {
-                    c = [c[0] * 0.45, c[1] * 0.6, c[2] * 0.45];
+                    c = [c[0] * pal.stipple[0], c[1] * pal.stipple[1], c[2] * pal.stipple[2]];
                 }
             } else if def.built_up {
-                c = [c[0] * 0.6 + 40.0, c[1] * 0.6 + 38.0, c[2] * 0.6 + 36.0];
+                let (m, a) = (pal.built_mul, pal.built_add);
+                c = [c[0] * m + a[0], c[1] * m + a[1], c[2] * m + a[2]];
             } else if def.name == "marsh" && (i + j) % 4 == 0 {
                 c = [c[0] * 0.8, c[1] * 0.9, c[2] * 1.05];
             }

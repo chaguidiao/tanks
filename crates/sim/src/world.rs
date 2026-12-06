@@ -93,6 +93,9 @@ pub struct SensorState {
     pub tracks: Vec<LocalTrack>,
     /// Sights degraded by a hit (cycles halved).
     pub degraded: bool,
+    /// Own vehicles the crew has taken for friends, and when (M8e2 fratricide): not searched
+    /// again while recently cleared.
+    pub cleared: Vec<(usize, u64)>,
 }
 
 impl SensorState {
@@ -244,6 +247,11 @@ pub struct World {
     pub smoke: Vec<SmokeState>,
     /// Reactive armour tiles left.
     pub era: Vec<u32>,
+    /// Active protection (M9 T1): hard-kill charges left, `u32::MAX` for a soft-kill system,
+    /// 0 for none in service.
+    pub aps: Vec<u32>,
+    /// Multispectral camouflage in service (M9 T6): optical and thermal contrast factors.
+    pub camo: Vec<(f64, f64)>,
     /// Crew suppression, 0..1: rises under fire, decays (fires.ron).
     pub suppression: Vec<f64>,
     /// Dismounted infantry (plan M8B-INFANTRY §2).
@@ -279,7 +287,7 @@ impl World {
         matches!(self.condition[k], Condition::Operational | Condition::FirepowerKill)
     }
 
-    /// A squad riding in a carrier: not on the ground, not seen, not shot at.
+    /// Not on the ground, not seen, not shot at: a squad riding in a carrier.
     pub fn mounted(&self, k: usize) -> bool {
         self.squad[k].as_ref().is_some_and(|s| s.mounted_in.is_some())
     }
@@ -316,6 +324,8 @@ impl World {
         self.suppression.push(0.0);
         self.smoke.push(SmokeState { salvos: 0, engine_on: false, last_launch: None, last_targeted: None });
         self.era.push(0);
+        self.aps.push(0);
+        self.camo.push((1.0, 1.0));
         id
     }
 
@@ -347,7 +357,7 @@ impl World {
                 (s.kind, s.cycles_per_mrad.get(), max, s.field_of_view_deg.as_ref().map_or(f64::INFINITY, |f| f.get()))
             })
             .collect();
-        self.sensors.push(Some(SensorState { sensors, tracks: Vec::new(), degraded: false }));
+        self.sensors.push(Some(SensorState { sensors, tracks: Vec::new(), degraded: false, cleared: Vec::new() }));
         self.gun.push(None);
         let weapons = def
             .weapons
@@ -425,10 +435,19 @@ impl World {
                 (s.kind, s.cycles_per_mrad.get(), max, s.field_of_view_deg.as_ref().map_or(f64::INFINITY, |f| f.get()))
             })
             .collect();
-        self.sensors.push(Some(SensorState { sensors, tracks: Vec::new(), degraded: false }));
+        self.sensors.push(Some(SensorState { sensors, tracks: Vec::new(), degraded: false, cleared: Vec::new() }));
         self.gun.push(Some(crate::gunnery::GunState::new(heading, stock)));
         let k = self.len() - 1;
         self.era[k] = def.armour.era.as_ref().filter(|e| e.in_service.contains(year)).map_or(0, |e| e.tiles);
+        self.camo[k] = def
+            .camouflage
+            .as_ref()
+            .filter(|c| c.in_service.contains(year))
+            .map_or((1.0, 1.0), |c| (c.optical.get(), c.thermal.get()));
+        self.aps[k] = def.armour.aps.as_ref().filter(|a| a.in_service.contains(year)).map_or(0, |a| match a.kind {
+            sim_data::ApsKind::HardKill => a.charges,
+            sim_data::ApsKind::SoftKill => u32::MAX,
+        });
         self.smoke[k].salvos = def.smoke_launcher.as_ref().map_or(0, |l| l.salvos);
         self.squad.push(None);
         self.carrier.push(def.troops.as_ref().map(|t| CarrierState {
@@ -537,6 +556,9 @@ impl World {
             let sm = &self.smoke[k];
             h.u32(sm.salvos);
             h.u32(self.era[k]);
+            if self.aps[k] > 0 {
+                h.u32(self.aps[k]);
+            }
             h.f64(self.suppression[k]);
             h.u8(sm.engine_on as u8);
             h.u64(sm.last_launch.unwrap_or(u64::MAX));

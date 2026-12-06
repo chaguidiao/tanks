@@ -3,6 +3,7 @@
 (
     id: "m7c-night-attack",
     name: "NIGHT ATTACK",
+    campaign: Some((order: 5, difficulty: Standard)),
     date: (1990, 11, 15),
     start_time_s: 7200, // 02:00
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),

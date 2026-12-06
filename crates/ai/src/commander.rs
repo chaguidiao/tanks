@@ -48,6 +48,8 @@ pub enum Order {
         centre: Vec2,
         radius: f64,
         facing: f64,
+        /// Turret-down (a hide position) instead of hull-down.
+        hide: bool,
     },
     Halt {
         platoon: PlatoonId,
@@ -81,6 +83,12 @@ pub enum Order {
     Recover {
         platoon: PlatoonId,
         by: PlatoonId,
+    },
+    /// Correct the battery's last mission by `shift` (m) and fire `volleys` more.
+    Adjust {
+        battery: u32,
+        shift: Vec2,
+        volleys: u32,
     },
 }
 
@@ -147,6 +155,8 @@ pub struct TaskState {
     /// Resupply under way (one platoon at a time), and when each platoon was last sent (s).
     pub resupplying: Option<Resupplying>,
     pub resupplied_s: Vec<(PlatoonId, f64)>,
+    /// Defend: waiting in the hide position behind the primary battle position (F8).
+    pub hiding: bool,
 }
 
 impl TaskState {
@@ -176,6 +186,7 @@ impl TaskState {
             posts: Vec::new(),
             resupplying: None,
             resupplied_s: Vec::new(),
+            hiding: false,
         }
     }
 }
@@ -187,6 +198,8 @@ pub struct Commander {
     pub last_call_s: f64,
     /// Recovery platoons sent, and when (s): not sent again while the order is on its way.
     pub recovery_sent: Vec<(PlatoonId, f64)>,
+    /// The last HE mission: battery, aim point, when called (s), adjusted already.
+    pub last_mission: Option<(u32, Vec2, f64, bool)>,
 }
 
 /// Defending squads take buildings this far beyond the battle position's radius (m; plan
@@ -204,7 +217,7 @@ fn dist(a: Vec2, b: Vec2) -> f64 {
 
 impl Commander {
     pub fn new(tasks: Vec<TaskState>) -> Self {
-        Self { tasks, last_call_s: f64::NEG_INFINITY, recovery_sent: Vec::new() }
+        Self { tasks, last_call_s: f64::NEG_INFINITY, recovery_sent: Vec::new(), last_mission: None }
     }
 
     fn centroid(pic: &PerceivedWorld, p: PlatoonId) -> Option<(Vec2, usize, usize)> {
@@ -246,7 +259,58 @@ impl Commander {
         }
         let (battery, at, _) = best?;
         self.last_call_s = pic.time_s;
+        self.last_mission = Some((battery, at, pic.time_s, false));
         Some(Order::CallFire { battery, at, volleys: fs.volleys, smoke: false })
+    }
+
+    /// Adjust the last mission once from the bursts the side has seen (ATP 3-09.42 adjust fire,
+    /// TODO F7): when the battery is ready again, the bursts since the call are averaged, and if
+    /// they fell more than `adjust_min_m` from the target (the live contact nearest the aim), the
+    /// correction goes to the battery with the same number of volleys. Not danger close.
+    fn adjust_fire(&mut self, pic: &PerceivedWorld, d: &DoctrinePack) -> Option<Order> {
+        let fs = d.fire_support.as_ref()?;
+        let min = fs.adjust_min_m.as_ref()?.get();
+        let (battery, aim, since, done) = self.last_mission?;
+        if done {
+            return None;
+        }
+        let b = pic.fire_support.iter().find(|b| b.id == battery)?;
+        if b.status != BatteryStatus::Ready || b.he_rounds == 0 {
+            return None;
+        }
+        let seen: Vec<Vec2> = pic
+            .impacts
+            .iter()
+            .filter(|i| !i.smoke && i.time_s >= since && dist(i.pos, aim) < 600.0)
+            .map(|i| i.pos)
+            .collect();
+        if seen.is_empty() {
+            return None;
+        }
+        let n = seen.len() as f64;
+        let mean = [seen.iter().map(|p| p[0]).sum::<f64>() / n, seen.iter().map(|p| p[1]).sum::<f64>() / n];
+        let target = pic
+            .live_contacts()
+            .filter(|c| pic.time_s - c.last_report_s <= fs.max_contact_age_s.get() * 3.0)
+            .filter(|c| dist(c.pos, aim) < 400.0)
+            .min_by(|a, b| dist(a.pos, aim).total_cmp(&dist(b.pos, aim)))?;
+        if let Some(m) = self.last_mission.as_mut() {
+            m.3 = true;
+        }
+        let shift = [target.pos[0] - mean[0], target.pos[1] - mean[1]];
+        if libm::hypot(shift[0], shift[1]) < min {
+            return None;
+        }
+        let close = pic
+            .own
+            .iter()
+            .filter(|u| u.condition != Condition::Destroyed)
+            .any(|u| dist(u.pos, target.pos) < fs.danger_close_m.get());
+        if close {
+            return None;
+        }
+        self.last_call_s = pic.time_s;
+        Some(Order::Adjust { battery, shift, volleys: fs.volleys })
     }
 
     /// Smoke on the nearest fresh contact as the assault deploys, from a ready battery with smoke
@@ -271,7 +335,7 @@ impl Commander {
     /// Occupy `pos` with the active platoons side by side across the threat axis.
     fn occupy_all(out: &mut Vec<Order>, active: &[(usize, PlatoonId)], pos: &BattlePosition) {
         for (p, c, f) in Self::bp_slots(active, pos) {
-            out.push(Order::Occupy { platoon: p, centre: c, radius: pos.radius_m, facing: f });
+            out.push(Order::Occupy { platoon: p, centre: c, radius: pos.radius_m, facing: f, hide: false });
         }
     }
 
@@ -360,7 +424,9 @@ impl Commander {
         let fresh: Vec<Vec2> =
             pic.live_contacts().filter(|c| pic.time_s - c.last_report_s < 30.0).map(|c| c.pos).collect();
         let under_fire = pic.shots.iter().any(|s| !s.own);
-        if let Some(o) = self.call_fire(pic, d) {
+        if let Some(o) = self.adjust_fire(pic, d) {
+            out.push(o);
+        } else if let Some(o) = self.call_fire(pic, d) {
             out.push(o);
         }
         // Side-wide losses, for committing the reserve.
@@ -369,6 +435,7 @@ impl Commander {
             let lost = all.iter().filter(|u| matches!(u.condition, Condition::Destroyed | Condition::FirepowerKill));
             if all.is_empty() { 0.0 } else { lost.count() as f64 / all.len() as f64 }
         };
+        let observers = self.tasks.iter().any(|t| matches!(t.mission, Mission::Recon { .. }));
         for t in self.tasks.iter_mut() {
             if pic.time_s < t.start_s {
                 continue;
@@ -426,10 +493,76 @@ impl Commander {
                         // The hold time only spaces displacements; the first one may come at once.
                         t.bp_since_s = f64::NEG_INFINITY;
                         let pos = position(0);
-                        for (p, c, f) in Self::bp_slots(&active, &pos) {
-                            match Self::troops(pic, p) {
-                                Some((_, true)) => Self::defend_with_troops(t, &mut out, p, c, &pos, f, None),
-                                _ => out.push(Order::Occupy { platoon: p, centre: c, radius: pos.radius_m, facing: f }),
+                        // ATP 3-20.15 ch. 5: wait in a hide position behind the battle position and
+                        // move up when the enemy closes; not when he is already near, and not with
+                        // squads to put into buildings.
+                        let hide =
+                            d.defence.as_ref().and_then(|df| df.hide_back_m.as_ref().zip(df.hide_until_m.as_ref()));
+                        let has_troops = active.iter().any(|(_, p)| Self::troops(pic, *p).is_some());
+                        let near = |r: f64| fresh.iter().any(|c| dist(*c, pos.centre) < r);
+                        // A hide needs someone else watching (ATP 3-20.15 ch. 5: an observation
+                        // post or scouts report the enemy's approach): a reconnaissance task on
+                        // the side. Without one the platoons would move up blind.
+                        if let Some((back, until)) = hide
+                            && observers
+                            && !has_troops
+                            && !near(until.get())
+                        {
+                            t.hiding = true;
+                            let f = pos.facing_deg.to_radians();
+                            let hide_pos = BattlePosition {
+                                centre: [
+                                    pos.centre[0] - libm::sin(f) * back.get(),
+                                    pos.centre[1] - libm::cos(f) * back.get(),
+                                ],
+                                ..pos.clone()
+                            };
+                            for (p, c, f) in Self::bp_slots(&active, &hide_pos) {
+                                out.push(Order::Occupy {
+                                    platoon: p,
+                                    centre: c,
+                                    radius: hide_pos.radius_m,
+                                    facing: f,
+                                    hide: true,
+                                });
+                            }
+                        } else {
+                            for (p, c, f) in Self::bp_slots(&active, &pos) {
+                                match Self::troops(pic, p) {
+                                    Some((_, true)) => Self::defend_with_troops(t, &mut out, p, c, &pos, f, None),
+                                    _ => out.push(Order::Occupy {
+                                        platoon: p,
+                                        centre: c,
+                                        radius: pos.radius_m,
+                                        facing: f,
+                                        hide: false,
+                                    }),
+                                }
+                            }
+                        }
+                    } else if t.hiding {
+                        let until = d.defence.as_ref().and_then(|df| df.hide_until_m.as_ref()).map_or(0.0, |u| u.get());
+                        let pos = position(0);
+                        if fresh.iter().any(|c| dist(*c, pos.centre) < until) || pic.shots.iter().any(|s| !s.own) {
+                            t.hiding = false;
+                            t.bp_since_s = pic.time_s;
+                            // Already inside the displacement trigger: do not move up into a
+                            // position about to be overrun, take the next one.
+                            let overrun = d.defence.as_ref().is_some_and(|df| {
+                                fresh.iter().any(|c| dist(*c, pos.centre) < df.displace_contact_range_m.get())
+                            });
+                            if overrun && !alternates.is_empty() {
+                                t.bp_index = 1;
+                            }
+                            let pos = position(t.bp_index);
+                            for (p, c, f) in Self::bp_slots(&active, &pos) {
+                                out.push(Order::Occupy {
+                                    platoon: p,
+                                    centre: c,
+                                    radius: pos.radius_m,
+                                    facing: f,
+                                    hide: false,
+                                });
                             }
                         }
                     } else if let Some(def) = d.defence.as_ref()
@@ -474,6 +607,7 @@ impl Commander {
                                         centre: c,
                                         radius: pos.radius_m,
                                         facing: f,
+                                        hide: false,
                                     }),
                                 }
                             }
@@ -732,6 +866,7 @@ impl Commander {
                                     centre: c,
                                     radius: obj.radius_m * 0.8,
                                     facing: dir,
+                                    hide: false,
                                 });
                             }
                             _ => {}
@@ -742,7 +877,7 @@ impl Commander {
         }
         // Where each platoon was posted, for its return from a supply point.
         for o in &out {
-            if let Order::Occupy { platoon, centre, radius, facing } = *o
+            if let Order::Occupy { platoon, centre, radius, facing, .. } = *o
                 && let Some(t) = self.tasks.iter_mut().find(|t| t.platoons.contains(&platoon))
             {
                 t.posts.retain(|(q, ..)| *q != platoon);
@@ -764,7 +899,7 @@ impl Commander {
             | Order::Resupply { platoon, .. }
             | Order::Tailgate { platoon, .. }
             | Order::Recover { platoon, .. } => Some(platoon),
-            Order::CallFire { .. } => None,
+            Order::CallFire { .. } | Order::Adjust { .. } => None,
         }
     }
 
@@ -813,7 +948,7 @@ impl Commander {
                     let p = r.platoon;
                     t.resupplying = None;
                     if back && let Some(&(_, centre, radius, facing, _)) = t.posts.iter().find(|(q, ..)| *q == p) {
-                        out.push(Order::Occupy { platoon: p, centre, radius, facing });
+                        out.push(Order::Occupy { platoon: p, centre, radius, facing, hide: false });
                     }
                 }
             }

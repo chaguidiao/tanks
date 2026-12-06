@@ -5,6 +5,8 @@
 
 pub mod battle;
 pub mod combat;
+pub mod combat_id;
+pub mod comms;
 pub mod config;
 pub mod doctrine;
 pub mod fires;
@@ -24,6 +26,8 @@ use std::path::{Path, PathBuf};
 
 pub use battle::*;
 pub use combat::*;
+pub use combat_id::*;
+pub use comms::*;
 pub use config::*;
 pub use doctrine::*;
 pub use fires::*;
@@ -83,6 +87,10 @@ pub struct DataSet {
     pub logistics: LogisticsModel,
     pub obstacles: ObstacleModel,
     pub infantry: InfantryModel,
+    /// Radios and jammers (M8e, `data/combat/comms.ron`).
+    pub comms: CommsModel,
+    /// Combat identification and position reporting (M8e2, `data/combat/combat_id.ron`).
+    pub combat_id: CombatIdModel,
     pub terrain: TerrainData,
 }
 
@@ -164,6 +172,8 @@ impl DataSet {
             logistics: load_ron(&root.join("combat/logistics.ron"))?,
             obstacles: load_ron(&root.join("combat/obstacles.ron"))?,
             infantry: load_ron(&root.join("combat/infantry.ron"))?,
+            comms: load_ron(&root.join("combat/comms.ron"))?,
+            combat_id: load_ron(&root.join("combat/combat_id.ron"))?,
             terrain,
         };
         ds.obstacles.validate().map_err(|message| DataError { path: root.join("combat/obstacles.ron"), message })?;
@@ -188,7 +198,7 @@ impl DataSet {
             }
             let donor = match &m.donor {
                 Some(d) => Some(ds.vehicle(d).ok_or_else(|| bad(format!("unknown donor '{d}'")))?),
-                None if m.slot == Slot::Era => None,
+                None if matches!(m.slot, Slot::Era | Slot::Aps | Slot::Screen | Slot::Camouflage) => None,
                 None => return Err(bad("needs a donor".into())),
             };
             if m.slot == Slot::Era && donor.is_some_and(|d| d.armour.era.is_none()) {

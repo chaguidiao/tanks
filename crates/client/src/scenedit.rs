@@ -250,6 +250,7 @@ impl ScenarioEditor {
                 supply_points: vec![],
                 obstacles: vec![],
                 demolitions: vec![],
+                jammers: vec![],
             });
         }
         let vehicle =

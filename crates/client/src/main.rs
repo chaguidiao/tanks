@@ -27,6 +27,7 @@ mod quick;
 mod render;
 mod scenedit;
 mod settings;
+mod sfx;
 mod style;
 mod symbols;
 mod userdata;
@@ -69,6 +70,10 @@ struct Opts {
     /// `--advance <s>` and `--code-word <name>`, in argument order.
     timeline: Vec<Step>,
     zoom: Option<f64>,
+    /// `--map-style night|paper` (screenshots).
+    map_style: Option<String>,
+    /// `--ui-scale 1.5` (screenshots).
+    ui_scale: Option<f32>,
     center: Option<[f64; 2]>,
     layer: Option<String>,
     select: Option<String>,
@@ -155,6 +160,8 @@ fn opts() -> Result<Opts, String> {
         plan_draft: a.iter().any(|x| x == "--plan-draft"),
         timeline,
         zoom: get("--zoom").and_then(|v| v.parse().ok()),
+        map_style: get("--map-style"),
+        ui_scale: get("--ui-scale").and_then(|v| v.parse().ok()),
         center: get("--center").and_then(|v| parse_xy(&v)),
         layer: get("--layer"),
         select: get("--select"),
@@ -180,6 +187,48 @@ fn opts() -> Result<Opts, String> {
 }
 
 /// A map reference for a map directory no scenario names (the map exists, so it only loads).
+/// A new, empty scenario on the demo map (J1): two sides with their doctrine packs, a 45-minute
+/// limit and no units; saved under its own id from the editor.
+fn blank_scenario() -> sim_data::ScenarioDef {
+    let side = |name: &str, doctrine: &str| sim_data::SideDef {
+        name: name.into(),
+        doctrine: doctrine.into(),
+        tech_year: None,
+        units: Vec::new(),
+        ai: None,
+        fire_support: Vec::new(),
+        supply_points: Vec::new(),
+        obstacles: Vec::new(),
+        demolitions: Vec::new(),
+        jammers: Vec::new(),
+    };
+    sim_data::ScenarioDef {
+        id: "new-scenario".into(),
+        name: "NEW SCENARIO".into(),
+        date: (1990, 6, 15),
+        start_time_s: 8 * 3600,
+        map: MapRef { id: "demo".into(), recipe: "rolling-farmland".into(), seed: 42, size_m: 8000.0 },
+        seed: 1,
+        sides: vec![side("BLUE", "western-combined"), side("RED", "generic-opfor")],
+        objectives: Vec::new(),
+        victory: Some(sim_data::VictoryDef {
+            time_limit_s: 2700.0,
+            objective: None,
+            attacker: 1,
+            destroyed_fraction: 0.7,
+            meeting: false,
+        }),
+        weather: Default::default(),
+        briefing: None,
+        logistics: Vec::new(),
+        assists: Default::default(),
+        realism: Default::default(),
+        campaign: None,
+        configs: Vec::new(),
+        generated: None,
+    }
+}
+
 fn loose_map(id: &str) -> MapRef {
     MapRef { id: id.to_owned(), recipe: "rolling-farmland".into(), seed: 1, size_m: 8000.0 }
 }
@@ -324,7 +373,12 @@ fn run() -> Result<(), String> {
     let data_dir = sim_data::find_data_dir().ok_or("cannot find data/ directory (set TANKS_DATA)")?;
     let ds = Arc::new(DataSet::load(&data_dir).map_err(|e| e.to_string())?);
     let shot = o.screenshot.is_some();
-    let settings = if shot { Settings::default() } else { Settings::load() };
+    let mut settings = if shot { Settings::default() } else { Settings::load() };
+    if let Some(t) = o.map_style.as_deref().and_then(crate::style::MapTheme::from_key) {
+        settings.map_theme = t;
+    }
+    crate::style::set_map_theme(settings.map_theme);
+    crate::render::set_key_remap(settings.keys.clone());
 
     let mut gfx = Gfx::open(1600, 900, "TANKS", shot);
     let font_path = data_dir.join("fonts/IBMPlexMono-Medium.ttf");
@@ -336,6 +390,11 @@ fn run() -> Result<(), String> {
     if !shot {
         gfx.set_fps(settings.fps_cap);
         gfx.set_fullscreen(settings.fullscreen);
+    }
+    gfx.set_scale(o.ui_scale.unwrap_or(settings.ui_scale));
+    if !shot {
+        let wavs: Vec<Vec<u8>> = sfx::Sfx::ALL.iter().map(|s| sfx::wav(&sfx::synth(*s))).collect();
+        gfx.init_audio(&wavs);
     }
 
     let mut app = App {
@@ -489,7 +548,10 @@ impl App {
             .collect();
         let mut entries: Vec<ScenarioEntry> = entries;
         menu::sort_scenarios(&mut entries);
-        ScenarioList { purpose, entries, sel: 0 }
+        if purpose == Purpose::Edit {
+            entries.insert(0, ScenarioEntry { id: String::new(), def: Ok(blank_scenario()), forces: Vec::new() });
+        }
+        ScenarioList { purpose, entries, sel: 0, progress: crate::userdata::load_progress() }
     }
 
     /// Maps named by scenarios, then map directories no scenario names.
@@ -499,9 +561,12 @@ impl App {
             let Ok(def) = DataSet::load_scenario(&self.data_dir, &id) else { continue };
             match entries.iter_mut().find(|e| e.map.id == def.map.id) {
                 Some(e) => e.used_by.push(def.name.clone()),
-                None => {
-                    entries.push(MapEntry { map: def.map.clone(), generated: false, used_by: vec![def.name.clone()] })
-                }
+                None => entries.push(MapEntry {
+                    map: def.map.clone(),
+                    generated: false,
+                    used_by: vec![def.name.clone()],
+                    new: false,
+                }),
             }
         }
         let mut loose: Vec<String> = std::fs::read_dir(self.data_dir.join("maps"))
@@ -513,9 +578,30 @@ impl App {
             .filter(|id| !entries.iter().any(|e| &e.map.id == id))
             .collect();
         loose.sort();
-        entries.extend(loose.iter().map(|id| MapEntry { map: loose_map(id), generated: true, used_by: Vec::new() }));
+        entries.extend(loose.iter().map(|id| MapEntry {
+            map: loose_map(id),
+            generated: true,
+            used_by: Vec::new(),
+            new: false,
+        }));
         for e in &mut entries {
             e.generated = workflow::map_dir(&self.data_dir, &e.map.id).join("map.toml").exists();
+        }
+        // New maps from each recipe (J1), with the first seed not yet on disk.
+        let mut recipes: Vec<String> = std::fs::read_dir(self.data_dir.join("recipes"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| e.path().file_stem().and_then(|s| s.to_str()).map(str::to_owned))
+            .filter(|r| r != "mixed-test")
+            .collect();
+        recipes.sort();
+        for r in recipes {
+            let seed = (100..10_000)
+                .find(|s| !workflow::map_dir(&self.data_dir, &format!("{r}-{s}")).join("map.toml").exists())
+                .unwrap_or(100);
+            let map = MapRef { id: format!("{r}-{seed}"), recipe: r, seed, size_m: 8000.0 };
+            entries.push(MapEntry { map, generated: false, used_by: Vec::new(), new: true });
         }
         MapList { entries, sel: 0 }
     }
@@ -607,6 +693,12 @@ impl App {
             Opt::EdgePan => s.edge_pan = !s.edge_pan,
             Opt::Contours => s.contours = !s.contours,
             Opt::Grid => s.grid = !s.grid,
+            Opt::UiScale => s.next_ui_scale(),
+            Opt::Volume => s.next_volume(),
+            Opt::MapTheme => {
+                s.map_theme = s.map_theme.next();
+                crate::style::set_map_theme(s.map_theme);
+            }
             Opt::PauseOnMenu => s.pause_on_menu = !s.pause_on_menu,
             Opt::PauseOnReady => s.pause_on_ready = !s.pause_on_ready,
             Opt::AutoPause => s.auto_pause = s.auto_pause.next(),
@@ -615,6 +707,7 @@ impl App {
     }
 
     fn settings_changed(&mut self) {
+        self.gfx.set_scale(self.settings.ui_scale);
         self.gfx.set_fullscreen(self.settings.fullscreen);
         self.gfx.set_fps(self.settings.fps_cap);
         if self.settings.ttf_font {

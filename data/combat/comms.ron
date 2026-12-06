@@ -1,0 +1,52 @@
+// Combat net radios and ground jammers (plan docs/plans/M8E-RECON-COMMS.md §3, TODO E3).
+// FM 24-33 (1990) Communications Techniques: Electronic Counter-Countermeasures, and FM 6-02.53
+// (2009) Tactical Radio Operations, describe jamming as a contest of jammer and signal power at
+// the receiver, masked by terrain, and frequency hopping as the main anti-jam measure. FM 100-2-1
+// (1984) ch. 15 describes Soviet radioelectronic combat against company and battalion nets.
+// Effective radii are game estimates: the real figure depends on powers, antennas and the length
+// of the link being jammed, none of which this model carries.
+(
+    radios: [
+        (id: "vrc12", name: "AN/VRC-12", mirrors: "AN/VRC-12 family, single-channel VHF-FM",
+            in_service: (from: 1962, to: 1995), frequency_hopping: false,
+            jam_factor: (value: 1.0, source: "reference", confidence: high)),
+        (id: "sincgars", name: "SINCGARS", mirrors: "AN/VRC-87..92 SINCGARS, frequency-hopping VHF-FM",
+            in_service: (from: 1988), frequency_hopping: true,
+            jam_factor: (value: 0.35, source: "estimate", confidence: estimate,
+                notes: "FM 24-33: frequency hopping spreads the signal over the band, so a barrage jammer's power per channel falls; taken as about a third of the single-channel radius.")),
+        (id: "r123", name: "R-123M", mirrors: "R-123M, single-channel VHF-FM vehicle radio",
+            in_service: (from: 1965, to: 2010), frequency_hopping: false,
+            jam_factor: (value: 1.0, source: "reference", confidence: high)),
+        (id: "r168", name: "R-168 AKVEDUK", mirrors: "R-168 family, frequency-hopping VHF",
+            in_service: (from: 2006), frequency_hopping: true,
+            jam_factor: (value: 0.45, source: "estimate", confidence: estimate,
+                notes: "Frequency hopping with a slower hop rate than SINCGARS in open descriptions; a little less resistant.")),
+    ],
+    jammers: [
+        (id: "tlq17", name: "AN/TLQ-17A TRAFFIC JAM", mirrors: "AN/TLQ-17A VHF/HF ground jammer",
+            in_service: (from: 1980),
+            radius_m: (value: 8000.0, source: "estimate", confidence: estimate,
+                notes: "A vehicle-mounted barrage jammer at division level; several kilometres against tactical VHF nets with short links."),
+            mast_m: (value: 10.0, source: "estimate", confidence: estimate),
+            vs_hopping: (value: 1.0, source: "estimate", confidence: estimate)),
+        (id: "r330b", name: "R-330B", mirrors: "R-330B VHF jamming station (Mandat system)",
+            in_service: (from: 1986),
+            radius_m: (value: 10000.0, source: "estimate", confidence: estimate,
+                notes: "FM 100-2-1 ch. 15 places Soviet jamming of tactical VHF nets at army and division; open sources give tens of kilometres against long links, less against a company net."),
+            mast_m: (value: 12.0, source: "estimate", confidence: estimate),
+            vs_hopping: (value: 1.0, source: "estimate", confidence: estimate)),
+        (id: "r330bmv", name: "BORISOGLEBSK-2", mirrors: "R-330BMV Borisoglebsk-2 HF/VHF jamming complex",
+            in_service: (from: 2013),
+            radius_m: (value: 12000.0, source: "Watling and Reynolds, RUSI (2022): Russian EW denies tactical radio links", confidence: estimate,
+                notes: "Radius against single-channel VHF; follower jamming does better against hopping radios than a barrage jammer."),
+            mast_m: (value: 12.0, source: "estimate", confidence: estimate),
+            vs_hopping: (value: 1.8, source: "estimate", confidence: estimate)),
+    ],
+    max_fail: (value: 0.9, source: "estimate", confidence: estimate,
+        notes: "Close to a jammer almost every transmission fails; a word now and then gets through."),
+    repeat_s: (value: 20.0, source: "estimate", confidence: estimate,
+        notes: "FM 6-02.53 net discipline: the station asks SAY AGAIN and the sender repeats after a short wait."),
+    report_repeats: 4,
+    jammed_above: (value: 0.3, source: "estimate", confidence: estimate,
+        notes: "When roughly one transmission in three fails the operator recognises jamming (MIJI report, FM 6-02.53)."),
+)

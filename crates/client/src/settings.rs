@@ -5,6 +5,8 @@ use std::path::PathBuf;
 
 /// Frame-rate caps offered by the options screen (0 = no cap beyond vsync).
 pub const FPS_CAPS: [u32; 4] = [30, 60, 120, 0];
+/// UI scales offered by the options screen.
+pub const UI_SCALES: [f32; 5] = [0.75, 1.0, 1.25, 1.5, 2.0];
 /// Keyboard / edge pan speeds (screen px per second).
 pub const PAN_SPEEDS: [(f32, &str); 3] = [(300.0, "SLOW"), (600.0, "NORMAL"), (1200.0, "FAST")];
 
@@ -76,6 +78,15 @@ pub struct Settings {
     pub pause_on_ready: bool,
     /// Events that stop the clock.
     pub auto_pause: AutoPause,
+    /// How the map is drawn (NIGHT OPS or PAPER MAP).
+    pub map_theme: crate::style::MapTheme,
+    /// Whole-interface scale (J3 accessibility).
+    pub ui_scale: f32,
+    /// Sound volume 0..1 (J4).
+    pub volume: f32,
+    /// Rebound keys: (the key the game expects, the key the player presses), from `key.x = y`
+    /// lines in the options file.
+    pub keys: Vec<(crate::render::Key, crate::render::Key)>,
 }
 
 impl Default for Settings {
@@ -91,6 +102,10 @@ impl Default for Settings {
             pause_on_menu: true,
             pause_on_ready: false,
             auto_pause: AutoPause::Off,
+            map_theme: crate::style::MapTheme::NightOps,
+            ui_scale: 1.0,
+            volume: 0.75,
+            keys: Vec::new(),
         }
     }
 }
@@ -122,6 +137,25 @@ impl Settings {
     /// Where replays are saved: `replays/` next to the settings file, so it does not depend on the
     /// working directory (a packaged game may start from a shortcut or a read-only folder).
     /// Without a config directory, the system temp folder.
+    pub fn volume_label(&self) -> String {
+        if self.volume <= 0.0 { "OFF".into() } else { format!("{:.0} %", self.volume * 100.0) }
+    }
+
+    pub fn next_volume(&mut self) {
+        let steps = [0.0, 0.25, 0.5, 0.75, 1.0];
+        let i = steps.iter().position(|v| (*v - self.volume).abs() < 0.01).unwrap_or(3);
+        self.volume = steps[(i + 1) % steps.len()];
+    }
+
+    pub fn ui_scale_label(&self) -> String {
+        format!("{:.0} %", self.ui_scale * 100.0)
+    }
+
+    pub fn next_ui_scale(&mut self) {
+        let i = UI_SCALES.iter().position(|u| (*u - self.ui_scale).abs() < 0.01).unwrap_or(1);
+        self.ui_scale = UI_SCALES[(i + 1) % UI_SCALES.len()];
+    }
+
     pub fn replay_dir() -> PathBuf {
         replay_dir_for(Self::path().as_deref())
     }
@@ -156,6 +190,33 @@ impl Settings {
                 ("grid", Some(b)) => s.grid = b,
                 ("pause_on_menu", Some(b)) => s.pause_on_menu = b,
                 ("pause_on_ready", Some(b)) => s.pause_on_ready = b,
+                ("volume", _) => {
+                    if let Ok(n) = v.parse::<f32>()
+                        && n.is_finite()
+                    {
+                        s.volume = n.clamp(0.0, 1.0);
+                    }
+                }
+                ("ui_scale", _) => {
+                    if let Ok(n) = v.parse::<f32>()
+                        && let Some(&u) = UI_SCALES.iter().find(|u| (**u - n).abs() < 0.01)
+                    {
+                        s.ui_scale = u;
+                    }
+                }
+                (k, _) if k.starts_with("key.") => {
+                    if let (Some(d), Some(p)) = (crate::render::parse_key(&k[4..]), crate::render::parse_key(v))
+                        && d != p
+                    {
+                        s.keys.retain(|(x, _)| *x != d);
+                        s.keys.push((d, p));
+                    }
+                }
+                ("map_theme", _) => {
+                    if let Some(t) = crate::style::MapTheme::from_key(v) {
+                        s.map_theme = t;
+                    }
+                }
                 ("auto_pause", _) => {
                     if let Some(a) = AutoPause::ALL.into_iter().find(|a| a.key() == v) {
                         s.auto_pause = a;
@@ -184,7 +245,8 @@ impl Settings {
     pub fn to_text(&self) -> String {
         format!(
             "# Tanks options (written by the OPTIONS screen)\n\
-             fullscreen = {}\nfps_cap = {}\nttf_font = {}\npan_speed = {}\nedge_pan = {}\ncontours = {}\ngrid = {}\npause_on_menu = {}\npause_on_ready = {}\nauto_pause = {}\n",
+             fullscreen = {}\nfps_cap = {}\nttf_font = {}\npan_speed = {}\nedge_pan = {}\ncontours = {}\ngrid = {}\npause_on_menu = {}\npause_on_ready = {}\nauto_pause = {}\nmap_theme = {}\nui_scale = {}\nvolume = {}\n\
+             # Key rebinding: key.<key the game uses> = <key you press>, e.g. key.m = j\n{}",
             on_off(self.fullscreen),
             self.fps_cap,
             on_off(self.ttf_font),
@@ -195,6 +257,17 @@ impl Settings {
             on_off(self.pause_on_menu),
             on_off(self.pause_on_ready),
             self.auto_pause.key(),
+            self.map_theme.key(),
+            self.ui_scale,
+            self.volume,
+            self.keys
+                .iter()
+                .map(|(d, p)| format!(
+                    "key.{} = {}\n",
+                    crate::render::key_name(*d).to_lowercase(),
+                    crate::render::key_name(*p).to_lowercase()
+                ))
+                .collect::<String>(),
         )
     }
 
@@ -260,5 +333,24 @@ mod tests {
             s.next_pan();
         }
         assert_eq!(s.pan_speed, 600.0);
+    }
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+    use crate::render::Key;
+
+    #[test]
+    fn ui_scale_and_key_rebinding_round_trip() {
+        let s = Settings::parse("ui_scale = 1.5\nkey.m = j\nkey.f9 = f10\nkey.q = q\n");
+        assert_eq!(s.ui_scale, 1.5);
+        assert_eq!(
+            s.keys,
+            vec![(Key::Char('m'), Key::Char('j')), (Key::F(9), Key::F(10))],
+            "a key bound to itself is dropped"
+        );
+        let back = Settings::parse(&s.to_text());
+        assert_eq!(back, s);
     }
 }

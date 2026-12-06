@@ -660,6 +660,33 @@ impl MapScreen {
                 }
             }
         }
+        // Sounds of this frame (J4), heard from where the map is centred; a few at most per frame.
+        if let Mode::Game { game, .. } = &mut self.mode {
+            let master = ctx.settings.volume;
+            let mut played = [0u8; crate::sfx::Sfx::ALL.len()];
+            for (s, at) in std::mem::take(&mut game.sfx) {
+                let i = s.index();
+                if played[i] >= 2 || master <= 0.0 {
+                    continue;
+                }
+                let reach = match s {
+                    crate::sfx::Sfx::Gun => 7000.0,
+                    crate::sfx::Sfx::Burst => 9000.0,
+                    crate::sfx::Sfx::SmallArms => 2500.0,
+                    _ => 1.0,
+                };
+                let v = at.map_or(1.0, |p| {
+                    crate::sfx::at_distance(
+                        ((p[0] - self.cam.centre[0]).powi(2) + (p[1] - self.cam.centre[1]).powi(2)).sqrt(),
+                        reach,
+                    )
+                });
+                if v > 0.02 {
+                    played[i] += 1;
+                    gfx.play(i, v * master);
+                }
+            }
+        }
         req
     }
 
@@ -713,13 +740,16 @@ impl MapScreen {
             self.buttons(inp.screen, ds);
         let minimap = self.minimap(inp.screen);
         let (cam, view, map) = (&self.cam, &self.view, &self.map);
-        f.clear(style::BG);
+        f.clear(style::map().void);
         view.draw(f, cam, map);
+        // Markings on the map in the map theme's ink (paper: dark on cream).
+        f.set_ink(style::world_ink());
         match &self.mode {
             Mode::Game { game, .. } => game.draw_world(f, cam, inp.mouse),
             Mode::Terrain { editor, .. } => editor.draw_world(f, cam, inp.mouse),
             Mode::Scenario { editor } => editor.draw_world(f, cam, ds),
         }
+        f.set_ink(None);
         // Top bar (game state text is drawn by the game's own UI on top of it).
         f.rect(0.0, 0.0, inp.screen[0], hud::TOP_H, style::PANEL);
         f.line([0.0, hud::TOP_H], [inp.screen[0], hud::TOP_H], 1.0, style::PANEL_EDGE);

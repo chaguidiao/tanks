@@ -15,6 +15,7 @@ pub mod antiarmour;
 pub mod breach;
 pub mod builtup;
 pub mod command;
+pub mod comms;
 pub mod control;
 pub mod fires;
 pub mod gunnery;
@@ -128,6 +129,8 @@ pub struct Sim {
     ended: bool,
     commanders: Vec<Option<ai::commander::Commander>>,
     ai_enabled: Vec<bool>,
+    /// `ai_enabled` when the first tick ran: which sides the player started with (replays).
+    ai_start: Option<Vec<bool>>,
     victory: victory::VictoryState,
     smoke: smoke::SmokeField,
     weather: weather::Weather,
@@ -140,6 +143,14 @@ pub struct Sim {
     repairs: Vec<recovery::Repair>,
     /// Recent shell bursts (pruned after `IMPACT_KEEP_S`).
     impacts: Vec<fires::Impact>,
+    /// Nets and jammers (M8e).
+    comms: comms::Comms,
+    /// Code-word acknowledgements on their way: (tick, side, platoon, word).
+    acks: Vec<(u64, SideId, PlatoonId, u8)>,
+    /// Per side: position reporting interval (ticks) and error (m) (M8e2).
+    reporting: Vec<(u64, f64)>,
+    /// Per side: contacts are shared to every crew (digital network, M9 T7).
+    digital: Vec<bool>,
     /// Per side: the equipment year (scenario date or the side's tech year).
     years: Vec<i32>,
 }
@@ -437,6 +448,8 @@ impl Sim {
                                 queue: Vec::new(),
                                 dismount: is_squad,
                                 carrier_platoon: carrier_pc.as_ref().map(|c| c.0),
+                                jam_p: 0.0,
+                                jam_reported: false,
                             });
                             platoons.last_mut().expect("pushed")
                         }
@@ -457,6 +470,40 @@ impl Sim {
                 infantry::occupy_here(&mut world, &map, &data.terrain, k);
             }
         }
+        let comms = comms::Comms::new(
+            &data.comms,
+            &scenario
+                .sides
+                .iter()
+                .zip(&sides)
+                .map(|(sd, st)| {
+                    (st.doctrine.radios.clone(), sd.tech_year.unwrap_or(scenario.date.0), sd.jammers.clone())
+                })
+                .collect::<Vec<_>>(),
+        )?;
+        let reporting: Vec<(u64, f64)> = scenario
+            .sides
+            .iter()
+            .zip(&sides)
+            .map(|(sd, st)| {
+                let year = sd.tech_year.unwrap_or(scenario.date.0);
+                data.combat_id
+                    .reporting_for(&st.doctrine.position_reporting, year)
+                    .map_or((u64::MAX, 0.0), |r| ((r.interval_s.get() / DT) as u64, r.error_m.get()))
+            })
+            .collect();
+        for st in sides.iter_mut() {
+            st.show_reported = scenario.realism.position_lag;
+        }
+        let digital: Vec<bool> = scenario
+            .sides
+            .iter()
+            .zip(&sides)
+            .map(|(sd, st)| {
+                let year = sd.tech_year.unwrap_or(scenario.date.0);
+                data.combat_id.reporting_for(&st.doctrine.position_reporting, year).is_some_and(|r| r.digital)
+            })
+            .collect();
         let n_sides = scenario.sides.len();
         let commanders: Vec<Option<ai::commander::Commander>> = scenario
             .sides
@@ -659,6 +706,7 @@ impl Sim {
             ended: false,
             commanders,
             ai_enabled,
+            ai_start: None,
             victory: victory::VictoryState::default(),
             smoke,
             weather,
@@ -667,6 +715,10 @@ impl Sim {
             logpacs,
             repairs: Vec::new(),
             impacts: Vec::new(),
+            comms,
+            acks: Vec::new(),
+            reporting,
+            digital,
             years,
         };
         sim.rebuild_layers();
@@ -756,6 +808,16 @@ impl Sim {
         }
     }
 
+    /// The side has a commander AI plan it can be handed to.
+    pub fn has_commander(&self, side: SideId) -> bool {
+        self.commanders.get(side.0 as usize).is_some_and(|c| c.is_some())
+    }
+
+    /// The side's commander AI is running.
+    pub fn ai_on(&self, side: SideId) -> bool {
+        self.ai_enabled.get(side.0 as usize).copied().unwrap_or(false)
+    }
+
     /// Commander phase per task, for display/debugging (AI side only).
     pub fn commander_phases(&self, side: SideId) -> Vec<ai::commander::Phase> {
         self.commanders
@@ -837,6 +899,9 @@ impl Sim {
     pub fn step(&mut self) -> Vec<Event> {
         let mut events = Vec::new();
         let tick = self.tick;
+        if self.ai_start.is_none() {
+            self.ai_start = Some(self.ai_enabled.clone());
+        }
 
         // 1. Orders: draw radio delays in submission order, then deliver due orders.
         for c in std::mem::take(&mut self.incoming) {
@@ -855,7 +920,38 @@ impl Sim {
             std::mem::take(&mut self.pending).into_iter().partition(|(t, _)| *t <= tick);
         self.pending = keep;
         for (_, c) in due {
+            // Under jamming a radio order may fail and is repeated until it gets through (never
+            // lost silently, plan M8E-RECON-COMMS §3).
+            if !c.immediate
+                && !c.cmd.is_control()
+                && let Some(pid) = self.addressee_platoon(&c.cmd)
+                && let Some(pl) = self.platoons.iter().find(|p| p.id == pid)
+                && pl.jam_p > 0.0
+                && sensors::uniform(&mut self.rngs.comms) < pl.jam_p
+            {
+                events.push(Event::PlatoonReport { side: c.side, platoon: pid, report: PlatoonReport::SayAgain });
+                self.pending.push((tick + (self.data.comms.repeat_s.get() / DT) as u64, c));
+                continue;
+            }
             self.apply(&c, &mut events);
+        }
+        // Code-word acknowledgements (M8e E4).
+        if !self.acks.is_empty() {
+            let (due, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.acks).into_iter().partition(|a| a.0 <= tick);
+            self.acks = keep;
+            for (_, side, platoon, word) in due {
+                let pic = &mut self.sides[side.0 as usize].picture;
+                if let Some(cw) = pic.code_words.iter_mut().find(|c| c.word == word)
+                    && !cw.acked.contains(&platoon)
+                {
+                    cw.acked.push(platoon);
+                }
+                events.push(Event::PlatoonReport { side, platoon, report: PlatoonReport::Wilco { word } });
+            }
+        }
+        // Jammers on, and each platoon's net (1 Hz).
+        if !self.comms.jammers.is_empty() && tick.is_multiple_of(PLATOON_AI_EVERY) {
+            self.update_jamming(&mut events);
         }
 
         // 1a. Scheduled LOGPACs (scenario re-arm events), as generated commands.
@@ -908,13 +1004,15 @@ impl Sim {
                                 speed_limit_mps: None,
                             }
                         }
-                        ai::commander::Order::Occupy { platoon, centre, radius, facing } => Command::OccupyPosition {
-                            platoon,
-                            centre,
-                            radius_m: radius,
-                            facing,
-                            kind: PositionKind::HullDown,
-                        },
+                        ai::commander::Order::Occupy { platoon, centre, radius, facing, hide } => {
+                            Command::OccupyPosition {
+                                platoon,
+                                centre,
+                                radius_m: radius,
+                                facing,
+                                kind: if hide { PositionKind::TurretDown } else { PositionKind::HullDown },
+                            }
+                        }
                         ai::commander::Order::Halt { platoon } => Command::Halt { to: Addressee::Platoon(platoon) },
                         ai::commander::Order::Dismount { platoon } => Command::Dismount { platoon },
                         ai::commander::Order::Plan { platoon, plan } => {
@@ -924,6 +1022,9 @@ impl Sim {
                         ai::commander::Order::Resupply { platoon, point } => Command::Resupply { platoon, point },
                         ai::commander::Order::Tailgate { platoon, trucks } => Command::Tailgate { platoon, trucks },
                         ai::commander::Order::Recover { platoon, by } => Command::Recover { platoon, by },
+                        ai::commander::Order::Adjust { battery, shift, volleys } => {
+                            Command::AdjustFire { battery, shift, volleys }
+                        }
                         ai::commander::Order::CallFire { battery, at, volleys, smoke } => Command::CallForFire {
                             battery,
                             at,
@@ -1022,6 +1123,15 @@ impl Sim {
             }
         }
 
+        // 3c. Own position reports (M8e2), only with a realism option that needs them.
+        if self.scenario.realism.any() {
+            let seed = self.scenario.seed;
+            for (si, side) in self.sides.iter_mut().enumerate() {
+                let (interval, err) = self.reporting[si];
+                side.update_reports(&self.world, tick, interval, err, seed ^ si as u64);
+            }
+        }
+
         // 4–5. Sensors and reports.
         if tick.is_multiple_of(sensors::SENSOR_EVERY) {
             let g = Ground::new(&self.map, &self.data.terrain);
@@ -1030,6 +1140,29 @@ impl Sim {
                 model: &self.data.infantry,
                 td: &self.data.terrain,
                 month: self.scenario.date.1,
+            };
+            let ci = &self.data.combat_id;
+            let friends = self.scenario.realism.fratricide.then(|| sensors::FriendLook {
+                known: self.sides.iter().map(|s| s.reported.as_slice()).collect(),
+                radius: self.reporting.iter().map(|r| ci.friend_radius_m.get() + 2.0 * r.1).collect(),
+                drift_mps: ci.drift_mps.get(),
+                identify_factor: self.years.iter().map(|&y| ci.identify_factor(y)).collect(),
+                clear_ticks: (ci.clear_s.get() / DT) as u64,
+            });
+            let cues = sensors::Cues {
+                contacts: self
+                    .sides
+                    .iter()
+                    .map(|sd| {
+                        let p = &sd.picture;
+                        p.contacts
+                            .iter()
+                            .filter(|c| !c.destroyed && p.time_s - c.last_report_s < 30.0)
+                            .map(|c| (c.pos, self.world.index_of(c.reported_by).and_then(|k| self.world.platoon[k])))
+                            .collect()
+                    })
+                    .collect(),
+                digital: self.digital.clone(),
             };
             let sightings = sensors::step(
                 &mut self.world,
@@ -1043,6 +1176,8 @@ impl Sim {
                 &mut self.rngs.sensors,
                 &mut self.los_cache,
                 &self.smoke,
+                friends.as_ref(),
+                &cues,
             );
             for s in sightings {
                 let side = self.world.side[s.observer].0 as usize;
@@ -1067,8 +1202,11 @@ impl Sim {
                 side.queue_updates(&mut self.world, &self.vehicles, &self.squads, tick, &mut self.rngs.sensors);
             }
         }
+        let jam = self.unit_jam();
+        let repeat = (self.data.comms.repeat_s.get() / DT) as u64;
+        let repeats = self.data.comms.report_repeats;
         for side in self.sides.iter_mut() {
-            events.extend(side.deliver(&mut self.world, tick));
+            events.extend(side.deliver(&mut self.world, tick, &jam, repeat, repeats, &mut self.rngs.comms));
         }
 
         // 6. Gunnery.
@@ -1197,6 +1335,46 @@ impl Sim {
                 }
                 gunnery::Effect::Shot { target, outcome } => (*target, outcome),
             };
+            // Active protection and roof screens (M9 T1/T2): draws only against vehicles that
+            // carry them, from the gunnery stream.
+            let mut intercepted = None;
+            if let Some(th) = p.threat
+                && self.world.alive(target)
+                && !p.guidance_lost
+                && let Some(vi) = self.world.vehicle[target]
+            {
+                let year = self.years[self.world.side[target].0 as usize];
+                let arm = &self.vehicles[vi].armour;
+                if let Some(a) = arm.aps.as_ref()
+                    && self.world.aps[target] > 0
+                {
+                    let soft = a.kind == sim_data::ApsKind::SoftKill;
+                    let pr = match th {
+                        gunnery::Threat::Missile { command_guided, .. } if soft && !command_guided => 0.0,
+                        gunnery::Threat::Missile { .. } => a.vs_missile.get(),
+                        _ if soft => 0.0,
+                        gunnery::Threat::Rocket => a.vs_rocket.get(),
+                        gunnery::Threat::HeatRound => a.vs_heat_round.get(),
+                    };
+                    if pr > 0.0 && sensors::uniform(&mut self.rngs.gunnery) < pr {
+                        if !soft {
+                            self.world.aps[target] -= 1;
+                        }
+                        intercepted = Some(false);
+                    }
+                }
+                if intercepted.is_none()
+                    && matches!(th, gunnery::Threat::Missile { top_attack: true, .. })
+                    && let Some(rs) = arm.roof_screen.as_ref().filter(|r| r.in_service.contains(year))
+                    && sensors::uniform(&mut self.rngs.gunnery) < rs.defeat.get()
+                {
+                    intercepted = Some(true);
+                }
+            }
+            if let Some(screen) = intercepted {
+                events.push(Event::ApsIntercept { unit: self.world.id[target], screen });
+                continue;
+            }
             let lost;
             let o = if p.guidance_lost {
                 lost =
@@ -1257,6 +1435,13 @@ impl Sim {
                 None
             };
             events.push(Event::ShotResult { unit: self.world.id[p.shooter], hit: o.hit, kill });
+            if o.hit && self.world.side[p.shooter] == self.world.side[target] {
+                events.push(Event::Fratricide {
+                    side: self.world.side[target],
+                    shooter: self.world.id[p.shooter],
+                    victim: self.world.id[target],
+                });
+            }
             if o.hit {
                 events.push(Event::Hit { unit: self.world.id[target], penetrated: o.penetrated, kill });
             }
@@ -1291,6 +1476,7 @@ impl Sim {
                 *s = (*s - decay).max(0.0);
             }
             self.impacts.retain(|i| (tick - i.tick) as f64 * DT <= IMPACT_KEEP_S);
+            self.observe_bursts();
         }
 
         // 7b. Smoke: self-screening, engine smoke, then the clouds themselves.
@@ -1379,6 +1565,125 @@ impl Sim {
                 }
             }
             events.push(Event::BridgeBlown { side: dm.side, at: centre });
+        }
+    }
+
+    /// The platoon an order is addressed to, if it goes over a platoon's net.
+    fn addressee_platoon(&self, cmd: &Command) -> Option<PlatoonId> {
+        let unit = |id: &EntityId| self.world.index_of(*id).and_then(|k| self.world.platoon[k]);
+        let to = |a: &Addressee| match a {
+            Addressee::Unit(id) => unit(id),
+            Addressee::Platoon(p) => Some(*p),
+        };
+        match cmd {
+            Command::Move { unit: u, .. } | Command::Engage { unit: u, .. } => unit(u),
+            Command::Halt { to: a }
+            | Command::Resume { to: a }
+            | Command::SetSpeed { to: a, .. }
+            | Command::WeaponsControl { to: a, .. }
+            | Command::Smoke { to: a, .. }
+            | Command::SelectAmmo { to: a, .. }
+            | Command::FireSmoke { to: a, .. } => to(a),
+            Command::PlatoonMove { platoon, .. }
+            | Command::SetFormation { platoon, .. }
+            | Command::SetTechnique { platoon, .. }
+            | Command::Resupply { platoon, .. }
+            | Command::Recover { platoon, .. }
+            | Command::OccupyPosition { platoon, .. }
+            | Command::BreakContact { platoon }
+            | Command::Tailgate { platoon, .. } => Some(*platoon),
+            _ => None,
+        }
+    }
+
+    /// Per world index, the chance its transmissions fail now (empty without active jammers).
+    fn unit_jam(&self) -> Vec<f64> {
+        if !self.comms.any_on() {
+            return Vec::new();
+        }
+        let mut jam = vec![0.0; self.world.len()];
+        for p in &self.platoons {
+            for &k in &p.members {
+                jam[k] = p.jam_p;
+            }
+        }
+        jam
+    }
+
+    /// Switch jammers on and work out each platoon's jamming; a platoon reports it once, with a
+    /// rough bearing to the jammer (FM 6-02.53 MIJI report).
+    fn update_jamming(&mut self, events: &mut Vec<Event>) {
+        let pics = &self.pictures;
+        self.comms
+            .switch(self.time_s(), |s| pics.get(s.0 as usize).is_some_and(|p| p.live_contacts().next().is_some()));
+        let g = Ground::new(&self.map, &self.data.terrain);
+        let model = &self.data.comms;
+        let above = model.jammed_above.get();
+        for p in self.platoons.iter_mut() {
+            let Some(&lead) = p.members.iter().find(|&&k| self.world.alive(k) && !self.world.mounted(k)) else {
+                p.jam_p = 0.0;
+                continue;
+            };
+            let pos = self.world.transform[lead].pos;
+            let (jp, from) = self.comms.fail_p(model, &g, p.side, pos);
+            p.jam_p = jp;
+            if jp >= above && !p.jam_reported {
+                p.jam_reported = true;
+                let at = from.unwrap_or(pos);
+                let err = picture::gauss(&mut self.rngs.comms) * 0.1;
+                let bearing = wrap(ai::drive::bearing(pos, at) + err);
+                events.push(Event::PlatoonReport {
+                    side: p.side,
+                    platoon: p.id,
+                    report: PlatoonReport::Jamming { bearing },
+                });
+            } else if jp < above * 0.5 {
+                p.jam_reported = false;
+            }
+        }
+    }
+
+    /// Who sees the bursts that just landed (TODO E2, plan M8E-RECON-COMMS §2): a side sees a
+    /// burst within `IMPACT_VIEW_M` of one of its units (seen and heard nearby), or with a line of
+    /// sight from a unit to the burst's column within the observation range,
+    /// cut to the visibility and in poor light.
+    fn observe_bursts(&mut self) {
+        if self.impacts.iter().all(|i| i.seen.is_some()) {
+            return;
+        }
+        let atm = self.weather.at(self.clock_s(), &self.data.detection);
+        let vis = 3.912 / atm.beta_visible.max(1e-9);
+        let range = self.data.fires.burst_seen_m.get().min(vis) * atm.light.clamp(0.3, 1.0);
+        let g = Ground::new(&self.map, &self.data.terrain);
+        let n_sides = self.sides.len();
+        for i in self.impacts.iter_mut().filter(|i| i.seen.is_none()) {
+            let seen = (0..n_sides)
+                .map(|s| {
+                    (0..self.world.len()).any(|k| {
+                        let w = &self.world;
+                        if w.side[k].0 as usize != s || !w.alive(k) {
+                            return false;
+                        }
+                        if w.mounted(k) {
+                            return false;
+                        }
+                        let pos = w.transform[k].pos;
+                        let d = dist(pos, i.pos);
+                        if d < IMPACT_VIEW_M {
+                            return true;
+                        }
+                        if d > range {
+                            return false;
+                        }
+                        let eye = w.vehicle[k].map_or(1.5, |vi| self.vehicles[vi].dimensions.sight_height_m.get());
+                        // The flash, dust and smoke column: a few metres above the ground.
+                        let s = terrain::los::sight(&g, pos, eye, i.pos, &[3.0, 10.0]);
+                        s.any() && s.transmittance > 0.3
+                    })
+                })
+                .enumerate()
+                .fold(0u8, |m, (s, seen)| if seen { m | (1 << s) } else { m });
+            i.seen = Some(seen);
         }
     }
 
@@ -1903,6 +2208,10 @@ impl Sim {
                 }
                 events.push(Event::OrderReceived { side: c.side, to: *to });
             }
+            Command::AutoCommander { on } => {
+                let side = c.side;
+                self.set_ai_enabled(side, *on);
+            }
             Command::CallForFire { battery, at, kind, volleys } => {
                 let Some(b) = self.batteries.get_mut(*battery as usize).filter(|b| b.side == c.side) else { return };
                 let d = &self.data.fires.batteries[b.def];
@@ -1972,8 +2281,30 @@ impl Sim {
             }
             Command::CodeWord { word } => {
                 let s = &mut self.sides[c.side.0 as usize];
+                // Every platoon hears the word at once unless its net is jammed; those that hear it
+                // acknowledge a few seconds later, one after another (plan M8E-RECON-COMMS §4).
+                let mut missed = Vec::new();
+                let mut n = 0;
+                let seed = self.scenario.seed;
+                for p in
+                    self.platoons.iter().filter(|p| p.side == c.side && p.members.iter().any(|&k| self.world.alive(k)))
+                {
+                    let key = seed ^ (self.tick << 16) ^ ((p.id.0 as u64) << 8) ^ *word as u64;
+                    if p.jam_p > 0.0 && comms::keyed_uniform(key) < p.jam_p {
+                        missed.push(p.id);
+                        continue;
+                    }
+                    n += 1;
+                    self.acks.push((self.tick + ((4.0 + 1.5 * n as f64) / DT) as u64, c.side, p.id, *word));
+                }
                 s.picture.code_words.retain(|w| w.word != *word);
-                s.picture.code_words.push(ai::picture::CodeWordView { word: *word, tick: self.tick });
+                self.acks.retain(|a| !(a.1 == c.side && a.3 == *word && a.0 < self.tick));
+                s.picture.code_words.push(ai::picture::CodeWordView {
+                    word: *word,
+                    tick: self.tick,
+                    acked: Vec::new(),
+                    missed,
+                });
                 events.push(Event::CodeWordSent { side: c.side, word: *word });
             }
             Command::AddGraphic { graphic } => {
@@ -2288,9 +2619,7 @@ impl Sim {
         for (dst, src) in self.pictures.iter_mut().zip(&self.sides) {
             dst.clone_from(&src.picture);
             dst.weather = weather.clone();
-            let own =
-                |p: Vec2| dst.own.iter().any(|u| u.condition != Condition::Destroyed && dist(u.pos, p) < IMPACT_VIEW_M);
-            dst.impacts = fires::impact_views(&self.impacts, own, self.tick, IMPACT_KEEP_S);
+            dst.impacts = fires::impact_views(&self.impacts, dst.side.0 as usize, self.tick, IMPACT_KEEP_S);
             dst.fire_support = self
                 .batteries
                 .iter()
@@ -2427,6 +2756,15 @@ impl Sim {
         let mut h = StableHasher::new();
         h.u64(self.tick);
         self.world.hash_into(&mut h);
+        // Jamming (M8e): only when the scenario has jammers, so other hashes stay.
+        if !self.comms.jammers.is_empty() {
+            for j in &self.comms.jammers {
+                h.u8(j.on as u8);
+            }
+            for p in &self.platoons {
+                h.f64(p.jam_p);
+            }
+        }
         for s in &self.sides {
             h.u64(s.picture.contacts.len() as u64);
             for c in &s.picture.contacts {
@@ -2577,8 +2915,9 @@ pub struct Replay {
 
 impl Replay {
     pub fn record(sim: &Sim) -> Self {
+        let start = sim.ai_start.as_ref().unwrap_or(&sim.ai_enabled);
         let player_sides = (0..sim.commanders.len())
-            .filter(|&si| sim.commanders[si].is_some() && !sim.ai_enabled[si])
+            .filter(|&si| sim.commanders[si].is_some() && !start[si])
             .map(|si| SideId(si as u8))
             .collect();
         Self {

@@ -27,12 +27,27 @@ pub enum Slot {
     Armour,
     Era,
     Powerpack,
+    /// Active protection (M9 T1).
+    Aps,
+    /// Roof screen against top attack (M9 T2).
+    Screen,
+    /// Multispectral camouflage (M9 T6).
+    Camouflage,
 }
 
 impl Slot {
     /// Resolution order, and the order the workshop lists slots in.
-    pub const ALL: [Slot; 6] =
-        [Slot::MainGun, Slot::Sights, Slot::FireControl, Slot::Armour, Slot::Era, Slot::Powerpack];
+    pub const ALL: [Slot; 9] = [
+        Slot::MainGun,
+        Slot::Sights,
+        Slot::FireControl,
+        Slot::Armour,
+        Slot::Era,
+        Slot::Powerpack,
+        Slot::Aps,
+        Slot::Screen,
+        Slot::Camouflage,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -42,6 +57,9 @@ impl Slot {
             Slot::Armour => "ARMOUR",
             Slot::Era => "ERA",
             Slot::Powerpack => "POWERPACK",
+            Slot::Aps => "APS",
+            Slot::Screen => "ROOF SCREEN",
+            Slot::Camouflage => "CAMOUFLAGE",
         }
     }
 }
@@ -68,6 +86,15 @@ pub struct ModuleDef {
     pub what_if_note: Option<String>,
     /// Installed mass of the module (kg); only differences between modules in a slot matter.
     pub mass_kg: Stat<f64>,
+    /// The system itself, for the APS slot (no donor: few vehicles in the data carry one).
+    #[serde(default)]
+    pub aps: Option<crate::ApsDef>,
+    /// The screen itself, for the ROOF SCREEN slot.
+    #[serde(default)]
+    pub roof_screen: Option<crate::RoofScreenDef>,
+    /// The system itself, for the CAMOUFLAGE slot.
+    #[serde(default)]
+    pub camouflage: Option<crate::CamouflageDef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }
@@ -267,9 +294,15 @@ impl DataSet {
                 }
                 (Slot::Armour, Some(d)) => {
                     let era = v.armour.era.take();
+                    let (aps, screen) = (v.armour.aps.take(), v.armour.roof_screen.take());
                     v.armour = d.armour.clone();
                     v.armour.era = era;
+                    v.armour.aps = aps;
+                    v.armour.roof_screen = screen;
                 }
+                (Slot::Aps, _) => v.armour.aps = m.aps.clone(),
+                (Slot::Screen, _) => v.armour.roof_screen = m.roof_screen.clone(),
+                (Slot::Camouflage, _) => v.camouflage = m.camouflage.clone(),
                 (Slot::Era, d) => v.armour.era = d.and_then(|d| d.armour.era.clone()),
                 (Slot::Powerpack, Some(d)) => {
                     v.mobility.engine_power_w = d.mobility.engine_power_w.clone();

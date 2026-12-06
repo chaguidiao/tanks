@@ -8,6 +8,7 @@
 (
     id: "m8d-deliberate-breach",
     name: "DELIBERATE BREACH",
+    campaign: Some((order: 15, difficulty: Standard)),
     date: (1990, 5, 10),
     start_time_s: 25200, // 07:00
     map: (id: "uplands", recipe: "wooded-uplands", seed: 7, size_m: 8000.0),

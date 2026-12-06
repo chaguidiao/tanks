@@ -7,6 +7,7 @@
 (
     id: "m8c-long-defence",
     name: "LONG DEFENCE",
+    campaign: Some((order: 14, difficulty: Hard)),
     date: (1987, 6, 15),
     start_time_s: 19800, // 05:30
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),

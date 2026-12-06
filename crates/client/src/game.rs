@@ -170,6 +170,7 @@ pub enum Cmd {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameAction {
     Pause,
+    AutoCommander,
     Speed(usize),
     Execute,
     Aar,
@@ -299,6 +300,11 @@ pub struct Game {
     radio_char_w: Cell<f32>,
     /// Contacts the side has seen destroyed, kept after they drop out of the picture.
     kills_seen: BTreeSet<sim::view::ContactId>,
+    /// Sounds of this frame for the map screen to play (J4): what, and where on the map (None =
+    /// on the radio, heard at full volume).
+    pub sfx: Vec<(crate::sfx::Sfx, Option<[f64; 2]>)>,
+    /// Bursts already sounded (their time), so each picture burst sounds once.
+    burst_heard: f64,
     /// Sim time of the last event of each AUTO-PAUSE kind: contact, indirect fire.
     pause_last: [Option<f64>; 2],
     /// Why the clock last stopped by itself, until it is restarted.
@@ -389,6 +395,8 @@ impl Game {
             radio_back: 0,
             radio_char_w: Cell::new(style::FONT_S as f32 * 0.5),
             kills_seen: BTreeSet::new(),
+            sfx: Vec::new(),
+            burst_heard: f64::NEG_INFINITY,
             pause_last: [None; 2],
             pause_reason: None,
             viewshed_at: None,
@@ -832,6 +840,13 @@ impl Game {
             }
         }
         self.prune_pending();
+        // Bursts the side has seen or heard (the picture's impacts), once each.
+        let new: Vec<([f64; 2], f64)> =
+            self.picture().impacts.iter().filter(|i| i.time_s > self.burst_heard).map(|i| (i.pos, i.time_s)).collect();
+        for (p, t) in new {
+            self.sfx.push((crate::sfx::Sfx::Burst, Some(p)));
+            self.burst_heard = self.burst_heard.max(t);
+        }
         if n > 0 {
             let seen: Vec<_> = self.picture().contacts.iter().filter(|c| c.destroyed).map(|c| c.id).collect();
             self.kills_seen.extend(seen);
@@ -855,9 +870,22 @@ impl Game {
             }
             _ => {}
         }
+        match e {
+            Event::Fired { from, .. } => self.sfx.push((crate::sfx::Sfx::Gun, Some(*from))),
+            Event::Volley { from, .. } => self.sfx.push((crate::sfx::Sfx::SmallArms, Some(*from))),
+            _ => {}
+        }
         if let Some(t) = radio_text(e, self.sim.perceived(self.side), self) {
+            self.sfx.push((crate::sfx::Sfx::Radio, None));
             if matches!(e, Event::ScenarioEnd { .. }) {
                 self.ended = Some(t.clone());
+                // The campaign record (J2): authored scenarios only, not quick battles.
+                if let Event::ScenarioEnd { winner, .. } = e
+                    && self.scenario.generated.is_none()
+                    && let Err(err) = crate::userdata::record_result(&self.scenario.id, *winner == Some(self.side))
+                {
+                    eprintln!("warning: progress not saved: {err}");
+                }
                 self.paused = true;
             }
             self.radio(t);
@@ -903,6 +931,9 @@ impl Game {
     fn hotkeys(&self, inp: &Input) -> Vec<GameAction> {
         use Cmd as C;
         let mut a = Vec::new();
+        if inp.hit(Key::F(9)) {
+            a.push(GameAction::AutoCommander);
+        }
         let drawing_line =
             matches!(&self.tool, Tool::Graphic { kind: DrawKind::PhaseLine, points } if !points.is_empty());
         if inp.hit(Key::Enter) {
@@ -1236,6 +1267,16 @@ impl Game {
             }
             GameAction::Execute => self.execute(),
             GameAction::Aar => self.toggle_aar(),
+            GameAction::AutoCommander => {
+                if self.sim.has_commander(self.side) {
+                    let on = !self.sim.ai_on(self.side);
+                    self.sim.submit_immediate(self.side, sim::Command::AutoCommander { on });
+                    self.sim.settle();
+                    self.radio(
+                        if on { "AUTO: THE COMMANDER AI HAS YOUR SIDE." } else { "AUTO OFF: YOU HAVE COMMAND." }.into(),
+                    );
+                }
+            }
             GameAction::SelectPlatoon(p) => {
                 if self.sel_platoon == Some(p) {
                     fx.center_on = self.selection_centre();
@@ -2750,6 +2791,20 @@ impl Game {
                 );
             }
         }
+        if self.sim.has_commander(self.side) {
+            let on = self.sim.ai_on(self.side);
+            bar.push(
+                Button::new(
+                    Rect::new(0.0, 0.0, 0.0, 0.0),
+                    Look::Bar,
+                    if on { "AUTO ON" } else { "AUTO" },
+                    GameAction::AutoCommander,
+                )
+                .key("F9")
+                .tip("HAND YOUR SIDE TO ITS COMMANDER AI (THE SCENARIO'S PLAN), OR TAKE IT BACK")
+                .active(on),
+            );
+        }
         bar.push(
             Button::new(Rect::new(0.0, 0.0, 0.0, 0.0), Look::Bar, "AAR", GameAction::Aar)
                 .key("F8")
@@ -3660,7 +3715,13 @@ impl Game {
         self.draw_hint(f, screen);
         self.draw_strip_text(f, screen);
         let side = &self.sim.side_names()[self.side.0 as usize];
-        f.text(&format!("{side}  /  {}", self.scenario.name), 470.0, 10.0, style::FONT_S, style::TEXT_DIM);
+        // After the top-bar buttons: the AUTO button (F3) takes room when the side has a plan.
+        let auto_w = if self.sim.has_commander(self.side) {
+            hud::text_w(if self.sim.ai_on(self.side) { "AUTO ON" } else { "AUTO" }, style::FONT_S) + 20.0
+        } else {
+            0.0
+        };
+        f.text(&format!("{side}  /  {}", self.scenario.name), 470.0 + auto_w, 10.0, style::FONT_S, style::TEXT_DIM);
         let w = &self.sim.perceived(self.side).weather;
         let sky = match w.sun_elevation_deg {
             e if e > 0.0 => "DAY",
@@ -3675,7 +3736,15 @@ impl Game {
         if w.traction_factor < 0.9 {
             wx.push_str("  GOING SOFT");
         }
-        f.text(&wx, 800.0, 10.0, style::FONT_S, style::TEXT_DIM);
+        // Between the left bar and the map-screen buttons on the right (about 500 px); shortened,
+        // then left out, on narrow screens (small windows, large UI scale).
+        let room = screen[0] - 500.0 - 800.0;
+        let short = format!("VIS {}", format::distance(w.visibility_m));
+        if f.text_width(&wx, style::FONT_S) <= room {
+            f.text(&wx, 800.0, 10.0, style::FONT_S, style::TEXT_DIM);
+        } else if f.text_width(&short, style::FONT_S) <= room {
+            f.text(&short, 800.0, 10.0, style::FONT_S, style::TEXT_DIM);
+        }
 
         let prompt = self.prompt();
         let mode = match self.order_mode {
@@ -4114,6 +4183,9 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
         Event::PlatoonReport { side, platoon, report } if *side == pic.side => {
             let cs = game.platoon_cs(*platoon);
             match report {
+                PlatoonReport::Jamming { bearing } => format!("{cs}: JAMMING, DIRECTION {}.", format::mils(*bearing)),
+                PlatoonReport::SayAgain => format!("{cs}: SAY AGAIN, OVER."),
+                PlatoonReport::Wilco { word } => format!("{cs}: {}, WILCO.", game.code_word_name(*word)),
                 PlatoonReport::SetAt { pos } => format!("{cs}: SET AT GRID {}.", format::grid(*pos)),
                 PlatoonReport::NoRoute => format!("{cs}: UNABLE. NO ROUTE."),
                 PlatoonReport::AtSupplyPoint { point } => {
@@ -4226,6 +4298,18 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: {remaining} OF {of} {what} OPERATIONAL.")
                 }
             }
+        }
+        Event::ApsIntercept { unit, screen } if pic.unit(*unit).is_some() => {
+            let cs = pic.unit(*unit).map_or("?".to_owned(), |u| u.callsign.clone());
+            if *screen {
+                format!("{cs}: ROOF SCREEN SET OFF A TOP-ATTACK WARHEAD.")
+            } else {
+                format!("{cs}: APS ENGAGED, ROUND DEFEATED.")
+            }
+        }
+        Event::Fratricide { side, shooter, victim } if *side == pic.side => {
+            let cs = |id: &sim::EntityId| pic.unit(*id).map_or("?".to_owned(), |u| u.callsign.clone());
+            format!("CHECK FIRE, CHECK FIRE. {} HIT BY FRIENDLY FIRE FROM {}.", cs(victim), cs(shooter))
         }
         Event::FireSupport { side, battery, at, report } if *side == pic.side => {
             let cs = pic.fire_support.iter().find(|b| b.id == *battery).map_or("ARTY", |b| b.callsign.as_str());

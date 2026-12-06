@@ -66,6 +66,7 @@ fn scenario(year: i32, pos: [f64; 2], heading_deg: f64) -> ScenarioDef {
             supply_points: vec![],
             obstacles: vec![],
             demolitions: vec![],
+            jammers: vec![],
         }],
         objectives: vec![],
         victory: None,
@@ -73,6 +74,8 @@ fn scenario(year: i32, pos: [f64; 2], heading_deg: f64) -> ScenarioDef {
         briefing: None,
         logistics: vec![],
         assists: Default::default(),
+        realism: Default::default(),
+        campaign: None,
         configs: Vec::new(),
         generated: None,
     }

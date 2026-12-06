@@ -129,6 +129,10 @@ pub enum Command {
     BreakContact {
         platoon: PlatoonId,
     },
+    /// Hand the side to its commander AI (the scenario's plan) or take it back (TODO F3).
+    AutoCommander {
+        on: bool,
+    },
     /// Call for fire (ATP 3-09.42): `battery` fires `volleys` fire-for-effect volleys at `at`
     /// after the FDC delay.
     CallForFire {
@@ -262,6 +266,7 @@ impl Command {
                 | Command::RemoveTrigger { .. }
                 | Command::UpdateTrigger { .. }
                 | Command::CodeWord { .. }
+                | Command::AutoCommander { .. }
         )
     }
 }
@@ -434,6 +439,18 @@ pub enum Event {
     Mounted {
         unit: EntityId,
     },
+    /// An active protection system defeated an incoming round (M9 T1), or a roof screen set off a
+    /// top-attack warhead (T2).
+    ApsIntercept {
+        unit: EntityId,
+        screen: bool,
+    },
+    /// An own vehicle hit by own fire (M8e2 fratricide).
+    Fratricide {
+        side: SideId,
+        shooter: EntityId,
+        victim: EntityId,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -492,6 +509,16 @@ pub enum FireReport {
 /// Structured platoon reports; the client renders them as radio text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlatoonReport {
+    /// Its net is jammed: rough bearing to the jammer (compass rad) (FM 6-02.53 MIJI report).
+    Jamming {
+        bearing: f64,
+    },
+    /// A transmission to it failed and is repeated.
+    SayAgain,
+    /// Code word received and acted on.
+    Wilco {
+        word: u8,
+    },
     SetAt {
         pos: Vec2,
     },

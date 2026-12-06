@@ -5,6 +5,7 @@
 (
     id: "m8b-dismounts",
     name: "DISMOUNTS IN THE VILLAGE",
+    campaign: Some((order: 10, difficulty: Standard)),
     date: (1985, 6, 15),
     start_time_s: 36000, // 10:00
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),

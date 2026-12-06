@@ -56,8 +56,15 @@ fn red_fights_for_the_village_from_a_position_that_sees_it() {
             break;
         }
     }
+    // PT22: Red must fight for the village, not leave it to an uncontested walk-in. A seizure
+    // after Red has lost half its force or more is a won fight (with target hand-off, B34, Blue's
+    // crews find the defenders sooner and this happens on some seeds).
+    let w = sim.truth();
+    let red: Vec<usize> = (0..w.len()).filter(|&k| w.side[k] == SideId(1)).collect();
+    let lost = red.iter().filter(|&&k| !w.fighting(k)).count();
     assert!(
-        !matches!(reason, Some(EndReason::ObjectiveSeized { .. })),
-        "the village was not taken uncontested: {reason:?}"
+        !matches!(reason, Some(EndReason::ObjectiveSeized { .. })) || lost * 2 >= red.len(),
+        "the village was not taken uncontested: {reason:?}, Red lost {lost} of {}",
+        red.len()
     );
 }

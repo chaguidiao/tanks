@@ -1,0 +1,36 @@
+// Combat identification and own-position reporting (M8e2, TODO E5/E6; roadmap R2).
+// Sources: Office of Technology Assessment, "Who Goes There: Friend or Foe?" (OTA-ISC-537, 1993):
+// fratricide was 35 of 146 US killed in action in the 1991 Gulf War, mostly at night and in poor
+// visibility at long range, where thermal sights detect and recognise far beyond identification;
+// C. R. Shrader, "Amicicide: The Problem of Friendly Fire in Modern War" (CSI Research Survey 1,
+// 1982): most fratricide follows from not knowing where friends are. Both name position
+// awareness and identification aids as the remedies; the digital position reporting of the 2000s
+// (FBCB2 / Blue Force Tracking) is the US answer.
+(
+    friend_radius_m: (value: 200.0, source: "estimate", confidence: estimate,
+        notes: "A crew that sees a vehicle within a couple of hundred metres of where a friendly unit is reported (or on the friendly side of the graphics) holds fire; beyond that it is an unknown."),
+    clear_s: (value: 60.0, source: "estimate", confidence: estimate),
+    drift_mps: (value: 6.0, source: "estimate", confidence: estimate,
+        notes: "Crews know the scheme of manoeuvre and that friends move between reports; tuned so fratricide is an occasional event, a few per cent of losses (OTA-ISC-537: 24 % of US killed in the 1991 Gulf War, where own losses were very low; Shrader 1982: about 2 % in earlier wars), not a common one."),
+    aids: [
+        (name: "INVERTED-V MARKINGS AND THERMAL TAPE", in_service: (from: 1991),
+            identify_factor: (value: 0.85, source: "OTA-ISC-537 (1993): Gulf War expedient markings helped by day, little at thermal ranges", confidence: estimate)),
+        (name: "COMBAT IDENTIFICATION PANELS", in_service: (from: 2003),
+            identify_factor: (value: 0.65, source: "estimate", confidence: estimate,
+                notes: "Thermal-reflective panels on the hull sides and turret read as cold patches in a thermal sight to a few kilometres.")),
+    ],
+    reporting: [
+        (id: "voice_map", name: "VOICE REPORTS (MAP)", in_service: (from: 1940),
+            interval_s: (value: 600.0, source: "estimate", confidence: estimate, notes: "Platoons report position on reaching checkpoints or when asked; about every ten minutes on the move."),
+            error_m: (value: 250.0, source: "estimate", confidence: estimate, notes: "Map reading from a moving tank at 1:50 000.")),
+        (id: "voice_gps", name: "VOICE REPORTS (GPS)", in_service: (from: 1991),
+            interval_s: (value: 600.0, source: "estimate", confidence: estimate),
+            error_m: (value: 50.0, source: "OTA-ISC-537 (1993): hand-held GPS receivers in the Gulf War", confidence: estimate)),
+        (id: "fbcb2", name: "FBCB2 / BLUE FORCE TRACKING", in_service: (from: 2003),
+            interval_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Automatic position reports over satellite or radio; minutes in early systems, faster later."),
+            error_m: (value: 15.0, source: "estimate", confidence: estimate), digital: true),
+        (id: "esu_tz", name: "ESU TZ", in_service: (from: 2016),
+            interval_s: (value: 120.0, source: "estimate", confidence: estimate, notes: "Russian unified tactical command system; fielding and performance poorly documented in open sources."),
+            error_m: (value: 30.0, source: "estimate", confidence: estimate), digital: true),
+    ],
+)

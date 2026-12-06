@@ -7,6 +7,7 @@
 (
     id: "cw-village-defence",
     name: "VILLAGE DEFENCE",
+    campaign: Some((order: 9, difficulty: Standard)),
     date: (1987, 6, 15),
     start_time_s: 21600, // 06:00
     map: (id: "uplands", recipe: "wooded-uplands", seed: 7, size_m: 8000.0),
