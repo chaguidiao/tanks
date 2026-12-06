@@ -15,6 +15,6 @@
         release_m: (value: 1200.0, source: "estimate", confidence: estimate),
         per_pass: 2,
         charge_kg: (value: 100.0, source: "open-source summaries: about 100 kg of TNT", confidence: low),
-        risk_m: (value: 425.0, source: "estimate", confidence: estimate),
+        risk_m: (value: 425.0, source: "estimate", confidence: estimate, notes: "Taken as the Mk 82 (MCWP 3-23.1 App. F, 425 m at 0.1 % PI): a bomb of the same class."),
     ),
 )

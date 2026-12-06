@@ -4223,6 +4223,15 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format::distance(((toward[0] - at[0]).powi(2) + (toward[1] - at[1]).powi(2)).sqrt()),
                     refs::relative_to_picture(pic, *toward).map_or(String::new(), |t| format!(" {t}."))
                 ),
+                PlatoonReport::AirAttack { helicopters, bearing, reaction } => format!(
+                    "{cs}: AIR ATTACK, {}, DIRECTION {}.{}",
+                    if *helicopters { "HELICOPTERS" } else { "FIXED WING" },
+                    format::mils(*bearing),
+                    match reaction {
+                        ai::picture::AirReaction::Disperse => " DISPERSING.",
+                        ai::picture::AirReaction::Continue => " CONTINUING.",
+                    }
+                ),
                 PlatoonReport::Ambush { at, from, reaction } => format!(
                     "{cs}: CONTACT, AMBUSH, ANTI-TANK FIRE FROM GRID {}, DIRECTION {}.{}",
                     format::grid(*from),
@@ -4345,7 +4354,12 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: DISPLACING. READY IN {:.0} MINUTES.", (ready_in_s / 60.0).ceil())
                 }
                 FireReport::InPosition => format!("{cs}: IN POSITION, READY TO FIRE."),
+                FireReport::CheckFireAir => format!("{cs}: CHECK FIRE, AIRCRAFT ON THE GUN-TARGET LINE. HOLDING."),
             }
+        }
+        Event::Air { side, asset, report } if *side == pic.side => {
+            let cs = pic.air.iter().find(|a| a.id == *asset).map_or("AIR", |a| a.callsign.as_str());
+            air_text(cs, report)
         }
         Event::ScenarioEnd { winner, reason } => {
             let names = game.sim.side_names();
@@ -4360,4 +4374,37 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
         }
         _ => return None,
     })
+}
+
+/// Air net traffic in brevity terms (ATP 1-02.1; plan AIR-SUPPORT §9).
+fn air_text(cs: &str, report: &sim::AirReport) -> String {
+    use sim::AirReport as R;
+    match report {
+        R::Accepted { eta_s } => format!("{cs}: COPY. ON STATION IN {:.0} MINUTES.", (eta_s / 60.0).ceil()),
+        R::Denied(why) => format!(
+            "{cs}: UNABLE. {}.",
+            match why {
+                sim::AirDeny::NotAvailable => "NOT AVAILABLE",
+                sim::AirDeny::Spent => "NO SORTIES",
+                sim::AirDeny::Rearming => "REARMING",
+                sim::AirDeny::DangerClose => "DANGER CLOSE, NOT ACCEPTED",
+                sim::AirDeny::WrongTask => "WRONG TASK FOR THE ASSET",
+            }
+        ),
+        R::OnStation => format!("{cs}: ON STATION, IN POSITION."),
+        R::In { callsign, heading } => format!("{callsign}: IN, HEADING {}.", format::mils(*heading)),
+        R::Tally { callsign } => format!("{callsign}: TALLY."),
+        R::NoTally { callsign } => format!("{callsign}: NO TALLY, RE-ATTACKING."),
+        R::AbortFriendlies { callsign } => format!("{callsign}: ABORTING, FRIENDLIES."),
+        R::Aborted => format!("{cs}: ABORT, ABORT, ABORT. COPY."),
+        R::Off { callsign, passes_left } => format!("{callsign}: OFF, {passes_left} PASSES REMAINING."),
+        R::Winchester => format!("{cs}: WINCHESTER, RETURNING."),
+        R::Bingo => format!("{cs}: BINGO, RETURNING."),
+        R::Returning => format!("{cs}: RETURNING."),
+        R::Rearming { ready_in_s } => format!("{cs}: REARMING. ON CALL IN {:.0} MINUTES.", (ready_in_s / 60.0).ceil()),
+        R::OnCall => format!("{cs}: ON CALL."),
+        R::Hit { callsign } => format!("{callsign}: HIT, RETURNING."),
+        R::ShotDown { callsign } => format!("{cs}: {callsign} SHOT DOWN."),
+        R::CheckFire { .. } => format!("{cs}: CHECK FIRE."),
+    }
 }

@@ -22,7 +22,7 @@
         per_pass: 1,
         burst_s: (value: 2.0, source: "Wikipedia, GAU-8 Avenger: bursts limited to 1-2 s in practice", confidence: low),
         rate_rps: (value: 65.0, source: "Wikipedia, GAU-8 Avenger: 3,900 rounds per minute", confidence: low),
-        risk_m: (value: 150.0, source: "estimate", confidence: estimate,
-            notes: "ATP 3-09.32 risk-estimate distance table not yet read (plan AIR-SUPPORT, Sources); set from the dispersion and a margin for ricochets."),
+        risk_m: (value: 150.0, source: "MCWP 3-23.1 Close Air Support (1998) App. F, risk-estimate distances: GAU-8 30 mm 100 m (10 % PI) / 150 m (0.1 % PI); read through a search summary, the PDF could not be fetched", confidence: low,
+            notes: "The current table is in JP 3-09.3 and ATP 3-09.32 (JFIRE); their PDFs could not be text-extracted (December 2026). 0.1 % PI is danger close."),
     ),
 )

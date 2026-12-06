@@ -337,6 +337,9 @@ fn apply_leg(st: &PlanState, p: &mut Platoon, ctx: &mut Ctx, idx: usize) {
     if let Some(r) = leg.on_obstacle {
         p.obstacle_reaction = r;
     }
+    if let Some(r) = leg.on_air_attack {
+        p.air_reaction = r;
+    }
     if let Some(r) = leg.on_ambush {
         p.ambush_reaction = r;
     }
@@ -495,6 +498,10 @@ fn run_actions(actions: &[StepAction], n: u16, at: crate::Vec2, p: &mut Platoon,
             StepAction::FireSmoke { at, rounds } => {
                 ctx.sim_cmds.push((p.side, Command::FireSmoke { to, at: *at, rounds: *rounds }));
             }
+            // Plan action REQUEST AIR at a checkpoint (plan AIR-SUPPORT §9).
+            StepAction::RequestAir { asset, request } => {
+                ctx.sim_cmds.push((p.side, Command::RequestAir { asset: *asset, request: request.clone() }));
+            }
             StepAction::CallForFire { battery, at, kind, volleys } => {
                 ctx.sim_cmds.push((
                     p.side,
@@ -597,6 +604,9 @@ pub fn set_met(
         }
         TriggerCondition::ObstacleMet { platoon } => {
             pic.platoon(*platoon).and_then(|v| v.obstacle_tick).is_some_and(|t| t >= since)
+        }
+        TriggerCondition::AirAttack { platoon } => {
+            pic.platoon(*platoon).and_then(|v| v.air_attack_tick).is_some_and(|t| t >= since)
         }
         TriggerCondition::PlatoonAt { platoon, step } => {
             pic.platoon(*platoon).and_then(|v| v.plan.as_ref()).map_or_else(

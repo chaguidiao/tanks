@@ -368,6 +368,8 @@ pub struct AirModel {
     pub brief_s: Stat<f64>,
     /// Interval between the aircraft of a pair on the run (s).
     pub trail_s: Stat<f64>,
+    /// Time from the end of one attack pass to the start of the next (re-attack pattern) (s).
+    pub reattack_s: Stat<f64>,
     /// Airspace coordination corridor: half width (m) and lead time before the pass (s).
     pub corridor_half_width_m: Stat<f64>,
     pub corridor_lead_s: Stat<f64>,

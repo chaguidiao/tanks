@@ -179,12 +179,18 @@ impl SideState {
                 _ => None,
             })
             .flatten();
-        let kind =
-            (level >= ContactLevel::Recognised).then(|| match (world.squad[target].is_some(), world.support(target)) {
-                (true, _) => ContactKind::Infantry,
-                (false, true) => ContactKind::Supply,
-                (false, false) => ContactKind::Vehicle,
-            });
+        // An aircraft is known for one as soon as it is seen (plan AIR-SUPPORT §2.3).
+        let kind = match world.air[target].as_ref() {
+            Some(a) if a.fixed_wing => Some(ContactKind::FixedWing),
+            Some(_) => Some(ContactKind::RotaryWing),
+            None => (level >= ContactLevel::Recognised).then(|| {
+                match (world.squad[target].is_some(), world.support(target)) {
+                    (true, _) => ContactKind::Infantry,
+                    (false, true) => ContactKind::Supply,
+                    (false, false) => ContactKind::Vehicle,
+                }
+            }),
+        };
         let launched = world.launch[target].is_some_and(|(lt, _)| tick.saturating_sub(lt) <= LAUNCH_REPORT);
         let missile_team = level == ContactLevel::Identified
             && world.squad[target].as_ref().is_some_and(|s| {
@@ -251,7 +257,11 @@ impl SideState {
                 self.picture
                     .contacts
                     .iter()
-                    .filter(|c| !c.destroyed && dist(c.pos, r.pos) < FUSE_RADIUS)
+                    .filter(|c| {
+                        !c.destroyed
+                            && dist(c.pos, r.pos) < FUSE_RADIUS
+                            && c.kind.is_some_and(|k| k.airborne()) == r.kind.is_some_and(|k| k.airborne())
+                    })
                     .min_by(|a, b| dist(a.pos, r.pos).total_cmp(&dist(b.pos, r.pos)))
                     .map(|c| c.id)
             });
@@ -386,7 +396,8 @@ impl SideState {
         p.platoons = platoons.to_vec();
         p.own.clear();
         for k in 0..w.len() {
-            if w.side[k] != p.side {
+            // Aircraft are side assets, shown in the air view, not own units (plan AIR §2.1).
+            if w.side[k] != p.side || w.aircraft(k) {
                 continue;
             }
             let t = &w.transform[k];

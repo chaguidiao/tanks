@@ -20,6 +20,6 @@
         release_m: (value: 2500.0, source: "estimate", confidence: estimate),
         per_pass: 7,
         charge_kg: (value: 1.0, source: "open-source summaries: M151 warhead about 1 kg of Composition B", confidence: low),
-        risk_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "ATP 3-09.32 table not yet read."),
+        risk_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "JP 3-09.3 / ATP 3-09.32 tables not reachable as text (December 2026); estimate below the 500 lb bomb, above the gun."),
     ),
 )

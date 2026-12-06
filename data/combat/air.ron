@@ -33,6 +33,8 @@
     mark_radius_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "JP 3-09.3 marks: a mark is useful when the target is described from it."),
     brief_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Passing the CAS brief to a flight already on station."),
     trail_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "The second aircraft follows the leader in trail."),
+    reattack_s: (value: 150.0, source: "estimate", confidence: estimate,
+        notes: "Egress, turn and set up a new run-in from another initial point: a few minutes; FM 90-21 (1983) JAAT passes alternate with the helicopters' fire."),
     corridor_half_width_m: (value: 750.0, source: "estimate", confidence: estimate,
         notes: "JP 3-09.3 informal airspace coordination area by lateral separation; width not fixed by doctrine."),
     corridor_lead_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "Separation by time before the aircraft enter."),

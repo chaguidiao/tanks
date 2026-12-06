@@ -214,6 +214,17 @@ pub enum ContactKind {
     /// A radio located only by direction finding (E9): a platoon headquarters or a jammer, at
     /// the fix's position (an error of a few hundred metres); nothing has been seen there.
     Emitter,
+    /// An attack helicopter (plan AIR-SUPPORT §2.3).
+    RotaryWing,
+    /// A fixed-wing attack aircraft on a pass.
+    FixedWing,
+}
+
+impl ContactKind {
+    /// An aircraft: not a target for artillery or ground manoeuvre.
+    pub fn airborne(self) -> bool {
+        matches!(self, ContactKind::RotaryWing | ContactKind::FixedWing)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -233,6 +244,13 @@ pub struct Contact {
     pub destroyed: bool,
     /// An anti-tank weapon: identified as a missile team, or seen launching (plan M8B-AT-TEAMS §4).
     pub anti_armour: bool,
+}
+
+impl Contact {
+    /// Recognised as an aircraft (plan AIR-SUPPORT §2.3).
+    pub fn airborne(&self) -> bool {
+        self.kind.is_some_and(ContactKind::airborne)
+    }
 }
 
 /// A shot this side knows about: its own, or one from a known contact.
@@ -276,6 +294,10 @@ pub struct PlatoonView {
     pub ambushed_tick: Option<u64>,
     /// What it does at an obstacle on its route (M8d).
     pub obstacle_reaction: ObstacleReaction,
+    /// What it does under air attack (plan AIR-SUPPORT §5).
+    pub air_reaction: AirReaction,
+    /// Tick of the last air attack on it.
+    pub air_attack_tick: Option<u64>,
     /// Tick it last met an obstacle on its route.
     pub obstacle_tick: Option<u64>,
     /// Orders waiting in the queue.
@@ -338,6 +360,9 @@ pub enum TriggerCondition {
     PlatoonAt { platoon: PlatoonId, step: u16 },
     /// The platoon's net is being jammed (M8e).
     Jammed { platoon: PlatoonId },
+    /// Aircraft attacked the platoon (plans: since the step began; elsewhere: in the last 30 s)
+    /// (plan AIR-SUPPORT §5, react to air attack).
+    AirAttack { platoon: PlatoonId },
 }
 
 /// A code word the side has sent (latest transmission), with who acknowledged it and who did
@@ -447,6 +472,118 @@ pub struct LegSettings {
     pub shift_fire: Option<ShiftFire>,
     #[serde(default)]
     pub on_obstacle: Option<ObstacleReaction>,
+    #[serde(default)]
+    pub on_air_attack: Option<AirReaction>,
+}
+
+/// What a platoon does under air attack (plan AIR-SUPPORT §5; FM 17-15 (1996) air attack drill:
+/// move out of the line of the attack, open up, return fire).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AirReaction {
+    /// Turn off the line of the attack, open the intervals, then resume.
+    #[default]
+    Disperse,
+    /// Keep going and return fire.
+    Continue,
+}
+
+/// How the target of a close air support request is marked (JP 3-09.3; plan AIR-SUPPORT §3.1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AirMark {
+    /// No mark: the aircrew search from the briefed point (talk-on).
+    #[default]
+    None,
+    /// Own smoke near the target (a WP round from a battery, or existing smoke).
+    Smoke,
+}
+
+/// A request to an air asset (plan AIR-SUPPORT §3.1, §4.1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum AirRequest {
+    /// Close air support on a point.
+    Cas {
+        target: Vec2,
+        #[serde(default)]
+        mark: AirMark,
+        /// Final attack heading (compass deg); None = the flight picks one parallel to the
+        /// friendly line.
+        #[serde(default)]
+        heading_deg: Option<f64>,
+        /// The commander accepts friendly units inside the risk-estimate distance.
+        #[serde(default)]
+        danger_close: bool,
+    },
+    /// Attack helicopters: attack by fire into an engagement area, from a battle position near
+    /// `bp` if given.
+    AttackByFire {
+        centre: Vec2,
+        radius_m: f64,
+        #[serde(default)]
+        bp: Option<Vec2>,
+    },
+}
+
+/// An air asset's state as its side sees it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AirStatus {
+    OnCall,
+    /// Tasked, not yet over the battle.
+    EnRoute {
+        eta_s: f64,
+    },
+    /// Over the battle or holding, with time left before it must leave.
+    OnStation {
+        left_s: f64,
+    },
+    /// Flying out after its work.
+    Returning,
+    Rearming {
+        ready_in_s: f64,
+    },
+    /// Not available before this time (s from the start).
+    NotYet {
+        from_s: f64,
+    },
+    /// No sorties left, or past its window.
+    Spent,
+    /// Every aircraft lost.
+    Lost,
+}
+
+/// One aircraft of an own air asset.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AircraftView {
+    pub id: EntityId,
+    pub pos: Vec2,
+    pub heading: f64,
+    /// Height above ground (m).
+    pub alt: f64,
+    /// Over the battle (seen and shootable).
+    pub active: bool,
+    pub condition: Condition,
+    /// Masked, unmasked, on a pass, ...
+    pub activity: String,
+}
+
+/// An own air asset (plan AIR-SUPPORT §9): the AIR SUPPORT panel and the map graphics.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AirAssetView {
+    pub id: u32,
+    pub callsign: String,
+    pub type_name: String,
+    pub helicopter: bool,
+    pub status: AirStatus,
+    pub sorties_left: u32,
+    pub aircraft: Vec<AircraftView>,
+    pub lost: u32,
+    pub load: String,
+    /// The request it is working on.
+    pub task: Option<AirRequest>,
+    /// Airspace coordination corridor of the pass in progress: from, to, half width (m).
+    pub corridor: Option<(Vec2, Vec2, f64)>,
+    /// Helicopter battle position: firing positions.
+    pub positions: Vec<Vec2>,
+    pub base: Vec2,
 }
 
 /// What a platoon does at an obstacle on its route (plan M8D-ENGINEERS §2; ATP 3-20.15 battle
@@ -546,6 +683,11 @@ pub enum StepAction {
     OccupyBuildings {
         radius_m: f64,
         facing: f64,
+    },
+    /// Ask air asset `asset` for support (plan AIR-SUPPORT §3.1, §4.1).
+    RequestAir {
+        asset: u32,
+        request: AirRequest,
     },
 }
 
@@ -713,6 +855,8 @@ pub struct PerceivedWorld {
     pub smoke: Vec<SmokeView>,
     pub weather: WeatherView,
     pub fire_support: Vec<BatteryView>,
+    /// Own air assets (plan AIR-SUPPORT §9).
+    pub air: Vec<AirAssetView>,
     pub supply_points: Vec<SupplyPointView>,
     pub obstacles: Vec<ObstacleView>,
     pub impacts: Vec<ImpactView>,
@@ -734,6 +878,7 @@ impl PerceivedWorld {
             smoke: Vec::new(),
             weather: WeatherView::default(),
             fire_support: Vec::new(),
+            air: Vec::new(),
             supply_points: Vec::new(),
             obstacles: Vec::new(),
             impacts: Vec::new(),

@@ -123,6 +123,7 @@ fn squad_target(world: &World, k: usize, reach: f64, vehicle_reach: f64, tick: u
             && t.visible_fraction > 0.0
             && world.alive(t.target)
             && !world.mounted(t.target)
+            && !world.aircraft(t.target)
     };
     let nearest = |pred: &dyn Fn(usize) -> bool, r: f64| {
         s.tracks

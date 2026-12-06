@@ -157,6 +157,10 @@ pub struct Platoon {
     pub obstacle_reaction: ObstacleReaction,
     /// Tick the platoon last met an obstacle on its route (OBSTACLE branch condition).
     pub obstacle_tick: Option<u64>,
+    /// What it does under air attack, and when it was last attacked from the air (plan
+    /// AIR-SUPPORT §5).
+    pub air_reaction: ai::picture::AirReaction,
+    pub air_attack_tick: Option<u64>,
     /// Halted at obstacle `n` (index in the sim's obstacles): the held move goes on by itself
     /// once a lane through it is open.
     pub wait_lane: Option<usize>,
@@ -332,6 +336,8 @@ impl Platoon {
             ambush_reaction: self.ambush_reaction,
             obstacle_reaction: self.obstacle_reaction,
             obstacle_tick: self.obstacle_tick,
+            air_reaction: self.air_reaction,
+            air_attack_tick: self.air_attack_tick,
             built_up: self.built_up,
             unsupported: crate::platoon_ai::unsupported(self, w, support_radius_m),
             shift_fire: self.shift_fire,

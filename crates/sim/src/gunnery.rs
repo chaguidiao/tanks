@@ -705,7 +705,14 @@ fn choose_target(
         WeaponsStatus::Tight => ContactLevel::Identified,
         WeaponsStatus::Free => ContactLevel::Recognised,
     };
+    // Ground guns engage helicopters, never jets; air defence engages aircraft with its own
+    // weapons, and aircraft do not fight each other (plan AIR-SUPPORT decision #7).
+    let air_ok =
+        |t: usize| !world.aircraft(t) || (!world.jet(t) && !world.aircraft(k) && world.air_defence[k].is_none());
     let ok = |t: usize| {
+        if !air_ok(t) {
+            return false;
+        }
         let limit = if world.squad[t].is_some() { max_range } else { reach };
         s.track(t).is_some_and(|tr| {
             tr.level >= min_level
@@ -932,7 +939,7 @@ pub fn step(
         let tt = world.transform[t];
         let tspeed = world.mobility[t].as_ref().map_or(0.0, |m| m.speed);
         let rel = tt.heading - br;
-        let from_z = world.transform[k].z + def.dimensions.sight_height_m.get();
+        let from_z = world.transform[k].z + def.dimensions.sight_height_m.get() + world.altitude(k);
         let geo = ShotGeometry {
             range: r,
             visible,
@@ -940,7 +947,7 @@ pub fn step(
             target_heading: tt.heading,
             crossing_speed: (tspeed * libm::sin(rel)).abs(),
             shooter_moving: speed > 1.0,
-            plunge: plunge_angle(from_z, tt.z, 0.5 * tdef.dimensions.height_m.get(), r),
+            plunge: plunge_angle(from_z, tt.z + world.altitude(t), 0.5 * tdef.dimensions.height_m.get(), r),
         };
         let era_left = world.era[t];
         let g = world.gun[k].as_mut().expect("checked");
@@ -970,11 +977,12 @@ pub fn step(
         let reload = a.reload_s.as_ref().map_or(def.armament.reload_s.get(), |x| x.get());
         g.phase = Phase::Reloading { left: reload * slow };
         let outcome = resolve(&def.fire_control, tdef, era_left, a, pen, dmg, &geo, bias, rng);
-        let outcome = if outcome.hit && a.kind == AmmoKind::Heat {
+        let outcome = if outcome.hit && a.kind == AmmoKind::Heat && !world.aircraft(t) {
             let g = terrain::ground::Ground::new(inf.map, inf.td);
             let (mid, roof) = (0.5 * tdef.dimensions.height_m.get(), tdef.dimensions.height_m.get());
             let dive = a.top_attack_deg.as_ref().map(|d| d.get().to_radians());
-            let tau = canopy_depth(&g, pos, def.dimensions.sight_height_m.get(), tp, mid, roof, dive);
+            let tau =
+                canopy_depth(&g, pos, def.dimensions.sight_height_m.get() + world.altitude(k), tp, mid, roof, dive);
             screen_by_trees(outcome, a, dmg.canopy_fuze_share.get(), tau, rng)
         } else {
             outcome

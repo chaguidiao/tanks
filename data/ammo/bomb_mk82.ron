@@ -15,6 +15,6 @@
         release_m: (value: 1200.0, source: "estimate", confidence: estimate),
         per_pass: 2,
         charge_kg: (value: 87.0, source: "open-source summaries: about 87 kg of Tritonal", confidence: low),
-        risk_m: (value: 425.0, source: "estimate", confidence: estimate, notes: "ATP 3-09.32 table not yet read; a few hundred metres for a 500 lb bomb."),
+        risk_m: (value: 425.0, source: "MCWP 3-23.1 Close Air Support (1998) App. F, risk-estimate distances: Mk 82 low drag 250 m (10 % PI) / 425 m (0.1 % PI); read through a search summary", confidence: low, notes: "0.1 % PI is danger close (JP 3-09.3)."),
     ),
 )
