@@ -362,6 +362,12 @@ impl Editor {
                 best = Some((d, kind, k));
             }
         };
+        // A ford sits on a river line: within half the tolerance of its point it wins (first
+        // considered, so a tie with its river goes to the ford).
+        for (k, o) in f.fords.iter().enumerate() {
+            let d = (o.at[0] - at[0]).hypot(o.at[1] - at[1]);
+            consider(if d <= tol / 2.0 { 0.0 } else { d }, 5, k);
+        }
         for (k, r) in f.rivers.iter().enumerate() {
             consider(polyline_dist(&r.points, at, false), 0, k);
         }
@@ -400,6 +406,10 @@ impl Editor {
             4 => {
                 f.bridges.remove(k);
                 "BRIDGE"
+            }
+            5 => {
+                f.fords.remove(k);
+                "FORD"
             }
             _ => {
                 f.forests.remove(k);
@@ -876,6 +886,26 @@ mod tests {
         i.pressed.push(Key::Delete);
         ed.update(&i, &cam, &mut baked, false);
         assert!(ed.pkg.features.bridges.is_empty());
+    }
+
+    #[test]
+    fn delete_removes_a_ford_before_its_river() {
+        let (mut ed, mut baked, cam, _ds) = setup();
+        ed.pkg.features.rivers.push(terrain::features::River {
+            id: 90,
+            points: vec![[0.0, 200.0], [400.0, 200.0]],
+            props: terrain::features::RiverProps { width_m: vec![10.0, 10.0], depth_m: vec![0.8, 0.8] },
+        });
+        ed.pkg.features.fords.push(terrain::features::Ford {
+            id: 91,
+            at: [200.0, 200.0],
+            props: terrain::features::FordProps { depth_m: 0.8, bottom: terrain::features::FordBottom::Sand },
+        });
+        let mut i = input([201.0, 200.0]);
+        i.pressed.push(Key::Delete);
+        assert!(ed.update(&i, &cam, &mut baked, false).rebake);
+        assert!(ed.pkg.features.fords.is_empty());
+        assert_eq!(ed.pkg.features.rivers.len(), 1);
     }
 
     #[test]

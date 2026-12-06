@@ -190,7 +190,7 @@ Stored as centreline + per-vertex width, depth, bank height/angle and bottom typ
   2. **bank exit**: bank height/angle within the vehicle's step and slope limits;
   3. **bottom bearing**: mud raises the immobilisation risk.
   Otherwise the vehicle must use a **bridge** (if the bridge's MLC ≥ vehicle class and it's intact) or a **ford**.
-- **Fords**: features with known depth/bottom, often where tracks cross.
+- **Fords** (implemented, TODO D7): point features (`features/fords.geojson`: depth at mean water, bottom gravel/sand/mud). The baker keeps the water at most the ford's depth within the river's half-width of the point and lets a track through a ford run in the water instead of on a deck. The generator marks fords on reaches at most 1 m deep and 15 m wide, with banks under 12 % slope, at least 500 m from the stream head, 400 m from road crossings and 1.5 km from each other; the marked depth is the deepest channel within 60 m, so marking changes no water. The bottom follows the soil (steep reaches keep gravel). Shown as two bars across the river, labelled `FORD 0.9M GRAVEL` from 3 m/px in both map themes; the editor deletes them (DEL). The bottom is a label only: mobility uses the depth.
 - **Bridges**: structure with span, width, **MLC capacity**, construction class, destructible (scenario/engineers later). Pathfinding sees them as the only edges across non-fordable water. Doctrinally key terrain → AI treats them as chokepoints.
 - **Lakes**: impassable except where shallow edges are fordable.
 - **Marsh/bog**: very low soil strength → slow, high bog-down risk; tanks avoid it unless ordered.
@@ -305,7 +305,7 @@ The baked package keeps one planning raster per vehicle class compressed until a
 ## 9. Implementation order
 Baker (2026-12-07): carving runs over the whole map, planning rasters and contours per 256-cell tile on worker threads; a re-bake reuses unchanged tiles and equals a full bake bit for bit. Layers stay one zstd block per file (a map loads whole). Vegetation: baked `canopy` and `veg_density` rasters from the land-cover class, forest stands and the optional authoring overrides.
 
-Done: 1, 2, 3 (implicit bridges only, no fords/lakes), 4 partly (land cover, soil, moisture, forest stands, field parcels; no hedgerows), 5 (roads and villages, no rail), 7 partly (one generated market town with streets and zoned blocks; no 1 m surface layer, no settlement polygons), 6 not started (micro-relief exists as `terrain::micro::h_micro` but is not tuned).
+Done: 1, 2, 3 (implicit bridges, fords; no lakes), 4 partly (land cover, soil, moisture, forest stands, field parcels; no hedgerows), 5 (roads and villages, no rail), 7 partly (one generated market town with streets and zoned blocks; no 1 m surface layer, no settlement polygons), 6 not started (micro-relief exists as `terrain::micro::h_micro` but is not tuned).
 
 1. Map format + heightfield + bake skeleton + contours/heatmap rendering (M0).
 2. Stages 1–2 (landform, erosion/hydrology) + height brushes + analysis views.

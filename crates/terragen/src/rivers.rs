@@ -129,6 +129,7 @@ pub fn place_fords(
     const MAX_DEPTH: f32 = 1.0;
     const SPACING: f64 = 1500.0;
     const FROM_BRIDGE: f64 = 400.0;
+    const FROM_SOURCE: f64 = 500.0;
     let size = hf.z.w as f64 * hf.cell;
     let soil_name = |p: [f64; 2]| {
         let (i, j) = hf.cell_of(p[0], p[1]);
@@ -147,8 +148,14 @@ pub fn place_fords(
     let mut out: Vec<Ford> = Vec::new();
     for r in rivers {
         let n = r.points.len();
+        let mut from_start = 0.0;
         for k in 1..n.saturating_sub(1) {
+            from_start += dist(r.points[k - 1], r.points[k]);
             let p = r.points[k];
+            // Not at the head of a stream, where vehicles drive round it.
+            if from_start < FROM_SOURCE {
+                continue;
+            }
             let (d, wd) = (r.props.depth_m[k], r.props.width_m[k]);
             if d > MAX_DEPTH || wd > 15.0 {
                 continue;

@@ -192,3 +192,29 @@ fn scenarios_sharing_a_map_agree_with_each_other_and_with_the_packager() {
         assert!(script.contains(&line), "tools/package.sh does not generate '{id}' as {first} expects: {line}");
     }
 }
+
+/// D7: the generator marks fords on shallow reaches with gentle banks, away from road crossings,
+/// and the baked water there is no deeper than the marked depth.
+#[test]
+fn generated_fords_are_shallow_and_marked_at_their_depth() {
+    let data = data_dir();
+    let ds = DataSet::load(&data).unwrap();
+    let (recipe, text) = workflow::load_recipe(&data, "rolling-farmland").unwrap();
+    let p = GenParams { id: "f", name: "f", seed: 42, size_m: 8000.0, cell_m: 4.0 };
+    let pkg = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+    let fords = &pkg.features.fords;
+    assert!(!fords.is_empty(), "the demo map has fords");
+    let b = bake(&pkg, &ds.terrain, &[]);
+    for f in fords {
+        assert!(f.props.depth_m <= 1.0, "{f:?}");
+        let (i, j) = b.elevation.cell_of(f.at[0], f.at[1]);
+        let d = b.water_depth.get(i, j);
+        assert!(d > 0.0 && d <= f.props.depth_m + 1e-3, "water {d} at {f:?}");
+        for r in &pkg.features.roads {
+            let near = r.points.iter().any(|q| (q[0] - f.at[0]).hypot(q[1] - f.at[1]) < 100.0);
+            assert!(!near, "a ford is not on a road: {f:?}");
+        }
+    }
+    let ids: std::collections::BTreeSet<u32> = fords.iter().map(|f| f.id).collect();
+    assert_eq!(ids.len(), fords.len(), "unique ids");
+}
