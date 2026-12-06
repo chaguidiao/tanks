@@ -2861,6 +2861,9 @@ impl Game {
             if let Some(w) = self.supply_warning(pv) {
                 task = format!("{w} · {task}");
             }
+            if pv.jammed {
+                task = format!("JAMMED · {task}");
+            }
             rows.push((
                 format!("{} PLT  {}/{}", pv.callsign, n, pv.members.len()),
                 task,

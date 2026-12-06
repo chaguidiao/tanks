@@ -56,7 +56,7 @@
 <dt>Flank</dt><dd>The side of a unit or vehicle.</dd>
 <dt>Fording depth</dt><dd>The deepest water a vehicle can drive through.</dd>
 <dt>Formation</dt><dd>The arrangement of vehicles in a platoon (column, wedge, line …).</dd>
-<dt>Fratricide</dt><dd>Firing on your own forces. (Not modelled in this version.)</dd>
+<dt>Fratricide</dt><dd>Firing on your own forces. A realism option ({{ch:Realism options}}); the AAR marks each hit.</dd>
 <dt>GO / SLOW-GO / NO-GO</dt><dd>Terrain classes for mobility: easy, difficult, impassable.</dd>
 <dt>Grid reference</dt><dd>A position as easting then northing (6 digits = 100 m, 8 digits = 10 m).</dd>
 <dt>HEAT</dt><dd>High-explosive anti-tank: a shaped-charge round. Penetration doesn't drop with range.</dd>
@@ -180,6 +180,7 @@
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd> | Select, open, back |
 | <kbd>←</kbd> <kbd>→</kbd> or <kbd>1</kbd>–<kbd>7</kbd> | Database tab |
+| <kbd>Y</kbd> / <kbd>C</kbd> | Database: year filter / pin a vehicle for comparison |
 | Wheel, <kbd>PgUp</kbd>/<kbd>PgDn</kbd> | Scroll |
 | Hover a value | Source, confidence and notes |
 
