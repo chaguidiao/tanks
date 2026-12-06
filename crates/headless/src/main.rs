@@ -396,6 +396,33 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
         if sim.ended() {
             break;
         }
+        // --plans: every platoon's plan step and position once a minute (debugging the AI).
+        if a.0.iter().any(|x| x == "--plans") && sim.tick() % (60 * sim::TICK_HZ as u64) == 0 {
+            for s in 0..sim.side_names().len() {
+                let pic = sim.perceived(SideId(s as u8));
+                for v in &pic.platoons {
+                    let alive: Vec<_> = v
+                        .members
+                        .iter()
+                        .filter_map(|m| pic.unit(*m))
+                        .filter(|u| u.condition != sim::view::Condition::Destroyed)
+                        .collect();
+                    let Some(u) = alive.first() else { continue };
+                    let plan = v.plan.as_ref().map(|p| (p.cursor_id, p.waiting.is_some()));
+                    println!(
+                        "t={:7.1}s  PLAN {} {} n={} at ({:.0},{:.0}) task {} plan {plan:?} done {:?}",
+                        sim.time_s(),
+                        s,
+                        v.callsign,
+                        alive.len(),
+                        u.pos[0],
+                        u.pos[1],
+                        v.task,
+                        v.plan_done
+                    );
+                }
+            }
+        }
         let now: Vec<_> = (0..sim.side_names().len()).map(|s| sim.commander_coas(SideId(s as u8))).collect();
         if !summary && now != coas {
             println!("t={:7.1}s  COURSES OF ACTION {now:?}", sim.time_s());
@@ -415,6 +442,13 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
                 );
             if show {
                 println!("t={:7.1}s  {e:?}", sim.time_s());
+            }
+        }
+    }
+    if a.0.iter().any(|x| x == "--plans") {
+        for c in sim.command_log() {
+            if let Command::SetPlan { platoon, plan, start } = &c.cmd {
+                println!("tick {} {:?} SETPLAN {platoon:?} start {start} steps {}", c.tick, c.side, plan.steps.len());
             }
         }
     }

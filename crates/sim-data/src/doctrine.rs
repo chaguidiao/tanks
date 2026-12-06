@@ -123,6 +123,28 @@ pub struct DoctrinePack {
     /// scenario's axis and battle position are taken as they are.
     #[serde(default)]
     pub coa: Option<CoaDoctrine>,
+    /// Attacks into built-up objectives (M8f2, TODO B37, F12); `None` = squads take the near
+    /// edge only and tanks stay outside.
+    #[serde(default)]
+    pub urban: Option<UrbanDoctrine>,
+}
+
+/// Clearing a built-up objective (TODO B37, F12; FM 3-06.11 (2002) ch. 4-5, ATP 3-06 (2022)):
+/// the squads clear it block by block from the near edge to the far edge; tanks follow in column
+/// one bound behind, a section overwatching each street intersection, and do not pass the
+/// infantry; after consolidation, once quiet, the squads remount.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UrbanDoctrine {
+    /// An objective with at least this many buildings inside its radius is built-up.
+    pub min_buildings: u32,
+    /// Depth of one clearing bound (m).
+    pub clear_bound_m: Stat<f64>,
+    /// Time the squads take to clear a bound once in its buildings (s).
+    pub clear_hold_s: Stat<f64>,
+    /// A street intersection this close to a bound is where the tanks overwatch it from (m).
+    pub intersection_snap_m: Stat<f64>,
+    /// The squads remount once the objective has been quiet this long after consolidation (s).
+    pub remount_quiet_s: Stat<f64>,
 }
 
 /// Course-of-action choice (TODO F1; DESIGN.md §9.1): the commander scores templated courses of

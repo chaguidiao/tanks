@@ -93,6 +93,13 @@
             outnumbered: (value: 0.3, source: "FM 3-90 (2023) ch. 6; estimate", confidence: estimate, notes: "Per unit of ln(enemy/own): a weaker defender trades ground and range for survival."),
         ),
     ),
+    urban: (
+        min_buildings: 12,
+        clear_bound_m: (value: 250.0, source: "FM 3-06.11 (2002) ch. 4 (clearing by blocks); estimate", confidence: estimate, notes: "Two or three blocks of an old core or residential quarter (street lattice about 85 m in the generated towns): what a platoon of squads takes before the next bound."),
+        clear_hold_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "Time to search the buildings taken in a bound after the squads are in; the squad fire model does the fighting."),
+        intersection_snap_m: (value: 120.0, source: "FM 3-06.11 (2002) ch. 4 (tanks overwatch intersections in support of infantry); estimate", confidence: estimate, notes: "A street junction within about a block of the bound line."),
+        remount_quiet_s: (value: 180.0, source: "ATP 3-21.71 (2010) ch. 3 (consolidation and reorganisation, then mount); estimate", confidence: estimate, notes: "No enemy reported near the objective for three minutes."),
+    ),
     logistics: (
         ammo_threshold: (value: 0.6, source: "estimate", confidence: estimate, notes: "Logistics status reports grade a unit's ammunition GREEN / AMBER / RED / BLACK; RED (about 60 % and below) is where the unit asks for resupply before it is combat-ineffective."),
         fuel_threshold: (value: 0.5, source: "estimate", confidence: estimate, notes: "Refuel at half tanks in a lull rather than run dry in the next move."),

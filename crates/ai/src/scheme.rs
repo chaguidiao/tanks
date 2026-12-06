@@ -95,10 +95,9 @@ pub fn assault_plan(
         let at = slot_position(obj.centre, coa.dir, (lateral * 300.0, -(dm + obj.radius_m)));
         let mut s = PlanStep::new(DISMOUNT_STEP, at);
         s.leg = leg(d.battle_formation);
-        s.actions = vec![
-            StepAction::Dismount,
-            StepAction::OccupyBp { radius_m: 150.0, facing: coa.dir, kind: PositionKind::HullDown },
-        ];
+        // The carriers stop for the ramp drill and overwatch from there (a battle position
+        // order would drive them off before the squads are out).
+        s.actions = vec![StepAction::Dismount, StepAction::Face { bearing: coa.dir }];
         match words.consolidate {
             Some(w) => {
                 s.wait = Some(ConditionSet { all: false, conditions: vec![TriggerCondition::CodeWord { word: w }] })
@@ -143,4 +142,146 @@ pub fn sbf_plan(coa: &AttackCoa, d: &DoctrinePack, radius_m: f64) -> Option<Plan
     s.actions = vec![StepAction::OccupyBp { radius_m, facing, kind: PositionKind::HullDown }];
     steps.push(s);
     Some(Plan { steps })
+}
+
+/// First step ids of the squads' clearing bounds and the tanks' town legs (TODO B37, F12).
+pub const CLEAR_STEP: u16 = 200;
+pub const TOWN_STEP: u16 = 300;
+
+/// The objective is built-up: enough buildings inside its radius (TODO B37).
+pub fn built_up(map: &terrain::bake::BakedMap, obj: &ObjectiveDef, u: &sim_data::UrbanDoctrine) -> bool {
+    let r2 = obj.radius_m * obj.radius_m;
+    map.buildings
+        .iter()
+        .filter(|b| b.cells > 0)
+        .filter(|b| {
+            let (dx, dy) = (b.centroid[0] as f64 - obj.centre[0], b.centroid[1] as f64 - obj.centre[1]);
+            dx * dx + dy * dy <= r2
+        })
+        .count() as u32
+        >= u.min_buildings
+}
+
+/// Clearing bound points across the objective along `dir`, from the near edge to the far edge,
+/// each on the street nearest the bound line (a point inside a block may have no foot route).
+pub fn clearing_bounds(map: &terrain::bake::BakedMap, obj: &ObjectiveDef, dir: f64, bound_m: f64) -> Vec<Vec2> {
+    let r = obj.radius_m * 0.85;
+    let n = ((2.0 * r) / bound_m).ceil().max(1.0) as usize;
+    let street: Vec<Vec2> = map
+        .features
+        .roads
+        .iter()
+        .flat_map(|rd| rd.points.iter().copied())
+        .filter(|p| libm::hypot(p[0] - obj.centre[0], p[1] - obj.centre[1]) <= obj.radius_m + 200.0)
+        .collect();
+    (0..=n)
+        .map(|k| {
+            let b = slot_position(obj.centre, dir, (0.0, -r + 2.0 * r * k as f64 / n as f64));
+            street
+                .iter()
+                .copied()
+                .filter(|p| libm::hypot(p[0] - b[0], p[1] - b[1]) <= bound_m * 0.75)
+                .min_by(|x, y| libm::hypot(x[0] - b[0], x[1] - b[1]).total_cmp(&libm::hypot(y[0] - b[0], y[1] - b[1])))
+                .unwrap_or(b)
+        })
+        .collect()
+}
+
+/// The squads' plan (FM 3-06.11 (2002) ch. 4: clear by blocks; ATP 3-06 (2022)): at each bound
+/// line take the buildings covering the direction of attack, hold while they are searched, then
+/// bound on.
+pub fn clearing_plan(bounds: &[Vec2], dir: f64, u: &sim_data::UrbanDoctrine) -> Plan {
+    let steps = bounds
+        .iter()
+        .enumerate()
+        .map(|(k, &at)| {
+            let mut s = PlanStep::new(CLEAR_STEP + k as u16, at);
+            s.actions = vec![StepAction::OccupyBuildings { radius_m: u.clear_bound_m.get() * 0.75, facing: dir }];
+            s.wait = Some(ConditionSet {
+                all: false,
+                conditions: vec![TriggerCondition::Elapsed { s: u.clear_hold_s.get() }],
+            });
+            s
+        })
+        .collect();
+    Plan { steps }
+}
+
+/// Street intersections within `radius` of `centre`: road vertices shared by two or more roads.
+pub fn intersections(map: &terrain::bake::BakedMap, centre: Vec2, radius: f64) -> Vec<Vec2> {
+    let mut pts: Vec<((i64, i64), u32)> = Vec::new();
+    for r in &map.features.roads {
+        let mut mine: Vec<(i64, i64)> = r
+            .points
+            .iter()
+            .filter(|p| libm::hypot(p[0] - centre[0], p[1] - centre[1]) <= radius)
+            .map(|p| ((p[0] / 2.0).round() as i64, (p[1] / 2.0).round() as i64))
+            .collect();
+        mine.sort_unstable();
+        mine.dedup();
+        for k in mine {
+            match pts.binary_search_by(|x| x.0.cmp(&k)) {
+                Ok(i) => pts[i].1 += 1,
+                Err(i) => pts.insert(i, (k, 1)),
+            }
+        }
+    }
+    pts.into_iter().filter(|(_, n)| *n >= 2).map(|((x, y), _)| [x as f64 * 2.0, y as f64 * 2.0]).collect()
+}
+
+/// Tanks with the squads in a town (TODO F12; FM 3-06.11 (2002) ch. 4-5): first in overwatch
+/// just outside the near edge, then in column, bounding with one section overwatching, from
+/// intersection to intersection one bound behind the squads. Each step holds until the squads
+/// have reached the bound two ahead (`PlatoonAt`), so the tanks never pass the infantry; a
+/// timeout lets them go on if the squads are lost. The tanks face down the street they cover.
+/// Replaces the objective step of an assault plan.
+pub fn town_legs(
+    plan: &mut Plan,
+    bounds: &[Vec2],
+    junctions: &[Vec2],
+    squads: crate::picture::PlatoonId,
+    obj: &ObjectiveDef,
+    dir: f64,
+    u: &sim_data::UrbanDoctrine,
+) {
+    plan.steps.retain(|s| s.id != OBJ_STEP);
+    let leg = LegSettings {
+        formation: Some(sim_data::Formation::Column),
+        technique: Some(Technique::BoundingOverwatch),
+        built_up: Some(crate::picture::BuiltUp::Enter),
+        ..LegSettings::default()
+    };
+    let snap = u.intersection_snap_m.get();
+    // Only for squads that are lost or pinned for good: clearing a bound under fire takes minutes.
+    let timeout = u.clear_hold_s.get() * 30.0;
+    let n = bounds.len();
+    let hold = |step: usize| ConditionSet {
+        all: false,
+        conditions: vec![
+            TriggerCondition::PlatoonAt { platoon: squads, step: CLEAR_STEP + step.min(n - 1) as u16 },
+            TriggerCondition::Elapsed { s: timeout },
+        ],
+    };
+    let mut edge = PlanStep::new(TOWN_STEP, slot_position(obj.centre, dir, (0.0, -(obj.radius_m + 150.0))));
+    edge.leg = LegSettings { formation: Some(sim_data::Formation::Line), ..LegSettings::default() };
+    edge.actions = vec![StepAction::OccupyBp { radius_m: 150.0, facing: dir, kind: PositionKind::HullDown }];
+    edge.wait = Some(hold(1));
+    plan.steps.push(edge);
+    for (k, &b) in bounds.iter().enumerate() {
+        let at = junctions
+            .iter()
+            .copied()
+            .filter(|j| libm::hypot(j[0] - b[0], j[1] - b[1]) <= snap)
+            .min_by(|x, y| libm::hypot(x[0] - b[0], x[1] - b[1]).total_cmp(&libm::hypot(y[0] - b[0], y[1] - b[1])))
+            .unwrap_or(b);
+        let mut s = PlanStep::new(TOWN_STEP + 1 + k as u16, at);
+        s.leg = leg.clone();
+        s.actions = vec![StepAction::Face { bearing: dir }];
+        if k + 1 == n {
+            s.actions.push(StepAction::OccupyBp { radius_m: 100.0, facing: dir, kind: PositionKind::HullDown });
+        } else {
+            s.wait = Some(hold(k + 2));
+        }
+        plan.steps.push(s);
+    }
 }

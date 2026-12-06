@@ -37,7 +37,7 @@ use crate::picture::{
     BatteryStatus, Condition, LegSettings, PerceivedWorld, Plan, PlanStep, PlatoonId, PositionKind, SquadPosture,
     StepAction, Vec2,
 };
-use crate::scheme::{self, AP_STEP, DISMOUNT_STEP, OBJ_STEP, SBF_STEP, Words};
+use crate::scheme::{self, AP_STEP, CLEAR_STEP, DISMOUNT_STEP, OBJ_STEP, SBF_STEP, TOWN_STEP, Words};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Order {
@@ -185,6 +185,14 @@ pub struct TaskState {
     pub consolidated: bool,
     pub early: Vec<PlatoonId>,
     pub reissued: Vec<(PlatoonId, f64)>,
+    /// Built-up objective (TODO B37, F12): the squad platoons clearing it, the id of their last
+    /// bound, when a contact was last near the objective (s), and whether they have remounted.
+    pub clearing: Vec<PlatoonId>,
+    pub clear_last: u16,
+    pub contact_near_obj_s: f64,
+    pub remounted: bool,
+    /// When the task consolidated on its objective (s).
+    pub consolidated_s: f64,
 }
 
 impl TaskState {
@@ -227,6 +235,11 @@ impl TaskState {
             consolidated: false,
             early: Vec::new(),
             reissued: Vec::new(),
+            clearing: Vec::new(),
+            clear_last: 0,
+            contact_near_obj_s: 0.0,
+            remounted: false,
+            consolidated_s: 0.0,
         }
     }
 }
@@ -528,7 +541,10 @@ impl Commander {
             for (p, plan, seen) in std::mem::take(&mut t.squad_plans) {
                 match Self::troops(pic, p) {
                     Some((_, true)) => keep.push((p, plan, true)),
-                    Some((dp, false)) if seen => out.push(Order::Plan { platoon: dp, plan, start: 1 }),
+                    Some((dp, false)) if seen => {
+                        let start = plan.steps.first().map_or(1, |s| s.id);
+                        out.push(Order::Plan { platoon: dp, plan, start })
+                    }
                     Some(_) => keep.push((p, plan, false)),
                     None => {}
                 }
@@ -1020,14 +1036,28 @@ fn send_attack(
 ) {
     let (pic, d) = (cx.pic, cx.d);
     let words = Words::of(d);
-    // Support by fire: a platoon without squads, the last such (FM 3-90 ch. 3).
-    let sbf = coa.sbf.and_then(|_| {
+    // A built-up objective with squads to clear it (TODO B37, F12).
+    let squads: Vec<PlatoonId> = active.iter().filter_map(|x| Commander::troops(pic, x.1).map(|t| t.0)).collect();
+    let urban = d.urban.as_ref().filter(|u| !squads.is_empty() && scheme::built_up(cx.g.map, obj, u));
+    // Support by fire: a platoon without squads, the last such (FM 3-90 ch. 3); in a town only a
+    // tank platoon not needed to go in with the squads (FM 3-06.11 ch. 4).
+    let tanks = active.iter().filter(|x| Commander::troops(pic, x.1).is_none()).count();
+    let spare = urban.is_none() || tanks > squads.len();
+    let sbf = coa.sbf.filter(|_| spare).and_then(|_| {
         active.iter().rev().map(|x| x.1).find(|p| Commander::troops(pic, *p).is_none()).filter(|_| active.len() > 1)
     });
     t.sbf = sbf;
     let assault: Vec<PlatoonId> = active.iter().map(|x| x.1).filter(|p| Some(*p) != sbf).collect();
     let n = assault.len() as f64;
     let wanted = |p: &PlatoonId| only.is_none_or(|o| o.contains(p));
+    let bounds = urban.map_or(Vec::new(), |u| scheme::clearing_bounds(cx.g.map, obj, coa.dir, u.clear_bound_m.get()));
+    let junctions =
+        if urban.is_some() { scheme::intersections(cx.g.map, obj.centre, obj.radius_m + 200.0) } else { Vec::new() };
+    if urban.is_some() {
+        t.clearing = squads.clone();
+        t.clear_last = CLEAR_STEP + bounds.len().saturating_sub(1) as u16;
+    }
+    let mut tank_k = 0;
     for (k, p) in assault.iter().enumerate() {
         if !wanted(p) {
             continue;
@@ -1035,15 +1065,38 @@ fn send_attack(
         let lateral = k as f64 - (n - 1.0) / 2.0;
         let carrier = matches!(Commander::troops(pic, *p), Some((_, true)));
         let dm = carrier.then(|| d.infantry.dismount.attack_m.get());
-        let plan = scheme::assault_plan(coa, d, obj, lateral, words, dm);
+        let mut plan = scheme::assault_plan(coa, d, obj, lateral, words, dm);
+        // A platoon already nearer the objective than its assault position stops where it is
+        // (FM 100-2-1 ch. 5: deployment from the march where the enemy is met).
+        if let Some((c, ..)) = Commander::centroid(pic, *p)
+            && dist(c, obj.centre) < coa::assault_distance(d)
+            && let Some(i) = plan.index_of(AP_STEP)
+        {
+            plan.steps[i].at = c;
+        }
+        if let Some(u) = urban
+            && Commander::troops(pic, *p).is_none()
+        {
+            // Tanks follow the squads through the town (F12), paired in turn.
+            let sq = squads[tank_k % squads.len()];
+            tank_k += 1;
+            scheme::town_legs(&mut plan, &bounds, &junctions, sq, obj, coa.dir, u);
+        }
         if carrier {
-            // The squads take the near edge of the objective once they are out (plan
-            // M8F1-INFANTRY-AI §5).
-            let edge = crate::formation::slot_position(obj.centre, coa.dir, (0.0, -obj.radius_m * 0.5));
-            let mut s = PlanStep::new(1, edge);
-            s.actions = vec![StepAction::OccupyBuildings { radius_m: obj.radius_m, facing: coa.dir }];
+            let squad_plan = match urban {
+                // Clear the objective block by block to its far edge (B37).
+                Some(u) => scheme::clearing_plan(&bounds, coa.dir, u),
+                None => {
+                    // The squads take the near edge of the objective once they are out (plan
+                    // M8F1-INFANTRY-AI §5).
+                    let edge = crate::formation::slot_position(obj.centre, coa.dir, (0.0, -obj.radius_m * 0.5));
+                    let mut s = PlanStep::new(1, edge);
+                    s.actions = vec![StepAction::OccupyBuildings { radius_m: obj.radius_m, facing: coa.dir }];
+                    Plan { steps: vec![s] }
+                }
+            };
             t.squad_plans.retain(|(q, ..)| q != p);
-            t.squad_plans.push((*p, Plan { steps: vec![s] }, true));
+            t.squad_plans.push((*p, squad_plan, true));
             if !t.dismounted.contains(p) {
                 t.dismounted.push(*p);
             }
@@ -1054,6 +1107,7 @@ fn send_attack(
             Stage::AssaultPosition if has(AP_STEP) => AP_STEP,
             Stage::Assault if has(DISMOUNT_STEP) => DISMOUNT_STEP,
             Stage::Assault if has(OBJ_STEP) => OBJ_STEP,
+            Stage::Assault if has(TOWN_STEP) => TOWN_STEP,
             _ => plan.steps.last().map_or(1, |s| s.id),
         };
         out.push(Order::Plan { platoon: *p, plan, start });
@@ -1113,17 +1167,30 @@ fn attack_task(
     let assault: Vec<PlatoonId> = active.iter().map(|x| x.1).filter(|p| Some(*p) != t.sbf).collect();
     let plan_of = |p: PlatoonId| pic.platoon(p).and_then(|v| v.plan.as_ref());
 
-    // Consolidate on the objective (FM 3-90 ch. 3).
-    if d_obj < obj.radius_m || t.consolidated {
+    // Consolidate on the objective (FM 3-90 ch. 3); a built-up one once the squads have cleared
+    // it to the far edge (B37), or have been lost.
+    if cx.fresh.iter().any(|c| dist(*c, obj.centre) < obj.radius_m + 1000.0) {
+        t.contact_near_obj_s = pic.time_s;
+    }
+    let cleared = t.clearing.iter().all(|q| {
+        pic.platoon(*q).is_none_or(|v| {
+            v.plan_done.contains(&t.clear_last)
+                || v.plan.as_ref().is_some_and(|pl| pl.cursor_id == t.clear_last && pl.waiting.is_some())
+                || Commander::centroid(pic, *q).is_none()
+        })
+    });
+    let on_obj = if t.clearing.is_empty() { d_obj < obj.radius_m } else { cleared && d_obj < obj.radius_m };
+    if on_obj || t.consolidated {
         if !t.consolidated {
             t.consolidated = true;
+            t.consolidated_s = pic.time_s;
             t.phase = Phase::Consolidate;
             if let Some(w) = words.consolidate {
                 out.push(Order::CodeWord { word: w });
             }
             let n = active.len() as f64;
             for (k, (_, p)) in active.iter().enumerate() {
-                if plan_of(*p).is_some_and(|pl| pl.plan.index_of(OBJ_STEP).is_some()) {
+                if plan_of(*p).is_some_and(|pl| pl.plan.steps.iter().any(|s| s.id == OBJ_STEP || s.id >= TOWN_STEP)) {
                     continue; // on its way to its place on the objective already
                 }
                 let c = scheme::objective_slot(obj, coa.dir, k as f64 - (n - 1.0) / 2.0);
@@ -1134,6 +1201,28 @@ fn attack_task(
                     facing: coa.dir,
                     hide: false,
                 });
+            }
+        } else if !t.remounted
+            && !t.clearing.is_empty()
+            && let Some(u) = d.urban.as_ref()
+            && pic.time_s - t.contact_near_obj_s.max(t.consolidated_s) >= u.remount_quiet_s.get()
+        {
+            // Consolidated and quiet: the squads walk back to their carriers and mount (B37;
+            // ATP 3-21.71 ch. 3, reorganise, then mount).
+            t.remounted = true;
+            for (_, p) in active {
+                let (Some((_, false)), Some((c, ..))) = (Commander::troops(pic, *p), Commander::centroid(pic, *p))
+                else {
+                    continue;
+                };
+                // Only carriers that have come up onto the objective.
+                if dist(c, obj.centre) > obj.radius_m {
+                    t.remounted = false;
+                    continue;
+                }
+                let mut s = PlanStep::new(1, c);
+                s.actions = vec![StepAction::Mount];
+                out.push(Order::Plan { platoon: *p, plan: Plan { steps: vec![s] }, start: 1 });
             }
         }
         return;
@@ -1234,15 +1323,28 @@ fn attack_task(
             }
         }
         Some(s0) => {
-            // A platoon that did not hear the word (jamming, or passing a checkpoint as it came)
-            // hears it again.
+            // A platoon that did not hear the word (jamming, or reaching its assault position
+            // after it was sent) hears it again once; one still short of the assault after that
+            // gets its plan again from the assault step.
+            let behind: Vec<PlatoonId> =
+                assault.iter().copied().filter(|p| plan_of(*p).is_some_and(|pl| pl.cursor_id <= AP_STEP)).collect();
             if let Some(w) = words.assault
-                && t.assault_repeats < 3
-                && pic.time_s - s0 >= 30.0 * (t.assault_repeats + 1) as f64
-                && assault.iter().any(|p| plan_of(*p).is_some_and(|pl| pl.cursor_id <= AP_STEP))
+                && t.assault_repeats == 0
+                && pic.time_s - s0 >= 30.0
+                && !behind.is_empty()
             {
                 t.assault_repeats += 1;
                 out.push(Order::CodeWord { word: w });
+            } else if t.assault_repeats > 0 && pic.time_s - s0 >= 60.0 {
+                let late: Vec<PlatoonId> = behind
+                    .into_iter()
+                    .filter(|p| {
+                        t.reissued.iter().find(|(q, _)| q == p).is_none_or(|(_, s)| pic.time_s - s >= ORDER_TIMEOUT_S)
+                    })
+                    .collect();
+                if !late.is_empty() {
+                    send_attack(t, cx, active, obj, &coa, Stage::Assault, Some(&late), out);
+                }
             }
         }
     }
@@ -1264,6 +1366,7 @@ fn attack_task(
                     && v.idle
                     && !v.held
                     && ![SBF_STEP, OBJ_STEP, DISMOUNT_STEP].iter().any(|s| v.plan_done.contains(s))
+                    && !v.plan_done.iter().any(|s| *s >= TOWN_STEP)
             }) && t.reissued.iter().find(|(q, _)| q == p).is_none_or(|(_, s)| pic.time_s - s >= ORDER_TIMEOUT_S)
         })
         .collect();
