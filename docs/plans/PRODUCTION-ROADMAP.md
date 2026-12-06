@@ -33,3 +33,18 @@ Status: **2026-12-06, agreed** (the user handed the lead to Claude: "bring the g
 | R11 | Production pass | performance on old hardware (H6, Z5), crash-free soak runs, guide rebuild | 1.0.0 |
 
 Every block follows the CLAUDE.md rules: data with sources, doctrine citations, golden hash changed only deliberately, balance batch re-run when tuning moves, docs and TODO updated, `just check` green before each commit.
+
+## Closing pass (2026-12-06)
+
+The user asked Claude to take the lead and close every open TODO item except multiplayer (V2). Work runs in waves of parallel branches (one git worktree each, merged into `main` one at a time by the session, golden hash recomputed at each sim merge):
+
+| Wave | Branch | Items |
+|---|---|---|
+| 1 | `wp/terrain` | H1, H2, H4, H5, H6, H11, D7, D9 (generator: bridge classes by road class) |
+| 1 | `wp/client-ui` | E8, E10 (client), J12, J13, J14, J15, I5, C1/C3/C4/C5 editor rows, D8 (editors) |
+| 1 | `wp/ai` | F1, F2, F12, F13, E7, D10, B37, I10 |
+| 1 | `wp/fidelity` | B25–B32, N8, N12, T8, E9, E10 (sim), C5/C6 (sim), D8/D9 (sim) |
+| 2 | later branches | G1–G7; AIR AS1–AS8; N4, D4; content and campaign (I2, I3, I6, Q7, V1, V4, N7) |
+| 3 | later branches | J6, J7, J11, N3, N5; docs pass; K5 checklist up to the tag |
+
+Items that only the user can close: QB-H (hand play) and the 0.1.4 tag and push (K5). An item may also be closed by a recorded decision not to build it (as F6), with the reason in the TODO.
