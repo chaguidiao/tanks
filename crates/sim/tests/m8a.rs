@@ -14,9 +14,9 @@ fn platoon_sim(weather: &str, slope: f64) -> Sim {
     let ds = data();
     let m = map(&ds, 400, 1000, "cropland", move |_, y| y * slope);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 300.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 300.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [800.0, 3800.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 3800.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.weather = WeatherDef { preset: weather.into(), ..WeatherDef::default() };
     let mut sim = Sim::new(&sc, ds, m).unwrap();

@@ -1,8 +1,8 @@
-// Fictional Red MBT mirroring the Soviet T-72A (1979): no reactive armour, 125 mm gun with the earlier sabot.
+// Red MBT mirroring the Soviet T-72A (1979): no reactive armour, 125 mm gun with the earlier sabot.
 // Values transcribed from public sources; verify against the cited edition before tuning.
 (
-    id: "kurgan_a",
-    name: "KURGAN-A",
+    id: "t72a",
+    name: "T-72A",
     mirrors: "T-72A",
     in_service: (from: 1979),
     class: mbt,

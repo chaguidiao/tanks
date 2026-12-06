@@ -1,7 +1,7 @@
-// Fictional wire-guided anti-tank missile mirroring the early TOW (BGM-71A/C) class.
+// Wire-guided anti-tank missile mirroring the early TOW (BGM-71A/C) class.
 (
     id: "atgm_tow",
-    name: "ATGM TOW-1",
+    name: "ATGM TOW",
     mirrors: "BGM-71A/C TOW",
     kind: heat,
     guided: true,

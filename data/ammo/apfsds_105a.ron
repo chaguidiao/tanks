@@ -1,7 +1,7 @@
-// Fictional 105 mm APFSDS mirroring the M735 class (tungsten, 1979).
+// 105 mm APFSDS mirroring the M735 class (tungsten, 1979).
 (
     id: "apfsds_105a",
-    name: "APFSDS 105-A",
+    name: "APFSDS M735",
     mirrors: "M735",
     kind: apfsds,
     in_service: (from: 1979),

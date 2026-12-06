@@ -1,18 +1,12 @@
-// Fictional Blue cavalry scout vehicle mirroring the M3 Bradley Cavalry Fighting Vehicle (1983):
-// the M2's hull and turret re-stowed for two scouts, with more 25 mm rounds and TOW missiles
-// (Wikipedia, M3 Bradley, 2026: 1,500 rounds and 12 missiles). It is Blue's reconnaissance vehicle
-// from the early 1980s on; era is data, so the same file is the M3A3 of the 2000s through its
-// dated sensors (second-generation thermal from 2000, as on ward_m2). The M3A2's added armour
-// (1988 on) is not modelled because armour is not dated in the data.
-// Everything not listed below is the M2's (data/vehicles/ward_m2.ron), with its sources.
-// Scouts are not modelled yet: only the vehicle's own weapons count. One "round" of autocannon
-// ammunition is a burst.
+// Blue infantry fighting vehicle mirroring the M2 Bradley (1981). Dismounts are not
+// modelled yet: only the vehicle's own weapons count. One "round" of autocannon ammunition is a
+// burst. Values transcribed from public sources; verify against the cited edition before tuning.
 (
-    id: "ward_m3",
-    name: "WARD M3",
-    mirrors: "M3 Bradley CFV",
-    in_service: (from: 1983),
-    class: recon,
+    id: "m2_bradley",
+    name: "M2 BRADLEY",
+    mirrors: "M2 Bradley",
+    in_service: (from: 1981),
+    class: ifv,
     dimensions: (
         hull_length_m: (value: 6.45, source: "open editions of Jane's Armour and Artillery: M2 length", confidence: medium),
         width_m: (value: 3.20, source: "open editions of Jane's Armour and Artillery: M2 width", confidence: medium),
@@ -73,7 +67,7 @@
     ),
     armament: (
         gun: "25 MM AUTOCANNON + TOW",
-        load: [(ammo: "atgm_tow2", count: 12, prefer_beyond_m: (value: 2000.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Beyond about 2 km the 25 mm gun is ineffective against armour; inside it the gun is used and missiles are kept for tanks.")), (ammo: "he_25", count: 200), (ammo: "apds_25", count: 100)], // 1,500 rounds in bursts of about five; TOW-2 from 1983, as the vehicle
+        load: [(ammo: "atgm_tow2", count: 7, prefer_beyond_m: (value: 2000.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Beyond about 2 km the 25 mm gun is ineffective against armour; inside it the gun is used and missiles are kept for tanks.")), (ammo: "atgm_tow", count: 7, prefer_beyond_m: (value: 2000.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Beyond about 2 km the 25 mm gun is ineffective against armour; inside it the gun is used and missiles are kept for tanks.")), (ammo: "he_25", count: 120), (ammo: "apds_25", count: 60)],
         autoloader: true,
         reload_s: (value: 1.8, source: "estimate", confidence: estimate, notes: "One burst of about four rounds at the cyclic rate, plus laying."),
         turret_traverse_rad_s: (value: 0.6, source: "estimate", confidence: estimate),
@@ -84,7 +78,10 @@
         burst_interval_s: (value: 5.0, source: "FM 3-22.68 (2003): sustained fire about 100 rounds/min", confidence: low),
         max_range_m: (value: 900.0, source: "FM 3-22.68 (2003): 7.62 mm tracer burnout about 900 m", confidence: medium),
         dispersion_mrad: (value: 2.5, source: "estimate", confidence: estimate, notes: "Rigid mount laid through the gunner's sight; beaten zone of the burst dominates."),
-        bursts: 450),  // Hunnicutt, Bradley (1999): about 4,500 rounds of 7.62 mm in the cavalry vehicle; bursts of 10
+        bursts: 220),  // Hunnicutt, Bradley (1999): 2,200 rounds of 7.62 mm; bursts of 10
+    troops: (capacity_men: 6,
+        dismount_s: (value: 20.0, source: "Hunnicutt, Bradley (1999): power ramp; estimate", confidence: estimate, notes: "Halt, open, squad out and into its security posture."),
+        mount_s: (value: 30.0, source: "Hunnicutt, Bradley (1999): power ramp; estimate", confidence: estimate, notes: "Squad in from its security posture, doors closed.")),  // FM 7-7J (1986): six dismounts in the M2
     armour: (
         ce_factor: (value: 1.0, source: "estimate: aluminium armour has no special CE protection", confidence: estimate),
         turret_front: (value: 38.0, source: "open-source estimates: welded aluminium turret (the M2A0 has no applique armour)", confidence: low),

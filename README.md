@@ -39,7 +39,7 @@ Prebuilt packages for Linux, Windows and macOS (Apple silicon) are on the [Relea
 
 ## Data and sources
 
-Vehicle, ammunition and doctrine data live in `data/**/*.ron`. Every numeric value carries its source and a confidence level. Only public sources are used. Vehicles are fictional designs that mirror real equipment; the real designs are named only so that you can find out what they are. The fictional names are not affiliated with any real manufacturer or military. See [`NOTICE`](NOTICE) for the full attribution and disclaimers.
+Vehicle, ammunition and doctrine data live in `data/**/*.ron`. Every numeric value carries its source and a confidence level. Only public sources are used. Vehicles and ammunition carry their real designations, used only to identify the equipment modelled; the project is not affiliated with or endorsed by any manufacturer, government or military. See [`NOTICE`](NOTICE) for the full attribution and disclaimers.
 
 If a number has no public source, it says `estimate` and explains why. If you find a number that says `high` and is wrong, please open an issue. Nobody is more embarrassed about this than the AI, and it will try very hard to apologise.
 
@@ -58,4 +58,4 @@ Code and original data are released under the MIT licence; see [`LICENSE`](LICEN
 
 ---
 
-*Made on weekends, by a human and Claude, with no commercial intent and no expertise that would survive a serious review. The tanks are fictional. The disclaimers are not.*
+*Made on weekends, by a human and Claude, with no commercial intent and no expertise that would survive a serious review. The countries are fictional; the tanks are not. Neither are the disclaimers.*

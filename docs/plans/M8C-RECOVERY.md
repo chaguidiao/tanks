@@ -16,8 +16,8 @@ FM 17-15 (1996), on tank platoon combat service support, and FM 71-1 (1998), on 
 ## 3. Model
 
 **Recovery vehicle types (data).** New `VehicleClass::Recovery` (its own `TargetClass` so artillery treats it as the armoured vehicle it is, not as a truck) and an optional `recovery` block on `VehicleDef`: `tow_speed_mps` (towing a vehicle of up to the rated mass), `rated_tow_kg` (heavier vehicles are towed slower, in proportion), `hookup_s` and `unhook_s`. Unarmed in the model (`load: []`, no coax: the pintle MG is for self-defence and is left out like the trucks' weapons). Initial types:
-- Blue HAWSER A1 mirroring the M88A1 (1977–), on an M48/M60-class hull. The M88A1 was rated for the M60-class tanks; towing the heavier M1 family was its known limit, which the rated mass carries (`low`/`estimate`).
-- Red BUKSIR mirroring the BREM-1 (1984–), on a T-72 hull.
+- Blue M88A1 mirroring the M88A1 (1977–), on an M48/M60-class hull. The M88A1 was rated for the M60-class tanks; towing the heavier M1 family was its known limit, which the rated mass carries (`low`/`estimate`).
+- Red BREM-1 mirroring the BREM-1 (1984–), on a T-72 hull.
 
 **Collection point.** The recovery vehicle's own starting position (where the scenario puts it: the combat trains). No new scenario item in this slice (§8 #2).
 

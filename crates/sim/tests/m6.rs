@@ -14,10 +14,10 @@ fn setup() -> (std::sync::Arc<sim_data::DataSet>, std::sync::Arc<terrain::BakedM
     let ds = data();
     let m = map(&ds, 400, 1200, "cropland", |_, y| 6.0 * (-((y - 1400.0) / 150.0).powi(2)).exp());
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [600.0 + i as f64 * 100.0, 800.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 100.0, 800.0], 0.0, Some("1")))
         .collect();
     let red: Vec<_> = (0..3)
-        .map(|i| unit(&format!("21{}", i + 1), "kurgan_b", [700.0 + i as f64 * 80.0, 4400.0], 180.0, Some("21")))
+        .map(|i| unit(&format!("21{}", i + 1), "t72b", [700.0 + i as f64 * 80.0, 4400.0], 180.0, Some("21")))
         .collect();
     let mut sc = scenario(10 * 3600, blue, red);
     sc.objectives = vec![ObjectiveDef { name: "OBJ".into(), centre: [800.0, 1000.0], radius_m: 300.0 }];

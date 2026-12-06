@@ -1,7 +1,7 @@
-// Fictional wire-guided anti-tank missile on a tripod launcher, mirroring the 9K111 Fagot.
+// Wire-guided anti-tank missile on a tripod launcher, mirroring the 9K111 Fagot.
 (
     id: "atgm_fagot",
-    name: "ATGM FG-1",
+    name: "ATGM 9M111 FAGOT",
     mirrors: "9M111 Fagot",
     kind: heat,
     guided: true,

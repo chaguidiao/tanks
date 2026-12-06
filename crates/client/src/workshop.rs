@@ -78,13 +78,11 @@ impl Workshop {
     pub fn new(ds: Arc<DataSet>, base: Option<String>, year: i32, platoon: Option<usize>) -> Self {
         let saved = userdata::load_configs();
         let cfg = match base {
-            Some(b) if b.contains(sim_data::CONFIG_SEP) => saved
-                .iter()
-                .find(|c| c.id() == b)
-                .cloned()
-                .unwrap_or_else(|| VehicleConfig::stock("bulwark_a1", "CUSTOM")),
+            Some(b) if b.contains(sim_data::CONFIG_SEP) => {
+                saved.iter().find(|c| c.id() == b).cloned().unwrap_or_else(|| VehicleConfig::stock("m1a1", "CUSTOM"))
+            }
             Some(b) => VehicleConfig::stock(&b, "CUSTOM"),
-            None => VehicleConfig::stock(bases(&ds, year).first().map_or("bulwark_a1", String::as_str), "CUSTOM"),
+            None => VehicleConfig::stock(bases(&ds, year).first().map_or("m1a1", String::as_str), "CUSTOM"),
         };
         Self { cfg, year, platoon, saved, focus: 1, scroll: 0.0, status: String::new(), ds }
     }

@@ -16,9 +16,9 @@ fn platoon_near_the_edge() -> Sim {
     let ds = data();
     let m = map(&ds, 400, 1000, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [300.0 + i as f64 * 60.0, 2000.0], 270.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [300.0 + i as f64 * 60.0, 2000.0], 270.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [800.0, 3900.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 3900.0], 180.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(RED, false);
     sim
@@ -78,10 +78,10 @@ fn shift_fire_sim(hits_to_shift: Option<f64>) -> (Sim, usize, usize) {
     }
     let ds = std::sync::Arc::new(ds);
     let m = map(&ds, 400, 1000, "cropland", |_, _| 0.0);
-    let blue = vec![unit("1-1", "bulwark_a1", [800.0, 200.0], 0.0, Some("1"))];
+    let blue = vec![unit("1-1", "m1a1", [800.0, 200.0], 0.0, Some("1"))];
     let red = vec![
-        unit("211", "kurgan_b", [600.0, 2830.0], 215.0, Some("21")),
-        unit("212", "kurgan_b", [1000.0, 2900.0], 180.0, Some("21")),
+        unit("211", "t72b", [600.0, 2830.0], 215.0, Some("21")),
+        unit("212", "t72b", [1000.0, 2900.0], 180.0, Some("21")),
     ];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(RED, false);
@@ -213,9 +213,9 @@ fn positions_with_no_view_of_the_threat_are_reported_as_masked_not_exposed() {
     let ds = data();
     let m = map(&ds, 400, 1000, "cropland", |_, y| if (1500.0..1700.0).contains(&y) { 40.0 } else { 0.0 });
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [600.0 + i as f64 * 60.0, 900.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 60.0, 900.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [800.0, 3900.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 3900.0], 180.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(RED, false);
     sim.submit_immediate(

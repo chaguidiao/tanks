@@ -25,9 +25,9 @@ fn setup(n: usize, edit: impl FnOnce(&mut ScenarioDef)) -> Sim {
     let ds = data();
     let m = map(&ds, 400, 600, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..n)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 40.0, 300.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 40.0, 300.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [1500.0, 2300.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     edit(&mut sc);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
@@ -323,9 +323,9 @@ fn river_setup(edit: impl FnOnce(&mut ScenarioDef)) -> Sim {
     });
     assert_eq!(m.bridges.len(), 2);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [480.0 + i as f64 * 15.0, 300.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [480.0 + i as f64 * 15.0, 300.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [1500.0, 2300.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     edit(&mut sc);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
@@ -373,7 +373,7 @@ fn an_enemy_close_to_a_prepared_bridge_sets_it_off() {
             code_word: None,
             enemy_within_m: Some(400.0),
         });
-        sc.sides[1].units.push(unit("231", "kurgan_b", [560.0, 1700.0], 180.0, Some("23")));
+        sc.sides[1].units.push(unit("231", "t72b", [560.0, 1700.0], 180.0, Some("23")));
     });
     sim.submit_immediate(
         BLUE,

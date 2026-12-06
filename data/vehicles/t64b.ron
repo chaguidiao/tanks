@@ -1,4 +1,4 @@
-// Fictional Red MBT mirroring the Soviet T-64B (1976; T-64BV with reactive armour from 1985):
+// Red MBT mirroring the Soviet T-64B (1976; T-64BV with reactive armour from 1985):
 // 125 mm gun that also fires a radio-command missile, laser rangefinder sight with a ballistic
 // computer, no thermal sight. Withdrawn from the Red side's active units by 1995 (the Russian
 // army put its T-64s in storage in the early 1990s), so it appears in Cold War years only.
@@ -8,8 +8,8 @@
 // GlobalSecurity, T-64B/BM, 2026: 36, 28 in the carousel; confidence low); the split between
 // round types is an estimate.
 (
-    id: "kholm_b",
-    name: "KHOLM-B",
+    id: "t64b",
+    name: "T-64B",
     mirrors: "T-64B/BV",
     in_service: (from: 1976, to: 1995),
     class: mbt,
@@ -30,7 +30,7 @@
         max_speed_road_mps: (value: 16.8, source: "open-source summaries (Wikipedia, T-64, 2026): T-64BV 60.5 km/h", confidence: low),
         max_speed_cross_country_mps: (value: 9.7, source: "open-source summaries (Wikipedia, T-64, 2026): T-64BV 35 km/h off road", confidence: low),
         max_speed_reverse_mps: (value: 1.2, source: "estimate", confidence: estimate,
-            notes: "Single low reverse gear like the T-72's (data/vehicles/kurgan_a.ron); open sources give no figure."),
+            notes: "Single low reverse gear like the T-72's (data/vehicles/t72a.ron); open sources give no figure."),
         max_slope: (value: 0.58, source: "open-source summaries (Wikipedia, T-64, 2026): 30 deg gradient", confidence: low),
         max_side_slope: (value: 0.47, source: "estimate", confidence: estimate, notes: "25 deg, the FM 100-2-3 figure for Soviet MBTs of the period."),
         fording_depth_m: (value: 1.8, source: "open-source summaries (Wikipedia, T-64, 2026): about 1.8 m unprepared, 5 m with snorkel", confidence: low),
@@ -103,7 +103,7 @@
             in_service: (from: 1985),
             tiles: 90,
             coverage: (value: 0.7, source: "estimate: tiles cover the glacis, turret front and side skirts but not every spot", confidence: estimate,
-                notes: "Same first-generation fit as kurgan_b."),
+                notes: "Same first-generation fit as t72b."),
             ce_defeat: (value: 0.6, source: "open-source estimates: first-generation ERA (Kontakt-1 class) cuts HEAT penetration by roughly half to two thirds", confidence: low),
             ke_gain_mm: (value: 15.0, source: "open-source estimates: first-generation ERA adds little against long-rod penetrators", confidence: low),
         ),

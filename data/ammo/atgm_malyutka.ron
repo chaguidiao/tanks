@@ -1,7 +1,7 @@
-// Fictional manually guided wire-guided anti-tank missile mirroring the 9M14 Malyutka class.
+// Manually guided wire-guided anti-tank missile mirroring the 9M14 Malyutka class.
 (
     id: "atgm_malyutka",
-    name: "ATGM MALYSH",
+    name: "ATGM 9M14 MALYUTKA",
     mirrors: "9M14 Malyutka",
     kind: heat,
     guided: true,

@@ -1764,7 +1764,7 @@ mod tests {
         assert_eq!(ed.def.sides[0].obstacles[0].width_m, Some(90.0));
         ed.act(EdAction::Step(Field::ObKind, 1), &ds);
         assert!(ed.def.sides[0].obstacles[0].mines.is_empty(), "no longer a minefield");
-        // A plough on the first tank (bulwark_a1, 1990).
+        // A plough on the first tank (m1a1, 1990).
         ed.sel = Some(Sel::Unit(0, 0));
         ed.act(EdAction::Step(Field::Kit, 1), &ds);
         assert!(ed.def.sides[0].units[0].kit.is_some());
@@ -1789,7 +1789,7 @@ mod tests {
         let mut ed = ScenarioEditor::new(def, &ds);
         ed.def.date.0 = 1990;
         ed.def.sides[0].units.clear();
-        ed.vehicle = "ward_m2".into();
+        ed.vehicle = "m2_bradley".into();
         ed.place([1000.0, 1000.0]);
         let carrier = ed.sel;
         ed.squad = "rifle_squad_b".into();

@@ -1,9 +1,9 @@
-// Fictional 14.5 mm armour-piercing incendiary heavy machine-gun round mirroring the B-32 class
+// 14.5 mm armour-piercing incendiary heavy machine-gun round mirroring the B-32 class
 // (KPVT). One "round" here is a short burst (see the vehicle). A full-calibre bullet with a hard
 // core, modelled with the APDS rule (flat penetration scaled by (v/v0)^2 with range).
 (
     id: "api_145",
-    name: "API 14.5",
+    name: "API B-32 14.5",
     mirrors: "14.5 mm B-32 API",
     kind: apds,
     stow: autocannon, // linked belts

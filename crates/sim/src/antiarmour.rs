@@ -336,7 +336,7 @@ mod tests {
         let ds = ds();
         let a = ds.ammo("atgm_javelin").unwrap();
         let fc = sight(&ds, "at_team_b", 2000, "atgm_javelin");
-        let t = ds.vehicle("kurgan_b").unwrap();
+        let t = ds.vehicle("t72b").unwrap();
         let mut rng = ChaCha8Rng::seed_from_u64(4);
         let (mut hits, mut n) = (0, 0);
         for r in [500.0, 1000.0, 1500.0, 2000.0] {
@@ -366,20 +366,20 @@ mod tests {
         };
         let (front, side) = (0.0, std::f64::consts::FRAC_PI_2);
         for (round, target, era) in [
-            ("rkt_pg7v", "kurgan_a", 0),
-            ("atgm_dragon", "kurgan_a", 0),
-            ("atgm_dragon2", "kurgan_b", 10),
-            ("atgm_fagot", "bulwark_a0", 0),
-            ("atgm_fagot_m", "bulwark_a1", 0),
-            ("atgm_kornet", "bulwark_a2", 0),
+            ("rkt_pg7v", "t72a", 0),
+            ("atgm_dragon", "t72a", 0),
+            ("atgm_dragon2", "t72b", 10),
+            ("atgm_fagot", "m1", 0),
+            ("atgm_fagot_m", "m1a1", 0),
+            ("atgm_kornet", "m1a2_sep", 0),
         ] {
             let (f, s) = (margin(round, target, era, front), margin(round, target, era, side));
             assert!(f < 1.0 && s > 2.0, "{round} vs {target}: front {f:.2}, side {s:.2}");
         }
-        assert!(margin("rkt_84", "skif_m1", 0, front) > 5.0, "the AT4 defeats a BMP-2 from any side");
-        assert!(margin("rkt_66", "skif_m0", 0, front) > 5.0, "so does the M72 a BMP-1");
+        assert!(margin("rkt_84", "bmp2", 0, front) > 5.0, "the AT4 defeats a BMP-2 from any side");
+        assert!(margin("rkt_66", "bmp1", 0, front) > 5.0, "so does the M72 a BMP-1");
         // Tandem: the PG-7VR keeps its full penetration against the T-72B's reactive armour.
-        assert!(margin("rkt_pg7vr", "kurgan_b", 10, side) > margin("rkt_pg7vl", "kurgan_b", 10, side));
-        assert!(margin("atgm_javelin", "kurgan_c", 10, front) > 5.0, "top attack meets the roof");
+        assert!(margin("rkt_pg7vr", "t72b", 10, side) > margin("rkt_pg7vl", "t72b", 10, side));
+        assert!(margin("atgm_javelin", "t90a", 10, front) > 5.0, "top attack meets the roof");
     }
 }

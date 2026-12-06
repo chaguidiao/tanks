@@ -1048,13 +1048,13 @@ mod tests {
         // 1985 (M1 vs T-72A, the baseline pair): neither tank's sabot is decisive at 2 km. A margin
         // near 1 means a hit penetrates about half the time given the shot geometry.
         let ds = ds();
-        let blue = front_margin(&ds, "bulwark_a0", "kurgan_a", 1985);
-        let red = front_margin(&ds, "kurgan_a", "bulwark_a0", 1985);
+        let blue = front_margin(&ds, "m1", "t72a", 1985);
+        let red = front_margin(&ds, "t72a", "m1", 1985);
         assert!((0.8..1.3).contains(&blue), "M1 vs T-72A front: {blue:.2}");
         assert!((0.8..1.3).contains(&red), "T-72A vs M1 front: {red:.2}");
         // The 1988+ A1 with the improved sabot outclasses the A, as the historical record shows.
-        assert!(front_margin(&ds, "bulwark_a1", "kurgan_a", 1990) > 1.3);
-        assert!(front_margin(&ds, "kurgan_a", "bulwark_a1", 1990) < 0.8);
+        assert!(front_margin(&ds, "m1a1", "t72a", 1990) > 1.3);
+        assert!(front_margin(&ds, "t72a", "m1a1", 1990) < 0.8);
     }
 
     #[test]
@@ -1063,20 +1063,20 @@ mod tests {
         // about as it meets the T-72A, and the better-armoured T-80B a little worse; their 125 mm
         // sabot of the time (3BM22 class) meets the M1 as the T-72A's does.
         let ds = ds();
-        let vs_t72a = front_margin(&ds, "bulwark_a0", "kurgan_a", 1985);
-        let vs_t64 = front_margin(&ds, "bulwark_a0", "kholm_b", 1985);
-        let vs_t80 = front_margin(&ds, "bulwark_a0", "uval_b", 1985);
+        let vs_t72a = front_margin(&ds, "m1", "t72a", 1985);
+        let vs_t64 = front_margin(&ds, "m1", "t64b", 1985);
+        let vs_t80 = front_margin(&ds, "m1", "t80b", 1985);
         assert!((0.8..1.3).contains(&vs_t64), "M1 vs T-64B front: {vs_t64:.2}");
         assert!((0.8..1.3).contains(&vs_t80), "M1 vs T-80B front: {vs_t80:.2}");
         assert!(vs_t80 < vs_t64 && vs_t64 <= vs_t72a + 0.05, "{vs_t72a:.2} {vs_t64:.2} {vs_t80:.2}");
-        for red in ["kholm_b", "uval_b"] {
-            let m = front_margin(&ds, red, "bulwark_a0", 1985);
+        for red in ["t64b", "t80b"] {
+            let m = front_margin(&ds, red, "m1", 1985);
             assert!((0.8..1.3).contains(&m), "{red} vs M1 front: {m:.2}");
         }
         // 1987: the M1A1's early 120 mm sabot still defeats the T-80BV about half the time, while
         // the 3BM42 class does not reliably defeat the A1 (as for the T-72B).
-        assert!(front_margin(&ds, "bulwark_a1", "uval_b", 1987) > 0.9);
-        assert!(front_margin(&ds, "uval_b", "bulwark_a1", 1987) < 1.0);
+        assert!(front_margin(&ds, "m1a1", "t80b", 1987) > 0.9);
+        assert!(front_margin(&ds, "t80b", "m1a1", 1987) < 1.0);
     }
 
     #[test]
@@ -1084,12 +1084,12 @@ mod tests {
         // About 2005 at 2 km, turret front: the A2's sabot just defeats the T-90's front with its
         // reactive armour (margin near 1), while the T-90's sabot does not defeat the A2's front.
         let ds = ds();
-        let blue = front_margin(&ds, "bulwark_a2", "kurgan_c", 2005);
-        let red = front_margin(&ds, "kurgan_c", "bulwark_a2", 2005);
+        let blue = front_margin(&ds, "m1a2_sep", "t90a", 2005);
+        let red = front_margin(&ds, "t90a", "m1a2_sep", 2005);
         assert!((0.85..1.25).contains(&blue), "M1A2 vs T-90A front: {blue:.2}");
         assert!(red < 0.85, "T-90A vs M1A2 front: {red:.2}");
         // The upgraded T-72B (thermal sight from 2005, ERA from 1988) cannot hold the A2 either.
-        assert!(front_margin(&ds, "bulwark_a2", "kurgan_b", 2005) > 1.3);
+        assert!(front_margin(&ds, "m1a2_sep", "t72b", 2005) > 1.3);
     }
 
     #[test]
@@ -1098,7 +1098,7 @@ mod tests {
         // lead do not apply (FM 3-20.12 on ATGM engagement: the gunner tracks to impact), while
         // the unguided 30 mm APDS at the same range keeps its ranging bias.
         let ds = ds();
-        let ifv = ds.vehicle("skif_m1").unwrap();
+        let ifv = ds.vehicle("bmp2").unwrap();
         let atgm = ds.ammo("atgm_sk5").unwrap();
         let apds = ds.ammo("apds_30").unwrap();
         assert!(atgm.guided && !apds.guided);
@@ -1164,8 +1164,8 @@ mod tests {
     fn hit_probability_falls_with_range_and_visibility() {
         use rand_chacha::rand_core::SeedableRng;
         let ds = ds();
-        let s = ds.vehicle("bulwark_a1").unwrap();
-        let t = ds.vehicle("kurgan_b").unwrap();
+        let s = ds.vehicle("m1a1").unwrap();
+        let t = ds.vehicle("t72b").unwrap();
         let a = ds.ammo("apfsds_120a").unwrap();
         let ph = |r: f64, vis: f64| {
             let mut rng = ChaCha8Rng::seed_from_u64(1);
@@ -1208,7 +1208,7 @@ mod tests {
     }
 
     fn perfect_sight() -> FireControlDef {
-        let mut fc = ds().vehicle("bulwark_a1").unwrap().fire_control.clone();
+        let mut fc = ds().vehicle("m1a1").unwrap().fire_control.clone();
         for s in [&mut fc.aim_error_mrad, &mut fc.ballistic_error_mrad, &mut fc.moving_error_mrad] {
             s.value = 0.0;
         }
@@ -1221,7 +1221,7 @@ mod tests {
         // PG-7VL loses the tile's share of its penetration.
         use rand_chacha::rand_core::SeedableRng;
         let ds = ds();
-        let t72b = ds.vehicle("kurgan_b").unwrap();
+        let t72b = ds.vehicle("t72b").unwrap();
         let era = t72b.armour.era.as_ref().unwrap();
         let fc = perfect_sight();
         let mut fired = (0, 0);
@@ -1249,7 +1249,7 @@ mod tests {
         // vehicle in Grozny, all aspects). Without the behind-armour factor it would be about one.
         use rand_chacha::rand_core::SeedableRng;
         let ds = ds();
-        let t72 = ds.vehicle("kurgan_a").unwrap();
+        let t72 = ds.vehicle("t72a").unwrap();
         let fc = perfect_sight();
         let mut rng = ChaCha8Rng::seed_from_u64(11);
         let mean_hits = |a: &AmmoDef, rng: &mut ChaCha8Rng| {
@@ -1292,7 +1292,7 @@ mod tests {
         // does not (target A4: front not penetrated, side penetrated).
         use rand_chacha::rand_core::SeedableRng;
         let ds = ds();
-        let t72 = ds.vehicle("kurgan_a").unwrap();
+        let t72 = ds.vehicle("t72a").unwrap();
         let a = ds.ammo("rkt_pg7v").unwrap();
         let fc = perfect_sight();
         let shot = |bearing: f64, plunge: f64, seed: u64| {
@@ -1323,7 +1323,7 @@ mod tests {
         // Javelin class (plan M8B-AT-TEAMS §3): the roof, not the T-90's front with its ERA.
         use rand_chacha::rand_core::SeedableRng;
         let ds = ds();
-        let t90 = ds.vehicle("kurgan_c").unwrap();
+        let t90 = ds.vehicle("t90a").unwrap();
         let jv = ds.ammo("atgm_javelin").unwrap();
         let fc = perfect_sight();
         let mut g = side_shot();
@@ -1340,7 +1340,7 @@ mod tests {
         // Plan M8B-AT-TEAMS §5 (B6): the M2 fires TOW at a BMP-2 beyond 2 km and its 25 mm inside
         // it; at a tank it uses the missile at any range (the gun cannot defeat it).
         let ds = ds();
-        let m2 = ds.vehicle("ward_m2").unwrap();
+        let m2 = ds.vehicle("m2_bradley").unwrap();
         let ammo: Vec<AmmoDef> = m2.armament.load.iter().map(|l| ds.ammo(&l.ammo).unwrap().clone()).collect();
         let loadout: Vec<usize> = (0..ammo.len()).collect();
         let beyond: Vec<Option<f64>> =
@@ -1355,9 +1355,9 @@ mod tests {
                 select_round(&g, &loadout, &beyond, f64::INFINITY, &ammo, &ds.penetration, t, 0, &geo, 0.35).unwrap();
             ammo[li].guided
         };
-        assert!(pick("skif_m1", 2500.0), "TOW beyond the gun's range");
-        assert!(!pick("skif_m1", 1000.0), "25 mm inside it");
-        assert!(pick("kurgan_a", 1000.0), "TOW at a tank");
+        assert!(pick("bmp2", 2500.0), "TOW beyond the gun's range");
+        assert!(!pick("bmp2", 1000.0), "25 mm inside it");
+        assert!(pick("t72a", 1000.0), "TOW at a tank");
     }
 
     #[test]
@@ -1365,7 +1365,7 @@ mod tests {
         // N9: a T-64B class tank with a 2.5 km open-fire range fires its gun-launched missile at
         // 3 km, and nothing once the missiles are gone.
         let ds = ds();
-        let t64 = ds.vehicle("kholm_b").unwrap();
+        let t64 = ds.vehicle("t64b").unwrap();
         let ammo: Vec<AmmoDef> = t64.armament.load.iter().map(|l| ds.ammo(&l.ammo).unwrap().clone()).collect();
         let loadout: Vec<usize> = (0..ammo.len()).collect();
         let beyond: Vec<Option<f64>> =
@@ -1374,7 +1374,7 @@ mod tests {
         let mut geo = side_shot();
         geo.bearing_to_shooter = 0.0;
         geo.range = 3000.0;
-        let t = ds.vehicle("bulwark_a0").unwrap();
+        let t = ds.vehicle("m1").unwrap();
         let li = select_round(&g, &loadout, &beyond, 2500.0, &ammo, &ds.penetration, t, 0, &geo, 0.35).unwrap();
         assert!(ammo[li].guided);
         g.stock[li] = 0;

@@ -113,7 +113,7 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
                 "slope" => shade::slope_view(&baked.elevation),
                 "landcover" => shade::landcover_view(&baked.landcover, &ds.terrain),
                 "traffic" => {
-                    let class = a.get("--class").unwrap_or("bulwark_a1");
+                    let class = a.get("--class").unwrap_or("m1a1");
                     let m = baked.mobility(class).ok_or_else(|| format!("no mobility layer '{class}'"))?;
                     let reference = (m.class.cross_country_speed / terrain::mobility::SPEED_QUANTUM) as u8;
                     shade::trafficability_view(&m.speed, reference)
@@ -474,8 +474,8 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
     use terrain::mobility::MobilityClass;
     use terrain::{AuthoringPackage, MapManifest};
 
-    let shooter = a.get("--shooter").unwrap_or("bulwark_a1").to_owned();
-    let target = a.get("--target").unwrap_or("kurgan_b").to_owned();
+    let shooter = a.get("--shooter").unwrap_or("m1a1").to_owned();
+    let target = a.get("--target").unwrap_or("t72b").to_owned();
     let trials: u64 = a.get("--trials").unwrap_or("200").parse().map_err(|_| "bad --trials")?;
     let ranges: Vec<f64> = a
         .get("--ranges")
@@ -671,7 +671,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
     use sim_data::{MapRef, ScenarioDef, SideDef, UnitDef};
     use terrain::{AuthoringPackage, MapManifest};
 
-    let observer = a.get("--observer").unwrap_or("bulwark_a1").to_owned();
+    let observer = a.get("--observer").unwrap_or("m1a1").to_owned();
     let squad = a.get("--squad").unwrap_or("mr_squad").to_owned();
     let trials: u64 = a.get("--trials").unwrap_or("100").parse().map_err(|_| "bad --trials")?;
     let year: i32 = a.get("--year").unwrap_or("1990").parse().map_err(|_| "bad --year")?;
@@ -1096,8 +1096,8 @@ fn bench(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
 
     // Eye height of the observer (the sim uses the observer's sight height) and the target's
     // five sample heights, exactly as sensors.rs builds them.
-    let eye = ds.vehicle("bulwark_a0").ok_or("no vehicle bulwark_a0")?.dimensions.sight_height_m.get();
-    let target = ds.vehicle("kurgan_b").ok_or("no vehicle kurgan_b")?;
+    let eye = ds.vehicle("m1").ok_or("no vehicle m1")?.dimensions.sight_height_m.get();
+    let target = ds.vehicle("t72b").ok_or("no vehicle t72b")?;
     let target_heights = sim::sensors::sample_heights(target);
 
     // Maps are taken from the scenarios that use them, so the bench loads exactly what the game
@@ -1274,7 +1274,7 @@ fn bench(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
 
     let tables = [
         Table {
-            title: "LOS single ray (terrain::los::sight, 5 target heights, eye 2.3 m, bulwark_a0 -> kurgan_b)",
+            title: "LOS single ray (terrain::los::sight, 5 target heights, eye 2.3 m, m1 -> t72b)",
             header: vec!["map", "range_m", "pairs", "mean_us", "p95_us", "visible"],
             rows: los_rows,
         },

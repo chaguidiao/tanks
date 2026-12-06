@@ -24,7 +24,7 @@
 ## Data rules
 - All vehicle/ammo/doctrine numbers live in `data/**/*.ron`, never hard-coded.
 - Every numeric stat carries `source`, `confidence` (`high|medium|low|estimate`) and optional `notes`. If no public source exists, mark `estimate` and explain the reasoning.
-- Vehicles are **fictional names** mirroring real designs. Public sources only — never seek or use restricted/classified data.
+- Vehicles, ammunition and equipment use their **real designations** (DESIGN.md §14 #43); the `mirrors` field names the exact variant modelled. Public sources only — never seek or use restricted/classified data.
 - Units: SI internally (m, s, kg, rad, m/s). Display layer converts to mils, km/h, MGRS-style grids.
 
 ## Doctrine rules

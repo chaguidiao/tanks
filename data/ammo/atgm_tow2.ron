@@ -1,4 +1,4 @@
-// Fictional wire-guided anti-tank missile mirroring the TOW-2 (BGM-71D) class (1983).
+// Wire-guided anti-tank missile mirroring the TOW-2 (BGM-71D) class (1983).
 (
     id: "atgm_tow2",
     name: "ATGM TOW-2",

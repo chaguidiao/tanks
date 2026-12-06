@@ -1,8 +1,8 @@
-// Fictional 85 mm shaped-charge rocket for a reusable shoulder launcher, mirroring the RPG-7's
+// 85 mm shaped-charge rocket for a reusable shoulder launcher, mirroring the RPG-7's
 // PG-7V. Calibration: docs/plans/M8B-AT-TEAMS.md §2.2 and §12 (hit table, Isby 1988).
 (
     id: "rkt_pg7v",
-    name: "ROCKET 85 (PG-7V CLASS)",
+    name: "PG-7V",
     mirrors: "PG-7V",
     kind: heat,
     in_service: (from: 1961),

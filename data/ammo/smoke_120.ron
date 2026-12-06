@@ -1,4 +1,4 @@
-// Fictional 120 mm white-phosphorus smoke shell (FM 3-11.50: tank gun smoke for screening).
+// 120 mm white-phosphorus smoke shell (FM 3-11.50: tank gun smoke for screening).
 (
     id: "smoke_120",
     name: "SMOKE WP 120",

@@ -42,7 +42,7 @@ fn centroid(sim: &Sim, side: SideId, callsign: &str) -> [f64; 2] {
 
 fn blue_platoon(n: usize, at: [f64; 2], name: &str) -> Vec<sim_data::UnitDef> {
     (0..n)
-        .map(|i| unit(&format!("{name}-{}", i + 1), "bulwark_a1", [at[0] + i as f64 * 90.0, at[1]], 0.0, Some(name)))
+        .map(|i| unit(&format!("{name}-{}", i + 1), "m1a1", [at[0] + i as f64 * 90.0, at[1]], 0.0, Some(name)))
         .collect()
 }
 
@@ -74,7 +74,7 @@ fn defence_scenario(red: Vec<sim_data::UnitDef>) -> Sim {
 
 #[test]
 fn defenders_stay_in_the_primary_position_when_nothing_triggers() {
-    let mut sim = defence_scenario(vec![unit("R1", "kurgan_b", [1000.0, 3800.0], 180.0, None)]);
+    let mut sim = defence_scenario(vec![unit("R1", "t72b", [1000.0, 3800.0], 180.0, None)]);
     run(&mut sim, 300.0);
     let c = centroid(&sim, BLUE, "1");
     assert!(dist(c, PRIMARY) < 250.0, "{c:?}");
@@ -84,7 +84,7 @@ fn defenders_stay_in_the_primary_position_when_nothing_triggers() {
 fn defenders_displace_to_the_alternate_when_the_enemy_closes_on_the_position() {
     // ATP 3-20.15 ch. 5: displace on the trigger. The tank sits 900 m north of the primary position; with the enemy far away (the test above)
     // the same platoon stays put, so the contact is what triggers the move.
-    let mut sim = defence_scenario(vec![unit("R1", "kurgan_b", [1000.0, 2400.0], 180.0, None)]);
+    let mut sim = defence_scenario(vec![unit("R1", "t72b", [1000.0, 2400.0], 180.0, None)]);
     run(&mut sim, 300.0);
     let c = centroid(&sim, BLUE, "1");
     assert!(dist(c, ALTERNATE) < 250.0, "on the alternate position: {c:?}");
@@ -92,7 +92,7 @@ fn defenders_displace_to_the_alternate_when_the_enemy_closes_on_the_position() {
 
 #[test]
 fn defenders_displace_after_losses_and_only_once_per_loss() {
-    let mut sim = defence_scenario(vec![unit("R1", "kurgan_b", [1000.0, 3800.0], 180.0, None)]);
+    let mut sim = defence_scenario(vec![unit("R1", "t72b", [1000.0, 3800.0], 180.0, None)]);
     run(&mut sim, 60.0);
     // Lose one of four vehicles: exactly the displacement threshold of the doctrine (25 %).
     let victims: Vec<usize> = (0..sim.truth().id.len()).filter(|&k| sim.truth().side[k] == BLUE).take(1).collect();
@@ -112,7 +112,7 @@ fn counterattack_scenario(counterattack: Option<String>) -> Sim {
     let ds = data();
     let m = map(&ds, 500, 1000, "cropland", |_, _| 0.0);
     let blue = blue_platoon(4, [PRIMARY[0] - 135.0, PRIMARY[1] - 100.0], "1");
-    let red = (0..2).map(|i| unit(&format!("R{i}"), "kurgan_b", [950.0 + i as f64 * 100.0, 2400.0], 180.0, Some("21")));
+    let red = (0..2).map(|i| unit(&format!("R{i}"), "t72b", [950.0 + i as f64 * 100.0, 2400.0], 180.0, Some("21")));
     let mut sc = scenario(10 * 3600, blue, red.collect());
     sc.objectives = vec![ObjectiveDef { name: "OBJ".into(), centre: PRIMARY, radius_m: 250.0 }];
     let Mission::Defend { centre, radius_m, facing_deg, alternates, .. } = defend_with_alternate() else { panic!() };
@@ -185,7 +185,7 @@ fn reserve_scenario(red: Vec<sim_data::UnitDef>) -> Sim {
 
 #[test]
 fn the_reserve_holds_its_assembly_area_until_the_objective_is_contested() {
-    let mut sim = reserve_scenario(vec![unit("R1", "kurgan_b", [1000.0, 3900.0], 180.0, None)]);
+    let mut sim = reserve_scenario(vec![unit("R1", "t72b", [1000.0, 3900.0], 180.0, None)]);
     run(&mut sim, 240.0);
     assert!(dist(centroid(&sim, BLUE, "2"), [1000.0, 500.0]) < 250.0);
     assert_eq!(sim.commander_phases(BLUE), vec![Phase::Reserve]);
@@ -195,7 +195,7 @@ fn the_reserve_holds_its_assembly_area_until_the_objective_is_contested() {
 fn the_reserve_counter_attacks_when_the_enemy_reaches_the_objective() {
     // ATP 3-90.5 / FM 3-90: the reserve is committed at the decisive point. The enemy tank is
     // 300 m short of the objective centre.
-    let mut sim = reserve_scenario(vec![unit("R1", "kurgan_b", [1000.0, 2100.0], 180.0, None)]);
+    let mut sim = reserve_scenario(vec![unit("R1", "t72b", [1000.0, 2100.0], 180.0, None)]);
     let mut phases = Vec::new();
     for _ in 0..300 {
         run(&mut sim, 1.0);
@@ -216,7 +216,7 @@ fn the_reserve_is_committed_by_losses_elsewhere() {
     let m = map(&ds, 500, 1000, "cropland", |_, _| 0.0);
     let mut blue = blue_platoon(3, [900.0, 450.0], "2");
     blue.extend(blue_platoon(3, [900.0, 1300.0], "1"));
-    let red = vec![unit("R1", "kurgan_b", [1000.0, 3900.0], 180.0, None)];
+    let red = vec![unit("R1", "t72b", [1000.0, 3900.0], 180.0, None)];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.objectives = vec![ObjectiveDef { name: "OBJ".into(), centre: [1000.0, 1800.0], radius_m: 250.0 }];
     sc.sides[0].ai = Some(AiPlan {
@@ -264,11 +264,10 @@ fn recon_scenario(release_on_contact: bool, latest_s: Option<f64>, with_recon: b
     let m = map(&ds, 500, 2000, "cropland", |_, _| 0.0);
     let blue = blue_platoon(2, [900.0, 1000.0], "1");
     let mut red: Vec<_> = (0..3)
-        .map(|i| unit(&format!("21{}", i + 1), "kurgan_b", [900.0 + i as f64 * 80.0, 7600.0], 180.0, Some("21")))
+        .map(|i| unit(&format!("21{}", i + 1), "t72b", [900.0 + i as f64 * 80.0, 7600.0], 180.0, Some("21")))
         .collect();
     red.extend(
-        (0..2)
-            .map(|i| unit(&format!("31{}", i + 1), "falcon_r1", [900.0 + i as f64 * 80.0, 7300.0], 180.0, Some("31"))),
+        (0..2).map(|i| unit(&format!("31{}", i + 1), "scimitar", [900.0 + i as f64 * 80.0, 7300.0], 180.0, Some("31"))),
     );
     let mut sc = scenario(10 * 3600, blue, red);
     sc.objectives = vec![ObjectiveDef { name: "OBJ".into(), centre: [1000.0, 1000.0], radius_m: 300.0 }];
@@ -351,10 +350,10 @@ fn platoons_close_up_on_the_assault_position_and_assault_together() {
     let m = map(&ds, 500, 2000, "cropland", |_, _| 0.0);
     let blue = blue_platoon(1, [1000.0, 300.0], "1");
     let mut red: Vec<_> = (0..3)
-        .map(|i| unit(&format!("21{}", i + 1), "kurgan_b", [900.0 + i as f64 * 80.0, 7000.0], 180.0, Some("21")))
+        .map(|i| unit(&format!("21{}", i + 1), "t72b", [900.0 + i as f64 * 80.0, 7000.0], 180.0, Some("21")))
         .collect();
     red.extend(
-        (0..3).map(|i| unit(&format!("22{}", i + 1), "kurgan_b", [900.0 + i as f64 * 80.0, 7500.0], 180.0, Some("22"))),
+        (0..3).map(|i| unit(&format!("22{}", i + 1), "t72b", [900.0 + i as f64 * 80.0, 7500.0], 180.0, Some("22"))),
     );
     let mut sc = scenario(10 * 3600, blue, red);
     sc.objectives = vec![ObjectiveDef { name: "OBJ".into(), centre: [1000.0, 1000.0], radius_m: 300.0 }];

@@ -1,7 +1,7 @@
-// Fictional 64 mm disposable shaped-charge rocket, mirroring the RPG-18 (an M72 class weapon).
+// 64 mm disposable shaped-charge rocket, mirroring the RPG-18 (an M72 class weapon).
 (
     id: "rkt_64",
-    name: "ROCKET 64 (RPG-18 CLASS)",
+    name: "RPG-18",
     mirrors: "RPG-18",
     kind: heat,
     in_service: (from: 1972),

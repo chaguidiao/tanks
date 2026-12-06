@@ -1,7 +1,7 @@
-// Fictional 125 mm HE-FRAG mirroring the 3OF19 class.
+// 125 mm HE-FRAG mirroring the 3OF19 class.
 (
     id: "hefrag_125",
-    name: "HE-FRAG 125",
+    name: "HE-FRAG 3OF19",
     mirrors: "3OF19",
     kind: he_frag,
     in_service: (from: 1972),

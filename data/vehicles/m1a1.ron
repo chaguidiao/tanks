@@ -1,9 +1,9 @@
-// Fictional Blue MBT mirroring the US M1A1 Abrams (mid-1980s).
+// Blue MBT mirroring the US M1A1 Abrams (mid-1980s).
 // Values transcribed from public sources; verify against the cited edition before tuning.
 // Sabot: the early 120 mm round to 1987 and the M829-class round from 1988 (dated stowage entries).
 (
-    id: "bulwark_a1",
-    name: "BULWARK A1",
+    id: "m1a1",
+    name: "M1A1",
     mirrors: "M1A1 Abrams",
     in_service: (from: 1985),
     class: mbt,

@@ -412,7 +412,7 @@ mod tests {
             assert_eq!((r.in_service.from, r.in_service.to), (v.in_service.from, v.in_service.to), "{}", v.id);
             checked += 1;
         }
-        assert!(checked >= 6, "the BULWARK and KURGAN families have modules");
+        assert!(checked >= 6, "the M1 and T-72 families have modules");
     }
 
     /// The 120 mm gun on the A0 hull is a what-if: refused in HISTORICAL; with WHAT-IF the
@@ -420,16 +420,16 @@ mod tests {
     #[test]
     fn a_gun_swap_brings_the_donor_gun_racks_and_mass() {
         let ds = ds();
-        let a0 = ds.vehicle("bulwark_a0").unwrap();
-        assert!(ds.resolve(&cfg("bulwark_a0", &["gun_120_m256"], false)).unwrap_err().contains("WHAT-IF ONLY"));
-        let r = ds.resolve(&cfg("bulwark_a0", &["gun_120_m256"], true)).unwrap();
+        let a0 = ds.vehicle("m1").unwrap();
+        assert!(ds.resolve(&cfg("m1", &["gun_120_m256"], false)).unwrap_err().contains("WHAT-IF ONLY"));
+        let r = ds.resolve(&cfg("m1", &["gun_120_m256"], true)).unwrap();
         assert_eq!(r.armament.gun, "120 MM SMOOTHBORE");
         assert!((r.mobility.combat_mass_kg.get() - a0.mobility.combat_mass_kg.get() - 400.0).abs() < 1e-6);
         assert_eq!(r.in_service.from, 1985, "the 120 mm gun's date");
-        assert_eq!(ds.stow_capacity("bulwark_a1")[0], 40);
-        assert_eq!(ds.stow_capacity("bulwark_a0")[0], 55);
-        assert_eq!(r.id, "bulwark_a0~TEST");
-        assert_eq!(r.name, "BULWARK A0 (TEST)");
+        assert_eq!(ds.stow_capacity("m1a1")[0], 40);
+        assert_eq!(ds.stow_capacity("m1")[0], 55);
+        assert_eq!(r.id, "m1~TEST");
+        assert_eq!(r.name, "M1 (TEST)");
         // Its armour, sights and engine stay the A0's.
         assert_eq!(ron(&r.armour), ron(&a0.armour));
         assert_eq!(ron(&r.sensors), ron(&a0.sensors));
@@ -438,7 +438,7 @@ mod tests {
     #[test]
     fn loads_are_checked_against_the_gun_and_the_racks() {
         let ds = ds();
-        let mut c = cfg("bulwark_a1", &[], false);
+        let mut c = cfg("m1a1", &[], false);
         c.load = vec![("apfsds_120a".into(), 36), ("heat_120a".into(), 4)];
         let r = ds.resolve(&c).unwrap();
         assert_eq!(r.armament.load.iter().map(|l| l.count).sum::<u32>(), 40);
@@ -447,47 +447,47 @@ mod tests {
         c.load = vec![("apfsds_125a".into(), 10)];
         assert!(ds.resolve(&c).unwrap_err().contains("DOES NOT FIT"));
         // Gun-launched missiles need the guidance set: the T-90A's, not the T-72A's.
-        let mut k = cfg("kurgan_a", &[], false);
+        let mut k = cfg("t72a", &[], false);
         k.load = vec![("atgm_refleks".into(), 4)];
         assert!(ds.resolve(&k).is_err());
-        let mut k = cfg("kurgan_c", &[], false);
+        let mut k = cfg("t90a", &[], false);
         k.load = vec![("atgm_refleks".into(), 6), ("apfsds_125c".into(), 34)];
         let r = ds.resolve(&k).unwrap();
         assert!(
             r.armament.load.iter().any(|l| l.ammo == "atgm_refleks" && l.prefer_beyond_m.is_some()),
             "keeps the stand-off rule"
         );
-        assert_eq!(ds.compatible_rounds(ds.vehicle("bulwark_a0").unwrap(), "bulwark_a0").len(), 4);
+        assert_eq!(ds.compatible_rounds(ds.vehicle("m1").unwrap(), "m1").len(), 4);
     }
 
     /// Kontakt-5 class ERA: historical on the T-72B, a what-if on the T-72A; dates never widen.
     #[test]
     fn era_kits_fit_by_the_sources_and_keep_their_dates() {
         let ds = ds();
-        let b = ds.resolve(&cfg("kurgan_b", &["era_k5"], false)).unwrap();
+        let b = ds.resolve(&cfg("t72b", &["era_k5"], false)).unwrap();
         assert_eq!(
             b.armour.era.as_ref().unwrap().tiles,
-            ds.vehicle("kurgan_c").unwrap().armour.era.as_ref().unwrap().tiles
+            ds.vehicle("t90a").unwrap().armour.era.as_ref().unwrap().tiles
         );
         assert_eq!(b.in_service.from, 1992);
         assert!((b.mobility.combat_mass_kg.get() - 44500.0 - 800.0).abs() < 1e-6, "K-5 is 0.8 t over K-1");
-        assert!(ds.resolve(&cfg("kurgan_a", &["era_k5"], false)).is_err());
-        assert!(ds.resolve(&cfg("kurgan_a", &["era_k5"], true)).is_ok());
-        let bare = ds.resolve(&cfg("kurgan_b", &["era_none"], false)).unwrap();
+        assert!(ds.resolve(&cfg("t72a", &["era_k5"], false)).is_err());
+        assert!(ds.resolve(&cfg("t72a", &["era_k5"], true)).is_ok());
+        let bare = ds.resolve(&cfg("t72b", &["era_none"], false)).unwrap();
         assert!(bare.armour.era.is_none());
-        assert!(ds.resolve(&cfg("kurgan_b", &["era_k1", "era_k5"], false)).unwrap_err().contains("TWO MODULES"));
-        assert!(!ds.modules_for("kurgan_a", Slot::Era, false).iter().any(|m| m.id == "era_k5"));
-        assert!(ds.modules_for("kurgan_a", Slot::Era, true).iter().any(|m| m.id == "era_k5"));
-        assert!(ds.modules_for("skif_m1", Slot::Era, true).is_empty(), "no stock module, nothing to swap");
+        assert!(ds.resolve(&cfg("t72b", &["era_k1", "era_k5"], false)).unwrap_err().contains("TWO MODULES"));
+        assert!(!ds.modules_for("t72a", Slot::Era, false).iter().any(|m| m.id == "era_k5"));
+        assert!(ds.modules_for("t72a", Slot::Era, true).iter().any(|m| m.id == "era_k5"));
+        assert!(ds.modules_for("bmp2", Slot::Era, true).is_empty(), "no stock module, nothing to swap");
     }
 
     #[test]
     fn with_configs_adds_resolved_vehicles_only_when_there_are_any() {
         let ds = Arc::new(ds());
         assert!(Arc::ptr_eq(&ds, &ds.with_configs(&[]).unwrap()));
-        let c = cfg("kurgan_b", &["era_k5"], false);
+        let c = cfg("t72b", &["era_k5"], false);
         let more = ds.with_configs(std::slice::from_ref(&c)).unwrap();
-        assert!(more.vehicle("kurgan_b~TEST").is_some());
+        assert!(more.vehicle("t72b~TEST").is_some());
         assert!(more.vehicles.windows(2).all(|w| w[0].id < w[1].id), "sorted, so iteration stays deterministic");
         let mut bad = c;
         bad.name = String::new();

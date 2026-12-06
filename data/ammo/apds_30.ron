@@ -1,7 +1,7 @@
-// Fictional 30 mm APDS-T autocannon round. One "round" here is a short burst (see the vehicle).
+// 30 mm APDS-T autocannon round. One "round" here is a short burst (see the vehicle).
 (
     id: "apds_30",
-    name: "APDS-T 30",
+    name: "APDS-T 30 MM",
     mirrors: "30 mm APDS-T",
     kind: apds,
     stow: autocannon,

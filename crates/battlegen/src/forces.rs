@@ -162,13 +162,13 @@ mod tests {
         let tanks = AutoForce { strength: Strength::Doctrinal, mix: Mix::Tanks, tank: None, mech: None };
         let f = auto(&tanks, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 24, "eight three-tank platoons");
-        assert!(f.iter().all(|p| p.vehicle == "kurgan_b"), "the first preferred tank in service in 1987");
+        assert!(f.iter().all(|p| p.vehicle == "t72b"), "the first preferred tank in service in 1987");
         let f = auto(&tanks, BattleMission::Attack, 12, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 3, "one platoon of three for twelve: 1:4 rounds to the nearest platoon");
-        let even = AutoForce { strength: Strength::Even, mix: Mix::Tanks, tank: Some("uval_b".into()), mech: None };
+        let even = AutoForce { strength: Strength::Even, mix: Mix::Tanks, tank: Some("t80b".into()), mech: None };
         let f = auto(&even, BattleMission::Attack, 6, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 6);
-        assert!(f.iter().all(|p| p.vehicle == "uval_b"), "the chosen tank");
+        assert!(f.iter().all(|p| p.vehicle == "t80b"), "the chosen tank");
     }
 
     #[test]
@@ -179,7 +179,7 @@ mod tests {
         let f = auto(&a, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
         assert_eq!(f[0].role(), PlatoonRole::Recon);
         let mech = f.iter().find(|p| p.role() == PlatoonRole::Mech).unwrap();
-        assert_eq!((mech.vehicle.as_str(), mech.squad.as_deref()), ("skif_m1", Some("mr_squad")));
+        assert_eq!((mech.vehicle.as_str(), mech.squad.as_deref()), ("bmp2", Some("mr_squad")));
         assert!(f.len() <= MAX_ENEMY_PLATOONS + 1);
     }
 
@@ -189,8 +189,8 @@ mod tests {
         let ds = ds();
         let blue = ds.orbat("western-combined").unwrap();
         let t = blue.template("tank").unwrap();
-        assert_eq!(vehicle_for(t, 1980, &ds).as_deref(), Some("bulwark_a0"));
-        assert_eq!(vehicle_for(t, 2005, &ds).as_deref(), Some("bulwark_a2"));
+        assert_eq!(vehicle_for(t, 1980, &ds).as_deref(), Some("m1"));
+        assert_eq!(vehicle_for(t, 2005, &ds).as_deref(), Some("m1a2_sep"));
         assert!(spec(blue.template("mech").unwrap(), None, 1980, &ds).is_err());
         assert_eq!(blue.callsign(2, 3), "2-3");
         assert_eq!(ds.orbat("generic-opfor").unwrap().callsign(21, 2), "212");

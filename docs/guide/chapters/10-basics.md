@@ -204,12 +204,12 @@ The symbols follow the NATO standard (APP-6 / MIL-STD-2525) in simplified form. 
 | Rectangle with three dots above it | A whole platoon, shown instead of the vehicles when you zoom out far |
 | Yellow **four-lobed frame**, label `UNK` | Unknown contact: something was detected, but nobody can tell what it is |
 | Red **diamond** with an oval, label `TANK` | Recognised hostile vehicle (it is a tank-like vehicle, type not yet known) |
-| Red diamond, label such as `KURGAN-B` | Identified hostile: the type is known |
+| Red diamond, label such as `T-72B` | Identified hostile: the type is known |
 | Faded symbol with `LKP 75S` | Last known position: nobody has seen it for 75 seconds. Contacts expire after about three minutes without a report |
 | Cross over a symbol | Destroyed. A single slash means damaged (mobility or firepower kill) |
 | Grey discs | Smoke clouds. They drift with the wind and thin out |
 
-::fig g-contacts-zoom | crop=560,180,480,260 | w=70 | Contacts after a Red column was engaged: destroyed tanks (crossed diamonds) labelled `KURGAN-B` and `TANK`, and grey smoke clouds beside them.
+::fig g-contacts-zoom | crop=560,180,480,260 | w=70 | Contacts after a Red column was engaged: destroyed tanks (crossed diamonds) labelled `T-72B` and `TANK`, and grey smoke clouds beside them.
 
 Your own orders and control measures are drawn too: routes as lines with numbered checkpoints and an **X** at the destination, battle positions as circles with an arrow towards the threat, phase lines as long lines labelled **PL RED**, **PL BLUE** …. **Dashed** means "ordered, not yet acknowledged" (or a draft); **solid** means "being carried out".
 
@@ -444,7 +444,7 @@ The radio net is your eyes and ears. Reports follow military brevity: who is spe
 | `TO 1: MOVE VIA CP 1 GRID 043 040, CP 2 GRID 042 045, TO GRID 046 050, TRAVELING.` | Your order to 1st Platoon |
 | `1: ROGER, OUT.` | 1st Platoon acknowledges and starts |
 | `1-3: CONTACT, TANK, GRID 045 059, DIRECTION 0002, 1.5 KM. 300 M BEYOND PL RED.` | Vehicle 1-3 reports a new contact: a tank-like vehicle at grid 045 059, bearing 0002 mils (just east of north), 1.5 km away, 300 m beyond your phase line RED |
-| `2-2: UPDATE, KURGAN-B, GRID 045 058, DIRECTION 0079, 1.4 KM.` | 2-2 has a better look at a known contact: it's a KURGAN-B |
+| `2-2: UPDATE, T-72B, GRID 045 058, DIRECTION 0079, 1.4 KM.` | 2-2 has a better look at a known contact: it's a T-72B |
 | `1-3: TARGET HIT.` / `1-3: TARGET DESTROYED.` | Result of 1-3's shot |
 | `2-4: HIT, NO PENETRATION.` | 2-4 was hit but the armour held |
 | `1: SET IN BP. 0 HULL-DOWN, 2 TURRET-DOWN, 2 EXPOSED. ORIENTED 0800 MILS.` | 1st Platoon is in its battle position, and how well hidden |
@@ -462,7 +462,7 @@ Roll the mouse wheel over the panel to read back through the last 300 messages, 
 
 # Your first battle: Hold the Village
 
-This chapter plays **HOLD THE VILLAGE** from start to finish. The situation: it is 06:00 on a June morning in 1990. A Red tank company (nine KURGAN-B tanks, modelled on the T-72B) is expected from the north-east. You have two platoons of four BULWARK A1 tanks (modelled on the M1A1) south of a crossroads village. You must hold the village for 45 minutes.
+This chapter plays **HOLD THE VILLAGE** from start to finish. The situation: it is 06:00 on a June morning in 1990. A Red tank company (nine T-72B tanks, modelled on the T-72B) is expected from the north-east. You have two platoons of four M1A1 tanks (modelled on the M1A1) south of a crossroads village. You must hold the village for 45 minutes.
 
 ## Step 1: Read the briefing and the map
 

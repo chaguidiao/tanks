@@ -1,7 +1,7 @@
-// Fictional 125 mm APFSDS mirroring the 3BM42M class (1990s-2000s).
+// 125 mm APFSDS mirroring the 3BM42M class (1990s-2000s).
 (
     id: "apfsds_125c",
-    name: "APFSDS 125-C",
+    name: "APFSDS 3BM42M",
     mirrors: "3BM42M",
     kind: apfsds,
     in_service: (from: 1992),

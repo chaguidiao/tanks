@@ -1651,7 +1651,7 @@ mod tests {
     fn unit(cs: &str, x: f64, platoon: &str) -> UnitDef {
         UnitDef {
             callsign: cs.into(),
-            vehicle: "bulwark_a1".into(),
+            vehicle: "m1a1".into(),
             position: [x, 400.0],
             heading_deg: 0.0,
             platoon: Some(platoon.into()),
@@ -1735,7 +1735,7 @@ mod tests {
     #[test]
     fn troop_actions_in_the_cp_menu_follow_the_platoon() {
         // An M2 carrying a squad (platoons "1" and "1-D") and a house at (700, 1000).
-        let carrier = UnitDef { vehicle: "ward_m2".into(), ..unit("1-1", 700.0, "1") };
+        let carrier = UnitDef { vehicle: "m2_bradley".into(), ..unit("1-1", 700.0, "1") };
         let squad = UnitDef {
             vehicle: String::new(),
             squad: Some("rifle_squad_b".into()),
@@ -2187,7 +2187,7 @@ mod tests {
     fn a_truck_platoon_card_has_no_fighting_orders() {
         // TODO C5: supply trucks carry no gun, so BATTLE POS, ENGAGE, WEAPONS and AMMO are left
         // off their card, and the hotkeys do nothing.
-        let truck = UnitDef { vehicle: "carter_c".into(), ..unit("9-1", 900.0, "9") };
+        let truck = UnitDef { vehicle: "m977".into(), ..unit("9-1", 900.0, "9") };
         let mut g = game_with(vec![unit("1-1", 700.0, "1"), truck], |_| {});
         let id = |g: &Game, cs: &str| g.picture().platoons.iter().find(|p| p.callsign == cs).unwrap().id;
         let fighting = ["BATTLE POS", "ENGAGE", "WEAPONS", "AMMO"];

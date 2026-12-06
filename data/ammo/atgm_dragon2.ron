@@ -1,7 +1,7 @@
-// Fictional improved Dragon round, mirroring the Dragon II warhead.
+// Improved Dragon round, mirroring the Dragon II warhead.
 (
     id: "atgm_dragon2",
-    name: "ATGM DR-2",
+    name: "ATGM DRAGON II",
     mirrors: "M47 Dragon II",
     kind: heat,
     guided: true,

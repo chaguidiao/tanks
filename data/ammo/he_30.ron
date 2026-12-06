@@ -1,7 +1,7 @@
-// Fictional 30 mm HE-T autocannon round, fired in bursts.
+// 30 mm HE-T autocannon round, fired in bursts.
 (
     id: "he_30",
-    name: "HE-T 30",
+    name: "HE-T 30 MM",
     mirrors: "30 mm HE-T",
     kind: he_frag,
     stow: autocannon,

@@ -1,12 +1,12 @@
-// Fictional Red tracked reconnaissance vehicle mirroring the BRM-3K (BMP-3 hull, 1995): 30 mm
+// Red tracked reconnaissance vehicle mirroring the BRM-3K (BMP-3 hull, 1995): 30 mm
 // stabilised autocannon, thermal sight, laser rangefinder and a ground-surveillance radar. Open
 // sources disagree on its service entry (series production from 1993, adoption 1995, small
 // numbers); 1995 is used. The radar is not modelled (the sim has no radar sensor kind).
 // One "round" of autocannon ammunition is a burst.
 // Values from public sources; most are open-source summaries (confidence low) or estimates.
 (
-    id: "filin_r3",
-    name: "FILIN R3",
+    id: "brm3k",
+    name: "BRM-3K",
     mirrors: "BRM-3K",
     in_service: (from: 1995),
     class: recon,
@@ -29,7 +29,7 @@
         max_speed_cross_country_mps: (value: 12.5, source: "open-source summaries (Wikipedia, BMP-3, 2026): BMP-3 45 km/h off road", confidence: low),
         max_speed_reverse_mps: (value: 5.5, source: "estimate", confidence: estimate,
             notes: "Hydromechanical transmission with reverse gears of the BMP-3 class, about 20 km/h."),
-        max_slope: (value: 0.60, source: "estimate", confidence: estimate, notes: "Same as the BMP-2 class (data/vehicles/skif_m1.ron)."),
+        max_slope: (value: 0.60, source: "estimate", confidence: estimate, notes: "Same as the BMP-2 class (data/vehicles/bmp2.ron)."),
         max_side_slope: (value: 0.47, source: "estimate", confidence: estimate, notes: "25 deg, same as the BMP-2 class."),
         fording_depth_m: (value: 1.5, source: "estimate", confidence: estimate,
             notes: "The vehicle swims (BMP-3 hull, Wikipedia, 2026), but swimming is not modelled; a wading depth is used, as for the BMP-2 class."),
@@ -60,12 +60,12 @@
         (name: "1PN61-LIKE ACTIVE-PULSE NIGHT SIGHT", kind: night_channel, in_service: (from: 1995),
             field_of_view_deg: (value: 6.0, source: "estimate", confidence: estimate, notes: "Active IR sight: the field lit by the illuminator, about the sight's own field."),
             cycles_per_mrad: (value: 1.2, source: "estimate", confidence: estimate,
-                notes: "Range-gated active-pulse viewer: sharper than a searchlight-lit active IR sight; same value as the image intensifier on falcon_r1."),
+                notes: "Range-gated active-pulse viewer: sharper than a searchlight-lit active IR sight; same value as the image intensifier on scimitar."),
             max_range_m: (value: 3000.0, source: "open-source summaries (Wikipedia, BMP-3, 2026): 1PN61 about 3 km", confidence: low)),
         (name: "1PN71-LIKE THERMAL (GEN 1)", kind: thermal, in_service: (from: 1995),
             field_of_view_deg: (value: 15.0, source: "estimate", confidence: estimate, notes: "Search in the wide field of view (about 3x); the narrow field is for recognition and aiming. Cycles stay those of the narrow field (simplification)."),
             cycles_per_mrad: (value: 3.0, source: "estimate", confidence: estimate,
-                notes: "Thermal sight of 3.7x/11x with about 3 km range (Wikipedia, BMP-3, 2026); a first-generation imager, set equal to falcon_r1's (3.0), below the second-generation sights (5.0)."))
+                notes: "Thermal sight of 3.7x/11x with about 3 km range (Wikipedia, BMP-3, 2026); a first-generation imager, set equal to scimitar's (3.0), below the second-generation sights (5.0)."))
     ],
     fire_control: (
         laser_rangefinder: true,

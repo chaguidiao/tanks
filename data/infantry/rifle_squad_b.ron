@@ -79,23 +79,23 @@
     dig_in_s: (value: 1200.0, source: "estimate", confidence: estimate,
         notes: "Hasty fighting positions and use of folds in the ground after about 20 minutes halted."),
     body_armour: [
-        (name: "FRAGMENT VEST (PASGT CLASS)", in_service: (from: 1983, to: 2003),
+        (name: "FRAGMENT VEST (PASGT)", in_service: (from: 1983, to: 2003),
             bullet_factor: (value: 1.0, source: "calibration notes §3", confidence: low, notes: "Stops fragments only, not rifle bullets."),
             fragment_factor: (value: 0.85, source: "estimate (calibration notes §3)", confidence: estimate,
                 notes: "Covers the torso against fragments; the head, limbs and pelvis stay exposed.")),
-        (name: "VEST WITH PLATES (INTERCEPTOR/SAPI CLASS)", in_service: (from: 2004),
+        (name: "VEST WITH PLATES (INTERCEPTOR/SAPI)", in_service: (from: 2004),
             bullet_factor: (value: 0.87, source: "estimate from Owens et al. (2008) via the UTMB record: thorax wounds 6 % in OIF/OEF against 13 % in WWII and Vietnam", confidence: estimate,
                 notes: "Plates stop 7.62 x 39 and 5.45 mm ball (SAPI from 1999, general issue in theatre by early 2004). Hit-out chance 0.6 -> 0.52 (fewer torso wounds). Verify against the paper."),
             fragment_factor: (value: 0.85, source: "estimate (calibration notes §3)", confidence: estimate)),
     ],
     aiming_aids: [
-        (name: "IR AIMING LASER WITH GOGGLES (PEQ-2 CLASS)", in_service: (from: 2002),
+        (name: "IR AIMING LASER WITH GOGGLES (PEQ-2)", in_service: (from: 2002),
             night_factor: (value: 1.1, source: "estimate (calibration notes §3)", confidence: estimate,
                 notes: "An infrared laser seen through the goggles allows aimed fire at night. Issue date around 2000-03, unconfirmed. Earlier IR aiming lights (AN/PAQ-4 class) are not listed: their issue dates are not in the sources yet.")),
     ],
     anti_armour: [
         // Light anti-armour weapons carried by the riflemen (FM 3-23.25, 2001).
-        (name: "M72 LAW CLASS", in_service: (from: 1963, to: 1986), class: rocket, count: 2,
+        (name: "M72 LAW", in_service: (from: 1963, to: 1986), class: rocket, count: 2,
             load: [(ammo: "rkt_66", count: 1)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),
@@ -105,7 +105,7 @@
             setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "Extend the tube, arm, aim."),
             reload_s: (value: 5.0, source: "estimate", confidence: estimate, notes: "The next man fires his own launcher."),
             signature_factor: (value: 1.5, source: "estimate", confidence: estimate)),
-        (name: "AT4 CLASS", in_service: (from: 1987), class: rocket, count: 2,
+        (name: "AT4", in_service: (from: 1987), class: rocket, count: 2,
             load: [(ammo: "rkt_84", count: 1)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),

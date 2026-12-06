@@ -1,7 +1,7 @@
-// Fictional 93 mm shaped-charge rocket for the RPG-7 class launcher, mirroring the PG-7VL.
+// 93 mm shaped-charge rocket for the RPG-7 class launcher, mirroring the PG-7VL.
 (
     id: "rkt_pg7vl",
-    name: "ROCKET 93 (PG-7VL CLASS)",
+    name: "PG-7VL",
     mirrors: "PG-7VL",
     kind: heat,
     in_service: (from: 1977),

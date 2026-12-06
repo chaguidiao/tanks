@@ -17,7 +17,7 @@ const P1: PlatoonId = PlatoonId(1);
 const DAY: u32 = 10 * 3600;
 
 fn platoon(y: f64) -> Vec<sim_data::UnitDef> {
-    (0..4).map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [250.0 + i as f64 * 100.0, y], 0.0, Some("1"))).collect()
+    (0..4).map(|i| unit(&format!("1-{}", i + 1), "m1a1", [250.0 + i as f64 * 100.0, y], 0.0, Some("1"))).collect()
 }
 
 #[test]
@@ -46,7 +46,7 @@ fn occupy_bp_finds_hull_down_positions_within_120_s() {
     assert_eq!(set, Some(4), "platoon reports four hull-down positions");
     // Independent check from the threat observers.
     let g = Ground::new(&m, &ds.terrain);
-    let v = ds.vehicle("bulwark_a1").unwrap();
+    let v = ds.vehicle("m1a1").unwrap();
     let q = BpQuery {
         centre: [400.0, 920.0],
         radius: 200.0,
@@ -151,12 +151,10 @@ fn platoon_reacts_to_contact_and_distributes_fire() {
     // Two hostile tanks spread across the front, 2.6 km ahead; the platoon advances in line.
     let ds = data();
     let m = map(&ds, 400, 1000, "cropland", |_, _| 0.0);
-    let red = vec![
-        unit("201", "kurgan_b", [500.0, 3200.0], 180.0, None),
-        unit("202", "kurgan_b", [1100.0, 3200.0], 180.0, None),
-    ];
+    let red =
+        vec![unit("201", "t72b", [500.0, 3200.0], 180.0, None), unit("202", "t72b", [1100.0, 3200.0], 180.0, None)];
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [500.0 + i as f64 * 200.0, 300.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [500.0 + i as f64 * 200.0, 300.0], 0.0, Some("1")))
         .collect();
     let mut sim = Sim::new(&scenario(DAY, blue, red), ds, m).unwrap();
     for u in [5, 6] {

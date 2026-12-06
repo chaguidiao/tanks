@@ -199,7 +199,7 @@ Infantry is in the game to support and threaten tanks, not as a war of its own. 
 
 ## Squads and their carriers
 
-IFVs (WARD M2, SKIF M1) carry squads; the roster lists the men aboard. The squads of a carrier platoon form a **dismount platoon** with the callsign `<platoon>-D` (for example `2-D`), which you select and order like any platoon.
+IFVs (M2 BRADLEY, BMP-2) carry squads; the roster lists the men aboard. The squads of a carrier platoon form a **dismount platoon** with the callsign `<platoon>-D` (for example `2-D`), which you select and order like any platoon.
 
 - **DISMOUNT** (<kbd>U</kbd>, on the carrier platoon or its dismount platoon): the carriers halt for the ramp drill, and the squads get out and take security behind them. Order it short of the danger, not in it: the drill is counted only while the carriers stand still.
 - **MOUNT** (<kbd>U</kbd> again): the squads walk back and board.
@@ -324,7 +324,7 @@ Trucks do not count for victory: they cannot hold an objective, and losing them 
 
 ## Recovery
 
-A tank with a **mobility kill** (tracks or running gear knocked out) can still shoot, but it cannot move. Some scenarios give a side a **recovery platoon** (`R`): an armoured recovery vehicle such as the HAWSER A1 or the BUKSIR, shown with the maintenance symbol (a bar with a jaw at each end, like a spanner) and waiting in the trains.
+A tank with a **mobility kill** (tracks or running gear knocked out) can still shoot, but it cannot move. Some scenarios give a side a **recovery platoon** (`R`): an armoured recovery vehicle such as the M88A1 or the BREM-1, shown with the maintenance symbol (a bar with a jaw at each end, like a spanner) and waiting in the trains.
 
 Select the platoon with the immobilised vehicle and press **RECOVER** (<kbd>O</kbd>, also in the right-click **ORDERS** menu); with more than one recovery platoon a short list asks which. The platoon card lists its immobilised vehicles and where each one is (`M-KILL 1-2 AWAITING RECOVERY · 1-4 UNDER TOW`). The recovery vehicle drives up behind the first one (`R: MOVING TO 1-2.`), takes about five minutes to rig the tow bar, and tows it back to the collection point (`R: 1-2 HOOKED UP, TOWING TO UMCP.`), the place where the recovery platoon waited when you gave the order. It tows at about 16 km/h, slower with a vehicle heavier than it is rated for. Then it goes for the next one, and reports `R: RECOVERY COMPLETE, 2 AT UMCP.` when none is left.
 
@@ -392,7 +392,7 @@ A tank behind a gentle crest can choose how much of itself to show:
 
 When a platoon occupies a battle position, each tank reports what it found. On the selection panel and status card the task reads **HULL-DOWN** (hull hidden, sight sees most of the threat area), **TURRET-DOWN** (hull hidden, sight sees less than half of it), **EXPOSED** (hull visible, sight sees the threat area) or **MASKED** (hull visible and the view is blocked). Plenty of EXPOSED or MASKED means the battle position is on poor ground: move it.
 
-**Gun depression** matters on reverse slopes: Western tanks can lower their guns about 9–10° below horizontal, Soviet-lineage designs only 4–6°. A position that works for a BULWARK may not work for a KURGAN.
+**Gun depression** matters on reverse slopes: Western tanks can lower their guns about 9–10° below horizontal, Soviet-lineage designs only 4–6°. A position that works for an M1 may not work for a T-72.
 
 # How the simulation works
 
@@ -451,7 +451,7 @@ The **DATABASE** (main menu, screen menu, or **DATA**/<kbd>I</kbd> on a selected
 | <span class="pinref">4</span> | "Defeats frontal armour of": the range out to which this round penetrates each vehicle's turret and hull front |
 | <span class="pinref">5</span> | **IN SERVICE ALL** or a year: filter by what exists at a date |
 
-Use it to answer practical questions: *Can my 105 mm sabot kill a KURGAN-B from the front? At what range?* (The defeat table ignores ERA and doesn't stop at the round's maximum range, so treat the longest ranges with care.) The **DOCTRINE** tab shows each side's formations, spacings, report delays and engagement ranges; **COMBAT MODELS** explains detection, penetration, damage, smoke, weather, artillery and suppression.
+Use it to answer practical questions: *Can my 105 mm sabot kill a T-72B from the front? At what range?* (The defeat table ignores ERA and doesn't stop at the round's maximum range, so treat the longest ranges with care.) The **DOCTRINE** tab shows each side's formations, spacings, report delays and engagement ranges; **COMBAT MODELS** explains detection, penetration, damage, smoke, weather, artillery and suppression.
 
 ::fig database-doctrine | crop=396,150,1164,380 | w=90 | The doctrine tab for GENERIC OPFOR, with its formation diagrams.
 
@@ -538,7 +538,7 @@ Scenarios on the map use the saved version the next time they start. Maps are st
 
 # For tinkerers
 
-- **Data files.** Vehicles, rounds, doctrine, weather, smoke, artillery, terrain and scenarios are plain-text RON files under `data/`. Every number has a `source` and a `confidence`. Vehicle names are fictional, but each sheet says which real design it mirrors.
+- **Data files.** Vehicles, rounds, doctrine, weather, smoke, artillery, terrain and scenarios are plain-text RON files under `data/`. Every number has a `source` and a `confidence`. Vehicles carry their real designations; each sheet names the exact variant modelled.
 - **Doctrine packs** (`data/doctrine/<pack>/doctrine.ron`) set formations, spacing, bound length, report and order delays, engagement range, drills, code words and march speeds. A scenario assigns a pack to each side.
 - **`tanks-headless`** generates and bakes maps (`gen`, `bake`), renders map images (`render`), runs scenarios with both sides computer-controlled (`run --scenario … --seed n --summary` prints one CSV line with the winner and losses), runs gunnery duels (`duel`), and verifies replays (`replay`).
 

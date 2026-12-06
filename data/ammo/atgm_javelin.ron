@@ -1,7 +1,7 @@
-// Fictional fire-and-forget top-attack missile, mirroring the Javelin (original launch unit).
+// Fire-and-forget top-attack missile, mirroring the Javelin (original launch unit).
 (
     id: "atgm_javelin",
-    name: "ATGM JV",
+    name: "ATGM JAVELIN",
     mirrors: "FGM-148 Javelin",
     kind: heat,
     guided: true,

@@ -1,7 +1,7 @@
-// Fictional improved Fagot missile, mirroring the 9M111M.
+// Improved Fagot missile, mirroring the 9M111M.
 (
     id: "atgm_fagot_m",
-    name: "ATGM FG-2",
+    name: "ATGM 9M111M",
     mirrors: "9M111M Faktoriya",
     kind: heat,
     guided: true,

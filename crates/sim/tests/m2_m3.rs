@@ -27,8 +27,8 @@ fn pair(start: u32, ridge: f64) -> Sim {
     let m = map(&ds, 200, 800, "grassland", |_, y| ridge * (-((y - 1500.0) / 60.0).powi(2)).exp());
     let sc = scenario(
         start,
-        vec![unit("1-1", "bulwark_a1", [400.0, 500.0], 0.0, None)],
-        vec![unit("201", "kurgan_b", [400.0, 2500.0], 180.0, None)],
+        vec![unit("1-1", "m1a1", [400.0, 500.0], 0.0, None)],
+        vec![unit("201", "t72b", [400.0, 2500.0], 180.0, None)],
     );
     Sim::new(&sc, ds, m).unwrap()
 }
@@ -66,8 +66,8 @@ fn a_ridge_blocks_detection() {
 
 #[test]
 fn frontal_duel_at_2km_favours_the_better_armoured_tank() {
-    // APFSDS 120-A (~600 mm at 2 km) defeats the Kurgan's frontal armour (~480-520 mm);
-    // APFSDS 125-B (~440 mm at 2 km) does not defeat the Bulwark's (~500-550 mm).
+    // APFSDS 120-A (~600 mm at 2 km) defeats the T-72's frontal armour (~480-520 mm);
+    // APFSDS 125-B (~440 mm at 2 km) does not defeat the Abrams's (~500-550 mm).
     let mut sim = pair(DAY, 0.0);
     let events = run(&mut sim, 180.0);
     let w = sim.truth();

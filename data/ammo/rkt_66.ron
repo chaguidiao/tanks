@@ -1,7 +1,7 @@
-// Fictional 66 mm disposable shaped-charge rocket, mirroring the M72 LAW (A2/A3).
+// 66 mm disposable shaped-charge rocket, mirroring the M72 LAW (A2/A3).
 (
     id: "rkt_66",
-    name: "ROCKET 66 (LAW CLASS)",
+    name: "M72 LAW",
     mirrors: "M72A2/A3 LAW",
     kind: heat,
     in_service: (from: 1963),

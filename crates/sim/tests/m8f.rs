@@ -19,10 +19,8 @@ fn ambush_sim(reaction: AmbushReaction, seed: u64) -> Sim {
     let m = map_with(&ds, 400, 400, "grassland", |p| {
         p.features.buildings.push(building(1, 594.0, 594.0, 606.0, 606.0, sim_data::BuildingClass::Masonry));
     });
-    let blue = vec![
-        unit("1-1", "bulwark_a0", [200.0, 720.0], 90.0, Some("1")),
-        unit("1-2", "bulwark_a0", [150.0, 740.0], 90.0, Some("1")),
-    ];
+    let blue =
+        vec![unit("1-1", "m1", [200.0, 720.0], 90.0, Some("1")), unit("1-2", "m1", [150.0, 740.0], 90.0, Some("1"))];
     let red = vec![squad("A", "mr_squad", [600.0, 600.0], Some("2-D"), None)];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.date = (1980, 6, 1);
@@ -135,13 +133,13 @@ fn hamlet_sim(squad: bool) -> Sim {
         }
     });
     let mut blue = vec![
-        unit("1-1", "bulwark_a1", [300.0, 800.0], 90.0, Some("1")),
-        unit("1-2", "bulwark_a1", [250.0, 820.0], 90.0, Some("1")),
+        unit("1-1", "m1a1", [300.0, 800.0], 90.0, Some("1")),
+        unit("1-2", "m1a1", [250.0, 820.0], 90.0, Some("1")),
     ];
     if squad {
         blue.push(squad_unit());
     }
-    let red = vec![unit("211", "kurgan_b", [2300.0, 3000.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [2300.0, 3000.0], 180.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(RED, false);
     sim
@@ -218,12 +216,12 @@ fn bmp_attack() -> Sim {
     let mut red = Vec::new();
     for i in 0..3 {
         let cs = format!("22{}", i + 1);
-        red.push(unit(&cs, "skif_m1", [880.0 + i as f64 * 60.0, 400.0], 0.0, Some("22")));
+        red.push(unit(&cs, "bmp2", [880.0 + i as f64 * 60.0, 400.0], 0.0, Some("22")));
     }
     for i in 0..3 {
         red.push(squad(&format!("22{}A", i + 1), "mr_squad", [0.0, 0.0], None, Some(&format!("22{}", i + 1))));
     }
-    let blue = vec![unit("1-1", "bulwark_a1", [1900.0, 3400.0], 180.0, Some("1"))];
+    let blue = vec![unit("1-1", "m1a1", [1900.0, 3400.0], 180.0, Some("1"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.objectives = vec![sim_data::ObjectiveDef { name: "OBJ".into(), centre: [1000.0, 2600.0], radius_m: 200.0 }];
     sc.sides[1].ai = Some(sim_data::AiPlan {
@@ -275,12 +273,12 @@ fn m2_defence() -> Sim {
         p.features.buildings.push(building(3, 1000.0, 1380.0, 1020.0, 1394.0, sim_data::BuildingClass::Masonry));
     });
     let blue = vec![
-        unit("1-1", "ward_m2", [900.0, 600.0], 0.0, Some("1")),
-        unit("1-2", "ward_m2", [980.0, 600.0], 0.0, Some("1")),
+        unit("1-1", "m2_bradley", [900.0, 600.0], 0.0, Some("1")),
+        unit("1-2", "m2_bradley", [980.0, 600.0], 0.0, Some("1")),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
         squad("1-2A", "rifle_squad_b", [0.0, 0.0], None, Some("1-2")),
     ];
-    let red = vec![unit("211", "kurgan_b", [1000.0, 3400.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [1000.0, 3400.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.sides[0].ai = Some(sim_data::AiPlan {
         tasks: vec![ai_task(
@@ -326,10 +324,8 @@ fn missile_post() -> Sim {
         p.features.buildings.push(building(1, 594.0, 594.0, 606.0, 606.0, sim_data::BuildingClass::Masonry));
         p.features.buildings.push(building(2, 594.0, 464.0, 606.0, 476.0, sim_data::BuildingClass::Masonry));
     });
-    let blue = vec![
-        unit("1-1", "bulwark_a0", [560.0, 2000.0], 90.0, Some("1")),
-        unit("1-2", "bulwark_a0", [660.0, 2000.0], 90.0, Some("1")),
-    ];
+    let blue =
+        vec![unit("1-1", "m1", [560.0, 2000.0], 90.0, Some("1")), unit("1-2", "m1", [660.0, 2000.0], 90.0, Some("1"))];
     let red = vec![squad("AT", "at_team_r", [600.0, 600.0], Some("2-AT"), None)];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.date = (1985, 6, 1);

@@ -309,7 +309,7 @@ mod tests {
     /// An M1A1-class tank (1990: the early sabot is out of service, so it carries none of it)
     /// that has fired 10 sabot rounds, used 500 l and both smoke salvos.
     fn depleted(ds: &sim_data::DataSet) -> (World, Vec<VehicleDef>, Vec<Vec<usize>>, Vec<AmmoDef>) {
-        let def = ds.vehicle("bulwark_a1").unwrap().clone();
+        let def = ds.vehicle("m1a1").unwrap().clone();
         let ammo: Vec<AmmoDef> = def.armament.load.iter().map(|l| ds.ammo(&l.ammo).unwrap().clone()).collect();
         let lo: Vec<usize> = (0..ammo.len()).collect();
         let mut w = World::default();
@@ -332,7 +332,7 @@ mod tests {
     fn default_cargo_shares_the_capacity_over_the_sides_rounds() {
         let ds = data();
         let (_, _, _, ammo) = depleted(&ds);
-        let c = ds.vehicle("carter_c").unwrap().cargo.clone().unwrap();
+        let c = ds.vehicle("m977").unwrap().cargo.clone().unwrap();
         // The tank's 1990 load: 24 of one main-gun round, 12 of another, 4 of a third (index 3).
         let carried = vec![0, 24, 12, 4];
         let st = default_cargo(&c, &carried, &ammo);

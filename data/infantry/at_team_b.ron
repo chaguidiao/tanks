@@ -56,7 +56,7 @@
     ),
     dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
     anti_armour: [
-        (name: "DRAGON CLASS", in_service: (from: 1975, to: 1987), class: missile, count: 1,
+        (name: "DRAGON", in_service: (from: 1975, to: 1987), class: missile, count: 1,
             load: [(ammo: "atgm_dragon", count: 3)],
             sight: (
                 estimated_range_error_fraction: (value: 0.12, source: "US tests via plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Unused for a guided round (no drop)."),
@@ -66,7 +66,7 @@
             setup_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "Mount the tracker on the round, emplace the bipod."),
             reload_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "A new round for each shot."),
             signature_factor: (value: 2.0, source: "estimate", confidence: estimate, notes: "Launch flash and smoke, and a missile in flight that observers follow back to the post.")),
-        (name: "DRAGON CLASS", in_service: (from: 1988, to: 1995), class: missile, count: 1,
+        (name: "DRAGON", in_service: (from: 1988, to: 1995), class: missile, count: 1,
             load: [(ammo: "atgm_dragon2", count: 3)],
             sight: (
                 estimated_range_error_fraction: (value: 0.12, source: "US tests via plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Unused for a guided round (no drop)."),
@@ -76,7 +76,7 @@
             setup_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "As the first version."),
             reload_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "A new round for each shot."),
             signature_factor: (value: 2.0, source: "estimate", confidence: estimate, notes: "Launch flash and smoke, and a missile in flight that observers follow back to the post.")),
-        (name: "JAVELIN CLASS", in_service: (from: 1996), class: missile, count: 1,
+        (name: "JAVELIN", in_service: (from: 1996), class: missile, count: 1,
             load: [(ammo: "atgm_javelin", count: 3)],
             sight: (
                 estimated_range_error_fraction: (value: 0.12, source: "US tests via plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Unused for a guided round (no drop)."),

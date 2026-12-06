@@ -1,7 +1,7 @@
-// Fictional wire/radio-guided anti-tank missile mirroring the 9M113 Konkurs class.
+// Wire/radio-guided anti-tank missile mirroring the 9M113 Konkurs class.
 (
     id: "atgm_sk5",
-    name: "ATGM SK-5",
+    name: "ATGM 9M113 KONKURS",
     mirrors: "9M113 Konkurs",
     kind: heat,
     guided: true,

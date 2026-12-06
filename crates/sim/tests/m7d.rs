@@ -61,7 +61,7 @@ fn secs(t: u64) -> f64 {
 fn call_for_fire_follows_the_fdc_delay_and_time_of_flight() {
     let (ds, m) = world();
     let target = [500.0, 4500.0];
-    let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     call(&mut sim, target, FireKind::He, 2);
     let rep = fire_reports(&run_events(&mut sim, 160.0));
@@ -86,8 +86,7 @@ fn call_for_fire_follows_the_fdc_delay_and_time_of_flight() {
 #[test]
 fn the_battery_is_in_the_picture_with_its_stock() {
     let (ds, m) = world();
-    let sc =
-        with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", [500.0, 4500.0], 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", [500.0, 4500.0], 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let b = sim.perceived(BLUE).fire_support.clone();
     assert_eq!(b.len(), 1);
@@ -110,13 +109,13 @@ fn calls_outside_the_battery_envelope_are_refused() {
         (ok, Some(0), DenyReason::NoAmmo),
     ];
     for (at, he, why) in cases {
-        let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", ok, 0.0, None)], vec![]), he, None);
+        let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", ok, 0.0, None)], vec![]), he, None);
         let mut sim = Sim::new(&sc, ds.clone(), m.clone()).unwrap();
         call(&mut sim, at, FireKind::He, 1);
         let rep = fire_reports(&run_events(&mut sim, 5.0));
         assert_eq!(rep, vec![(0, FireReport::Denied(why))]);
     }
-    let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", ok, 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", ok, 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     call(&mut sim, ok, FireKind::He, 1);
     call(&mut sim, ok, FireKind::He, 1);
@@ -128,7 +127,7 @@ fn calls_outside_the_battery_envelope_are_refused() {
 fn a_battery_can_be_ceased_but_rounds_in_the_air_still_land() {
     let (ds, m) = world();
     let target = [500.0, 4500.0];
-    let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     call(&mut sim, target, FireKind::He, 6);
     run(&mut sim, 80.0); // first volley away at 75 s
@@ -144,7 +143,7 @@ fn range_errors(range: f64) -> Vec<f64> {
     let (ds, m) = world();
     let target = [BATTERY[0], BATTERY[1] + range];
     let sc = with_battery(
-        scenario(NOON, vec![unit("B1", "falcon_r1", [target[0] + 1000.0, target[1]], 0.0, None)], vec![]),
+        scenario(NOON, vec![unit("B1", "scimitar", [target[0] + 1000.0, target[1]], 0.0, None)], vec![]),
         Some(400),
         None,
     );
@@ -199,8 +198,8 @@ fn he_hurts_light_vehicles_far_more_than_tanks() {
         let r: Vec<_> = (0..n).map(|s| vs_vehicle(v, s)).collect();
         (r.iter().filter(|x| x.0).count() as u64, r.iter().filter(|x| x.1).count() as u64)
     };
-    let (_, tank_dead) = count("kurgan_b");
-    let (recon, recon_dead) = count("falcon_r1");
+    let (_, tank_dead) = count("t72b");
+    let (recon, recon_dead) = count("scimitar");
     assert!(recon_dead > tank_dead, "recon destroyed {recon_dead}/{n}, tanks {tank_dead}/{n}");
     assert!(recon >= n / 2, "recon damaged only {recon}/{n}");
     assert!(tank_dead <= n / 4, "tanks destroyed {tank_dead}/{n}");
@@ -210,7 +209,7 @@ fn he_hurts_light_vehicles_far_more_than_tanks() {
 fn bursts_suppress_crews_and_suppression_fades() {
     let (ds, m) = world();
     let target = [500.0, 3500.0];
-    let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     call(&mut sim, target, FireKind::He, 1);
     let mut peak: f64 = 0.0;
@@ -228,8 +227,8 @@ fn near_misses_from_direct_fire_suppress() {
     let (ds, m) = world();
     let sc = scenario(
         NOON,
-        vec![unit("B1", "bulwark_a1", [1200.0, 300.0], 0.0, None)],
-        vec![unit("R1", "kurgan_b", [1200.0, 2300.0], 180.0, None)],
+        vec![unit("B1", "m1a1", [1200.0, 300.0], 0.0, None)],
+        vec![unit("R1", "t72b", [1200.0, 2300.0], 180.0, None)],
     );
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let mut peak: f64 = 0.0;
@@ -247,7 +246,7 @@ fn artillery_smoke_screens_a_position() {
     let (ds, m) = world();
     let target = [500.0, 3500.0];
     let sc = with_battery(
-        scenario(NOON, vec![unit("B1", "bulwark_a1", [target[0] + 600.0, target[1]], 0.0, None)], vec![]),
+        scenario(NOON, vec![unit("B1", "m1a1", [target[0] + 600.0, target[1]], 0.0, None)], vec![]),
         None,
         None,
     );
@@ -268,8 +267,8 @@ fn a_platoon_under_a_burst_reports_indirect_fire_once() {
         scenario(
             NOON,
             vec![
-                unit("1-1", "bulwark_a1", [target[0] + 40.0, target[1]], 0.0, Some("1")),
-                unit("1-2", "bulwark_a1", [target[0] + 100.0, target[1]], 0.0, Some("1")),
+                unit("1-1", "m1a1", [target[0] + 40.0, target[1]], 0.0, Some("1")),
+                unit("1-2", "m1a1", [target[0] + 100.0, target[1]], 0.0, Some("1")),
             ],
             vec![],
         ),
@@ -295,7 +294,7 @@ fn fire_support_is_deterministic() {
     let hash = || {
         let (ds, m) = world();
         let target = [500.0, 3500.0];
-        let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), None, None);
+        let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), None, None);
         let mut sim = Sim::new(&sc, ds, m).unwrap();
         call(&mut sim, target, FireKind::He, 3);
         run(&mut sim, 140.0);
@@ -324,8 +323,8 @@ fn the_commander_ai_calls_fire_on_a_fresh_contact_in_range() {
     let sc = with_ai(with_battery(
         scenario(
             NOON,
-            vec![unit("1-1", "bulwark_a1", [500.0, 1500.0], 0.0, Some("1"))],
-            vec![unit("211", "kurgan_b", [500.0, 3500.0], 180.0, Some("21"))],
+            vec![unit("1-1", "m1a1", [500.0, 1500.0], 0.0, Some("1"))],
+            vec![unit("211", "t72b", [500.0, 3500.0], 180.0, Some("21"))],
         ),
         None,
         None,
@@ -342,8 +341,8 @@ fn the_commander_ai_does_not_call_danger_close() {
     let sc = with_ai(with_battery(
         scenario(
             NOON,
-            vec![unit("1-1", "bulwark_a1", [500.0, 1500.0], 0.0, Some("1"))],
-            vec![unit("211", "kurgan_b", [500.0, 1650.0], 180.0, Some("21"))],
+            vec![unit("1-1", "m1a1", [500.0, 1500.0], 0.0, Some("1"))],
+            vec![unit("211", "t72b", [500.0, 1650.0], 180.0, Some("21"))],
         ),
         None,
         None,
@@ -379,11 +378,8 @@ fn adjusting_fire_cancels_the_systematic_error() {
     let (mut before, mut after) = (0.0, 0.0);
     for seed in 0..8u64 {
         let (ds, m) = world();
-        let mut sc = with_battery(
-            scenario(NOON, vec![unit("O1", "bulwark_a1", [500.0, 3900.0], 0.0, None)], vec![]),
-            None,
-            None,
-        );
+        let mut sc =
+            with_battery(scenario(NOON, vec![unit("O1", "m1a1", [500.0, 3900.0], 0.0, None)], vec![]), None, None);
         sc.seed = seed;
         let mut sim = Sim::new(&sc, ds, m).unwrap();
         call(&mut sim, target, FireKind::He, 1);
@@ -410,8 +406,7 @@ fn adjusting_fire_cancels_the_systematic_error() {
 #[test]
 fn adjusting_needs_a_previous_mission_and_an_idle_battery() {
     let (ds, m) = world();
-    let sc =
-        with_battery(scenario(NOON, vec![unit("O1", "bulwark_a1", [500.0, 3900.0], 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("O1", "m1a1", [500.0, 3900.0], 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     sim.submit_immediate(BLUE, Command::AdjustFire { battery: 0, shift: [10.0, 0.0], volleys: 1 });
     let rep = fire_reports(&run_events(&mut sim, 1.0));
@@ -429,8 +424,8 @@ fn the_commander_ai_screens_with_smoke_on_entering_battle() {
     let mut sc = with_battery(
         scenario(
             NOON,
-            vec![unit("1-1", "bulwark_a1", [500.0, 1500.0], 0.0, Some("1"))],
-            vec![unit("211", "kurgan_b", [500.0, 3500.0], 180.0, Some("21"))],
+            vec![unit("1-1", "m1a1", [500.0, 1500.0], 0.0, Some("1"))],
+            vec![unit("211", "t72b", [500.0, 3500.0], 180.0, Some("21"))],
         ),
         Some(0),
         Some(12),
@@ -462,7 +457,7 @@ fn a_battery_low_on_rounds_restocks_from_the_trains() {
     let (ds, m) = world();
     let target = [500.0, 4500.0];
     let rs = ds.fires.battery("sph155_btry").unwrap().resupply.clone().unwrap();
-    let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), Some(12), Some(2));
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), Some(12), Some(2));
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     assert_eq!(sim.perceived(BLUE).fire_support[0].resupplies_left, rs.loads);
     // Three volleys of four empty the battery, below a quarter of its basic load of 12.
@@ -497,8 +492,7 @@ fn a_battery_low_on_rounds_restocks_from_the_trains() {
 fn a_battery_with_no_loads_in_the_trains_runs_dry() {
     let (ds, m) = world();
     let target = [500.0, 4500.0];
-    let mut sc =
-        with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), Some(4), Some(0));
+    let mut sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), Some(4), Some(0));
     sc.sides[0].fire_support[0].resupplies = Some(0);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     call(&mut sim, target, FireKind::He, 1);
@@ -514,7 +508,7 @@ fn a_battery_displaces_after_its_missions() {
     let (ds, m) = world();
     let target = [500.0, 4500.0];
     let dp = ds.fires.battery("sph155_btry").unwrap().displace.clone().unwrap();
-    let sc = with_battery(scenario(NOON, vec![unit("B1", "bulwark_a1", target, 0.0, None)], vec![]), None, None);
+    let sc = with_battery(scenario(NOON, vec![unit("B1", "m1a1", target, 0.0, None)], vec![]), None, None);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let mut rep = Vec::new();
     for _ in 0..dp.after_missions {

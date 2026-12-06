@@ -1,9 +1,9 @@
-// Fictional gun-launched laser-beam-riding missile mirroring the 9M119 class (fired from the
+// Gun-launched laser-beam-riding missile mirroring the 9M119 class (fired from the
 // 125 mm tank gun). Guided: the gunner holds the sight on the target; no ballistic error. Tandem
 // warhead as in the 9M119M (plan M8B-AT-TEAMS §2.4).
 (
     id: "atgm_refleks",
-    name: "ATGM RF-1 (GUN-LAUNCHED)",
+    name: "ATGM 9M119 REFLEKS",
     mirrors: "9M119 Svir/Refleks",
     kind: heat,
     guided: true,

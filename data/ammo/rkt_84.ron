@@ -1,7 +1,7 @@
-// Fictional 84 mm disposable shaped-charge rocket, mirroring the AT4 (M136).
+// 84 mm disposable shaped-charge rocket, mirroring the AT4 (M136).
 (
     id: "rkt_84",
-    name: "ROCKET 84 (AT4 CLASS)",
+    name: "AT4",
     mirrors: "AT4 (M136)",
     kind: heat,
     in_service: (from: 1987),

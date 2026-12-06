@@ -31,9 +31,9 @@ fn duel(blue: &str, red: &str, configs: Vec<VehicleConfig>) -> (u64, Vec<String>
 /// hits at the same times, same state.
 #[test]
 fn a_stock_configuration_plays_exactly_as_the_plain_vehicle() {
-    let plain = duel("bulwark_a1", "kurgan_b", vec![]);
-    let cfgs = vec![VehicleConfig::stock("bulwark_a1", "S"), VehicleConfig::stock("kurgan_b", "S")];
-    let configured = duel("bulwark_a1~S", "kurgan_b~S", cfgs);
+    let plain = duel("m1a1", "t72b", vec![]);
+    let cfgs = vec![VehicleConfig::stock("m1a1", "S"), VehicleConfig::stock("t72b", "S")];
+    let configured = duel("m1a1~S", "t72b~S", cfgs);
     assert!(!plain.1.is_empty(), "they fight");
     assert_eq!(plain.1, configured.1);
     assert_eq!(plain.0, configured.0);
@@ -47,22 +47,19 @@ fn modules_reach_the_sim_and_dates_hold() {
     let m = map(&ds, 300, 1000, "cropland", |_, _| 0.0);
     let k5 = VehicleConfig {
         name: "K5".into(),
-        base: "kurgan_b".into(),
+        base: "t72b".into(),
         modules: vec!["era_k5".into()],
         load: Vec::new(),
         what_if: false,
     };
-    let b = vec![unit("1-1", "bulwark_a1", [1500.0, 1000.0], 0.0, Some("1"))];
-    let r = vec![unit("211", "kurgan_b~K5", [1500.0, 2800.0], 180.0, Some("21"))];
+    let b = vec![unit("1-1", "m1a1", [1500.0, 1000.0], 0.0, Some("1"))];
+    let r = vec![unit("211", "t72b~K5", [1500.0, 2800.0], 180.0, Some("21"))];
     let mut sc = scenario(12 * 3600, b, r);
     sc.date = (1993, 6, 1);
     sc.configs = vec![k5];
     let sim = Sim::new(&sc, ds.clone(), m.clone()).unwrap();
-    let v = sim.vehicle_defs().iter().find(|v| v.id == "kurgan_b~K5").unwrap();
-    assert_eq!(
-        v.armour.era.as_ref().unwrap().tiles,
-        ds.vehicle("kurgan_c").unwrap().armour.era.as_ref().unwrap().tiles
-    );
+    let v = sim.vehicle_defs().iter().find(|v| v.id == "t72b~K5").unwrap();
+    assert_eq!(v.armour.era.as_ref().unwrap().tiles, ds.vehicle("t90a").unwrap().armour.era.as_ref().unwrap().tiles);
     sc.date = (1990, 6, 1);
     let e = Sim::new(&sc, ds, m).err().unwrap();
     assert!(e.contains("not in service in 1990"), "{e}");

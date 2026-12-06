@@ -5,7 +5,7 @@ use crate::{ServiceDates, Stat};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VehicleDef {
     pub id: String,
-    /// Fictional display name.
+    /// Display name: the real designation (DESIGN.md §14 #43).
     pub name: String,
     /// The real design it mirrors (documentation only).
     pub mirrors: String,

@@ -1,7 +1,7 @@
-// Fictional wire-guided medium anti-tank missile, mirroring the M47 Dragon (first version).
+// Wire-guided medium anti-tank missile, mirroring the M47 Dragon (first version).
 (
     id: "atgm_dragon",
-    name: "ATGM DR-1",
+    name: "ATGM M47 DRAGON",
     mirrors: "M47 Dragon",
     kind: heat,
     guided: true,

@@ -1,7 +1,7 @@
-// Fictional 105 mm white-phosphorus smoke shell (FM 3-11.50: tank gun smoke for screening).
+// 105 mm white-phosphorus smoke shell (FM 3-11.50: tank gun smoke for screening).
 (
     id: "smoke_105",
-    name: "SMOKE WP 105",
+    name: "SMOKE WP M416",
     mirrors: "105 mm WP smoke (M416 class)",
     kind: smoke,
     in_service: (from: 1975),

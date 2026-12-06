@@ -1,9 +1,9 @@
-// Fictional Red armoured recovery vehicle mirroring the BREM-1 (1984), on a T-72A hull.
+// Red armoured recovery vehicle mirroring the BREM-1 (1984), on a T-72A hull.
 // Recovery vehicle (docs/plans/M8C-RECOVERY.md): tows immobilised vehicles to the collection point.
 // Its roof machine gun is for self-defence and is left out, as the trucks' weapons are.
 (
-    id: "buksir",
-    name: "BUKSIR",
+    id: "brem1",
+    name: "BREM-1",
     mirrors: "BREM-1 armoured recovery vehicle",
     in_service: (from: 1984),
     class: recovery,

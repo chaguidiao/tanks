@@ -34,11 +34,11 @@ fn has_fresh_track(sim: &Sim, observer: usize, target: usize) -> bool {
 #[test]
 fn smoke_blinds_an_optical_observer_and_the_track_times_out() {
     let (ds, m) = open_map();
-    // Blue bulwark (k=0) faces the red kurgan (k=1) 700 m to the south.
+    // Blue M1 (k=0) faces the red T-72 (k=1) 700 m to the south.
     let sc = scenario(
         DAY,
-        vec![unit("B1", "bulwark_a1", [800.0, 1000.0], 180.0, None)],
-        vec![unit("R1", "kurgan_b", [800.0, 300.0], 0.0, None)],
+        vec![unit("B1", "m1a1", [800.0, 1000.0], 180.0, None)],
+        vec![unit("R1", "t72b", [800.0, 300.0], 0.0, None)],
     );
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let ids = [sim.truth().id[0], sim.truth().id[1]];
@@ -57,11 +57,11 @@ fn smoke_blinds_an_optical_observer_and_the_track_times_out() {
 #[test]
 fn conventional_smoke_does_not_stop_a_thermal_imager() {
     let (ds, m) = open_map();
-    // Blue bulwark (thermal, k=0) watches a red kurgan (k=1) that screens with ordinary grenades.
+    // Blue M1 (thermal, k=0) watches a red T-72 (k=1) that screens with ordinary grenades.
     let sc = scenario(
         DAY,
-        vec![unit("B1", "bulwark_a1", [800.0, 300.0], 0.0, None)],
-        vec![unit("R1", "kurgan_b", [800.0, 1000.0], 180.0, None)],
+        vec![unit("B1", "m1a1", [800.0, 300.0], 0.0, None)],
+        vec![unit("R1", "t72b", [800.0, 1000.0], 180.0, None)],
     );
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let ids = [sim.truth().id[0], sim.truth().id[1]];
@@ -79,8 +79,8 @@ fn engaged_crews_screen_themselves() {
     let (ds, m) = open_map();
     let sc = scenario(
         DAY,
-        vec![unit("B1", "bulwark_a1", [800.0, 300.0], 0.0, None)],
-        vec![unit("R1", "kurgan_b", [800.0, 1400.0], 180.0, None)],
+        vec![unit("B1", "m1a1", [800.0, 300.0], 0.0, None)],
+        vec![unit("R1", "t72b", [800.0, 1400.0], 180.0, None)],
     );
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let ids = [sim.truth().id[0], sim.truth().id[1]];
@@ -88,7 +88,7 @@ fn engaged_crews_screen_themselves() {
     let ev = run(&mut sim, 120.0);
     assert!(
         ev.iter().any(|e| matches!(e, Event::SmokeLaunched { unit, auto: true } if *unit == ids[0])),
-        "the bulwark screens itself once shot at"
+        "the M1 screens itself once shot at"
     );
     assert!(sim.truth().smoke[0].salvos < 2);
 }
@@ -97,14 +97,14 @@ fn engaged_crews_screen_themselves() {
 fn break_contact_withdraws_the_platoon_behind_smoke() {
     let (ds, m) = open_map();
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [650.0 + i as f64 * 100.0, 700.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [650.0 + i as f64 * 100.0, 700.0], 0.0, Some("1")))
         .collect();
-    let sc = scenario(DAY, blue, vec![unit("R1", "kurgan_b", [800.0, 1400.0], 180.0, None)]);
+    let sc = scenario(DAY, blue, vec![unit("R1", "t72b", [800.0, 1400.0], 180.0, None)]);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let ids: Vec<_> = (0..5).map(|k| sim.truth().id[k]).collect();
     hold_all(&mut sim, &ids);
     run(&mut sim, 40.0);
-    assert!(!sim.perceived(BLUE).contacts.is_empty(), "the platoon knows of the kurgan");
+    assert!(!sim.perceived(BLUE).contacts.is_empty(), "the platoon knows of the T-72");
     let y0 = (0..4).map(|k| sim.truth().transform[k].pos[1]).sum::<f64>() / 4.0;
     sim.submit_immediate(BLUE, Command::BreakContact { platoon: PlatoonId(1) });
     let ev = run(&mut sim, 90.0);

@@ -1,7 +1,7 @@
-// Fictional 73 mm HE-FRAG round for a low-pressure gun, mirroring the OG-15V class.
+// 73 mm HE-FRAG round for a low-pressure gun, mirroring the OG-15V class.
 (
     id: "he_73",
-    name: "HE-FRAG 73",
+    name: "HE-FRAG OG-15V",
     mirrors: "OG-15V",
     kind: he_frag,
     in_service: (from: 1974),

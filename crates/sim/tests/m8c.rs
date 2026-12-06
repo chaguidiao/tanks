@@ -11,7 +11,7 @@ fn setup(fuel_l: f64) -> (Sim, f64) {
     let ds = data();
     let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [600.0 + i as f64 * 60.0, 600.0], 90.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 60.0, 600.0], 90.0, Some("1")))
         .collect();
     let mut sc = scenario(12 * 3600, blue, vec![]);
     sc.sides[0].supply_points = vec![SupplyPointDef {
@@ -22,7 +22,7 @@ fn setup(fuel_l: f64) -> (Sim, f64) {
         rounds: vec![("apfsds_120a".into(), 40)],
         smoke_salvos: 0,
     }];
-    let cap = ds.vehicle("bulwark_a1").unwrap().mobility.fuel_capacity_l.get();
+    let cap = ds.vehicle("m1a1").unwrap().mobility.fuel_capacity_l.get();
     (Sim::new(&sc, ds, m).unwrap(), cap)
 }
 
@@ -170,10 +170,10 @@ fn the_supply_point_serves_the_emptiest_gun_first() {
 /// events.
 fn logpac_scenario(events: Vec<LogisticsEventDef>) -> ScenarioDef {
     let blue = vec![
-        unit("1-1", "bulwark_a1", [600.0, 600.0], 90.0, Some("1")),
-        unit("1-2", "bulwark_a1", [660.0, 600.0], 90.0, Some("1")),
-        unit("2-1", "bulwark_a1", [600.0, 900.0], 90.0, Some("2")),
-        unit("2-2", "bulwark_a1", [660.0, 900.0], 90.0, Some("2")),
+        unit("1-1", "m1a1", [600.0, 600.0], 90.0, Some("1")),
+        unit("1-2", "m1a1", [660.0, 600.0], 90.0, Some("1")),
+        unit("2-1", "m1a1", [600.0, 900.0], 90.0, Some("2")),
+        unit("2-2", "m1a1", [660.0, 900.0], 90.0, Some("2")),
     ];
     let mut sc = scenario(12 * 3600, blue, vec![]);
     sc.sides[0].fire_support = vec![BatteryAssign {
@@ -244,7 +244,7 @@ fn a_rearm_event_refills_the_listed_platoon_at_its_time() {
 fn rearm_and_refuel_never_exceed_the_full_load() {
     let ds = data();
     let m = map(&ds, 300, 300, "cropland", |_, _| 0.0);
-    let cap_l = ds.vehicle("bulwark_a1").unwrap().mobility.fuel_capacity_l.get();
+    let cap_l = ds.vehicle("m1a1").unwrap().mobility.fuel_capacity_l.get();
     let sc = logpac_scenario(vec![
         event(10.0, &[], LogisticsKind::Refuel { fraction: 0.8 }),
         event(10.0, &[], LogisticsKind::Rearm { fraction: 0.75 }),
@@ -341,10 +341,10 @@ fn bad_events_are_rejected_at_load() {
 /// A Blue tank platoon with a cargo and a fuel truck behind it, and the Red units given.
 fn trucks_scenario(red: Vec<sim_data::UnitDef>) -> ScenarioDef {
     let mut blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [600.0 + i as f64 * 60.0, 600.0], 90.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 60.0, 600.0], 90.0, Some("1")))
         .collect();
-    blue.push(unit("SUP-1", "carter_c", [400.0, 300.0], 90.0, Some("SUP")));
-    blue.push(unit("SUP-2", "carter_f", [430.0, 300.0], 90.0, Some("SUP")));
+    blue.push(unit("SUP-1", "m977", [400.0, 300.0], 90.0, Some("SUP")));
+    blue.push(unit("SUP-2", "m978", [430.0, 300.0], 90.0, Some("SUP")));
     scenario(12 * 3600, blue, red)
 }
 
@@ -356,7 +356,7 @@ fn supply_trucks_carry_their_sides_rounds_by_default() {
     let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
     let sim = Sim::new(&trucks_scenario(vec![]), ds.clone(), m).unwrap();
     let w = sim.truth();
-    let cap = ds.vehicle("carter_c").unwrap().cargo.clone().unwrap();
+    let cap = ds.vehicle("m977").unwrap().cargo.clone().unwrap();
     let tank = w.gun[0].as_ref().unwrap();
     let ammo = sim.ammo_table();
     let loaded = w.cargo[4].as_ref().expect("the cargo truck has cargo");
@@ -371,7 +371,7 @@ fn supply_trucks_carry_their_sides_rounds_by_default() {
     assert!((0..ammo.len()).all(|i| loaded.rounds[i] == 0 || carried.contains(&i)), "{:?}", loaded.rounds);
     assert_eq!(loaded.fuel_l, 0.0);
     let fuel = w.cargo[5].as_ref().expect("the fuel truck has cargo");
-    assert_eq!(fuel.fuel_l, ds.vehicle("carter_f").unwrap().cargo.as_ref().unwrap().fuel_l.get());
+    assert_eq!(fuel.fuel_l, ds.vehicle("m978").unwrap().cargo.as_ref().unwrap().fuel_l.get());
     assert!(fuel.rounds.iter().all(|&n| n == 0));
 }
 
@@ -401,7 +401,7 @@ fn trucks_never_fire_are_killed_and_do_not_count_for_victory() {
     let ds = data();
     let m = map(&ds, 1200, 1200, "cropland", |_, _| 0.0);
     // Only the trucks face a Red tank 1.2 km away; the Blue tanks are 5 km off, beyond its reach.
-    let mut sc = trucks_scenario(vec![unit("R1", "kurgan_b", [4200.0, 4200.0], 270.0, Some("R"))]);
+    let mut sc = trucks_scenario(vec![unit("R1", "t72b", [4200.0, 4200.0], 270.0, Some("R"))]);
     for (i, u) in sc.sides[0].units.iter_mut().take(4).enumerate() {
         u.position = [300.0 + i as f64 * 40.0, 300.0];
     }
@@ -426,7 +426,7 @@ fn trucks_never_fire_are_killed_and_do_not_count_for_victory() {
 fn a_gunner_takes_a_tank_before_a_nearer_truck() {
     let ds = data();
     let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
-    let mut sc = trucks_scenario(vec![unit("R1", "kurgan_b", [2200.0, 1200.0], 270.0, Some("R"))]);
+    let mut sc = trucks_scenario(vec![unit("R1", "t72b", [2200.0, 1200.0], 270.0, Some("R"))]);
     // Tank 1-1 at 1.4 km, the cargo truck at 0.8 km; the other Blue vehicles far behind.
     for (i, u) in sc.sides[0].units.iter_mut().enumerate() {
         u.position = [100.0 + i as f64 * 30.0, 100.0];
@@ -545,7 +545,7 @@ fn tailgate_trucks_serve_the_platoon_in_place_and_drive_home() {
     let cap =
         sim_data::DataSet::load(&sim_data::find_data_from(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap())
             .unwrap()
-            .vehicle("bulwark_a1")
+            .vehicle("m1a1")
             .unwrap()
             .mobility
             .fuel_capacity_l
@@ -625,9 +625,9 @@ fn recovery_setup(killed: &[usize]) -> (Sim, sim::view::PlatoonId, sim::view::Pl
     let ds = data();
     let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
     let mut blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [600.0 + i as f64 * 60.0, 600.0], 90.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 60.0, 600.0], 90.0, Some("1")))
         .collect();
-    blue.push(unit("R-1", "hawser_a1", [400.0, 300.0], 90.0, Some("R")));
+    blue.push(unit("R-1", "m88a1", [400.0, 300.0], 90.0, Some("R")));
     let sc = scenario(12 * 3600, blue, vec![]);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     immobilise(&mut sim, killed);
@@ -656,8 +656,8 @@ fn a_recovery_vehicle_tows_immobilised_tanks_home_one_by_one_and_they_are_repair
     use sim::view::RecoveryStage as S;
     let (mut sim, tanks, rec, _) = recovery_setup(&[1, 3]);
     let ds = data();
-    let hawser = ds.vehicle("hawser_a1").unwrap().recovery.clone().unwrap();
-    let mass = ds.vehicle("bulwark_a1").unwrap().mobility.combat_mass_kg.get();
+    let hawser = ds.vehicle("m88a1").unwrap().recovery.clone().unwrap();
+    let mass = ds.vehicle("m1a1").unwrap().mobility.combat_mass_kg.get();
     let tow_speed = hawser.tow_speed(mass);
     assert!(tow_speed < hawser.tow_speed_mps.get(), "an M1A1-class tank is over the M88A1-class rating");
     let hitch = ds.logistics.hitch_m.get();
@@ -821,7 +821,7 @@ fn ai_defence(support: Vec<sim_data::UnitDef>, supply: Vec<SupplyPointDef>) -> (
     let ds = data();
     let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
     let mut blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [600.0 + i as f64 * 60.0, 600.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 60.0, 600.0], 0.0, Some("1")))
         .collect();
     blue.extend(support);
     let mut sc = scenario(12 * 3600, blue, vec![]);
@@ -874,8 +874,8 @@ fn half_empty(sim: &mut Sim) {
 #[test]
 fn the_commander_sends_the_trucks_to_a_platoon_low_on_rounds() {
     let trucks = vec![
-        unit("SUP-1", "carter_c", [400.0, 300.0], 90.0, Some("SUP")),
-        unit("SUP-2", "carter_f", [430.0, 300.0], 90.0, Some("SUP")),
+        unit("SUP-1", "m977", [400.0, 300.0], 90.0, Some("SUP")),
+        unit("SUP-2", "m978", [430.0, 300.0], 90.0, Some("SUP")),
     ];
     let (mut sim, _) = ai_defence(trucks.clone(), vec![]);
     let quiet = run(&mut sim, 600.0);
@@ -940,7 +940,7 @@ fn without_trucks_the_platoon_goes_to_the_supply_point_and_back_to_its_post() {
 /// An immobilised tank of a task, clear of the enemy, is recovered by the free recovery platoon.
 #[test]
 fn the_commander_has_an_immobilised_tank_recovered() {
-    let (mut sim, _) = ai_defence(vec![unit("R-1", "hawser_a1", [400.0, 300.0], 90.0, Some("R"))], vec![]);
+    let (mut sim, _) = ai_defence(vec![unit("R-1", "m88a1", [400.0, 300.0], 90.0, Some("R"))], vec![]);
     run(&mut sim, 150.0);
     immobilise(&mut sim, &[2]);
     let mut complete = None;
@@ -972,7 +972,7 @@ fn a_scenario_unit_can_start_short_of_rounds_and_fuel() {
     let g = w.gun[0].as_ref().unwrap();
     assert_eq!((g.rounds(), g.capacity.iter().sum::<u32>()), (10, 40), "{:?}", g.stock);
     assert_eq!(w.gun[1].as_ref().unwrap().rounds(), 40, "the others are full");
-    let cap = ds.vehicle("bulwark_a1").unwrap().mobility.fuel_capacity_l.get();
+    let cap = ds.vehicle("m1a1").unwrap().mobility.fuel_capacity_l.get();
     assert!((w.mobility[0].as_ref().unwrap().fuel_l - cap * 0.5).abs() < 1e-9);
     sc.sides[0].units[0].ammo_fraction = Some(1.5);
     assert!(Sim::new(&sc, ds, m).err().expect("refused").contains("fractions"));

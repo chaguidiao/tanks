@@ -1,9 +1,9 @@
-// Fictional gun-launched radio-command missile mirroring the 9M112 Kobra class, fired from the
+// Gun-launched radio-command missile mirroring the 9M112 Kobra class, fired from the
 // 125 mm gun of the T-64B and T-80B classes. Guided (SACLOS): the gunner holds the sight on the
 // target and the missile is steered onto it, so there is no ballistic or lead error.
 (
     id: "atgm_kobra",
-    name: "ATGM KB-1 (GUN-LAUNCHED)",
+    name: "ATGM 9M112 KOBRA",
     mirrors: "9M112 Kobra",
     kind: heat,
     guided: true,

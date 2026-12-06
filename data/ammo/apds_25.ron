@@ -1,8 +1,8 @@
-// Fictional 25 mm APDS-T autocannon round mirroring the M791 class. One "round" here is a short
+// 25 mm APDS-T autocannon round mirroring the M791 class. One "round" here is a short
 // burst (see the vehicle).
 (
     id: "apds_25",
-    name: "APDS-T 25",
+    name: "APDS-T M791",
     mirrors: "M791 APDS-T",
     kind: apds,
     stow: autocannon,

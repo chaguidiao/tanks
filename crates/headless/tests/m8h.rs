@@ -63,7 +63,7 @@ fn sim(dir: &Path, ds: &Arc<DataSet>, m: &Arc<terrain::BakedMap>, blue: Vec<Unit
     sc.victory = None;
     sc.sides[0].units = blue;
     sc.sides[0].ai = None;
-    sc.sides[1].units = vec![unit("211", "kurgan_b", [7600.0, 7600.0], 225.0, "21")];
+    sc.sides[1].units = vec![unit("211", "t72b", [7600.0, 7600.0], 225.0, "21")];
     sc.sides[1].ai = None;
     let mut s = Sim::new(&sc, ds.clone(), m.clone()).expect("sim");
     s.set_ai_enabled(BLUE, false);
@@ -73,7 +73,7 @@ fn sim(dir: &Path, ds: &Arc<DataSet>, m: &Arc<terrain::BakedMap>, blue: Vec<Unit
 
 fn tanks(dir: &Path, ds: &Arc<DataSet>, m: &Arc<terrain::BakedMap>) -> Sim {
     let blue = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [SOUTH[0] - 60.0 + 40.0 * i as f64, SOUTH[1]], 0.0, "1"))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [SOUTH[0] - 60.0 + 40.0 * i as f64, SOUTH[1]], 0.0, "1"))
         .collect();
     sim(dir, ds, m, blue)
 }

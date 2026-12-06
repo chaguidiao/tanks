@@ -14,14 +14,14 @@ fn opfor_attack_against_a_defended_ridge_plays_to_endex() {
     // 2 km x 7 km; low ridge north of the objective; Red enters from the north.
     let m = map(&ds, 500, 1750, "cropland", |_, y| 10.0 * (-((y - 1500.0) / 160.0).powi(2)).exp());
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 120.0, 700.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 120.0, 700.0], 0.0, Some("1")))
         .collect();
     let mut red = Vec::new();
     for p in 0..3 {
         for v in 0..3 {
             red.push(unit(
                 &format!("2{}{}", p + 1, v + 1),
-                "kurgan_b",
+                "t72b",
                 [500.0 + p as f64 * 500.0 + v as f64 * 60.0, 6700.0 - v as f64 * 60.0],
                 180.0,
                 Some(&format!("2{}", p + 1)),
@@ -102,8 +102,8 @@ fn opfor_attack_against_a_defended_ridge_plays_to_endex() {
 fn meeting_engagement_lets_either_side_seize_and_otherwise_draws() {
     let ds = data();
     let m = map(&ds, 500, 1750, "cropland", |_, _| 0.0);
-    let blue = vec![unit("1-1", "bulwark_a1", [1000.0, 1200.0], 0.0, Some("1"))];
-    let red = vec![unit("211", "kurgan_b", [1000.0, 6500.0], 180.0, Some("21"))];
+    let blue = vec![unit("1-1", "m1a1", [1000.0, 1200.0], 0.0, Some("1"))];
+    let red = vec![unit("211", "t72b", [1000.0, 6500.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.objectives = vec![ObjectiveDef { name: "OBJ".into(), centre: [1000.0, 1200.0], radius_m: 300.0 }];
     let v = VictoryDef {

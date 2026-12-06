@@ -24,7 +24,7 @@ fn shots_by(ev: &[Event], unit: EntityId) -> usize {
 fn tank_past_squad(from: [f64; 2], to: [f64; 2], heading: f64, seed: u64) -> Sim {
     let ds = data();
     let m = map(&ds, 300, 400, "grassland", |_, _| 0.0);
-    let blue = vec![unit("1-1", "bulwark_a0", from, heading, None)];
+    let blue = vec![unit("1-1", "m1", from, heading, None)];
     let red = vec![squad("A", "mr_squad", [600.0, 600.0], Some("2-D"), None)];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.date = (1980, 6, 1);
@@ -74,7 +74,7 @@ fn missile_post(seed: u64) -> Sim {
 fn missile_post_at(seed: u64, range: f64) -> Sim {
     let ds = data();
     let m = map(&ds, 300, 500, "grassland", |_, _| 0.0);
-    let blue = vec![unit("1-1", "bulwark_a0", [600.0, 400.0], 90.0, None)];
+    let blue = vec![unit("1-1", "m1", [600.0, 400.0], 90.0, None)];
     let red = vec![squad("AT", "at_team_r", [600.0, 400.0 + range], Some("2-D"), None)];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.date = (1985, 6, 1);
@@ -172,7 +172,7 @@ fn house_ambush(offset: f64, seed: u64, alert: bool) -> Sim {
     let m = map_with(&ds, 300, 400, "grassland", |p| {
         p.features.buildings.push(building(1, 594.0, 594.0, 606.0, 606.0, sim_data::BuildingClass::Masonry));
     });
-    let blue = vec![unit("1-1", "bulwark_a0", [150.0, 600.0 + offset], 90.0, None)];
+    let blue = vec![unit("1-1", "m1", [150.0, 600.0 + offset], 90.0, None)];
     let red = vec![squad("A", "mr_squad", [600.0, 586.0], Some("2-D"), None)];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.date = (1980, 6, 1);
@@ -263,7 +263,7 @@ fn platoon_vs_post(seed: u64) -> Sim {
     let ds = data();
     let m = map(&ds, 400, 600, "grassland", |_, _| 0.0);
     let blue = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a0", [700.0 + i as f64 * 60.0, 400.0], 90.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1", [700.0 + i as f64 * 60.0, 400.0], 90.0, Some("1")))
         .collect();
     let red = vec![squad("AT", "at_team_r", [790.0, 1900.0], Some("2-D"), None)];
     let mut sc = scenario(10 * 3600, blue, red);

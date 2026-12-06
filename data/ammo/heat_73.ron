@@ -1,7 +1,7 @@
-// Fictional 73 mm rocket-assisted HEAT round for a low-pressure gun, mirroring the PG-15V class.
+// 73 mm rocket-assisted HEAT round for a low-pressure gun, mirroring the PG-15V class.
 (
     id: "heat_73",
-    name: "HEAT 73",
+    name: "HEAT PG-15V",
     mirrors: "PG-15V",
     kind: heat,
     in_service: (from: 1966),

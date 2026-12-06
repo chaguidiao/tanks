@@ -358,13 +358,13 @@ mod tests {
     #[test]
     fn squads_load_and_fit_their_carriers() {
         let ds = ds();
-        for (squad, carrier) in [("rifle_squad_b", "ward_m2"), ("mr_squad", "skif_m1"), ("mr_squad", "skif_m0")] {
+        for (squad, carrier) in [("rifle_squad_b", "m2_bradley"), ("mr_squad", "bmp2"), ("mr_squad", "bmp1")] {
             let s = ds.squad(squad).expect(squad);
             let t = ds.vehicle(carrier).and_then(|v| v.troops.as_ref()).expect(carrier);
             assert!(s.men <= t.capacity_men, "{squad} ({} men) fits {carrier} ({})", s.men, t.capacity_men);
         }
         // Tanks carry no troops; every fighting vehicle has a coax (supply trucks are unarmed).
-        assert!(ds.vehicle("bulwark_a1").unwrap().troops.is_none());
+        assert!(ds.vehicle("m1a1").unwrap().troops.is_none());
         let fighting = ds
             .vehicles
             .iter()

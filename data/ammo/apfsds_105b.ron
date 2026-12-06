@@ -1,7 +1,7 @@
-// Fictional 105 mm APFSDS mirroring the M833 class (depleted uranium, 1983).
+// 105 mm APFSDS mirroring the M833 class (depleted uranium, 1983).
 (
     id: "apfsds_105b",
-    name: "APFSDS 105-B",
+    name: "APFSDS M833",
     mirrors: "M833",
     kind: apfsds,
     in_service: (from: 1983),

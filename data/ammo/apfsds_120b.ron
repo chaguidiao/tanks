@@ -1,7 +1,7 @@
-// Fictional 120 mm APFSDS mirroring the M829A2/A3 class (depleted uranium, 1992-2000s).
+// 120 mm APFSDS mirroring the M829A2/A3 class (depleted uranium, 1992-2000s).
 (
     id: "apfsds_120b",
-    name: "APFSDS 120-B",
+    name: "APFSDS M829A2",
     mirrors: "M829A2/A3",
     kind: apfsds,
     in_service: (from: 1992),

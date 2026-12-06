@@ -14,12 +14,12 @@ fn mech_sim() -> Sim {
     let ds = data();
     let m = map(&ds, 400, 800, "grassland", |_, _| 0.0);
     let blue = vec![
-        unit("1-1", "ward_m2", [600.0, 400.0], 0.0, Some("1")),
-        unit("1-2", "ward_m2", [700.0, 400.0], 0.0, Some("1")),
+        unit("1-1", "m2_bradley", [600.0, 400.0], 0.0, Some("1")),
+        unit("1-2", "m2_bradley", [700.0, 400.0], 0.0, Some("1")),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
         squad("1-2A", "rifle_squad_b", [0.0, 0.0], None, Some("1-2")),
     ];
-    let red = vec![unit("211", "kurgan_b", [800.0, 3000.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 3000.0], 180.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     sim
@@ -52,7 +52,7 @@ fn a_carrier_cannot_take_more_men_than_it_has_seats() {
     let ds = data();
     let m = map(&ds, 100, 100, "grassland", |_, _| 0.0);
     let blue = vec![
-        unit("1-1", "ward_m2", [200.0, 200.0], 0.0, Some("1")),
+        unit("1-1", "m2_bradley", [200.0, 200.0], 0.0, Some("1")),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
         squad("1-1B", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
     ];
@@ -65,7 +65,7 @@ fn squads_need_a_carrier_listed_first_and_cannot_ride_in_a_tank() {
     let ds = data();
     let m = map(&ds, 100, 100, "grassland", |_, _| 0.0);
     let blue = vec![
-        unit("1-1", "bulwark_a1", [200.0, 200.0], 0.0, Some("1")),
+        unit("1-1", "m1a1", [200.0, 200.0], 0.0, Some("1")),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
     ];
     let err = Sim::new(&scenario(36000, blue, vec![]), ds.clone(), m.clone()).err().unwrap();
@@ -82,10 +82,10 @@ fn squads_in_a_destroyed_carrier_are_lost_with_it() {
     let ds = data();
     let m = map(&ds, 300, 500, "road", |_, _| 0.0);
     let blue = vec![
-        unit("1-1", "ward_m2", [600.0, 400.0], 0.0, Some("1")),
+        unit("1-1", "m2_bradley", [600.0, 400.0], 0.0, Some("1")),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
     ];
-    let red = vec![unit("211", "kurgan_b", [600.0, 1300.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [600.0, 1300.0], 180.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     let mut lost = 0u32;
@@ -230,7 +230,7 @@ fn watch_sim(cover: &str, month: u8, range: f64) -> Sim {
     let ds = data();
     let m = map(&ds, 300, 600, cover, |_, _| 0.0);
     let blue = vec![squad("A", "rifle_squad_b", [600.0, 200.0 + range], Some("1-D"), None)];
-    let red = vec![unit("211", "kurgan_b", [600.0, 200.0], 0.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [600.0, 200.0], 0.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.date.1 = month;
     let mut sim = Sim::new(&sc, ds, m).unwrap();
@@ -288,11 +288,11 @@ fn a_mounted_squad_is_neither_seen_nor_seeing() {
     let ds = data();
     let m = map(&ds, 300, 600, "grassland", |_, _| 0.0);
     let blue = vec![
-        unit("1-1", "ward_m2", [600.0, 900.0], 180.0, None),
+        unit("1-1", "m2_bradley", [600.0, 900.0], 180.0, None),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], Some("1-D"), Some("1-1")),
     ];
     // No platoons: a platoon's fire distribution would assign targets despite WEAPONS HOLD.
-    let red = vec![unit("211", "kurgan_b", [600.0, 200.0], 0.0, None)];
+    let red = vec![unit("211", "t72b", [600.0, 200.0], 0.0, None)];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     for (side, k) in [(SideId(1), 2), (BLUE, 0)] {
@@ -320,7 +320,7 @@ fn tank_vs_squad(tanks: usize, range: f64, in_house: bool, seed: u64) -> Sim {
         p.features.buildings.push(building(1, 594.0, y - 6.0, 606.0, y + 6.0, sim_data::BuildingClass::Masonry));
     });
     let blue = (0..tanks)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [580.0 + i as f64 * 40.0, 200.0], 0.0, None))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [580.0 + i as f64 * 40.0, 200.0], 0.0, None))
         .collect();
     // On the ground beside the house, or (after occupying) inside it.
     let at = if in_house { [600.0, y - 14.0] } else { [560.0, y] };
@@ -496,7 +496,7 @@ fn a_squad_under_fire_in_the_open_runs_for_cover() {
         }
     });
     let blue = vec![squad("A", "rifle_squad_b", [300.0, 700.0], Some("1-D"), None)];
-    let red = vec![unit("211", "kurgan_b", [500.0, 150.0], 0.0, None)];
+    let red = vec![unit("211", "t72b", [500.0, 150.0], 0.0, None)];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     let sq = sim.truth().id[0];
@@ -531,7 +531,7 @@ fn camouflage_slows_optical_detection_of_a_dug_in_squad() {
         let mut total = 0.0;
         for seed in 1..=20 {
             let blue = vec![squad("A", "rifle_squad_b", [600.0, 1200.0], Some("1-D"), None)];
-            let red = vec![unit("211", "kurgan_b", [600.0, 200.0], 0.0, Some("21"))];
+            let red = vec![unit("211", "t72b", [600.0, 200.0], 0.0, Some("21"))];
             let mut sc = scenario(10 * 3600, blue, red);
             sc.seed = seed;
             let mut sim = Sim::new(&sc, ds.clone(), m.clone()).unwrap();
@@ -563,7 +563,7 @@ fn mean_first_detection(sector: f64, range: f64, dug_in: bool) -> f64 {
     let mut total = 0.0;
     for seed in 1..=20 {
         let blue = vec![squad("A", "rifle_squad_b", [600.0, 200.0 + range], Some("1-D"), None)];
-        let red = vec![unit("211", "kurgan_b", [600.0, 200.0], 0.0, Some("21"))];
+        let red = vec![unit("211", "t72b", [600.0, 200.0], 0.0, Some("21"))];
         let mut sc = scenario(10 * 3600, blue, red);
         sc.seed = seed;
         let mut sim = Sim::new(&sc, ds.clone(), m.clone()).unwrap();

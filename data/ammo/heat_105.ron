@@ -1,7 +1,7 @@
-// Fictional 105 mm HEAT-T mirroring the M456 class (1976).
+// 105 mm HEAT-T mirroring the M456 class (1976).
 (
     id: "heat_105",
-    name: "HEAT 105",
+    name: "HEAT M456",
     mirrors: "M456A2",
     kind: heat,
     in_service: (from: 1976),

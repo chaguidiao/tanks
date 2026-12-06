@@ -1,4 +1,4 @@
-// Fictional Red wheeled reconnaissance vehicle mirroring the BRDM-2 (1962): four-wheel armoured
+// Red wheeled reconnaissance vehicle mirroring the BRDM-2 (1962): four-wheel armoured
 // scout car with a 14.5 mm heavy machine gun, the vehicle of Soviet regimental and divisional
 // reconnaissance in the early 1980s (FM 100-2-3, 1991) and still widely used in the 2000s, so it
 // has no end date. One "round" of machine-gun ammunition is a burst.
@@ -7,8 +7,8 @@
 // contact patch that only feeds the ground-pressure figure on the data sheet.
 // Values from public sources; most are open-source summaries (confidence low) or estimates.
 (
-    id: "korsak_r2",
-    name: "KORSAK R2",
+    id: "brdm2",
+    name: "BRDM-2",
     mirrors: "BRDM-2",
     in_service: (from: 1962),
     class: recon,

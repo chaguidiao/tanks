@@ -1,10 +1,10 @@
-// Fictional Blue fuel truck mirroring the M978 HEMTT fuel tanker (1982).
+// Blue fuel truck mirroring the M978 HEMTT fuel tanker (1982).
 // Supply vehicle for tailgate resupply (docs/plans/M8C-TAILGATE-TRUCKS.md): unarmed, soft-skinned.
 // Wheeled mobility is approximated with the tracked model: an equivalent contact patch that gives
 // a tyre ground pressure of about 250 kPa, and a low cross-country speed (TODO ENG wheeled model).
 (
-    id: "carter_f",
-    name: "CARTER F",
+    id: "m978",
+    name: "M978 HEMTT",
     mirrors: "M978 HEMTT fuel tanker",
     in_service: (from: 1982),
     class: support,

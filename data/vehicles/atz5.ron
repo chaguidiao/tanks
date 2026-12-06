@@ -1,15 +1,15 @@
-// Fictional Red ammunition (cargo) truck mirroring the Ural-4320 cargo truck (1977).
+// Red fuel truck mirroring the ATZ-5-4320 fuel truck (Ural-4320 chassis) (1980).
 // Supply vehicle for tailgate resupply (docs/plans/M8C-TAILGATE-TRUCKS.md): unarmed, soft-skinned.
 // Wheeled mobility is approximated with the tracked model: an equivalent contact patch that gives
 // a tyre ground pressure of about 250 kPa, and a low cross-country speed (TODO ENG wheeled model).
 (
-    id: "volok_c",
-    name: "VOLOK C",
-    mirrors: "Ural-4320 cargo truck",
-    in_service: (from: 1977),
+    id: "atz5",
+    name: "ATZ-5",
+    mirrors: "ATZ-5-4320 fuel truck (Ural-4320 chassis)",
+    in_service: (from: 1980),
     class: support,
     dimensions: (
-        hull_length_m: (value: 7.4, source: "Jane's Military Vehicles and Logistics (open editions)", confidence: low),
+        hull_length_m: (value: 7.6, source: "Jane's Military Vehicles and Logistics (open editions)", confidence: low),
         width_m: (value: 2.5, source: "Jane's Military Vehicles and Logistics (open editions)", confidence: low),
         height_m: (value: 2.9, source: "Jane's Military Vehicles and Logistics (open editions)", confidence: low),
         hull_height_m: (value: 2.5, source: "estimate", confidence: estimate, notes: "Cab and body roof; the whole truck is a soft target."),
@@ -42,7 +42,7 @@
     ),
     crew: 2,
     sensors: [
-        (name: "DRIVER AND CO-DRIVER (WINDSCREEN)", kind: optical, in_service: (from: 1977),
+        (name: "DRIVER AND CO-DRIVER (WINDSCREEN)", kind: optical, in_service: (from: 1980),
             cycles_per_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "Unaided eyes, as a tank commander unbuttoned.")),
     ],
     fire_control: (
@@ -74,14 +74,14 @@
         hull_rear: (value: 3.0, source: "estimate", confidence: estimate),
         top: (value: 2.0, source: "estimate", confidence: estimate),
     ),
-    ammo_stowage: exposed,
+    ammo_stowage: isolated,
     cargo: (
         payload_kg: (value: 5000.0, source: "Jane's Military Vehicles and Logistics (open editions): rated payload", confidence: low),
-        fuel_l: (value: 0.0, source: "carries no bulk fuel", confidence: high),
-        main_gun_rounds: 80,
-        autocannon_rounds: 1000,
-        missiles: 8,
-        smoke_salvos: 12,
+        fuel_l: (value: 5000.0, source: "Jane's Military Vehicles and Logistics (open editions): 5 m3 tank", confidence: low),
+        main_gun_rounds: 0,
+        autocannon_rounds: 0,
+        missiles: 0,
+        smoke_salvos: 0,
     ),
-    // Cargo rounds (estimate): about 40 kg per packed 125 mm two-part round, 1 kg per packed autocannon round, 30 kg per missile: 80 x 40 + 1000 x 1 + 8 x 30 = 4.4 t of the 5 t payload.
+    // Cargo rounds (estimate): none: a fuel tanker.
 )

@@ -1,8 +1,8 @@
-// Fictional 120 mm APFSDS mirroring the original M829 (depleted uranium, 1985). Replaced by the
+// 120 mm APFSDS mirroring the original M829 (depleted uranium, 1985). Replaced by the
 // M829A1 class (apfsds_120a) from 1988; a 1985-87 M1A1 carries this one.
 (
     id: "apfsds_120_early",
-    name: "APFSDS 120-E",
+    name: "APFSDS M829",
     mirrors: "M829",
     kind: apfsds,
     in_service: (from: 1985, to: 1989),

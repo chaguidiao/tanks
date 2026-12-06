@@ -1,8 +1,8 @@
-// Fictional 105 mm tandem shaped-charge rocket for the RPG-7 class launcher, mirroring the
+// 105 mm tandem shaped-charge rocket for the RPG-7 class launcher, mirroring the
 // PG-7VR: a 64 mm precursor fires reactive armour ahead of the main charge.
 (
     id: "rkt_pg7vr",
-    name: "ROCKET 105 TANDEM (PG-7VR CLASS)",
+    name: "PG-7VR TANDEM",
     mirrors: "PG-7VR",
     kind: heat,
     tandem: true,

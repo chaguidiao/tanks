@@ -1,7 +1,7 @@
-// Fictional laser-beam-riding heavy anti-tank missile, mirroring the 9M133 Kornet.
+// Laser-beam-riding heavy anti-tank missile, mirroring the 9M133 Kornet.
 (
     id: "atgm_kornet",
-    name: "ATGM KR",
+    name: "ATGM 9M133 KORNET",
     mirrors: "9M133 Kornet",
     kind: heat,
     guided: true,

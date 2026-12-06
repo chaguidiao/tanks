@@ -1,14 +1,14 @@
-// Fictional Red MBT mirroring the Soviet T-80B (1978; T-80BV with reactive armour from 1985):
+// Red MBT mirroring the Soviet T-80B (1978; T-80BV with reactive armour from 1985):
 // gas-turbine engine, 125 mm gun that also fires a radio-command missile, laser rangefinder sight
 // with a ballistic computer, no thermal sight. Still in Russian service in the 2000s, so it has no
 // end date (later thermal upgrades are outside the data's years and are not modelled).
 // Values from public sources; most are open-source summaries (confidence low) or estimates.
-// Sabot: as kholm_b, the 3BM22-class round before 1986 and the 3BM42-class round after (dated
+// Sabot: as t64b, the 3BM22-class round before 1986 and the 3BM42-class round after (dated
 // stowage entries). Load 38 rounds (open-source summaries of the T-80 family, 2026: T-80B 38;
 // confidence low); the split between round types is an estimate.
 (
-    id: "uval_b",
-    name: "UVAL-B",
+    id: "t80b",
+    name: "T-80B",
     mirrors: "T-80B/BV",
     in_service: (from: 1978),
     class: mbt,
@@ -75,7 +75,7 @@
         laser_range_error_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "Same laser class as the T-64B."),
         estimated_range_error_fraction: (value: 0.12, source: "estimate", confidence: estimate, notes: "Stadiametric fallback, as the T-72."),
         ballistic_error_mrad: (value: 0.25, source: "estimate", confidence: estimate,
-            notes: "1A33-class system with a ballistic computer, as the T-64B (data/vehicles/kholm_b.ron)."),
+            notes: "1A33-class system with a ballistic computer, as the T-64B (data/vehicles/t64b.ron)."),
         aim_error_mrad: (value: 0.15, source: "estimate", confidence: estimate, notes: "Same as the T-72."),
         moving_error_mrad: (value: 0.7, source: "estimate", confidence: estimate, notes: "Two-plane stabiliser linked to a stabilised sight, as the T-64B."),
         lead_error_fraction: (value: 0.2, source: "estimate", confidence: estimate, notes: "Lead computed by the fire-control computer, as the T-64B."),
@@ -104,7 +104,7 @@
             in_service: (from: 1985),
             tiles: 90,
             coverage: (value: 0.7, source: "estimate: tiles cover the glacis, turret front and side skirts but not every spot", confidence: estimate,
-                notes: "Same first-generation fit as kurgan_b."),
+                notes: "Same first-generation fit as t72b."),
             ce_defeat: (value: 0.6, source: "open-source estimates: first-generation ERA (Kontakt-1 class) cuts HEAT penetration by roughly half to two thirds", confidence: low),
             ke_gain_mm: (value: 15.0, source: "open-source estimates: first-generation ERA adds little against long-rod penetrators", confidence: low),
         ),

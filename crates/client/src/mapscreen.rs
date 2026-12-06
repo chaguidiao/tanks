@@ -118,7 +118,7 @@ pub struct MapScreen {
 }
 
 fn traffic_class(def: &sim_data::ScenarioDef) -> String {
-    def.sides.first().and_then(|s| s.units.first()).map_or("bulwark_a1".to_owned(), |u| u.vehicle.clone())
+    def.sides.first().and_then(|s| s.units.first()).map_or("m1a1".to_owned(), |u| u.vehicle.clone())
 }
 
 impl MapScreen {
@@ -147,7 +147,7 @@ impl MapScreen {
     }
 
     pub fn terrain_editor(map_id: String, map: Arc<BakedMap>, pkg: AuthoringPackage, ctx: &Ctx) -> Self {
-        let class = ctx.ds.vehicles.first().map_or("bulwark_a1".to_owned(), |v| v.id.clone());
+        let class = ctx.ds.vehicles.first().map_or("m1a1".to_owned(), |v| v.id.clone());
         let mode = Mode::Terrain { editor: Box::new(Editor::new(pkg)), bake: BakeQueue::default() };
         Self::new(map_id, map, &class, mode, ctx.settings)
     }

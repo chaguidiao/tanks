@@ -19,12 +19,12 @@ fn mech_sim() -> Sim {
         p.features.buildings.push(building(1, 640.0, 1400.0, 664.0, 1414.0, sim_data::BuildingClass::Masonry));
     });
     let blue = vec![
-        unit("1-1", "ward_m2", [600.0, 400.0], 0.0, Some("1")),
-        unit("1-2", "ward_m2", [700.0, 400.0], 0.0, Some("1")),
+        unit("1-1", "m2_bradley", [600.0, 400.0], 0.0, Some("1")),
+        unit("1-2", "m2_bradley", [700.0, 400.0], 0.0, Some("1")),
         squad("1-1A", "rifle_squad_b", [0.0, 0.0], None, Some("1-1")),
         squad("1-2A", "rifle_squad_b", [0.0, 0.0], None, Some("1-2")),
     ];
-    let red = vec![unit("211", "kurgan_b", [800.0, 3000.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 3000.0], 180.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     sim

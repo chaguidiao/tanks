@@ -38,7 +38,7 @@
 <dt>Defilade</dt><dd>Protection from enemy fire or observation by terrain.</dd>
 <dt>Delay</dt><dd>Trading space for time: fighting from successive positions and falling back before being fixed.</dd>
 <dt>Demolition (prepared)</dt><dd>A bridge wired with charges, blown at a set time, on a code word or when the enemy comes close. What is on the deck is lost, and the gap becomes an obstacle.</dd>
-<dt>Detection, recognition, identification</dt><dd>The levels of seeing a target: <i>something is there</i>, <i>it is a tank</i>, <i>it is a KURGAN-B</i>.</dd>
+<dt>Detection, recognition, identification</dt><dd>The levels of seeing a target: <i>something is there</i>, <i>it is a tank</i>, <i>it is a T-72B</i>.</dd>
 <dt>Dismount</dt><dd>Infantry getting out of its carrier to fight on foot; mount is the reverse.</dd>
 <dt>Displace</dt><dd>Move from one position to another, usually to an alternate.</dd>
 <dt>Dragon's teeth</dt><dd>Rows of concrete blocks that stop vehicles. Men walk between them.</dd>
@@ -63,7 +63,7 @@
 <dt>HE / HE-FRAG</dt><dd>High-explosive (fragmentation) rounds, for soft and light targets.</dd>
 <dt>H-hour</dt><dd>The time an operation starts (here: the end of planning).</dd>
 <dt>Hull-down</dt><dd>Only the turret is exposed over cover; the tank can fire.</dd>
-<dt>IFV (infantry fighting vehicle)</dt><dd>An armoured vehicle carrying infantry and a cannon, often a missile launcher (WARD M2, SKIF M1). Thin armour.</dd>
+<dt>IFV (infantry fighting vehicle)</dt><dd>An armoured vehicle carrying infantry and a cannon, often a missile launcher (M2 BRADLEY, BMP-2). Thin armour.</dd>
 <dt>Image intensifier</dt><dd>A night sight that amplifies starlight and moonlight.</dd>
 <dt>Intent</dt><dd>The commander's statement of purpose and desired end state.</dd>
 <dt>KE (kinetic energy)</dt><dd>Penetration by mass and velocity (sabot rounds).</dd>
@@ -74,7 +74,7 @@
 <dt>LOGPAC (logistics package)</dt><dd>A convoy that brings a unit ammunition, fuel and other supplies; in the game an instant refill at a set time.</dd>
 <dt>LOS (line of sight)</dt><dd>Whether two points can see each other.</dd>
 <dt>Masked</dt><dd>Here: a position where the hull is visible but the view towards the threat is blocked.</dd>
-<dt>MBT (main battle tank)</dt><dd>A tank designed for all combat roles: BULWARK, KURGAN.</dd>
+<dt>MBT (main battle tank)</dt><dd>A tank designed for all combat roles: M1, T-72.</dd>
 <dt>MGRS</dt><dd>Military grid reference system. The game uses a simplified local version.</dd>
 <dt>Mil</dt><dd>An angle unit: 6400 mils in a circle; one mil is about 1 m at 1 km.</dd>
 <dt>Military crest</dt><dd>The line just below the hilltop from which the whole forward slope can be seen.</dd>
@@ -200,51 +200,51 @@
 
 # Vehicles and ammunition
 
-All vehicles are fictional names for designs that mirror real ones. Numbers are from public sources or are marked estimates; the database has the details.
+Vehicles carry their real designations. Numbers are from public sources or are marked estimates; the database has the details.
 
-| Vehicle | Mirrors | In service | Type | Crew | Main armament | Turret front vs KE (mm RHA) | Night sight |
+| Vehicle | Variant modelled | In service | Type | Crew | Main armament | Turret front vs KE (mm RHA) | Night sight |
 |---|---|---|---|---|---|---|---|
-| **BULWARK A0** | M1 Abrams | 1980 | Tank | 4 | 105 mm gun | 360 | Thermal |
-| **BULWARK A1** | M1A1 Abrams | 1985 | Tank | 4 | 120 mm gun | 550 | Thermal |
-| **BULWARK A2** | M1A2 SEP | 2000 | Tank | 4 | 120 mm gun | 760 | 2nd-gen thermal (gunner and commander) |
-| **WARD M2** | M2 Bradley | 1981 | IFV | 3 | 25 mm cannon, TOW missiles | 38 | Thermal (2nd gen from 2000) |
-| **FALCON R1** | FV107 Scimitar | 1975 | Recon | 3 | 30 mm cannon | 12 | Thermal |
-| **KURGAN-A** | T-72A | 1979 | Tank | 3 | 125 mm gun | 440 | Active IR |
-| **KURGAN-B** | T-72B | 1985 | Tank | 3 | 125 mm gun; ERA from 1988 | 520 | Active IR (thermal upgrade from 2005) |
-| **KURGAN-C** | T-90A | 2005 | Tank | 3 | 125 mm gun and gun-launched missiles; heavy ERA | 600 + ERA | Thermal |
-| **SKIF M1** | BMP-2 | 1980 | IFV | 3 | 30 mm cannon, SK-5 missiles | 30 | — |
+| **M1** | M1 Abrams | 1980 | Tank | 4 | 105 mm gun | 360 | Thermal |
+| **M1A1** | M1A1 Abrams | 1985 | Tank | 4 | 120 mm gun | 550 | Thermal |
+| **M1A2 SEP** | M1A2 SEP | 2000 | Tank | 4 | 120 mm gun | 760 | 2nd-gen thermal (gunner and commander) |
+| **M2 BRADLEY** | M2 Bradley | 1981 | IFV | 3 | 25 mm cannon, TOW missiles | 38 | Thermal (2nd gen from 2000) |
+| **SCIMITAR** | FV107 Scimitar | 1975 | Recon | 3 | 30 mm cannon | 12 | Thermal |
+| **T-72A** | T-72A | 1979 | Tank | 3 | 125 mm gun | 440 | Active IR |
+| **T-72B** | T-72B | 1985 | Tank | 3 | 125 mm gun; ERA from 1988 | 520 | Active IR (thermal upgrade from 2005) |
+| **T-90A** | T-90A | 2005 | Tank | 3 | 125 mm gun and gun-launched missiles; heavy ERA | 600 + ERA | Thermal |
+| **BMP-2** | BMP-2 | 1980 | IFV | 3 | 30 mm cannon, Konkurs missiles | 30 | — |
 
 | Round family | Kind | Used against | Notes |
 |---|---|---|---|
-| APFSDS 105-A/B, 120-E/A/B, 125-A/B/C | Kinetic (sabot) | Tanks | Penetration falls with range. Later letters are later, stronger generations, each with an in-service date |
-| HEAT 105, HEAT-MP 120, HEAT 125 | Shaped charge | IFVs, tanks from the side | Constant penetration; badly hit by ERA and composite armour |
-| HE-FRAG 125, HE/HEI 25/30 | High explosive | Light vehicles | |
-| APDS 25/30 | Kinetic | Light vehicles | Short range (about 2 km) |
-| ATGM TOW-1/TOW-2, SK-5, RF-1 | Guided missile | Tanks | 3.75–5 km, slow flight (12 s reload for vehicle launchers) |
-| SMOKE 105/120 | Smoke shell | — | White phosphorus, about 20 m, 70 s |
+| APFSDS M735/M833 (105), M829/A1/A2 (120), 3BM22/42/42M (125) | Kinetic (sabot) | Tanks | Penetration falls with range. Later letters are later, stronger generations, each with an in-service date |
+| HEAT M456, HEAT-MP M830, HEAT 3BK14 | Shaped charge | IFVs, tanks from the side | Constant penetration; badly hit by ERA and composite armour |
+| HE-FRAG 3OF19, HEI-T M792, HE-T 30 MM | High explosive | Light vehicles | |
+| APDS-T M791, APDS-T 30 MM | Kinetic | Light vehicles | Short range (about 2 km) |
+| ATGM TOW/TOW-2, 9M113 KONKURS, 9M119 REFLEKS | Guided missile | Tanks | 3.75–5 km, slow flight (12 s reload for vehicle launchers) |
+| SMOKE WP M416, SMOKE WP 120 | Smoke shell | — | White phosphorus, about 20 m, 70 s |
 
 # Scenarios
 
 | Scenario | File | Year, time | Map | You command | Enemy |
 |---|---|---|---|---|---|
-| HOLD THE VILLAGE | `m5-hold-the-village` | 1990, 06:00 | demo | 8 BULWARK A1 | 9 KURGAN-B |
+| HOLD THE VILLAGE | `m5-hold-the-village` | 1990, 06:00 | demo | 8 M1A1 | 9 T-72B |
 | MOVEMENT PRACTICE | `m1-move` | 1990, 06:00 | demo | 1 platoon | — |
 | MIXED FORCE | `m7b-mixed-force` | 1990, 06:00 | demo | Tanks and a recon section | Tank platoon, 2 IFV platoons |
 | FOG AT DAWN | `m7c-fog-at-dawn` | 1990, 06:30, fog | demo | Tanks | Tank company |
 | NIGHT ATTACK | `m7c-night-attack` | 1990, 02:00 | demo | Tanks | Tank company |
-| FIRE SUPPORT | `m7d-fire-support` | 1990, 06:00 | demo | 8 BULWARK A1, 155 mm battery | Tank company |
-| HASTY ATTACK | `cw-hasty-attack` | 1986, 08:00 | uplands | 2 BULWARK platoons, 1 WARD platoon, 155 mm battery | Tanks and IFVs in a village, reserve |
-| NIGHT DELAY | `cw-night-delay` | 1987, 01:30 | uplands | 2 tank platoons, WARD reserve | Recon-led attack with 152 mm artillery |
-| VILLAGE DEFENCE | `cw-village-defence` | 1987, 06:00 | uplands | 8 BULWARK A0, 3 WARD M2 | 25 vehicles |
-| DELAY IN DEPTH | `mod-delay-in-depth` | 2005, 10:00, haze | uplands | 2 BULWARK A2 platoons, WARD M2 reserve | 24 vehicles, recon, 152 mm artillery |
-| DUSK ATTACK | `mod-dusk-attack` | 2005, 17:30 | demo | 2 BULWARK A2 platoons, 1 WARD M2 platoon, 155 mm battery | KURGAN-C, KURGAN-B, IFVs, KURGAN-C reserve |
-| FOG MEETING | `mod-fog-meeting` | 2005, 06:30, fog | demo | 1 BULWARK A2 platoon, 1 WARD M2 platoon | KURGAN-C, KURGAN-B, IFVs |
-| DISMOUNTS IN THE VILLAGE | `m8b-dismounts` | 1985, 10:00 | demo | 3 WARD M2 with rifle squads | 3 KURGAN A, 3 SKIF M0 with squads |
-| AMBUSH IN THE VILLAGE | `m8b-ambush` | 1987, 10:00 | demo | 4 BULWARK A1 | RPG squads and a missile team in the houses |
-| CLEARING THE VILLAGE | `m8f-ambush` | 1987, 10:00 | demo | 4 BULWARK A1, 3 WARD M2 with rifle squads | Infantry with RPGs and a missile team in the houses |
-| THE MARKET TOWN | `m8h-town` | 1987, 09:00 | town | 4 BULWARK A1, 3 WARD M2 with rifle squads | 9 KURGAN-B, 6 SKIF M1 with squads |
-| LONG DEFENCE | `m8c-long-defence` | 1987, 05:30 | demo | 8 BULWARK A1 (10 rounds each), 2 supply trucks, 1 HAWSER A1, supply point | 36 KURGAN-A in three waves |
-| DELIBERATE BREACH | `m8d-deliberate-breach` | 1990, 07:00 | uplands | 8 BULWARK A1, one with a mine plough and one with a roller | 8 KURGAN-B, 2 SKIF M1 in a village behind a minefield and wire |
+| FIRE SUPPORT | `m7d-fire-support` | 1990, 06:00 | demo | 8 M1A1, 155 mm battery | Tank company |
+| HASTY ATTACK | `cw-hasty-attack` | 1986, 08:00 | uplands | 2 M1 platoons, 1 BRADLEY platoon, 155 mm battery | Tanks and IFVs in a village, reserve |
+| NIGHT DELAY | `cw-night-delay` | 1987, 01:30 | uplands | 2 tank platoons, BRADLEY reserve | Recon-led attack with 152 mm artillery |
+| VILLAGE DEFENCE | `cw-village-defence` | 1987, 06:00 | uplands | 8 M1, 3 M2 BRADLEY | 25 vehicles |
+| DELAY IN DEPTH | `mod-delay-in-depth` | 2005, 10:00, haze | uplands | 2 M1A2 SEP platoons, M2 BRADLEY reserve | 24 vehicles, recon, 152 mm artillery |
+| DUSK ATTACK | `mod-dusk-attack` | 2005, 17:30 | demo | 2 M1A2 SEP platoons, 1 M2 BRADLEY platoon, 155 mm battery | T-90A, T-72B, IFVs, T-90A reserve |
+| FOG MEETING | `mod-fog-meeting` | 2005, 06:30, fog | demo | 1 M1A2 SEP platoon, 1 M2 BRADLEY platoon | T-90A, T-72B, IFVs |
+| DISMOUNTS IN THE VILLAGE | `m8b-dismounts` | 1985, 10:00 | demo | 3 M2 BRADLEY with rifle squads | 3 T-72 A, 3 BMP-1 with squads |
+| AMBUSH IN THE VILLAGE | `m8b-ambush` | 1987, 10:00 | demo | 4 M1A1 | RPG squads and a missile team in the houses |
+| CLEARING THE VILLAGE | `m8f-ambush` | 1987, 10:00 | demo | 4 M1A1, 3 M2 BRADLEY with rifle squads | Infantry with RPGs and a missile team in the houses |
+| THE MARKET TOWN | `m8h-town` | 1987, 09:00 | town | 4 M1A1, 3 M2 BRADLEY with rifle squads | 9 T-72B, 6 BMP-2 with squads |
+| LONG DEFENCE | `m8c-long-defence` | 1987, 05:30 | demo | 8 M1A1 (10 rounds each), 2 supply trucks, 1 M88A1, supply point | 36 T-72A in three waves |
+| DELIBERATE BREACH | `m8d-deliberate-breach` | 1990, 07:00 | uplands | 8 M1A1, one with a mine plough and one with a roller | 8 T-72B, 2 BMP-2 in a village behind a minefield and wire |
 
 # Troubleshooting
 

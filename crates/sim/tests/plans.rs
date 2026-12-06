@@ -19,9 +19,9 @@ fn setup() -> (std::sync::Arc<sim_data::DataSet>, std::sync::Arc<terrain::BakedM
     let ds = data();
     let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [800.0, 5400.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 5400.0], 180.0, Some("21"))];
     let sc = scenario(10 * 3600, blue, red);
     (ds, m, sc)
 }
@@ -361,10 +361,10 @@ fn a_contact_drill_mid_leg_resumes_the_same_step() {
     let ds = data();
     let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
         .collect();
     // A lone enemy ahead, close to the route, holding fire is not needed: it just sits there.
-    let red = vec![unit("211", "kurgan_b", [1300.0, 1500.0], 270.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [1300.0, 1500.0], 270.0, Some("21"))];
     let sc = scenario(10 * 3600, blue, red);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
@@ -451,12 +451,12 @@ fn two_platoon_sim() -> Sim {
     let ds = data();
     let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
     let mut blue: Vec<_> = (0..2)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [500.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [500.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
         .collect();
     blue.extend(
-        (0..2).map(|i| unit(&format!("2-{}", i + 1), "bulwark_a1", [1100.0 + i as f64 * 60.0, 400.0], 0.0, Some("2"))),
+        (0..2).map(|i| unit(&format!("2-{}", i + 1), "m1a1", [1100.0 + i as f64 * 60.0, 400.0], 0.0, Some("2"))),
     );
-    let red = vec![unit("211", "kurgan_b", [800.0, 5400.0], 180.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [800.0, 5400.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.sides[0].fire_support = vec![sim_data::BatteryAssign {
         callsign: "ARTY 1".into(),
@@ -562,9 +562,9 @@ fn continue_keeps_moving_under_contact_where_the_drill_halts() {
         let ds = data();
         let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
         let blue: Vec<_> = (0..4)
-            .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+            .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
             .collect();
-        let red = vec![unit("211", "kurgan_b", [1300.0, 1500.0], 270.0, Some("21"))];
+        let red = vec![unit("211", "t72b", [1300.0, 1500.0], 270.0, Some("21"))];
         let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
         sim.set_ai_enabled(SideId(1), false);
         if let Some(r) = reaction {
@@ -583,9 +583,9 @@ fn a_contact_branch_diverts_the_platoon_and_runs_the_actions_there() {
     let ds = data();
     let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [1300.0, 2600.0], 270.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [1300.0, 2600.0], 270.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     let mut a = step_at(1, [800.0, 1400.0]);
@@ -650,9 +650,9 @@ fn conditions_read_the_picture_not_the_truth() {
         // A ridge across the map hides everything behind it.
         let m = map(&ds, 400, 1400, "cropland", |_, y| if (2000.0..2200.0).contains(&y) { 60.0 } else { 0.0 });
         let blue: Vec<_> = (0..4)
-            .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+            .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
             .collect();
-        let red = vec![unit("211", "kurgan_b", enemy_at, 180.0, Some("21"))];
+        let red = vec![unit("211", "t72b", enemy_at, 180.0, Some("21"))];
         let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
         sim.set_ai_enabled(SideId(1), false);
         sim.submit_immediate(
@@ -700,9 +700,9 @@ fn a_contact_branch_leaves_at_once_under_the_default_drill() {
     let ds = data();
     let m = map(&ds, 400, 1400, "cropland", |_, _| 0.0);
     let blue: Vec<_> = (0..4)
-        .map(|i| unit(&format!("1-{}", i + 1), "bulwark_a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 400.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "kurgan_b", [1300.0, 2600.0], 270.0, Some("21"))];
+    let red = vec![unit("211", "t72b", [1300.0, 2600.0], 270.0, Some("21"))];
     let mut sim = Sim::new(&scenario(10 * 3600, blue, red), ds, m).unwrap();
     sim.set_ai_enabled(SideId(1), false);
     // ON CONTACT left at the default drill; the fall-back CP is south, away from the enemy.

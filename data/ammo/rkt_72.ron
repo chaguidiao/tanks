@@ -1,8 +1,8 @@
-// Fictional 72.5 mm disposable shaped-charge rocket, mirroring the RPG-26 (with the RPG-22 of
+// 72.5 mm disposable shaped-charge rocket, mirroring the RPG-26 (with the RPG-22 of
 // the same period).
 (
     id: "rkt_72",
-    name: "ROCKET 72 (RPG-26 CLASS)",
+    name: "RPG-26",
     mirrors: "RPG-26 (RPG-22)",
     kind: heat,
     in_service: (from: 1985),

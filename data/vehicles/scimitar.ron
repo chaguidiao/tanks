@@ -1,8 +1,8 @@
-// Fictional Blue light reconnaissance vehicle mirroring the FV107 Scimitar (1971).
+// Blue light reconnaissance vehicle mirroring the FV107 Scimitar (1971).
 // Values transcribed from public sources; verify against the cited edition before tuning.
 (
-    id: "falcon_r1",
-    name: "FALCON R1",
+    id: "scimitar",
+    name: "SCIMITAR",
     mirrors: "FV107 Scimitar",
     in_service: (from: 1975),
     class: recon,

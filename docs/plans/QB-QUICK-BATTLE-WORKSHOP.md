@@ -61,7 +61,7 @@ Out (decision #9): crew quality (Q7, needs sim multipliers and the source above)
 **Principle.** A configuration is data, resolved in `sim-data` into a plain `VehicleDef` before the sim starts: `resolve(base, config, data, date) -> Result<VehicleDef, ConfigError>`. The sim, its formulas and its hash rules do not change; a scenario without configurations is unchanged. The resolved vehicle gets the id `<base>~<config name>` and a `mirrors` note naming its modules.
 
 ```
-VehicleConfig { name, base: "bulwark_a0", modules: ["gun_120_l44", "era_none", ...], load: [("apfsds_120a", 28), ("heat_120a", 12)] }
+VehicleConfig { name, base: "m1", modules: ["gun_120_l44", "era_none", ...], load: [("apfsds_120a", 28), ("heat_120a", 12)] }
 ScenarioDef.configs: Vec<VehicleConfig>      // embedded: scenarios stay self-contained
 UnitDef.config: Option<String>               // name of one of those configs
 ```
@@ -73,14 +73,14 @@ Saved configurations live in `<config dir>/tanks/configs/*.ron` (the options fil
 
 | Slot | Replaces | Examples to source |
 |---|---|---|
-| MAIN GUN | `armament.gun`, reload, gun family, stowage | 105 mm rifled vs 120 mm smoothbore on the BULWARK family; improved 125 mm on the KURGAN family |
+| MAIN GUN | `armament.gun`, reload, gun family, stowage | 105 mm rifled vs 120 mm smoothbore on the M1 family; improved 125 mm on the T-72 family |
 | GUNNER SIGHT | the gunner's `SensorDef` entries | day only, image intensifier, 1st- and 2nd-generation thermal |
 | COMMANDER SIGHT | the commander's `SensorDef` | periscopes, independent thermal viewer (hunter-killer) |
 | FIRE CONTROL | `FireControlDef` | stadiametric, laser and analogue computer, digital with stabilised sight |
 | ARMOUR KIT | `ArmourDef` faces (added mm, CE factor) | applique turret armour, heavy-armour package |
 | ERA KIT | `ArmourDef.era` | none, Kontakt-1 class, Kontakt-5 class (adds KE gain) |
 | SMOKE | `smoke_launcher` | none, grenade banks |
-| POWERPACK | `engine_power_w`, fuel use | the KURGAN family's two engine classes |
+| POWERPACK | `engine_power_w`, fuel use | the T-72 family's two engine classes |
 | MINE KIT | existing `UnitDef.kit` | plough, roller (already data) |
 
 Every module adds its mass to `combat_mass_kg`, so power-to-weight, ground pressure, acceleration, slopes and bridge load class follow from the existing physics; a kit that makes a tank too heavy for a bridge is a consequence, not a rule. `fits` keeps it plausible: a module fits only the families its source shows it on (HISTORICAL), or also families the data marks `what_if` with an `estimate` note on why it would fit (WHAT-IF, decision #6). No arbitrary guns on arbitrary hulls.
@@ -96,7 +96,7 @@ Every module adds its mass to `combat_mass_kg`, so power-to-weight, ground press
 ## 5. Client
 
 - **Main menu:** QUICK BATTLE first, then SCENARIOS (the authored list, renamed from PLAY SCENARIO; decision #1), SCENARIO EDITOR, TERRAIN EDITOR, WORKSHOP, DATABASE, OPTIONS, QUIT.
-- **QUICK BATTLE screen:** value rows as on the scenario editor's pages (same widget, keyboard and mouse), in four groups: BATTLE (mission, map, date, time, weather, length, victory), YOUR FORCE (side and doctrine; platoon rows `1 · TANK PLATOON · 4 × BULWARK A1 · STOCK`, with EDIT opening the workshop on that platoon's vehicle), ENEMY (doctrine, AUTO strength and mix or explicit platoons), SUPPORT (battery, obstacles, supply point, dismounts per side) and ASSISTS. Every row can be locked; RANDOMISE re-rolls the unlocked rows. The battle code (seed plus a short parameter hash) is shown and can be typed in to repeat a battle. Right: the map preview with both zones, the objective, the axes and the defender's positions (outline only), regenerated as rows change (J1's map preview). Buttons: START, RUN BATCH, SAVE AS SCENARIO (writes `<name>-custom`, then editable in the scenario editor), PRESETS.
+- **QUICK BATTLE screen:** value rows as on the scenario editor's pages (same widget, keyboard and mouse), in four groups: BATTLE (mission, map, date, time, weather, length, victory), YOUR FORCE (side and doctrine; platoon rows `1 · TANK PLATOON · 4 × M1A1 · STOCK`, with EDIT opening the workshop on that platoon's vehicle), ENEMY (doctrine, AUTO strength and mix or explicit platoons), SUPPORT (battery, obstacles, supply point, dismounts per side) and ASSISTS. Every row can be locked; RANDOMISE re-rolls the unlocked rows. The battle code (seed plus a short parameter hash) is shown and can be typed in to repeat a battle. Right: the map preview with both zones, the objective, the axes and the defender's positions (outline only), regenerated as rows change (J1's map preview). Buttons: START, RUN BATCH, SAVE AS SCENARIO (writes `<name>-custom`, then editable in the scenario editor), PRESETS.
 - **WORKSHOP screen:** base vehicle list filtered by date; the slot rows; the resolved data sheet with CALC values and sources (DATABASE's sheet code); DUEL TEST; save, rename, delete configurations. HISTORICAL / WHAT-IF switch with anachronisms marked in text, not only colour.
 - **After a quick battle:** the mission-end panel adds REMATCH (same code), NEW SEED, BACK TO SETUP; the score summary (§6) is shown for every battle.
 - `Replay` gains the full `ScenarioDef` when the scenario is generated or configured (`scenario_def: Option<ScenarioDef>`), so AAR, `--save-replay` and `tanks-headless replay` work for quick battles.
@@ -163,4 +163,4 @@ The simulation stays a simulation: assists change parameters, never rule 3 (the 
 - **Meeting engagements:** `VictoryDef.meeting` (default off): no attacker; a side holding the objective uncontested for the seize time wins; at the time limit the holder wins, otherwise a draw.
 - **What-if batch:** the batch varies only the sim seed on one generated battle (same layout, new dice), so two batches differ only by the row changed. It runs on up to four threads; every run is deterministic on its own.
 - **Workshop duel test** (I3, plan §4) is not built for 0.1.4: the batch with a baseline answers the same questions at platoon scale. It stays in TODO Q7.
-- **Slots:** the workshop lists every slot the base has a stock module for; module data exists for the BULWARK and KURGAN families; other vehicles take ammunition loads only (TODO Q7).
+- **Slots:** the workshop lists every slot the base has a stock module for; module data exists for the M1 and T-72 families; other vehicles take ammunition loads only (TODO Q7).

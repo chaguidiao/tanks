@@ -50,7 +50,7 @@ fn scenario(year: i32, pos: [f64; 2], heading_deg: f64) -> ScenarioDef {
             tech_year: None,
             units: vec![UnitDef {
                 callsign: "1-1".into(),
-                vehicle: "bulwark_a1".into(),
+                vehicle: "m1a1".into(),
                 position: pos,
                 heading_deg,
                 platoon: None,
@@ -100,7 +100,7 @@ fn reaches_governed_speed_on_a_paved_road() {
     );
     run(&mut sim, 40.0);
     let v = sim.perceived(BLUE).unit(TANK).unwrap().speed;
-    let governed = ds.vehicle("bulwark_a1").unwrap().mobility.max_speed_road_mps.get();
+    let governed = ds.vehicle("m1a1").unwrap().mobility.max_speed_road_mps.get();
     assert!((v - governed).abs() < 0.2, "speed {v} vs governed {governed}");
 }
 
@@ -123,7 +123,7 @@ fn climb_speed_matches_power_limited_formula() {
     );
     run(&mut sim, 60.0);
     let v = sim.perceived(BLUE).unit(TANK).unwrap().speed;
-    let m = &ds.vehicle("bulwark_a1").unwrap().mobility;
+    let m = &ds.vehicle("m1a1").unwrap().mobility;
     let loam = ds.terrain.soils.iter().find(|s| s.name == "loam").unwrap();
     let want = power_limited_speed(
         m.engine_power_w.get(),
@@ -184,7 +184,7 @@ fn move_order_routes_over_the_bridge_and_arrives() {
         BLUE,
         Command::Move { unit: TANK, destination: [200.0, 1000.0], via: vec![], speed_limit_mps: None },
     );
-    let ford = ds.vehicle("bulwark_a1").unwrap().mobility.fording_depth_m.get();
+    let ford = ds.vehicle("m1a1").unwrap().mobility.fording_depth_m.get();
     let mut arrived_at = None;
     let mut crossed_x = None;
     for t in 0..(400 * sim::TICK_HZ) {
@@ -251,7 +251,7 @@ fn same_commands_give_the_same_state_hash() {
     assert_eq!(h1, h2);
     assert_eq!(e1, e2);
     // Golden value: update deliberately (and say why in the commit) when behaviour changes.
-    // M7e Cold War set: the bulwark_a1 loadout gained an early-sabot slot (stock 0 in 1990), which
+    // M7e Cold War set: the m1a1 loadout gained an early-sabot slot (stock 0 in 1990), which
     // lengthens the hashed stock array; behaviour is unchanged (the old value returns without it).
     const GOLDEN: u64 = 0x60d4_0816_c5da_736f;
     assert_eq!(h1, GOLDEN, "state hash changed: {h1:#018x}");

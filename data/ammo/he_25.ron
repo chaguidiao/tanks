@@ -1,7 +1,7 @@
-// Fictional 25 mm HEI-T autocannon round mirroring the M792 class, fired in bursts.
+// 25 mm HEI-T autocannon round mirroring the M792 class, fired in bursts.
 (
     id: "he_25",
-    name: "HEI-T 25",
+    name: "HEI-T M792",
     mirrors: "M792 HEI-T",
     kind: he_frag,
     stow: autocannon,

@@ -1,9 +1,9 @@
-// Fictional Blue armoured recovery vehicle mirroring the M88A1 (1977), on an M48/M60-class hull.
+// Blue armoured recovery vehicle mirroring the M88A1 (1977), on an M48/M60-class hull.
 // Recovery vehicle (docs/plans/M8C-RECOVERY.md): tows immobilised vehicles to the collection point.
 // Its pintle machine gun is for self-defence and is left out, as the trucks' weapons are.
 (
-    id: "hawser_a1",
-    name: "HAWSER A1",
+    id: "m88a1",
+    name: "M88A1",
     mirrors: "M88A1 armoured recovery vehicle",
     in_service: (from: 1977),
     class: recovery,

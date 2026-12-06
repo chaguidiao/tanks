@@ -1,7 +1,7 @@
-// Fictional 120 mm APFSDS mirroring the M829A1 class (late 1980s).
+// 120 mm APFSDS mirroring the M829A1 class (late 1980s).
 (
     id: "apfsds_120a",
-    name: "APFSDS 120-A",
+    name: "APFSDS M829A1",
     mirrors: "M829A1",
     kind: apfsds,
     in_service: (from: 1988),

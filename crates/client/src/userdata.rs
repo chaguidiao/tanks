@@ -32,6 +32,10 @@ pub fn load_configs() -> Vec<VehicleConfig> {
         .flatten()
         .filter(|e| e.path().extension().is_some_and(|x| x == "ron"))
         .filter_map(|e| sim_data::load_ron::<VehicleConfig>(&e.path()).ok())
+        .map(|mut c| {
+            sim_data::legacy::upgrade_config(&mut c);
+            c
+        })
         .collect();
     out.sort_by_key(VehicleConfig::id);
     out.dedup_by_key(|c| c.id());
@@ -55,7 +59,9 @@ pub fn delete_config(c: &VehicleConfig) -> Result<(), String> {
 }
 
 pub fn load_setup() -> Option<BattleParams> {
-    sim_data::load_ron(&dir()?.join("quickbattle.ron")).ok()
+    let mut p: BattleParams = sim_data::load_ron(&dir()?.join("quickbattle.ron")).ok()?;
+    sim_data::legacy::upgrade_battle(&mut p);
+    Some(p)
 }
 
 pub fn save_setup(p: &BattleParams) -> Result<(), String> {

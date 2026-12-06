@@ -6,14 +6,16 @@ gives attribution and disclaimers for material that is not covered by that
 licence, or that refers to third parties. Third-party components and their
 licences are listed in THIRD_PARTY.md.
 
-1. Fictional vehicles and equipment
+1. Real vehicles and equipment
 
-   The vehicle, ammunition and equipment names in data/ (for example KURGAN-A,
-   BULWARK A2, WARD M3, FALCON R1) are fictional. Each mirrors a real design,
-   named in its `mirrors:` field and in its data sources. The fictional names
-   are not affiliated with, and do not represent, any real manufacturer or
-   military. Performance values are taken from public sources or are marked as
-   estimates, as recorded in each value's `source` and `confidence` fields.
+   Vehicles, ammunition and equipment in data/ carry their real designations
+   (for example M1A1, T-72B, BMP-2, 9M113 KONKURS); the `mirrors:` field names
+   the exact variant modelled. The designations are used only to identify the
+   equipment. The models are approximations built from public sources; every
+   performance value records its `source` and `confidence`, and many are
+   estimates. Nothing here is official data, and no manufacturer, government or
+   military has reviewed, sponsored or endorsed it. The countries and forces
+   in the scenarios are fictional.
 
 2. Trademarks and product names
 

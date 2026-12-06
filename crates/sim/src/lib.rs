@@ -2600,7 +2600,10 @@ impl Replay {
     /// Parse a replay. One recorded by a build with another `SIM_VERSION` is rejected: it would
     /// not reproduce the game.
     pub fn from_ron(s: &str) -> Result<Self, String> {
-        let r: Self = ron::from_str(s).map_err(|e| e.to_string())?;
+        let mut r: Self = ron::from_str(s).map_err(|e| e.to_string())?;
+        if let Some(def) = &mut r.scenario_def {
+            sim_data::legacy::upgrade_scenario(def);
+        }
         if r.sim_version != SIM_VERSION {
             return Err(format!("replay from sim version {}; this build is {SIM_VERSION}", r.sim_version));
         }

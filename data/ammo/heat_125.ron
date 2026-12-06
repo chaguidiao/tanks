@@ -1,7 +1,7 @@
-// Fictional 125 mm HEAT mirroring the 3BK14 class.
+// 125 mm HEAT mirroring the 3BK14 class.
 (
     id: "heat_125",
-    name: "HEAT 125",
+    name: "HEAT 3BK14",
     mirrors: "3BK14",
     kind: heat,
     in_service: (from: 1975),

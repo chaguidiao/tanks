@@ -38,7 +38,7 @@
             field_of_view_deg: (value: 6.0, source: "estimate", confidence: estimate, notes: "Early Soviet weapon night sight (NSP-2 class), narrow field."),
             cycles_per_mrad: (value: 0.5, source: "estimate", confidence: estimate),
             max_range_m: (value: 300.0, source: "FM 100-2-3 (1991): NSP-3 / NSPU class weapon night sights", confidence: low)),
-        (name: "NIGHT WEAPON SIGHT (1PN58 CLASS)", kind: night_channel, in_service: (from: 1975),
+        (name: "NIGHT WEAPON SIGHT (1PN58)", kind: night_channel, in_service: (from: 1975),
             field_of_view_deg: (value: 5.0, source: "estimate", confidence: estimate, notes: "Passive weapon sight (NSPU class), about 5 deg."),
             cycles_per_mrad: (value: 0.7, source: "estimate (calibration notes §3)", confidence: low,
                 notes: "1PN58 (early 1970s): detection 970 m, recognition 400 m under starlight (target type not given). 1975 is an estimate for issue."),
@@ -69,7 +69,7 @@
     dig_in_s: (value: 1200.0, source: "estimate", confidence: estimate,
         notes: "Hasty fighting positions and use of folds in the ground after about 20 minutes halted."),
     body_armour: [
-        (name: "FRAGMENT VEST (6B2/6B3 CLASS), PART ISSUE", in_service: (from: 1985),
+        (name: "FRAGMENT VEST (6B2/6B3), PART ISSUE", in_service: (from: 1985),
             bullet_factor: (value: 1.0, source: "calibration notes §3", confidence: low, notes: "Fragment protection only."),
             fragment_factor: (value: 0.95, source: "estimate (calibration notes §3)", confidence: estimate,
                 notes: "6B2/6B3 in Afghanistan, 6B5 from 1985, issued only in part and still partial in 2005: a third of the Blue effect.")),
@@ -78,7 +78,7 @@
         // RPG-7 class launcher (decision 3: one of the seven men carries it instead of a rifle;
         // FM 100-2-3 (1991) lists the RPG-7 gunner inside the squad). Rounds per launcher with the
         // assistant's; the gunner fires the first round that defeats the target (cheapest first).
-        (name: "RPG-7 CLASS", in_service: (from: 1961, to: 1976), class: rocket, count: 1,
+        (name: "RPG-7", in_service: (from: 1961, to: 1976), class: rocket, count: 1,
             load: [(ammo: "rkt_pg7v", count: 4)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),
@@ -88,7 +88,7 @@
             setup_s: (value: 5.0, source: "estimate", confidence: estimate, notes: "Shoulder, sight and fire from a halt."),
             reload_s: (value: 12.0, source: "estimate", confidence: estimate, notes: "Load the next rocket and re-aim."),
             signature_factor: (value: 1.5, source: "estimate", confidence: estimate, notes: "Backblast flash and dust on top of the firing cue.")),
-        (name: "RPG-7 CLASS", in_service: (from: 1977, to: 1987), class: rocket, count: 1,
+        (name: "RPG-7", in_service: (from: 1977, to: 1987), class: rocket, count: 1,
             load: [(ammo: "rkt_pg7v", count: 1), (ammo: "rkt_pg7vl", count: 3)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),
@@ -98,7 +98,7 @@
             setup_s: (value: 5.0, source: "estimate", confidence: estimate),
             reload_s: (value: 12.0, source: "estimate", confidence: estimate),
             signature_factor: (value: 1.5, source: "estimate", confidence: estimate)),
-        (name: "RPG-7 CLASS", in_service: (from: 1988), class: rocket, count: 1,
+        (name: "RPG-7", in_service: (from: 1988), class: rocket, count: 1,
             load: [(ammo: "rkt_pg7v", count: 1), (ammo: "rkt_pg7vl", count: 2), (ammo: "rkt_pg7vr", count: 1)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),
@@ -110,7 +110,7 @@
             signature_factor: (value: 1.5, source: "estimate", confidence: estimate,
                 notes: "Tandem rockets were issued only in part: one in the load.")),
         // Light disposable launchers issued as rounds of ammunition (FM 100-2-3, 1991).
-        (name: "RPG-18 CLASS", in_service: (from: 1972, to: 1984), class: rocket, count: 1,
+        (name: "RPG-18", in_service: (from: 1972, to: 1984), class: rocket, count: 1,
             load: [(ammo: "rkt_64", count: 1)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),
@@ -120,7 +120,7 @@
             setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "Extend the tube, arm, aim."),
             reload_s: (value: 5.0, source: "estimate", confidence: estimate, notes: "The next man fires his own launcher."),
             signature_factor: (value: 1.5, source: "estimate", confidence: estimate)),
-        (name: "RPG-26 CLASS", in_service: (from: 1985), class: rocket, count: 1,
+        (name: "RPG-26", in_service: (from: 1985), class: rocket, count: 1,
             load: [(ammo: "rkt_72", count: 1)],
             sight: (
             estimated_range_error_fraction: (value: 0.12, source: "US Army tests via Isby (1988) and plan M8B-AT-TEAMS §2.2", confidence: low, notes: "Trained gunners were 10-15 % off in range; through the rocket's drop this becomes a vertical miss growing with range."),

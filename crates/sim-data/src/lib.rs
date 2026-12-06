@@ -9,6 +9,7 @@ pub mod config;
 pub mod doctrine;
 pub mod fires;
 pub mod infantry;
+pub mod legacy;
 pub mod logistics;
 pub mod obstacles;
 pub mod orbat;
@@ -299,7 +300,9 @@ impl DataSet {
     }
 
     pub fn load_scenario(root: &Path, id: &str) -> Result<ScenarioDef, DataError> {
-        load_ron(&root.join("scenarios").join(format!("{id}.ron")))
+        let mut def: ScenarioDef = load_ron(&root.join("scenarios").join(format!("{id}.ron")))?;
+        legacy::upgrade_scenario(&mut def);
+        Ok(def)
     }
 
     /// Ids of every scenario in `data/scenarios/`, sorted.
@@ -395,7 +398,7 @@ mod tests {
     fn supply_trucks_load_with_cargo_and_no_weapons() {
         let ds = DataSet::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")).unwrap();
         for (id, ammo, fuel) in
-            [("carter_c", true, false), ("carter_f", false, true), ("volok_c", true, false), ("volok_f", false, true)]
+            [("m977", true, false), ("m978", false, true), ("ural4320", true, false), ("atz5", false, true)]
         {
             let v = ds.vehicle(id).expect(id);
             let c = v.cargo.as_ref().unwrap();
@@ -410,7 +413,7 @@ mod tests {
     #[test]
     fn recovery_vehicles_load_with_tow_gear_and_no_weapons() {
         let ds = DataSet::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")).unwrap();
-        for id in ["hawser_a1", "buksir"] {
+        for id in ["m88a1", "brem1"] {
             let v = ds.vehicle(id).expect(id);
             let r = v.recovery.as_ref().unwrap();
             assert_eq!(v.class, VehicleClass::Recovery);

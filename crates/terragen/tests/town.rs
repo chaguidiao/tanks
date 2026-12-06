@@ -103,7 +103,7 @@ fn courtyards_are_shut_to_vehicles_and_open_on_foot() {
         let lc = baked.landcover.data[k];
         keep.data[k] = lc == town || (lc == road && baked.building_id.data[k] == 0) || baked.building_id.data[k] != 0;
     }
-    let tank = baked.mobility("bulwark_a1").unwrap();
+    let tank = baked.mobility("m1a1").unwrap();
     let foot = baked.mobility("foot").unwrap();
     let veh = Grid::from_vec(w, h, tank.speed.data.iter().map(|&v| v > 0).collect());
     let (lab, sizes) = components(&veh, &keep);

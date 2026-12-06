@@ -25,5 +25,5 @@ Linux needs OpenGL drivers and the usual X11 or Wayland libraries. macOS: if Gat
 the unsigned program, allow it in System Settings, Privacy and Security.
 
 All vehicle and ammunition data are public-source estimates with sources and confidence in the
-data files; vehicle names are fictional. Not for any real-world use. Licence: MIT (LICENSE);
+data files; real designations identify the equipment modelled (no affiliation). Not for any real-world use. Licence: MIT (LICENSE);
 disclaimers and attribution in NOTICE; third-party assets in THIRD_PARTY.md.
