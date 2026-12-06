@@ -93,6 +93,8 @@
             missile_trigger_m: (value: 2000.0, source: "FM 100-2-3 (1991): Fagot class to 2,000 m; estimate", confidence: estimate,
                 notes: "Capped by each missile's own maximum range."),
             prefer_flank: true,
+            front_defence_m: (value: 100.0, source: "estimate (B31)", confidence: estimate,
+                notes: "Gunners are taught which faces of each vehicle type their weapon defeats (FM 3-23.25 (2001) ch. 6, vulnerable areas), not a margin. Once fired on, a gunner keeps his rounds for a flank unless the vehicle is about to overrun the position; then he fires at its tracks and sights (non-penetrating hits: damage.ron)."),
             // Shoot and move (plan M8F1-INFANTRY-AI §5): Grau (FMSO, 1997), Grozny hunter-killer
             // teams changed position after firing; FM 3-23.25 (2001): the backblast gives the
             // firing position away (wording to verify).

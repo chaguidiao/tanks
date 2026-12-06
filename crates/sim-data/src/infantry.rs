@@ -336,6 +336,11 @@ pub struct AmbushDoctrine {
     /// Hold fire on a vehicle showing its front while its front cannot be penetrated, until the
     /// squad is fired on.
     pub prefer_flank: bool,
+    /// Once fired on, a gunner with `prefer_flank` still holds his rounds on a front his weapon
+    /// is not taught to defeat (B31: he knows the vehicle type and its aspect, not a margin)
+    /// unless the vehicle is this close: then he fires at it in self-defence, for the tracks and
+    /// sights (m).
+    pub front_defence_m: Stat<f64>,
     /// Shoot and move: after this many rockets or missiles from one building the squad moves to
     /// the next (plan M8F1-INFANTRY-AI §5).
     pub displace_after_shots: Stat<f64>,

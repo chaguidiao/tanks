@@ -86,6 +86,8 @@
             in_service: (from: 1992),
             tiles: 150,
             coverage: (value: 0.8, source: "estimate: tiles cover the glacis, turret front and side skirts, more densely than first-generation fits", confidence: estimate),
+            top_coverage: (value: 0.3, source: "estimate (B29)", confidence: estimate,
+                notes: "Photographs of the T-90 and T-90A show reactive elements over the front of the turret roof as well as on the turret front; the rest of the roof and the engine deck are bare. Share of roof hits that meet one."),
             ce_defeat: (value: 0.7, source: "open-source estimates: Kontakt-5 class cuts HEAT penetration by well over half", confidence: low),
             ke_gain_mm: (value: 150.0, source: "open-source estimates: Kontakt-5 class heavy ERA disrupts long-rod penetrators, worth very roughly 150-250 mm RHA against them", confidence: low),
         ),

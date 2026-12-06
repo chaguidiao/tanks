@@ -225,7 +225,7 @@ pub struct ArmourDef {
     /// Multiplier from the KE values below to RHA equivalence against shaped charges
     /// (composite and special armour defeat jets better than rods).
     pub ce_factor: Stat<f64>,
-    /// Explosive reactive armour fitted to the front and sides.
+    /// Explosive reactive armour fitted to the front and sides (and the roof where it says so).
     #[serde(default)]
     pub era: Option<EraDef>,
     /// Active protection (M9 T1): hard-kill launchers or a soft-kill jammer and smoke system.
@@ -245,8 +245,9 @@ pub struct ArmourDef {
     pub top: Stat<f64>,
 }
 
-/// Explosive reactive armour: a finite number of tiles on the front and sides. A hit on a
-/// covered spot fires the tile, which disrupts a jet (and slightly a rod) and is then spent.
+/// Explosive reactive armour: a finite number of tiles on the front and sides, and on some
+/// vehicles the roof. A hit on a covered spot fires the tile, which disrupts a jet (and slightly
+/// a rod) and is then spent.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EraDef {
     pub in_service: ServiceDates,
@@ -254,6 +255,11 @@ pub struct EraDef {
     pub tiles: u32,
     /// Probability that a hit on the front or a side strikes a tile (rear is not covered).
     pub coverage: Stat<f64>,
+    /// Probability that a hit on the turret roof or engine deck (plunging fire, top attack)
+    /// strikes a tile (B29: Kontakt-1 roof bricks, Kontakt-5 roof plates); None = the roof is
+    /// bare.
+    #[serde(default)]
+    pub top_coverage: Option<Stat<f64>>,
     /// Fraction of shaped-charge penetration removed when a tile fires.
     pub ce_defeat: Stat<f64>,
     /// RHA equivalence added against kinetic rounds when a tile fires (mm).
@@ -419,7 +425,9 @@ pub struct AmmoDef {
     /// Top-attack missile: dives onto the roof at this angle below the horizontal (deg).
     #[serde(default)]
     pub top_attack_deg: Option<Stat<f64>>,
-    /// Shortest range at which the round arms or is gathered into guidance (m).
+    /// Shortest range at which the round arms or is gathered into guidance (m): a rocket's
+    /// minimum arming distance (B32), a missile's gathering range. Crews do not fire inside it,
+    /// and a round that strikes inside it does not function.
     #[serde(default)]
     pub min_range_m: Option<Stat<f64>>,
     /// Round-to-round dispersion, 1σ (mrad).
@@ -427,6 +435,14 @@ pub struct AmmoDef {
     /// Published/estimated penetration at 2 km into RHA at normal (mm), for validation only.
     #[serde(default)]
     pub reference_penetration_2km_mm: Option<Stat<f64>>,
+}
+
+impl EraDef {
+    /// Chance a hit on `top` (the roof) or else the front or a side strikes a tile; None where
+    /// no tile can be struck.
+    pub fn coverage_of(&self, top: bool) -> Option<f64> {
+        if top { self.top_coverage.as_ref().map(|c| c.get()) } else { Some(self.coverage.get()) }
+    }
 }
 
 impl AmmoDef {

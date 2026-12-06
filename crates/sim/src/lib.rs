@@ -1232,6 +1232,7 @@ impl Sim {
             &engage,
             &inf,
             self.data.fires.suppression.slow_gain.get(),
+            self.data.fires.suppression.guidance_lost_above.get(),
             tick,
             &mut self.rngs.gunnery,
         );
@@ -1303,7 +1304,12 @@ impl Sim {
         }
 
         // 7. Impacts. A command-guided missile misses if its gunner was pinned or lost in flight.
-        antiarmour::track_guidance(&mut self.projectiles, &self.world, self.data.infantry.pinned_above.get());
+        antiarmour::track_guidance(
+            &mut self.projectiles,
+            &self.world,
+            self.data.infantry.pinned_above.get(),
+            self.data.fires.suppression.guidance_lost_above.get(),
+        );
         let (hits, flying): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.projectiles).into_iter().partition(|p| p.impact_tick <= tick);
         self.projectiles = flying;

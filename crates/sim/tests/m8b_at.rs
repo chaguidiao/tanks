@@ -230,8 +230,9 @@ fn an_rpg_team_in_a_house_kills_a_tank_passing_its_flank() {
 fn an_alert_crew_still_meets_the_house_ambush_often() {
     // TODO B26 after B33 (2026-10-28): the squad is concealed in the room (camouflage 0.5) and
     // holds its rifles at the tank, so its rockets open the ambush. An alert crew (weapons free)
-    // still finds the lone house first, at 200-450 m by the commander's eye, and the ambush
-    // succeeds in about 3/16; this guards against a regression (it was 1/16).
+    // still finds the lone house first, at 200-450 m by the commander's eye (16/16). The ambush
+    // succeeded in about 3/16; since B31 the sprung squad keeps its rockets when the tank turns
+    // its front to the house beyond 100 m, so it is about 1/16.
     let (mut out, mut found_first) = (0, 0);
     for seed in 1..=16 {
         let offset = 100.0 + (seed % 3) as f64 * 25.0;
@@ -255,7 +256,7 @@ fn an_alert_crew_still_meets_the_house_ambush_often() {
         }
     }
     println!("A10 alert: tank killed or disabled in {out}/16, tank fired first in {found_first}/16");
-    assert!(out >= 2, "tank killed or disabled in {out}/16");
+    assert!(out >= 1, "tank killed or disabled in {out}/16");
 }
 
 /// Four Blue M1s (1985) halted 1,500 m from a dug-in Red Fagot team on open ground.
@@ -329,4 +330,93 @@ fn a_squad_placed_in_a_house_occupies_it_at_the_start() {
     let w = sim.truth();
     assert_eq!(w.squad[0].as_ref().unwrap().in_building, Some(1));
     assert_eq!(w.squad[1].as_ref().unwrap().in_building, None);
+}
+
+/// A Red BMP-2 (1990: 9M113 Konkurs) halted 2,500 m from a Blue M1 that holds fire. Runs until
+/// the BMP's first missile lands; `pin` suppresses its crew as soon as it is in flight. Returns
+/// whether that missile hit.
+fn first_vehicle_missile(seed: u64, pin: bool) -> Option<bool> {
+    let ds = data();
+    let m = map(&ds, 300, 500, "grassland", |_, _| 0.0);
+    let blue = vec![unit("1-1", "m1", [600.0, 400.0], 90.0, None)];
+    let red = vec![unit("2-1", "bmp2", [600.0, 2900.0], 180.0, None)];
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.date = (1990, 6, 1);
+    sc.seed = seed;
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(RED, false);
+    let tank = sim.truth().id[0];
+    hold(&mut sim, BLUE, tank);
+    let bmp = sim.truth().id[1];
+    let mut launched = false;
+    for _ in 0..(240 * sim::TICK_HZ) {
+        if launched && pin {
+            sim.truth_mut().suppression[1] = 1.0;
+        }
+        for e in sim.step() {
+            match e {
+                Event::Fired { unit, .. } if unit == bmp => launched = true,
+                Event::ShotResult { unit, hit, .. } if unit == bmp => return Some(hit),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn a_suppressed_vehicle_gunner_loses_his_missile() {
+    // B30: operator in the loop for vehicle-launched command-guided missiles, as for squads
+    // (ATP 3-20.15 App. F, react to an ATGM: suppress the gunner).
+    let free: Vec<bool> = (1..=8).map(|s| first_vehicle_missile(s, false).expect("fired")).collect();
+    let pinned: Vec<bool> = (1..=8).map(|s| first_vehicle_missile(s, true).expect("fired")).collect();
+    assert!(free.iter().filter(|h| **h).count() >= 5, "tracked to impact: {free:?}");
+    assert!(pinned.iter().all(|h| !h), "suppressed in flight: {pinned:?}");
+}
+
+#[test]
+fn a_suppressed_vehicle_gunner_does_not_launch() {
+    // B30: a crew suppressed beyond holding the sight on the target keeps its missiles.
+    let ds = data();
+    let m = map(&ds, 300, 500, "grassland", |_, _| 0.0);
+    let blue = vec![unit("1-1", "m1", [600.0, 400.0], 90.0, None)];
+    let red = vec![unit("2-1", "bmp2", [600.0, 2900.0], 180.0, None)];
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.date = (1990, 6, 1);
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(RED, false);
+    let tank = sim.truth().id[0];
+    hold(&mut sim, BLUE, tank);
+    let bmp = sim.truth().id[1];
+    let mut ev = Vec::new();
+    for _ in 0..(120 * sim::TICK_HZ) {
+        sim.truth_mut().suppression[1] = 0.9;
+        ev.extend(sim.step());
+    }
+    assert_eq!(shots_by(&ev, bmp), 0, "no launch while suppressed");
+}
+
+#[test]
+fn a_sprung_rpg_keeps_its_rockets_for_a_front_it_cannot_defeat_unless_it_is_close() {
+    // B31: a gunner knows the type and the aspect, so once fired on he still holds his rockets
+    // on an M1's front out of self-defence range, and fires at it when it is close (doctrine
+    // `front_defence_m`, for the tracks and sights).
+    let shots = |range: f64| {
+        let ds = data();
+        let m = map(&ds, 300, 400, "grassland", |_, _| 0.0);
+        let blue = vec![unit("1-1", "m1", [600.0, 600.0 + range], 180.0, None)];
+        let red = vec![squad("A", "mr_squad", [600.0, 600.0], Some("2-D"), None)];
+        let mut sc = scenario(10 * 3600, blue, red);
+        sc.date = (1980, 6, 1);
+        let mut sim = Sim::new(&sc, ds, m).unwrap();
+        sim.set_ai_enabled(RED, false);
+        let tank = sim.truth().id[0];
+        hold(&mut sim, BLUE, tank);
+        sim.truth_mut().squad[1].as_mut().unwrap().sprung = true;
+        sim.truth_mut().squad[1].as_mut().unwrap().halted_s = 60.0;
+        let ev = run(&mut sim, 60.0);
+        shots_by(&ev, sim.truth().id[1])
+    };
+    assert_eq!(shots(180.0), 0, "front at 180 m: rockets kept");
+    assert!(shots(70.0) > 0, "front at 70 m: fired in self-defence");
 }
