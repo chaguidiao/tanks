@@ -20,5 +20,9 @@
             notes: "Two vehicles (estimate within the source's range)."),
     ],
     batteries: ["sph152_btry"],
+    // Plan AIR-SUPPORT §8; FM 100-2-1 (1984): Hind and Frogfoot support the attack; the
+    // regimental air defence battery's guns and missiles cover the manoeuvre units.
+    aircraft: ["ka52", "mi24v", "su25"],
+    air_defence: ["tunguska", "zsu23_4", "manpads_r"],
     mines: ["at_full_width", "at_pressure"],
 )

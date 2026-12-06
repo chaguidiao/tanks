@@ -152,6 +152,10 @@ pub struct ForceParams {
     /// A minefield in front of the position when this side defends.
     #[serde(default)]
     pub obstacles: bool,
+    /// Attack helicopters and close air support on call, from the pack's order of battle by year
+    /// (plan AIR-SUPPORT §8); the other side then gets its organic air defence.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub air: bool,
 }
 
 /// Arcade assists (plan §6): each changes parameters only, never what the player can see, and
@@ -276,6 +280,7 @@ impl BattleParams {
                 auto: None,
                 battery: true,
                 obstacles: false,
+                air: false,
             },
             enemy: ForceParams {
                 doctrine: "generic-opfor".into(),
@@ -284,6 +289,7 @@ impl BattleParams {
                 auto: Some(AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None }),
                 battery: true,
                 obstacles: true,
+                air: false,
             },
             assists: Assists::default(),
             realism: Realism::default(),

@@ -1580,6 +1580,51 @@ pub fn aircraft_hit(
     crate::gunnery::roll(table, 1.0, 1.0, uniform(rng))
 }
 
+/// Expected outcome of one engagement (a burst or a missile) by air defence weapon `w` on
+/// aircraft `ad` at slant range `slant` in `year`: (shot down, damaged). The `airdef` harness
+/// tabulates it against range (plan §5 calibration); the sim draws the same chances.
+pub fn engagement_odds(
+    model: &AirModel,
+    w: &AirWeaponDef,
+    ad: &sim_data::AircraftDef,
+    year: i32,
+    slant: f64,
+) -> (f64, f64) {
+    if slant < w.min_range_m.get() || slant > w.max_range_m.get() {
+        return (0.0, 0.0);
+    }
+    let heli = ad.kind == sim_data::AirKind::Helicopter;
+    let (p, table) = match w.kind {
+        AirWeaponKind::Gun => {
+            let (lo, hi) = (w.min_range_m.get(), w.max_range_m.get());
+            let f = ((slant - lo) / (hi - lo).max(1.0)).clamp(0.0, 1.0);
+            let far = w.hit_far.as_ref().map_or(w.hit_near.get(), |x| x.get());
+            let mut p = w.hit_near.get() + (far - w.hit_near.get()) * f;
+            if heli {
+                p = (p * model.helicopter_gun_factor.get()).min(0.95);
+            }
+            let t = if w.penetration_mm.get() > ad.protection_mm.get() {
+                &model.unprotected_hit
+            } else {
+                &model.protected_hit
+            };
+            (p, t)
+        }
+        AirWeaponKind::Missile => {
+            let mut p = w.hit_near.get() * model.combat_degradation.get();
+            if w.guidance == Some(AirGuidance::Infrared)
+                && let Some(f) = ad.flares_in(year)
+            {
+                p *= f;
+            }
+            (p, &model.missile_hit)
+        }
+    };
+    let down = p * table.catastrophic.get();
+    let damaged = p * (table.firepower.get() + table.mobility.get() + table.crew.get());
+    (down, damaged)
+}
+
 /// Shot down (catastrophic) or damaged (any other kill: a mission kill, the aircraft returns).
 pub fn apply_aircraft_hit(
     world: &mut World,

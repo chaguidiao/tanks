@@ -53,6 +53,14 @@ pub struct Orbat {
     /// Mine types for a defender's minefield, preferred first.
     #[serde(default)]
     pub mines: Vec<String>,
+    /// Aircraft for generated air support, preferred first: the first helicopter and the first
+    /// fixed-wing type in service at the side's year (plan AIR-SUPPORT §8).
+    #[serde(default)]
+    pub aircraft: Vec<String>,
+    /// Organic air defence a side facing enemy aircraft takes (vehicle or squad ids, preferred
+    /// first, the first in service).
+    #[serde(default)]
+    pub air_defence: Vec<String>,
     pub source: String,
 }
 
