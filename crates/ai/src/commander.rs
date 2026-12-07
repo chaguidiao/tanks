@@ -454,7 +454,13 @@ impl Commander {
         let request = if asset.helicopter {
             AirRequest::AttackByFire { centre: at, radius_m: r, bp: None }
         } else {
-            AirRequest::Cas { target: at, mark: Default::default(), heading_deg: None, danger_close: false }
+            // A battery with smoke marks the target for the flight (JP 3-09.3 marks).
+            let mark = if pic.fire_support.iter().any(|b| b.smoke_rounds > 0) {
+                crate::picture::AirMark::Smoke
+            } else {
+                crate::picture::AirMark::None
+            };
+            AirRequest::Cas { target: at, mark, heading_deg: None, danger_close: false }
         };
         Some(Order::RequestAir { asset: asset.id, request })
     }

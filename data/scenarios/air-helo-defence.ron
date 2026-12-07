@@ -1,0 +1,80 @@
+// AIR exit scenario 2 (plan AIR-SUPPORT §11, 1987, uplands): a Blue company defends a village with
+// an AH-64A team on call (attack by fire from a battle position, FM 1-112) and a Stinger team,
+// against a Red tank battalion's attack with an organic ZSU-23-4 and Strela-10 section, an Igla
+// team and a Mi-24V pair in support (FM 100-2-1: aviation fire support of the attack). Built on
+// cw-village-defence's ground and forces. The Blue AI plan is used only when the side is not
+// player-controlled (headless runs, tests); both commanders ask for their aircraft by doctrine.
+(
+    id: "air-helo-defence",
+    name: "HELICOPTERS IN THE DEFENCE",
+    date: (1987, 6, 15),
+    start_time_s: 21600, // 06:00
+    map: (id: "uplands", recipe: "wooded-uplands", seed: 7, size_m: 8000.0),
+    seed: 5,
+    briefing: "SITUATION: A RED TANK BATTALION (T-72 TANKS AND INFANTRY FIGHTING VEHICLES) ADVANCES FROM THE NORTH-EAST AT FIRST LIGHT WITH A ZSU-23-4, A STRELA-10 AND IGLA TEAMS. A PAIR OF MI-24 (HIND) SUPPORTS IT. AN AH-64A TEAM (SABRE) IS ON CALL FROM THE SOUTH-WEST, ABOUT 5 MINUTES OUT WITH THE FLIGHT IN, TWO SORTIES. A STINGER TEAM (AD 1) IS WITH YOU.\n\nMISSION: 1ST AND 2ND PLATOONS (M1) AND 3RD PLATOON (M2 BRADLEY, TOW) HOLD THE VILLAGE FOR 45 MINUTES. RED WINS BY HOLDING THE VILLAGE UNCONTESTED FOR 2 MINUTES. A SIDE THAT LOSES 70 % OF ITS VEHICLES LOSES.\n\nNOTES: REQUEST THE APACHES (SHIFT+Y) ON AN ENGAGEMENT AREA IN FRONT OF YOUR POSITIONS BEFORE RED CLOSES: THE TEAM PICKS FIRING POSITIONS MASKED BEHIND THE GROUND AND SHOOTS FROM STAND-OFF. HELICOPTERS THAT SHOW THEMSELVES ARE TARGETS FOR TANK GUNS AND MISSILES, YOURS AND RED'S. KEEP THE STINGER TEAM COVERING THE VILLAGE.",
+    objectives: [(name: "VILLAGE", centre: (3840.0, 3370.0), radius_m: 300.0)],
+    victory: (time_limit_s: 2700.0, objective: "VILLAGE", attacker: 1, destroyed_fraction: 0.7),
+    sides: [
+        (
+            name: "BLUE",
+            doctrine: "western-combined",
+            air_support: [(callsign: "SABRE", aircraft: "ah64a", count: 2, sorties: 2, response_s: Some(120.0), base: (2000.0, -1500.0))],
+            units: [
+                (callsign: "1-1", vehicle: "m1", position: (3700.0, 3000.0), heading_deg: 45.0, platoon: "1"),
+                (callsign: "1-2", vehicle: "m1", position: (3760.0, 2990.0), heading_deg: 45.0, platoon: "1"),
+                (callsign: "1-3", vehicle: "m1", position: (3820.0, 2980.0), heading_deg: 45.0, platoon: "1"),
+                (callsign: "1-4", vehicle: "m1", position: (3880.0, 2970.0), heading_deg: 45.0, platoon: "1"),
+                (callsign: "2-1", vehicle: "m1", position: (3950.0, 3000.0), heading_deg: 45.0, platoon: "2"),
+                (callsign: "2-2", vehicle: "m1", position: (4010.0, 2990.0), heading_deg: 45.0, platoon: "2"),
+                (callsign: "2-3", vehicle: "m1", position: (4070.0, 2980.0), heading_deg: 45.0, platoon: "2"),
+                (callsign: "2-4", vehicle: "m1", position: (4130.0, 2970.0), heading_deg: 45.0, platoon: "2"),
+                (callsign: "3-1", vehicle: "m2_bradley", position: (3500.0, 2900.0), heading_deg: 45.0, platoon: "3"),
+                (callsign: "3-2", vehicle: "m2_bradley", position: (3570.0, 2890.0), heading_deg: 45.0, platoon: "3"),
+                (callsign: "3-3", vehicle: "m2_bradley", position: (3640.0, 2880.0), heading_deg: 45.0, platoon: "3"),
+                (callsign: "AD 1", squad: "manpads_b", position: (3800.0, 3150.0), heading_deg: 45.0),
+            ],
+            ai: (tasks: [
+                (platoons: ["1", "2", "3"], mission: Defend(centre: (4000.0, 3750.0), radius_m: 250.0, facing_deg: 45.0)),
+            ]),
+        ),
+        (
+            name: "RED",
+            doctrine: "generic-opfor",
+            air_support: [(callsign: "HIND", aircraft: "mi24v", count: 2, sorties: 1, response_s: Some(300.0), base: (11000.0, 11000.0))],
+            units: [
+                (callsign: "211", vehicle: "t72a", position: (6500.0, 6200.0), heading_deg: 225.0, platoon: "21"),
+                (callsign: "212", vehicle: "t72a", position: (6560.0, 6260.0), heading_deg: 225.0, platoon: "21"),
+                (callsign: "213", vehicle: "t72a", position: (6620.0, 6320.0), heading_deg: 225.0, platoon: "21"),
+                (callsign: "214", vehicle: "t72a", position: (6680.0, 6380.0), heading_deg: 225.0, platoon: "21"),
+                (callsign: "221", vehicle: "t72a", position: (6700.0, 6320.0), heading_deg: 225.0, platoon: "22"),
+                (callsign: "222", vehicle: "t72a", position: (6760.0, 6380.0), heading_deg: 225.0, platoon: "22"),
+                (callsign: "223", vehicle: "t72a", position: (6820.0, 6440.0), heading_deg: 225.0, platoon: "22"),
+                (callsign: "224", vehicle: "t72a", position: (6880.0, 6500.0), heading_deg: 225.0, platoon: "22"),
+                (callsign: "231", vehicle: "t72a", position: (6900.0, 6440.0), heading_deg: 225.0, platoon: "23"),
+                (callsign: "232", vehicle: "t72a", position: (6960.0, 6500.0), heading_deg: 225.0, platoon: "23"),
+                (callsign: "233", vehicle: "t72a", position: (7020.0, 6560.0), heading_deg: 225.0, platoon: "23"),
+                (callsign: "234", vehicle: "t72a", position: (7080.0, 6620.0), heading_deg: 225.0, platoon: "23"),
+                (callsign: "241", vehicle: "t72a", position: (7100.0, 6560.0), heading_deg: 225.0, platoon: "24"),
+                (callsign: "242", vehicle: "t72a", position: (7160.0, 6620.0), heading_deg: 225.0, platoon: "24"),
+                (callsign: "243", vehicle: "t72a", position: (7220.0, 6680.0), heading_deg: 225.0, platoon: "24"),
+                (callsign: "244", vehicle: "t72a", position: (7280.0, 6740.0), heading_deg: 225.0, platoon: "24"),
+                (callsign: "251", vehicle: "t72b", position: (7300.0, 6680.0), heading_deg: 225.0, platoon: "25"),
+                (callsign: "252", vehicle: "t72b", position: (7360.0, 6740.0), heading_deg: 225.0, platoon: "25"),
+                (callsign: "253", vehicle: "t72b", position: (7420.0, 6800.0), heading_deg: 225.0, platoon: "25"),
+                (callsign: "261", vehicle: "bmp2", position: (7500.0, 6800.0), heading_deg: 225.0, platoon: "26"),
+                (callsign: "262", vehicle: "bmp2", position: (7560.0, 6860.0), heading_deg: 225.0, platoon: "26"),
+                (callsign: "263", vehicle: "bmp2", position: (7620.0, 6920.0), heading_deg: 225.0, platoon: "26"),
+                (callsign: "271", vehicle: "bmp2", position: (7700.0, 6920.0), heading_deg: 225.0, platoon: "27"),
+                (callsign: "272", vehicle: "bmp2", position: (7760.0, 6980.0), heading_deg: 225.0, platoon: "27"),
+                (callsign: "273", vehicle: "bmp2", position: (7820.0, 7040.0), heading_deg: 225.0, platoon: "27"),
+                (callsign: "27A", squad: "manpads_r", mounted_in: "271", position: (0.0, 0.0), heading_deg: 0.0),
+                (callsign: "281", vehicle: "zsu23_4", position: (7400.0, 7000.0), heading_deg: 225.0, platoon: "28"),
+                (callsign: "282", vehicle: "strela10", position: (7460.0, 7060.0), heading_deg: 225.0, platoon: "28"),
+            ],
+            ai: (tasks: [
+                (platoons: ["21", "22", "23", "24", "25", "26", "27", "28"], start_s: 60.0,
+                 mission: Attack(axis: [(5800.0, 5400.0), (4800.0, 4400.0)], objective: "VILLAGE")),
+            ]),
+        ),
+    ],
+)

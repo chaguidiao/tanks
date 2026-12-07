@@ -1,0 +1,24 @@
+// 500 lb laser-guided bomb (GBU-12 Paveway II: Mk 82 body with a laser seeker and folding wings).
+// Needs a laser spot on the target: dropped only on a LASER mark (plan AIR-SUPPORT §3.3, §3.4).
+(
+    id: "bomb_gbu12",
+    name: "GBU-12 PAVEWAY II",
+    mirrors: "GBU-12 Paveway II laser-guided bomb (Mk 82 warhead)",
+    kind: he_frag,
+    in_service: (from: 1976),
+    muzzle_velocity_mps: (value: 200.0, source: "estimate", confidence: estimate, notes: "Release speed of a low-level loft; no rocket motor."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 60.0, source: "estimate", confidence: estimate, notes: "Unused: a bomb works by its burst."),
+    dispersion_mrad: (value: 1.6, source: "estimate", confidence: estimate,
+        notes: "Guided onto the spot: a few metres at a 3 km release (Wikipedia, Paveway: Paveway II accuracy of the order of metres against a lased target). Unguided bombs in the data use 12 mrad."),
+    delivery: (
+        mode: bomb,
+        dive_deg: (value: 15.0, source: "estimate", confidence: estimate, notes: "Low-level loft: pull up, release climbing, the bomb glides onto the spot."),
+        release_m: (value: 3000.0, source: "estimate", confidence: estimate, notes: "A loft from low level keeps the aircraft outside the gun envelope of the target; FM 90-21 (1983) low-level pattern."),
+        per_pass: 1,
+        charge_kg: (value: 87.0, source: "open-source summaries: the Mk 82 body with about 87 kg of Tritonal", confidence: low),
+        risk_m: (value: 425.0, source: "estimate: the Mk 82 low-drag value of MCWP 3-23.1 App. F (425 m at 0.1 % PI), same warhead", confidence: estimate,
+            notes: "A guided bomb that loses the spot falls long like an unguided one, so the unguided warhead distance is kept."),
+        laser: true,
+    ),
+)

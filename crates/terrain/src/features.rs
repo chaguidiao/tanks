@@ -25,6 +25,25 @@ pub struct Features {
     /// Railways (TODO H2): a centreline; the baker grades a corridor to a gentle profile
     /// (embankments and cuttings). Optional file.
     pub railways: Vec<Railway>,
+    /// Overhead power lines (AIR AS7, TERRAIN.md §5.7): pylons and the lowest wire height. They
+    /// do not block ground sight or movement; helicopters climb over them. Optional file.
+    pub power_lines: Vec<PowerLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PowerLineProps {
+    /// Lowest wire height above ground between pylons (m), sag included.
+    pub wire_height_m: f32,
+    /// Pylon height (m): display.
+    pub pylon_height_m: f32,
+}
+
+/// A power line: a pylon at every point, wires between consecutive pylons.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerLine {
+    pub id: u32,
+    pub points: Vec<Vec2>,
+    pub props: PowerLineProps,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -316,6 +335,18 @@ impl Features {
         } else if rp.exists() {
             std::fs::remove_file(&rp).map_err(|e| TerrainError::io(&rp, e))?;
         }
+        let pp = dir.join("power_lines.geojson");
+        if !self.power_lines.is_empty() {
+            write_collection(
+                &pp,
+                self.power_lines
+                    .iter()
+                    .map(|r| (r.id, Geometry::LineString { coordinates: r.points.clone() }, r.props.clone()))
+                    .collect(),
+            )?;
+        } else if pp.exists() {
+            std::fs::remove_file(&pp).map_err(|e| TerrainError::io(&pp, e))?;
+        }
         if !self.bridges.is_empty() {
             write_collection(
                 &dir.join("bridges.geojson"),
@@ -403,7 +434,12 @@ impl Features {
             .into_iter()
             .map(|(id, g, props)| Ok(Railway { id, points: line(&p, g)?, props }))
             .collect::<Result<_>>()?;
-        Ok(Self { rivers, roads, forests, buildings, bridges, fords, lakes, railways })
+        let p = dir.join("power_lines.geojson");
+        let power_lines = read_collection::<PowerLineProps>(&p)?
+            .into_iter()
+            .map(|(id, g, props)| Ok(PowerLine { id, points: line(&p, g)?, props }))
+            .collect::<Result<_>>()?;
+        Ok(Self { rivers, roads, forests, buildings, bridges, fords, lakes, railways, power_lines })
     }
 
     /// Next free feature id (ids are unique across all feature kinds).
@@ -416,6 +452,7 @@ impl Features {
         let o = self.fords.iter().map(|b| b.id);
         let l = self.lakes.iter().map(|b| b.id);
         let y = self.railways.iter().map(|b| b.id);
-        r.chain(d).chain(f).chain(b).chain(g).chain(o).chain(l).chain(y).max().map_or(1, |m| m + 1)
+        let w = self.power_lines.iter().map(|b| b.id);
+        r.chain(d).chain(f).chain(b).chain(g).chain(o).chain(l).chain(y).chain(w).max().map_or(1, |m| m + 1)
     }
 }

@@ -37,6 +37,7 @@ pub enum Field {
     Seed,
     PArty,
     EArty,
+    Air,
     Obstacles,
     Fast,
     Resupply,
@@ -102,6 +103,21 @@ fn col_b() -> (f32, f32) {
 fn right(screen: P2) -> Rect {
     let x = 1092.0;
     Rect::new(x, TOP, (screen[0] - 40.0 - x).max(300.0), screen[1] - TOP - 100.0)
+}
+
+/// AIR SUPPORT row values (plan AIR-SUPPORT §8): which sides have aircraft on call.
+const AIR: [(bool, bool, &str); 4] =
+    [(false, false, "NONE"), (true, false, "OWN"), (false, true, "ENEMY"), (true, true, "BOTH")];
+
+fn air_label(p: &BattleParams) -> &'static str {
+    AIR.iter().find(|a| (a.0, a.1) == (p.player.air, p.enemy.air)).map_or("NONE", |a| a.2)
+}
+
+fn step_air(p: &mut BattleParams, d: i32) {
+    let i = AIR.iter().position(|a| (a.0, a.1) == (p.player.air, p.enemy.air)).unwrap_or(0) as i32;
+    let (own, enemy, _) = AIR[(i + d).rem_euclid(AIR.len() as i32) as usize];
+    p.player.air = own;
+    p.enemy.air = enemy;
 }
 
 /// Fields that RANDOMISE may change (the rest are the player's choice or technical).
@@ -336,7 +352,7 @@ impl QuickSetup {
                     Field::Seed,
                 ],
             ),
-            ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Obstacles]),
+            ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Air, Field::Obstacles]),
             ("ASSISTS (LISTED ON EVERY RESULT)", vec![Field::Fast, Field::Resupply, Field::Short]),
             ("REALISM", vec![Field::Fratricide, Field::Lag]),
             ("WHAT-IF BATCH", vec![Field::Runs]),
@@ -373,6 +389,7 @@ impl QuickSetup {
             Field::Seed => "SEED".into(),
             Field::PArty => "YOUR ARTILLERY".into(),
             Field::EArty => "ENEMY ARTILLERY".into(),
+            Field::Air => "AIR SUPPORT".into(),
             Field::Obstacles => "DEFENDER MINEFIELD".into(),
             Field::Fast => "FAST REPORTS".into(),
             Field::Resupply => "FULL RESUPPLY".into(),
@@ -400,6 +417,9 @@ impl QuickSetup {
             Field::Year => "THE DATE DECIDES WHAT EXISTS: VEHICLES, ROUNDS, SIGHTS, ERA",
             Field::Time => "DAWN AND DUSK FROM THE SUN AT 50 N; NIGHT MAKES THERMAL SIGHTS DECISIVE",
             Field::Seed => "PLACEMENT AND DICE: THE SAME SETUP AND SEED GIVE THE SAME BATTLE",
+            Field::Air => {
+                "ATTACK HELICOPTERS AND CLOSE AIR SUPPORT ON CALL BY YEAR; A SIDE FACING AIR GETS ITS AIR DEFENCE"
+            }
             Field::Obstacles => "A MINEFIELD ACROSS THE ATTACKER'S ROUTE IN FRONT OF THE DEFENDER",
             Field::Fast => "YOUR REPORTS AND ORDERS TAKE THE DOCTRINE'S SHORTEST DELAY",
             Field::Resupply => "AN UNLIMITED SUPPLY POINT BEHIND YOUR START",
@@ -546,6 +566,7 @@ impl QuickSetup {
             Field::Seed => p.seed.to_string(),
             Field::PArty => Self::on(p.player.battery),
             Field::EArty => Self::on(p.enemy.battery),
+            Field::Air => air_label(p).into(),
             Field::Obstacles => Self::on(p.player.obstacles),
             Field::Fast => Self::on(p.assists.fast_reports),
             Field::Resupply => Self::on(p.assists.full_resupply),
@@ -608,6 +629,7 @@ impl QuickSetup {
             Field::Seed => self.p.seed = (self.p.seed as i64 + d as i64).max(1) as u64,
             Field::PArty => self.p.player.battery = !self.p.player.battery,
             Field::EArty => self.p.enemy.battery = !self.p.enemy.battery,
+            Field::Air => step_air(&mut self.p, d),
             Field::Obstacles => self.p.player.obstacles = !self.p.player.obstacles,
             Field::Fast => self.p.assists.fast_reports = !self.p.assists.fast_reports,
             Field::Resupply => self.p.assists.full_resupply = !self.p.assists.full_resupply,
@@ -1146,5 +1168,25 @@ fn draw_overlay(f: &mut Frame, def: &ScenarioDef, m: Rect) {
         f.line(b, [b[0] - ux - uy * 0.6, b[1] - uy + ux * 0.6], 2.0, style::HOSTILE);
         f.line(b, [b[0] - ux + uy * 0.6, b[1] - uy - ux * 0.6], 2.0, style::HOSTILE);
         f.text("ENEMY", a[0] + 4.0, a[1] + 4.0, style::FONT, style::HOSTILE);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The AIR SUPPORT row cycles NONE, OWN, ENEMY, BOTH and sets both sides' flags.
+    #[test]
+    fn the_air_support_row_cycles_the_sides() {
+        let mut p = BattleParams::example();
+        assert_eq!(air_label(&p), "NONE");
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            step_air(&mut p, 1);
+            seen.push((air_label(&p), p.player.air, p.enemy.air));
+        }
+        assert_eq!(seen, [("OWN", true, false), ("ENEMY", false, true), ("BOTH", true, true), ("NONE", false, false)]);
+        step_air(&mut p, -1);
+        assert_eq!(air_label(&p), "BOTH");
     }
 }

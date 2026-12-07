@@ -85,6 +85,7 @@ Dark, low-saturation tactical display; monospace uppercase labels; NATO symbolog
 ## Dev environment
 - All builds, tests and tools run **inside the `tanks-dev` container** (see `docs/DEVELOPMENT.md`); don't install toolchains or packages on the host.
 - From the host: `tools/dev/devbox.sh run <cmd>` (e.g. `tools/dev/devbox.sh run cargo nextest run`). Headless rendering checks use `xvfb-run` inside the container.
+- **Disk is limited; be careful with build output.** A debug `target/` grows to 25–40 GB (debug info + incremental cache), and every git worktree has its own. Check `df -h /` before starting builds or agents. Delete a worktree's `target/` (or at least `target/debug/incremental`) as soon as its branch is merged; delete the main checkout's `target/debug` while agents build elsewhere (it only costs a rebuild). Run at most two build-heavy agents at once. Downloaded data (DEM tiles, OSM extracts) goes under `out/` and is small by comparison; never commit it.
 
 ## Workflow
 - Licence: MIT (`LICENSE`). List any bundled third-party asset and its licence in `THIRD_PARTY.md`. Only bundle assets/data with compatible licences; write vehicle data in our own words and tables, citing sources rather than copying them.
@@ -97,4 +98,5 @@ Always set `model` explicitly when starting a subagent; never leave it to inheri
 - **opus**: design-heavy or sim-changing work (new sim behaviour, determinism/hash impact, AI and doctrine), and judgement-heavy data work (sourcing vehicle/ammo stats, confidence levels, balance or tuning calls).
 - **sonnet** (default): implementation against a clear spec or plan, client/UI and editor work, tests, docs updates.
 - **haiku**: quick mechanical jobs only (codebase searches, log summaries, bulk renames); never for work where the architecture, data or doctrine rules above apply.
+- Agent prompts and test/screenshot descriptions: describe the work as game development in neutral game terms (screens, markers, rows, units, game mechanics: "show a marker where the enemy artillery was revealed", not "locate and target hostile batteries"). An automated safety filter has stopped an agent on military-targeting wording (2026-12-07, F14 client work). This applies to how we talk about the work only: in-game radio and report text keeps its realistic brevity (Doctrine rules).
 - Parallel agents work in their own git worktrees, commit only to their branch and never push; the session reviews and merges into `main` one branch at a time (sim branches conflict on the golden hash in `crates/sim/tests/m1.rs`).

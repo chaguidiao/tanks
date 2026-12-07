@@ -112,6 +112,8 @@ impl Opts {
 enum Step {
     Advance(f64),
     CodeWord(String),
+    /// `--air <asset>:<x>,<y>`: request air support on the point (CAS or attack by fire).
+    Air(u32, [f64; 2]),
 }
 
 fn parse_xy(s: &str) -> Option<[f64; 2]> {
@@ -134,6 +136,11 @@ fn opts() -> Result<Opts, String> {
             }
             ("--advance", Some(v)) => timeline.push(Step::Advance(v.parse().map_err(|_| "bad --advance")?)),
             ("--code-word", Some(v)) => timeline.push(Step::CodeWord(v.to_uppercase())),
+            ("--air", Some(v)) => {
+                let (a, xy) = v.split_once(':').ok_or("--air needs <asset>:<x>,<y>")?;
+                let at = parse_xy(xy).ok_or("--air needs <asset>:<x>,<y>")?;
+                timeline.push(Step::Air(a.parse().map_err(|_| "bad --air asset")?, at));
+            }
             _ => {}
         }
         if x == "--order" || x == "--bp" || x == "--pl" {
@@ -1297,6 +1304,10 @@ fn script(g: &mut Game, o: &Opts) -> Result<(), String> {
                 "K" => g.press(Cmd::Contingency),
                 "Q" => g.press(Cmd::Ammo),
                 "U" => g.press(Cmd::Dismount),
+                // Air support request tool (SHIFT+Y), its mark and danger close ([ and ]).
+                "AIR" => g.press(Cmd::Air),
+                "MARK" => g.press(Cmd::RadiusDown),
+                "DANGER" => g.press(Cmd::RadiusUp),
                 _ => {}
             }
         }
@@ -1335,6 +1346,10 @@ fn script(g: &mut Game, o: &Opts) -> Result<(), String> {
                 let w = g.code_word_index(name).ok_or(format!("no code word {name}"))?;
                 g.execute();
                 g.act_now(game::GameAction::CodeWord(w));
+            }
+            Step::Air(asset, at) => {
+                g.execute();
+                g.request_air_at(*asset, *at);
             }
         }
     }

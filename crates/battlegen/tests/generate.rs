@@ -293,3 +293,54 @@ fn bridges_on_the_attackers_route_are_prepared_for_demolition() {
     }
     println!("demolitions prepared: {found}");
 }
+
+/// Quick-battle air (plan AIR-SUPPORT §8, AS6): with AIR SUPPORT on for both sides each side
+/// gets the first helicopter and jet in service from its order of battle and the side facing
+/// air its organic air defence; the year decides the types; the battle validates and runs the
+/// same twice.
+#[test]
+fn quick_battle_air_follows_the_year_and_brings_air_defence() {
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let (m, baked) = maps(&ds).into_iter().next().unwrap();
+    let map = Arc::new(baked);
+    let types = |year: i32| {
+        let mut p = params(&m, BattleMission::Attack, 5, year, Mix::Combined);
+        p.player.air = true;
+        p.enemy.air = true;
+        let s = battlegen::generate(&p, &ds, &map).unwrap();
+        check(&s, &ds, &map);
+        let air: Vec<Vec<String>> =
+            s.sides.iter().map(|sd| sd.air_support.iter().map(|a| a.aircraft.clone()).collect()).collect();
+        let ad = s
+            .sides
+            .iter()
+            .map(|sd| {
+                sd.units
+                    .iter()
+                    .filter(|u| {
+                        ds.vehicle(&u.vehicle).is_some_and(|v| v.air_defence.is_some())
+                            || u.squad.as_ref().and_then(|q| ds.squad(q)).is_some_and(|q| !q.anti_air.is_empty())
+                    })
+                    .count()
+            })
+            .collect::<Vec<_>>();
+        (s, air, ad)
+    };
+    let (s, air, ad) = types(1987);
+    assert_eq!(air[0], ["ah64a", "a10a"], "{air:?}");
+    assert_eq!(air[1], ["mi24v", "su25"], "{air:?}");
+    assert!(ad.iter().all(|&n| n >= 1), "both sides face air: {ad:?}");
+    let (_, air, _) = types(2015);
+    assert_eq!(air[0], ["ah64d", "a10c"], "{air:?}");
+    // Off by default: no aircraft and no added air defence.
+    let p = params(&m, BattleMission::Attack, 5, 1987, Mix::Combined);
+    assert!(battlegen::generate(&p, &ds, &map).unwrap().sides.iter().all(|sd| sd.air_support.is_empty()));
+    let run = || {
+        let mut sim = sim::Sim::new(&s, ds.clone(), map.clone()).unwrap();
+        for _ in 0..(300 * sim::TICK_HZ) {
+            sim.step();
+        }
+        sim.state_hash()
+    };
+    assert_eq!(run(), run());
+}

@@ -5,12 +5,12 @@
 
 use super::ctx::{MenuAct, reaction_name};
 use super::planedit::{
-    AMBUSH_REACTIONS, NO_EFFECT_TIP, OBSTACLE_REACTIONS, ON_OBSTACLE_TIP, PlanEdit, ambush_name, ambush_short,
-    built_up_name, obstacle_name, reaction_short, shift_fire_name,
+    AIR_REACTIONS, AMBUSH_REACTIONS, NO_EFFECT_TIP, OBSTACLE_REACTIONS, ON_AIR_TIP, ON_OBSTACLE_TIP, PlanEdit,
+    air_reaction_name, ambush_name, ambush_short, built_up_name, obstacle_name, reaction_short, shift_fire_name,
 };
 use super::*;
 use crate::hud::{MenuItem, PopupMenu};
-use ai::picture::{AmbushReaction, BuiltUp, ContactReaction, ObstacleReaction, ShiftFire, SpeedSetting};
+use ai::picture::{AirReaction, AmbushReaction, BuiltUp, ContactReaction, ObstacleReaction, ShiftFire, SpeedSetting};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Posture {
@@ -27,6 +27,8 @@ pub enum Posture {
     ShiftFire,
     /// Sub-list of ON CONTACT (plan M8D-ENGINEERS §2).
     OnObstacle,
+    /// Sub-list of ON CONTACT (plan AIR-SUPPORT §5, decision #13).
+    OnAir,
     Ammo,
 }
 
@@ -41,6 +43,7 @@ pub enum PostureVal {
     BuiltUp(BuiltUp),
     ShiftFire(ShiftFire),
     OnObstacle(ObstacleReaction),
+    OnAir(AirReaction),
     Ammo(Option<AmmoKind>),
     /// Leg scope: the leg does not set this; the platoon keeps what it has.
     Keep(Posture),
@@ -67,6 +70,7 @@ impl Posture {
             Posture::BuiltUp => "BUILT-UP",
             Posture::ShiftFire => "NO EFFECT",
             Posture::OnObstacle => "ON OBSTACLE",
+            Posture::OnAir => "ON AIR ATTACK",
             Posture::Ammo => "AMMUNITION",
         }
     }
@@ -78,7 +82,12 @@ impl Posture {
             Posture::Technique => 9,
             Posture::Speed => 10,
             Posture::Weapons => 11,
-            Posture::OnContact | Posture::OnAmbush | Posture::BuiltUp | Posture::ShiftFire | Posture::OnObstacle => 12,
+            Posture::OnContact
+            | Posture::OnAmbush
+            | Posture::BuiltUp
+            | Posture::ShiftFire
+            | Posture::OnObstacle
+            | Posture::OnAir => 12,
             Posture::Ammo => 13,
         }
     }
@@ -93,6 +102,7 @@ impl Posture {
                 | Posture::BuiltUp
                 | Posture::ShiftFire
                 | Posture::OnObstacle
+                | Posture::OnAir
         )
     }
 }
@@ -181,6 +191,10 @@ impl Game {
                     let Addressee::Platoon(p) = to else { return None };
                     self.picture().platoon(p).map(|v| PostureVal::OnObstacle(v.obstacle_reaction))
                 }
+                Posture::OnAir => {
+                    let Addressee::Platoon(p) = to else { return None };
+                    self.picture().platoon(p).map(|v| PostureVal::OnAir(v.air_reaction))
+                }
                 Posture::Ammo => self.ammo_choice(to).map(|(c, _)| PostureVal::Ammo(c)),
             },
             Scope::Leg(p, id) => {
@@ -200,6 +214,7 @@ impl Game {
                     Posture::BuiltUp => leg.built_up.map(PostureVal::BuiltUp),
                     Posture::ShiftFire => leg.shift_fire.map(PostureVal::ShiftFire),
                     Posture::OnObstacle => leg.on_obstacle.map(PostureVal::OnObstacle),
+                    Posture::OnAir => leg.on_air_attack.map(PostureVal::OnAir),
                     Posture::Ammo => None,
                 }
             }
@@ -217,6 +232,7 @@ impl Game {
             PostureVal::BuiltUp(b) => built_up_name(b).into(),
             PostureVal::ShiftFire(f) => shift_fire_name(f).into(),
             PostureVal::OnObstacle(r) => obstacle_name(r).into(),
+            PostureVal::OnAir(r) => air_reaction_name(r).into(),
             PostureVal::Ammo(k) => k.map_or("AUTO", |k| k.label()).into(),
             PostureVal::Keep(_) => "KEEP".into(),
         }
@@ -262,6 +278,7 @@ impl Game {
             Posture::BuiltUp => [BuiltUp::Avoid, BuiltUp::Enter].into_iter().map(PostureVal::BuiltUp).collect(),
             Posture::ShiftFire => [ShiftFire::Shift, ShiftFire::Stay].into_iter().map(PostureVal::ShiftFire).collect(),
             Posture::OnObstacle => OBSTACLE_REACTIONS.into_iter().map(PostureVal::OnObstacle).collect(),
+            Posture::OnAir => AIR_REACTIONS.into_iter().map(PostureVal::OnAir).collect(),
             Posture::Ammo => {
                 let kinds = match scope {
                     Scope::Now(to) => self.ammo_choice(to).map(|(_, k)| k).unwrap_or_default(),
@@ -325,6 +342,12 @@ impl Game {
                     .key("O")
                     .value(value(Posture::OnObstacle))
                     .tip(ON_OBSTACLE_TIP),
+            );
+            items.push(
+                MenuItem::submenu("ON AIR ATTACK", self.posture_items(Posture::OnAir, scope))
+                    .key("R")
+                    .value(value(Posture::OnAir))
+                    .tip(ON_AIR_TIP),
             );
         }
         items
@@ -421,6 +444,7 @@ impl Game {
                     PostureVal::BuiltUp(b) => PlanEdit::BuiltUp(id, Some(b)),
                     PostureVal::ShiftFire(f) => PlanEdit::ShiftFire(id, Some(f)),
                     PostureVal::OnObstacle(r) => PlanEdit::OnObstacle(id, Some(r)),
+                    PostureVal::OnAir(r) => PlanEdit::OnAir(id, Some(r)),
                     PostureVal::Keep(Posture::Formation) => PlanEdit::Formation(id, None),
                     PostureVal::Keep(Posture::Technique) => PlanEdit::Technique(id, None),
                     PostureVal::Keep(Posture::Speed) => PlanEdit::Speed(id, None),
@@ -430,6 +454,7 @@ impl Game {
                     PostureVal::Keep(Posture::BuiltUp) => PlanEdit::BuiltUp(id, None),
                     PostureVal::Keep(Posture::ShiftFire) => PlanEdit::ShiftFire(id, None),
                     PostureVal::Keep(Posture::OnObstacle) => PlanEdit::OnObstacle(id, None),
+                    PostureVal::Keep(Posture::OnAir) => PlanEdit::OnAir(id, None),
                     PostureVal::Ammo(_) | PostureVal::Keep(Posture::Ammo) => return,
                 };
                 self.run_plan_edit(e, [0.0, 0.0]);
@@ -495,6 +520,10 @@ impl Game {
             (PostureVal::OnObstacle(reaction), Addressee::Platoon(platoon)) => {
                 self.order(Command::SetObstacleReaction { platoon, reaction });
                 self.radio(format!("TO {cs}: ON OBSTACLE, {}.", obstacle_name(reaction)));
+            }
+            (PostureVal::OnAir(reaction), Addressee::Platoon(platoon)) => {
+                self.order(Command::SetAirReaction { platoon, reaction });
+                self.radio(format!("TO {cs}: ON AIR ATTACK, {}.", air_reaction_name(reaction)));
             }
             (PostureVal::Ammo(kind), _) => {
                 self.order(Command::SelectAmmo { to, kind });

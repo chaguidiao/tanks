@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use sim::view::{
-    AmbushReaction, Branch, BuiltUp, ConditionSet, ContactReaction, LegSettings, ObstacleReaction, Plan, PlanStep,
-    ShiftFire, SpeedSetting, StepAction,
+    AirReaction, AmbushReaction, Branch, BuiltUp, ConditionSet, ContactReaction, LegSettings, ObstacleReaction, Plan,
+    PlanStep, ShiftFire, SpeedSetting, StepAction,
 };
 use terrain::path::{Pathfinder, segment_time};
 
@@ -131,6 +131,8 @@ pub enum Pick {
     Bp(PositionKind),
     FireSmoke,
     CallFire(FireKind),
+    /// REQUEST AIR at a checkpoint (plan AIR-SUPPORT §9): the target or engagement area.
+    RequestAir(u32),
     /// Squads: the direction their buildings must cover.
     Buildings,
     Move,
@@ -144,6 +146,7 @@ impl Pick {
             Pick::Bp(_) => "CLICK THE THREAT DIRECTION OF THE BATTLE POSITION",
             Pick::FireSmoke => "CLICK THE SMOKE AIM POINT",
             Pick::CallFire(_) => "CLICK THE FIRE MISSION TARGET",
+            Pick::RequestAir(_) => "CLICK THE AIR TARGET OR ENGAGEMENT AREA",
             Pick::Move => "CLICK THE NEW CP POSITION",
         }
     }
@@ -184,6 +187,7 @@ pub enum PlanEdit {
     BuiltUp(u16, Option<BuiltUp>),
     ShiftFire(u16, Option<ShiftFire>),
     OnObstacle(u16, Option<ObstacleReaction>),
+    OnAir(u16, Option<AirReaction>),
     /// Add an action at the checkpoint (`true` = on release).
     Act(u16, bool, ActKind),
     ClearActs(u16, bool),
@@ -274,6 +278,19 @@ pub(super) const OBSTACLE_REACTIONS: [ObstacleReaction; 3] =
     [ObstacleReaction::Bypass, ObstacleReaction::Breach, ObstacleReaction::Halt];
 
 pub(super) const ON_OBSTACLE_TIP: &str = "AN OBSTACLE ON THE ROUTE: BYPASS IF THERE IS A WAY ROUND (DEFAULT), BREACH WITH A PLOUGH, ROLLER OR ENGINEERS, OR HALT SHORT AND WAIT";
+
+/// ON AIR ATTACK values (plan AIR-SUPPORT §5, decision #13; FM 17-15 (1996) react to air attack).
+pub(super) const AIR_REACTIONS: [AirReaction; 2] = [AirReaction::Disperse, AirReaction::Continue];
+
+pub(super) const ON_AIR_TIP: &str =
+    "AN AIR ATTACK ON THE PLATOON: DISPERSE OFF THE LINE OF THE ATTACK AND RETURN FIRE (DEFAULT), OR CONTINUE";
+
+pub(super) fn air_reaction_name(r: AirReaction) -> &'static str {
+    match r {
+        AirReaction::Disperse => "DISPERSE",
+        AirReaction::Continue => "CONTINUE",
+    }
+}
 
 pub(super) fn obstacle_name(r: ObstacleReaction) -> &'static str {
     match r {
@@ -557,6 +574,10 @@ impl Game {
             _ => None,
         };
         let radius = self.bp_radius;
+        let helicopter = match pick {
+            Pick::RequestAir(a) => self.picture().air.iter().find(|x| x.id == a).map(|x| x.helicopter),
+            _ => None,
+        };
         let Some(s) = self.plan.as_mut().and_then(|d| d.step_mut(id)) else { return };
         let bearing = ai::drive::bearing(s.at, world);
         let act = match pick {
@@ -572,6 +593,10 @@ impl Game {
                 let Some(battery) = battery else { return };
                 let volleys = if kind == FireKind::He { 3 } else { 1 };
                 StepAction::CallForFire { battery, at: world, kind, volleys }
+            }
+            Pick::RequestAir(asset) => {
+                let Some(helicopter) = helicopter else { return };
+                StepAction::RequestAir { asset, request: super::air::request_at(helicopter, world) }
             }
         };
         let list = if release { &mut s.on_release } else { &mut s.actions };
@@ -817,6 +842,13 @@ impl Game {
                     .checked(leg.on_obstacle == Some(r)),
             );
         }
+        let mut air = vec![keep(leg.on_air_attack.is_some(), PlanEdit::OnAir(id, None))];
+        for r in AIR_REACTIONS {
+            air.push(
+                MenuItem::new(air_reaction_name(r), Self::pa(PlanEdit::OnAir(id, Some(r))))
+                    .checked(leg.on_air_attack == Some(r)),
+            );
+        }
         let or_keep = |s: Option<String>| s.unwrap_or_else(|| "KEEP".into());
         vec![
             MenuItem::submenu("SPEED", speed).key("S").value(or_keep(leg.speed.map(speed_text))),
@@ -844,6 +876,10 @@ impl Game {
                 .key("O")
                 .value(or_keep(leg.on_obstacle.map(|r| obstacle_name(r).into())))
                 .tip(ON_OBSTACLE_TIP),
+            MenuItem::submenu("ON AIR ATTACK", air)
+                .key("R")
+                .value(or_keep(leg.on_air_attack.map(|r| air_reaction_name(r).into())))
+                .tip(ON_AIR_TIP),
         ]
     }
 
@@ -896,6 +932,26 @@ impl Game {
             MenuItem::new("ENGINE SMOKE OFF", act(ActKind::EngineSmoke(false))),
             if smoke { fs } else { fs.disabled("NO SMOKE ROUNDS") },
             cff("Y"),
+            {
+                let assets: Vec<MenuItem<MenuAct>> = self
+                    .picture()
+                    .air
+                    .iter()
+                    .map(|a| {
+                        MenuItem::new(
+                            format!(
+                                "{} ({}) {}...",
+                                a.callsign,
+                                a.type_name,
+                                if a.helicopter { "ATK HELO" } else { "CAS" }
+                            ),
+                            act(ActKind::Pick(Pick::RequestAir(a.id))),
+                        )
+                    })
+                    .collect();
+                let m = MenuItem::submenu("REQUEST AIR", assets);
+                if self.picture().air.is_empty() { m.disabled("NO AIR SUPPORT") } else { m }
+            },
             MenuItem::new("REPORT", act(ActKind::Report)).key("R"),
         ];
         if carries {
@@ -987,6 +1043,7 @@ impl Game {
             ("UNDER FIRE", TriggerCondition::UnderFire { platoon: p }),
             ("AMBUSHED", TriggerCondition::Ambushed { platoon: p }),
             ("OBSTACLE", TriggerCondition::ObstacleMet { platoon: p }),
+            ("AIR ATTACK", TriggerCondition::AirAttack { platoon: p }),
             ("JAMMED", TriggerCondition::Jammed { platoon: p }),
             ("STRENGTH <= 3", TriggerCondition::StrengthAtMost { platoon: p, remaining: 3 }),
             ("STRENGTH <= 2", TriggerCondition::StrengthAtMost { platoon: p, remaining: 2 }),
@@ -1126,6 +1183,7 @@ impl Game {
                     | PlanEdit::BuiltUp(id, _)
                     | PlanEdit::ShiftFire(id, _)
                     | PlanEdit::OnObstacle(id, _)
+                    | PlanEdit::OnAir(id, _)
                     | PlanEdit::Act(id, ..)
                     | PlanEdit::ClearActs(id, _)
                     | PlanEdit::Wait(id, _)
@@ -1146,6 +1204,7 @@ impl Game {
                     PlanEdit::BuiltUp(_, v) => s.leg.built_up = v,
                     PlanEdit::ShiftFire(_, v) => s.leg.shift_fire = v,
                     PlanEdit::OnObstacle(_, v) => s.leg.on_obstacle = v,
+                    PlanEdit::OnAir(_, v) => s.leg.on_air_attack = v,
                     PlanEdit::Act(_, release, k) => {
                         let a = match k {
                             ActKind::SmokeScreen => StepAction::SmokeScreen,
@@ -1615,6 +1674,9 @@ fn leg_text(l: &sim::view::LegSettings) -> String {
     }
     if let Some(r) = l.on_obstacle {
         v.push(format!("OBSTACLE {}", obstacle_name(r)));
+    }
+    if let Some(r) = l.on_air_attack {
+        v.push(format!("AIR {}", air_reaction_name(r)));
     }
     if v.is_empty() { "KEEP".into() } else { v.join(" · ") }
 }

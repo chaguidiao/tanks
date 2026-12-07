@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 
 use sim_data::TerrainData;
 use terrain::features::{
-    Building, BuildingProps, Ford, FordBottom, FordProps, Forest, ForestKind, ForestProps, Lake, LakeProps, RailProps,
-    Railway, River, RiverProps, Road, RoadClass, RoadProps,
+    Building, BuildingProps, Ford, FordBottom, FordProps, Forest, ForestKind, ForestProps, Lake, LakeProps, PowerLine,
+    PowerLineProps, RailProps, Railway, River, RiverProps, Road, RoadClass, RoadProps,
 };
 use terrain::{AuthoringPackage, Grid, Heightfield, MapManifest, Vec2, geotiff, raster};
 
@@ -595,6 +595,17 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
                 for run in runs(way_pts(wy)) {
                     f.railways.push(Railway { id: id(), points: run, props: RailProps { tracks: tracks.clamp(1, 2) } });
                 }
+            } else if let Some(kind @ ("line" | "minor_line")) = tag(&wy.tags, "power") {
+                // Overhead lines (AS7): OSM gives no wire height; transmission pylons some 30 m
+                // with wires sagging to about 20 m, distribution poles about 10 m (estimate).
+                let (wire, pylon) = if kind == "line" { (20.0, 30.0) } else { (7.0, 10.0) };
+                for run in runs(way_pts(wy)) {
+                    f.power_lines.push(PowerLine {
+                        id: id(),
+                        points: run,
+                        props: PowerLineProps { wire_height_m: wire, pylon_height_m: pylon },
+                    });
+                }
             } else if wy.nodes.first() == wy.nodes.last()
                 && wy.nodes.len() >= 4
                 && let Some(props) = building(&wy.tags)
@@ -615,13 +626,14 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
             }
         }
         report.push(format!(
-            "osm: {} roads, {} rivers, {} lakes, {} forests, {} buildings, {} railways, {} fords",
+            "osm: {} roads, {} rivers, {} lakes, {} forests, {} buildings, {} railways, {} power lines, {} fords",
             f.roads.len(),
             f.rivers.len(),
             f.lakes.len(),
             f.forests.len(),
             f.buildings.len(),
             f.railways.len(),
+            f.power_lines.len(),
             f.fords.len()
         ));
         pkg.features = f;

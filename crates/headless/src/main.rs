@@ -21,7 +21,8 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
   probe   --map <id> --at <x,y[;x,y..]>                                terrain at points
   run     --scenario <id> [--seconds <s>] [--move <x,y>] [--seed <n>] [--summary]
                                                                        run a scenario headless (--summary: one CSV line;
-                                                                       default --seconds: time limit + 60)
+                                                                       default --seconds: time limit + 60; --no-air: without
+                                                                       either side's air support)
   detect  [--observer <vehicle|squad>] [--squad <id>] [--posture moving,halted,dug_in] [--ranges m,..] [--hour h]
           [--cover <landcover>] [--year y] [--trials n] [--out <csv>]   infantry time-to-detect by posture
   firefight [--shooter <squad>] [--target <squad>] [--weapons all|<name part>,..] [--posture halted,..]
@@ -564,6 +565,12 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
         sc.seed = seed.parse().map_err(|_| "bad --seed")?;
     }
     let summary = a.0.iter().any(|x| x == "--summary");
+    // --no-air: the same battle without air support on either side (AIR exit batches).
+    if a.0.iter().any(|x| x == "--no-air") {
+        for side in &mut sc.sides {
+            side.air_support.clear();
+        }
+    }
     // Realism options (M8e2): --realism fratricide,lag
     if let Some(r) = a.get("--realism") {
         for o in r.split(',') {
@@ -648,7 +655,11 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
             let show = !summary
                 && matches!(
                     e,
-                    Event::ScenarioEnd { .. } | Event::PlatoonReport { .. } | Event::Hit { kill: Some(_), .. }
+                    Event::ScenarioEnd { .. }
+                        | Event::PlatoonReport { .. }
+                        | Event::Hit { kill: Some(_), .. }
+                        | Event::Air { .. }
+                        | Event::FireSupport { .. }
                 );
             if show {
                 println!("t={:7.1}s  {e:?}", sim.time_s());
