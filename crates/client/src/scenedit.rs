@@ -808,6 +808,14 @@ impl ScenarioEditor {
             if let Some(Sel::Objective(k)) = self.sel {
                 self.text_obj = k;
             }
+            // A jammer, direction finder or radar picked on the map opens its rows.
+            if let Some(Sel::Jammer(s, _) | Sel::Radar(s, _)) = self.sel
+                && self.page != Page::Comms
+            {
+                self.side = s;
+                self.page = Page::Comms;
+                self.focus = 0;
+            }
         }
         if inp.left_released {
             self.dragging = false;
@@ -1772,7 +1780,9 @@ impl ScenarioEditor {
                 "X AT ONE END, X AT THE OTHER: OBSTACLE OF THE SIDE  D DEMOLITION ON A BRIDGE  LMB SELECT/DRAG  DEL REMOVE"
             }
             Page::Text => "CLICK A TEXT ROW AND TYPE  ENTER KEEPS  ESC DROPS  O OBJECTIVE AT CURSOR",
-            Page::Comms => "J PLACE JAMMER AT CURSOR  LMB SELECT/DRAG  DEL REMOVE  CLICK OR + NEXT VALUE  - PREVIOUS",
+            Page::Comms => {
+                "J JAMMER  F DIRECTION FINDER  K RADAR AT CURSOR  LMB SELECT/DRAG  DEL REMOVE  CLICK OR + NEXT VALUE  - PREVIOUS"
+            }
             Page::Logi => "CLICK OR + NEXT VALUE  - PREVIOUS  ADD EVENT / REMOVE EVENT ROWS",
             Page::Cargo => "LMB SELECT A SUPPLY TRUCK  CLICK CARGO FOR A CUSTOM FILL",
             Page::Ai => "A AXIS POINT  B BATTLE POSITION  N ALTERNATE (ALL AT THE CURSOR)  CLICK OR + NEXT  - PREVIOUS",
@@ -2457,6 +2467,47 @@ mod tests {
         DataSet::save_scenario(&tmp, &ed.def).unwrap();
         let back = DataSet::load_scenario(&tmp, &ed.def.id).unwrap();
         assert_eq!(dump(&back), dump(&ed.def));
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// F14 and E10: K places a weapon-locating radar in service at the side's year facing the
+    /// objective, its rows change class and sector; F places a direction-finding station
+    /// (a listening class, `DF` callsign); both pass the checks and survive a save.
+    #[test]
+    fn radars_and_direction_finders_are_placed_edited_and_saved() {
+        let ds = DataSet::load(&data_dir()).unwrap();
+        let def = DataSet::load_scenario(&data_dir(), "m1-move").unwrap();
+        let year = def.date.0;
+        let mut ed = ScenarioEditor::new(def, &ds);
+        ed.side = 0;
+        ed.place_radar([1000.0, 1000.0], &ds);
+        let r = ed.def.sides[0].radars[0].clone();
+        assert_eq!(r.callsign, "RADAR 1");
+        assert!(ds.fires.radar(&r.radar).is_some_and(|d| d.in_service.contains(year)), "{r:?}");
+        assert_eq!(r.facing_deg % 15.0, 0.0, "sector centre on the 15 deg steps");
+        assert_eq!(ed.page, Page::Comms);
+        ed.act(EdAction::Step(Field::RadFacing, 1), &ds);
+        assert_eq!(ed.def.sides[0].radars[0].facing_deg, (r.facing_deg + 15.0) % 360.0);
+        ed.act(EdAction::Step(Field::RadClass, 1), &ds);
+        let other = &ed.def.sides[0].radars[0].radar;
+        assert!(ds.fires.radar(other).is_some_and(|d| d.in_service.contains(year)));
+        assert!(
+            ed.value_comms(Field::RadFacing, &ds).starts_with(&format!("{:03.0} DEG", (r.facing_deg + 15.0) % 360.0))
+        );
+        // Direction finder: a listening class.
+        ed.place_jammer([2000.0, 1000.0], &ds, true);
+        let j = &ed.def.sides[0].jammers[0];
+        assert_eq!(j.callsign, "DF 1");
+        assert!(ds.comms.jammer(&j.class).is_some_and(|d| d.df.is_some() && d.in_service.contains(year)), "{j:?}");
+        assert!(ed.problems(&ds).iter().all(|p| !p.contains("RADAR") && !p.contains("DF 1")), "{:?}", ed.problems(&ds));
+        // Round trip through the file.
+        let tmp = std::env::temp_dir().join(format!("tanks-scenedit-r-{}", std::process::id()));
+        std::fs::create_dir_all(tmp.join("scenarios")).unwrap();
+        ed.prepare_save();
+        DataSet::save_scenario(&tmp, &ed.def).unwrap();
+        let back = DataSet::load_scenario(&tmp, &ed.def.id).unwrap();
+        assert_eq!(back.sides[0].radars, ed.def.sides[0].radars);
+        assert_eq!(back.sides[0].jammers, ed.def.sides[0].jammers);
         std::fs::remove_dir_all(&tmp).ok();
     }
 

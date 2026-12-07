@@ -47,13 +47,15 @@ const AGGREGATE_MPP: f64 = 7.0;
 
 /// A drag shorter than this (px) is a click, not a selection box.
 const BOX_MIN_PX: f32 = 8.0;
-/// Distance of the REVERSE order (m).
 /// Position error ring of a direction-finding fix on the map (m; the sim gives a few hundred).
 const DF_FIX_ERROR_M: f64 = 300.0;
 /// Typical error of a radar location (m): `RadarDef.error_m_per_km` at 10 km.
 const LOCATION_ERROR_M: f64 = 50.0;
 /// A radar location older than this is drawn faint (s): the battery will have displaced.
 const LOCATION_STALE_S: f64 = 300.0;
+/// Radar locations closer than this (m) are drawn as one marker (the newest).
+const LOCATION_MERGE_M: f64 = 250.0;
+/// Distance of the REVERSE order (m).
 const REVERSE_M: f64 = 100.0;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2508,9 +2510,9 @@ impl Game {
             if c.kind == Some(sim::view::ContactKind::Emitter) {
                 // A radio fixed by direction finding: nothing has been seen there (E9).
                 symbols::df_fix(f, p, (DF_FIX_ERROR_M / cam.mpp) as f32, hostile);
-                let name = c.type_name.as_deref().unwrap_or("EMITTER");
+                let name = c.type_name.as_deref().unwrap_or("EMITTER").trim_end_matches(" (DF)");
                 f.text(
-                    &format!("DF FIX {name} {age:.0}S"),
+                    &format!("DF FIX {name} {}", format::age(age)),
                     p[0] + 18.0,
                     free_label_y(&mut labels, p[0] + 18.0, p[1] - 5.0),
                     style::FONT,
@@ -2547,7 +2549,14 @@ impl Game {
             );
         }
         // Enemy batteries located by radar, with the age of the location (F14).
-        for b in &pic.located_batteries {
+        // Newest first; an older location of the same position (within the merge distance) is
+        // left out, so repeated locations of one battery show as one marker with the latest age.
+        let mut shown: Vec<[f64; 2]> = Vec::new();
+        for b in pic.located_batteries.iter().rev() {
+            if shown.iter().any(|q| (q[0] - b.pos[0]).hypot(q[1] - b.pos[1]) < LOCATION_MERGE_M) {
+                continue;
+            }
+            shown.push(b.pos);
             let age = (pic.time_s - b.time_s).max(0.0);
             let fade = if age > LOCATION_STALE_S { 110 } else { 255 };
             let c = Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade);

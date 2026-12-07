@@ -108,6 +108,13 @@ pub fn briefing(
     if !def.sides[1].fire_support.is_empty() {
         support.push("ENEMY ARTILLERY EXPECTED.".into());
     }
+    for r in &def.sides[0].radars {
+        let name = ds.fires.radar(&r.radar).map_or(r.radar.to_uppercase(), |d| d.name.clone());
+        support.push(format!("{} ({name}) LOCATES ENEMY BATTERIES THAT FIRE INTO ITS SECTOR.", r.callsign));
+    }
+    if !def.sides[1].radars.is_empty() {
+        support.push("THE ENEMY HAS A WEAPON-LOCATING RADAR: EXPECT COUNTER-BATTERY FIRE.".into());
+    }
     if !def.sides[1].obstacles.is_empty() {
         support.push("EXPECT OBSTACLES ON THE APPROACH.".into());
     }

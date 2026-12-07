@@ -355,8 +355,6 @@ impl QuickSetup {
             ),
             ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Air, Field::Obstacles, Field::Radars]),
             ("ASSISTS (LISTED ON EVERY RESULT)", vec![Field::Fast, Field::Resupply, Field::Short]),
-            ("REALISM", vec![Field::Fratricide, Field::Lag]),
-            ("WHAT-IF BATCH", vec![Field::Runs]),
         ];
         let mut force = vec![Field::PSide, Field::PTech];
         force.extend((0..self.p.player.platoons.len()).map(Field::Platoon));
@@ -369,6 +367,8 @@ impl QuickSetup {
                 "ENEMY (COMPUTER)",
                 vec![Field::ESide, Field::ETech, Field::Strength, Field::Mix, Field::ETank, Field::EMech],
             ),
+            ("REALISM", vec![Field::Fratricide, Field::Lag]),
+            ("WHAT-IF BATCH", vec![Field::Runs]),
         ];
         (a, b)
     }

@@ -219,13 +219,16 @@ impl ScenarioEditor {
     }
 
     pub(super) fn lines_comms(&self, ds: &DataSet) -> Vec<(String, Rgba)> {
-        let counts: Vec<String> = self
+        let mut v: Vec<(String, Rgba)> = self
             .def
             .sides
             .iter()
-            .map(|s| format!("{} {} EW {} RADAR", s.name, s.jammers.len(), s.radars.len()))
+            .map(|s| {
+                let df = s.jammers.iter().filter(|j| ds.comms.jammer(&j.class).is_some_and(|d| !d.emits())).count();
+                let text = format!("{}: {} JAMMER  {} DF  {} RADAR", s.name, s.jammers.len() - df, df, s.radars.len());
+                (text, style::TEXT_DIM)
+            })
             .collect();
-        let mut v = vec![(format!("STATIONS   {}", counts.join("   ")), style::TEXT_DIM)];
         match self.jammer_sel().and_then(|k| ds.comms.jammer(&self.def.sides[self.side].jammers[k].class)) {
             Some(d) => {
                 if d.emits() {
@@ -321,8 +324,16 @@ impl ScenarioEditor {
                     [p[0] + len * a.sin() as f32, p[1] - len * a.cos() as f32]
                 };
                 if sel {
-                    f.line(p, edge(r.facing_deg - half), 1.0, style::TEXT_DIM);
-                    f.line(p, edge(r.facing_deg + half), 1.0, style::TEXT_DIM);
+                    // The sector: both edges and the arc at the radar's range.
+                    let dim = Rgba(c.0, c.1, c.2, 150);
+                    f.line(p, edge(r.facing_deg - half), 1.5, dim);
+                    f.line(p, edge(r.facing_deg + half), 1.5, dim);
+                    const ARC_STEPS: usize = 24;
+                    for i in 0..ARC_STEPS {
+                        let a = r.facing_deg - half + 2.0 * half * i as f64 / ARC_STEPS as f64;
+                        let b = r.facing_deg - half + 2.0 * half * (i + 1) as f64 / ARC_STEPS as f64;
+                        f.line(edge(a), edge(b), 1.5, dim);
+                    }
                 }
                 f.line(
                     p,

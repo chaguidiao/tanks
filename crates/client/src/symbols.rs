@@ -224,13 +224,20 @@ pub fn df_fix(f: &mut Frame, p: P2, error_px: f32, c: Rgba) {
     f.line([p[0] - r * 0.5, p[1] + r * 0.5], [p[0] + r * 0.5, p[1] - r * 0.5], 1.0, c);
 }
 
-/// An enemy battery located by radar (F13/F14): a hostile frame with the gun dot, and a ring for
-/// the location error (`error_px`).
+/// An enemy battery located by radar (F13/F14): the hostile field-artillery diamond, dashed
+/// (a location, not a sighting), and a ring for the location error (`error_px`).
 pub fn located_battery(f: &mut Frame, p: P2, error_px: f32, c: Rgba) {
-    f.circle_lines(p, error_px.max(H * 1.2), Rgba(c.0, c.1, c.2, c.3 / 2));
-    f.rect_lines(p[0] - H * 0.8, p[1] - H * 0.6, H * 1.6, H * 1.2, c);
-    f.circle(p, H * 0.25, c);
-    f.line([p[0], p[1] - H * 0.6], [p[0], p[1] - H * 1.1], 1.5, c);
+    f.circle_lines(p, error_px.max(H * 1.4), Rgba(c.0, c.1, c.2, c.3 / 2));
+    let r = H * 0.9;
+    let pts = [[p[0], p[1] - r], [p[0] + r, p[1]], [p[0], p[1] + r], [p[0] - r, p[1]]];
+    for k in 0..4 {
+        // Each edge in two dashes.
+        let (a, b) = (pts[k], pts[(k + 1) % 4]);
+        let at = |t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        f.line(at(0.0), at(0.4), 2.0, c);
+        f.line(at(0.6), at(1.0), 2.0, c);
+    }
+    f.circle(p, 3.5, c);
 }
 
 /// Destroyed: a cross over the symbol.
