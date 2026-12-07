@@ -470,7 +470,25 @@ impl Commander {
         let (at, _) = best?;
         self.last_air_s = pic.time_s;
         let request = if asset.helicopter {
-            AirRequest::AttackByFire { centre: at, radius_m: r, bp: None }
+            // TODO AS9 (FM 1-112 (1997): battle positions overlooking the engagement area at
+            // stand-off): on the line from the target through the side's own defended position
+            // (or the attack's support by fire) nearest it, the stand-off distance from the
+            // target; else the aircrew pick their own.
+            let bp = ad.helo_standoff_m.as_ref().and_then(|m| {
+                let own = self
+                    .tasks
+                    .iter()
+                    .filter_map(|t| match &t.mission {
+                        Mission::Defend { centre, .. } => Some(t.defend.as_ref().map_or(*centre, |c| c.primary.centre)),
+                        Mission::Attack { .. } => t.attack.as_ref().and_then(|c| c.sbf).map(|s| s.0),
+                        _ => None,
+                    })
+                    .min_by(|a, b| dist(*a, at).total_cmp(&dist(*b, at)))?;
+                let l = dist(own, at).max(1.0);
+                let k = m.get() / l;
+                Some([at[0] + (own[0] - at[0]) * k, at[1] + (own[1] - at[1]) * k])
+            });
+            AirRequest::AttackByFire { centre: at, radius_m: r, bp }
         } else {
             // A battery with smoke marks the target for the flight (JP 3-09.3 marks).
             let mark = if pic.fire_support.iter().any(|b| b.smoke_rounds > 0) {

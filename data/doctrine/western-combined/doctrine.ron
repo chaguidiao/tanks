@@ -61,6 +61,7 @@
         max_contact_age_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Aircraft find the target themselves, so an older report still gives a briefed point."),
         defence_trigger_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "Request when the enemy closes on a defended position."),
         engagement_radius_m: (value: 600.0, source: "estimate", confidence: estimate),
+        helo_standoff_m: (value: 3000.0, source: "FM 1-112 (1997) (battle positions overlooking the engagement area at stand-off, beyond the enemy's air defence; not read in full, see REFERENCES); estimate", confidence: estimate, notes: "Beyond a ZSU-23-4 or Gepard (about 2.5 km) and within the sight's identification range (about 3 km)."),
     ),
     assault: (
         assault_position_m: (value: 3000.0, source: "FM 3-90 ch. 3 (attack position); ATP 3-20.15 ch. 5", confidence: low, notes: "Between the pre-battle distance (4 km) and the battle distance (1.5 km): the platoons stop here, close up abreast and shake out together."),
