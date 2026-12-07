@@ -210,6 +210,58 @@ fn abort_before_release_means_no_impact() {
     assert!(!air_reports(&ev).iter().any(|x| matches!(x, AirReport::Tally { .. })));
 }
 
+/// A laser mark (JP 3-09.3) needs the side's designator in service; with it the A-10C drops its
+/// laser-guided bombs on the spot (plan §3.3, §3.4).
+#[test]
+fn a_laser_mark_needs_a_designator_and_brings_guided_bombs() {
+    let laser = |year: i32, aircraft: &str| {
+        let ds = data();
+        let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+        let red: Vec<_> = (0..3)
+            .map(|i| unit(&format!("R{i}"), "t72a", [1800.0 + 150.0 * i as f64, 3000.0], 180.0, Some("1")))
+            .collect();
+        let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [2000.0, 600.0], 0.0, Some("1"))], red);
+        sc.date = (year, 6, 1);
+        let mut a = assign("HOG", aircraft, [2000.0, -9000.0]);
+        a.sorties = 1;
+        a.load = Some("GENERAL".into());
+        sc.sides[0].air_support = vec![a];
+        let mut sim = Sim::new(&sc, ds.clone(), map).unwrap();
+        for k in 0..4 {
+            let id = sim.truth().id[k];
+            sim.submit_immediate(
+                if k == 0 { BLUE } else { RED },
+                Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+            );
+        }
+        sim.submit_immediate(
+            BLUE,
+            Command::RequestAir {
+                asset: 0,
+                request: AirRequest::Cas {
+                    target: [2000.0, 3000.0],
+                    mark: AirMark::Laser,
+                    heading_deg: None,
+                    danger_close: false,
+                },
+            },
+        );
+        let ev = run(&mut sim, 400.0);
+        let gbu = ds.ammo.iter().position(|a| a.id == "bomb_gbu12").unwrap();
+        let w = sim.truth();
+        let left: u32 =
+            w.air.iter().flatten().flat_map(|s| s.stores.iter()).filter(|(i, _)| *i == gbu).map(|(_, n)| *n).sum();
+        (air_reports(&ev), left)
+    };
+    let (r, left) = laser(2010, "a10c");
+    assert!(matches!(r.first(), Some(AirReport::Accepted { .. })), "{r:?}");
+    assert!(r.iter().any(|x| matches!(x, AirReport::Tally { .. })), "{r:?}");
+    assert!(left < 8, "a guided bomb was dropped ({left} of 8 left)");
+    // The designator date in data/combat/air.ron is 1982: none in 1980.
+    let (r, _) = laser(1980, "a10a");
+    assert_eq!(r.first(), Some(&AirReport::Denied(AirDeny::NoLaser)), "{r:?}");
+}
+
 /// A battery mission whose line of fire crosses the pass is held while the aircraft are in the
 /// airspace, then fired (JP 3-09.3 informal airspace coordination area; plan §6).
 #[test]
@@ -359,4 +411,131 @@ fn a_platoon_under_air_attack_reports_and_disperses() {
         });
     assert_eq!(report, Some((sim::view::AirReaction::Disperse, false)));
     assert!(sim.perceived(RED).platoons[0].air_attack_tick.is_some());
+}
+
+/// The side's own air requests as accepted over the net, with the request each answers.
+fn accepted(ev: &[Event], side: sim::SideId) -> usize {
+    ev.iter()
+        .filter(|e| matches!(e, Event::Air { side: s, report: AirReport::Accepted { .. }, .. } if *s == side))
+        .count()
+}
+
+/// AS6, commander AI in the attack (plan §8; FM 100-2-1 / FM 90-21 aviation in support of the
+/// attack): CAS on the fresh contacts on the objective, never danger close.
+#[test]
+fn the_commander_requests_cas_on_the_defended_objective() {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+    let mut sc = scenario(
+        12 * 3600,
+        vec![unit("1-1", "m1", [2000.0, 600.0], 0.0, Some("1"))],
+        vec![unit("211", "t72a", [2000.0, 3000.0], 180.0, Some("21"))],
+    );
+    sc.date = (1987, 6, 1);
+    sc.objectives = vec![sim_data::ObjectiveDef { name: "OBJ".into(), centre: [2000.0, 3000.0], radius_m: 300.0 }];
+    sc.sides[0].air_support = vec![assign("HOG", "a10a", [2000.0, -9000.0])];
+    sc.sides[0].ai = Some(sim_data::AiPlan {
+        tasks: vec![sim_data::AiTask {
+            platoons: vec!["1".into()],
+            mission: sim_data::Mission::Attack {
+                axis: vec![[2000.0, 1200.0], [2000.0, 3000.0]],
+                objective: "OBJ".into(),
+            },
+            start_s: 10.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    for k in 0..2 {
+        let id = sim.truth().id[k];
+        sim.submit_immediate(
+            if k == 0 { BLUE } else { RED },
+            Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+        );
+    }
+    let ev = run(&mut sim, 120.0);
+    assert_eq!(accepted(&ev, BLUE), 1, "one CAS request on the objective: {:?}", air_reports(&ev));
+    let task = sim.perceived(BLUE).air[0].task.clone();
+    assert!(
+        matches!(task, Some(AirRequest::Cas { target, danger_close: false, .. }) if dist(target, [2000.0, 3000.0]) < 300.0),
+        "{task:?}"
+    );
+}
+
+/// AS6, commander AI in the defence (plan §8): attack helicopters on the enemy closing on the
+/// battle position.
+#[test]
+fn the_commander_requests_attack_helicopters_on_a_breakthrough() {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+    let mut sc = scenario(
+        12 * 3600,
+        vec![unit("1-1", "m1", [2000.0, 600.0], 0.0, Some("1"))],
+        vec![unit("211", "t72a", [2000.0, 2600.0], 180.0, Some("21"))],
+    );
+    sc.date = (1987, 6, 1);
+    sc.sides[0].air_support = vec![assign("SABRE", "ah64a", [2000.0, -3000.0])];
+    sc.sides[0].ai = Some(sim_data::AiPlan {
+        tasks: vec![sim_data::AiTask {
+            platoons: vec!["1".into()],
+            mission: sim_data::Mission::Defend {
+                centre: [2000.0, 600.0],
+                radius_m: 200.0,
+                facing_deg: 0.0,
+                alternates: vec![],
+                counterattack: None,
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    for k in 0..2 {
+        let id = sim.truth().id[k];
+        sim.submit_immediate(
+            if k == 0 { BLUE } else { RED },
+            Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+        );
+    }
+    let ev = run(&mut sim, 120.0);
+    assert_eq!(accepted(&ev, BLUE), 1, "{:?}", air_reports(&ev));
+    let task = sim.perceived(BLUE).air[0].task.clone();
+    assert!(
+        matches!(task, Some(AirRequest::AttackByFire { centre, .. }) if dist(centre, [2000.0, 2600.0]) < 300.0),
+        "{task:?}"
+    );
+}
+
+/// No request while the enemy is far from the defended position (outside the trigger).
+#[test]
+fn the_defending_commander_waits_for_the_trigger() {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+    let mut sc = scenario(
+        12 * 3600,
+        vec![unit("1-1", "m1", [2000.0, 600.0], 0.0, Some("1"))],
+        vec![unit("211", "t72a", [2000.0, 3600.0], 180.0, Some("21"))],
+    );
+    sc.date = (1987, 6, 1);
+    sc.sides[0].air_support = vec![assign("SABRE", "ah64a", [2000.0, -3000.0])];
+    sc.sides[0].ai = Some(sim_data::AiPlan {
+        tasks: vec![sim_data::AiTask {
+            platoons: vec!["1".into()],
+            mission: sim_data::Mission::Defend {
+                centre: [2000.0, 600.0],
+                radius_m: 200.0,
+                facing_deg: 0.0,
+                alternates: vec![],
+                counterattack: None,
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    let ev = run(&mut sim, 60.0);
+    assert_eq!(accepted(&ev, BLUE), 0, "{:?}", air_reports(&ev));
 }
