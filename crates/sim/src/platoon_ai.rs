@@ -210,6 +210,8 @@ pub fn step(platoons: &mut [Platoon], ctx: &mut Ctx) {
                 }
                 PlatoonOrder::Deliver { .. } => deliver_step(p, ctx),
                 PlatoonOrder::Recover { .. } => recover_step(p, ctx),
+                // Trucks reload, and support vehicles refuel, at a supply point (TODO C5).
+                PlatoonOrder::Resupply { .. } => resupply_step(p, ctx),
                 _ => {}
             }
             continue;
@@ -1031,6 +1033,14 @@ fn resupply_step(p: &mut Platoon, ctx: &mut Ctx) {
             let t = Tables { vehicles: ctx.vehicles, loadouts: ctx.loadouts, ammo: ctx.ammo, model: ctx.logistics };
             st.done = transfer(ctx.world, k, &mut ctx.supply[point].stock, st, &t, dt, ctx.tick);
             st.short = st.done && crate::logistics::needs_anything(ctx.world, k, &t);
+            // A supply truck also takes on a new load (TODO C5).
+            if let (Some(rs), Some(load)) = (ctx.logistics.truck_reload_s.as_ref(), ctx.world.cargo_load[k].clone())
+                && let Some(cargo) = ctx.world.cargo[k].as_mut()
+            {
+                let full = crate::logistics::reload(cargo, &load, &mut ctx.supply[point].stock, st, rs.get(), dt);
+                st.done &= full;
+                st.short = st.done && (st.short || crate::logistics::short_of(cargo, &load));
+            }
             st.stage = if st.done { ServiceStage::Done } else { ServiceStage::Served };
             continue;
         }
