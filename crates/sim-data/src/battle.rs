@@ -156,6 +156,10 @@ pub struct ForceParams {
     /// (plan AIR-SUPPORT §8); the other side then gets its organic air defence.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub air: bool,
+    /// A weapon-locating radar behind the position, from the pack's order of battle by year
+    /// (TODO F13/F14): it locates the enemy's batteries when they fire.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub radar: bool,
 }
 
 /// Arcade assists (plan §6): each changes parameters only, never what the player can see, and
@@ -281,6 +285,7 @@ impl BattleParams {
                 battery: true,
                 obstacles: false,
                 air: false,
+                radar: false,
             },
             enemy: ForceParams {
                 doctrine: "generic-opfor".into(),
@@ -290,6 +295,7 @@ impl BattleParams {
                 battery: true,
                 obstacles: true,
                 air: false,
+                radar: false,
             },
             assists: Assists::default(),
             realism: Realism::default(),

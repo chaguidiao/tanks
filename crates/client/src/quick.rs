@@ -38,6 +38,7 @@ pub enum Field {
     PArty,
     EArty,
     Obstacles,
+    Radars,
     Fast,
     Resupply,
     Short,
@@ -336,7 +337,7 @@ impl QuickSetup {
                     Field::Seed,
                 ],
             ),
-            ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Obstacles]),
+            ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Obstacles, Field::Radars]),
             ("ASSISTS (LISTED ON EVERY RESULT)", vec![Field::Fast, Field::Resupply, Field::Short]),
             ("REALISM", vec![Field::Fratricide, Field::Lag]),
             ("WHAT-IF BATCH", vec![Field::Runs]),
@@ -374,6 +375,7 @@ impl QuickSetup {
             Field::PArty => "YOUR ARTILLERY".into(),
             Field::EArty => "ENEMY ARTILLERY".into(),
             Field::Obstacles => "DEFENDER MINEFIELD".into(),
+            Field::Radars => "COUNTER-BATTERY RADARS".into(),
             Field::Fast => "FAST REPORTS".into(),
             Field::Resupply => "FULL RESUPPLY".into(),
             Field::Short => "SHORT BATTLE".into(),
@@ -400,6 +402,7 @@ impl QuickSetup {
             Field::Year => "THE DATE DECIDES WHAT EXISTS: VEHICLES, ROUNDS, SIGHTS, ERA",
             Field::Time => "DAWN AND DUSK FROM THE SUN AT 50 N; NIGHT MAKES THERMAL SIGHTS DECISIVE",
             Field::Seed => "PLACEMENT AND DICE: THE SAME SETUP AND SEED GIVE THE SAME BATTLE",
+            Field::Radars => "EACH SIDE GETS A WEAPON-LOCATING RADAR IF ITS ORDER OF BATTLE HAS ONE IN SERVICE AT ITS YEAR: IT LOCATES ENEMY BATTERIES FROM THEIR FIRING",
             Field::Obstacles => "A MINEFIELD ACROSS THE ATTACKER'S ROUTE IN FRONT OF THE DEFENDER",
             Field::Fast => "YOUR REPORTS AND ORDERS TAKE THE DOCTRINE'S SHORTEST DELAY",
             Field::Resupply => "AN UNLIMITED SUPPLY POINT BEHIND YOUR START",
@@ -519,6 +522,7 @@ impl QuickSetup {
         self.p.enemy.platoons.clear();
         // One minefield setting for whichever side defends.
         self.p.enemy.obstacles = self.p.player.obstacles;
+        self.p.enemy.radar = self.p.player.radar;
         if self.focus >= self.flat().len() {
             self.focus = self.flat().len() - 1;
         }
@@ -547,6 +551,7 @@ impl QuickSetup {
             Field::PArty => Self::on(p.player.battery),
             Field::EArty => Self::on(p.enemy.battery),
             Field::Obstacles => Self::on(p.player.obstacles),
+            Field::Radars => Self::on(p.player.radar),
             Field::Fast => Self::on(p.assists.fast_reports),
             Field::Resupply => Self::on(p.assists.full_resupply),
             Field::Short => Self::on(p.assists.short_battle),
@@ -609,6 +614,7 @@ impl QuickSetup {
             Field::PArty => self.p.player.battery = !self.p.player.battery,
             Field::EArty => self.p.enemy.battery = !self.p.enemy.battery,
             Field::Obstacles => self.p.player.obstacles = !self.p.player.obstacles,
+            Field::Radars => self.p.player.radar = !self.p.player.radar,
             Field::Fast => self.p.assists.fast_reports = !self.p.assists.fast_reports,
             Field::Resupply => self.p.assists.full_resupply = !self.p.assists.full_resupply,
             Field::Short => self.p.assists.short_battle = !self.p.assists.short_battle,

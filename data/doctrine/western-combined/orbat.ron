@@ -25,4 +25,6 @@
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
     aircraft: ["ah64d", "ah64a", "ah1f", "a10a"],
     air_defence: ["m163", "manpads_b"],
+    // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.
+    radars: ["tpq36", "tpq37"],
 )

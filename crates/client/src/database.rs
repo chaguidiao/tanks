@@ -281,6 +281,7 @@ pub fn entries(ds: &DataSet, tab: Tab, year: Option<i32>) -> Vec<(usize, String,
                 "OBSTACLES & MINES",
                 "RADIOS",
                 "JAMMERS",
+                "RADARS",
             ];
             let n = fixed.len();
             fixed
@@ -1293,6 +1294,15 @@ fn jammers_sheet(ds: &DataSet) -> Sheet {
             stat("RADIUS FACTOR VS HOPPING RADIOS", &j.vs_hopping, |x| format!("× {x:.2}")),
             stat("MAST HEIGHT", &j.mast_m, m),
         ]);
+        if let Some(df) = &j.df {
+            lines.extend([
+                section("DIRECTION FINDING"),
+                stat("BEARING ERROR (1 SIGMA)", &df.bearing_sigma_deg, |x| format!("{x:.1}°")),
+                stat("HEARS A TRANSMISSION TO", &df.range_m, |x| format!("{:.1} KM", x / 1000.0)),
+                stat("SHORTEST TIME BETWEEN FIXES", &df.fix_interval_s, secs),
+                fact("FIX", "TWO STATIONS' BEARINGS CROSS; SHOWN AS A DF FIX ON THE MAP".to_owned()),
+            ]);
+        }
     }
     lines.extend([
         section("EFFECT"),
@@ -1300,6 +1310,31 @@ fn jammers_sheet(ds: &DataSet) -> Sheet {
         fact("FALLS", "LINEARLY TO ZERO AT THE RADIUS; TERRAIN BETWEEN MAST AND RADIO MASKS IT".to_owned()),
     ]);
     Sheet { title: "JAMMERS".into(), sub: "GROUND JAMMERS AGAINST COMPANY NETS".into(), lines }
+}
+
+/// Weapon-locating radars by in-service date (TODO F13, F14).
+fn radars_sheet(ds: &DataSet) -> Sheet {
+    let mut lines = Vec::new();
+    for r in &ds.fires.radars {
+        lines.extend([
+            section(&r.name.to_uppercase()),
+            fact("MIRRORS", r.mirrors.to_uppercase()),
+            fact("IN SERVICE", years(&r.in_service)),
+            stat("LOCATES CANNON ARTILLERY TO", &r.max_range_m, |x| format!("{:.1} KM", x / 1000.0)),
+            stat("SEARCH SECTOR", &r.sector_deg, |x| format!("{x:.0}°")),
+            stat("LOCATION PER VOLLEY IN COVERAGE", &r.locate_p, pct),
+            stat("LOCATION ERROR (1 SIGMA)", &r.error_m_per_km, |x| format!("{x:.1} M PER KM")),
+            stat("VOLLEY TO REPORT", &r.process_s, secs),
+        ]);
+    }
+    if let Some(b) = &ds.fires.battery_damage {
+        lines.extend([
+            section("COUNTER-BATTERY EFFECT"),
+            stat("HE ROUND WITHIN", &b.radius_m, |x| format!("{x:.0} M OF THE POSITION")),
+            stat("DESTROYS A GUN", &b.tube_kill_p, pct),
+        ]);
+    }
+    Sheet { title: "RADARS".into(), sub: "WEAPON-LOCATING RADARS: ENEMY BATTERIES FOUND FROM THEIR SHELLS".into(), lines }
 }
 
 fn combat_sheet(ds: &DataSet, k: usize) -> Option<Sheet> {
@@ -1432,8 +1467,9 @@ fn combat_sheet(ds: &DataSet, k: usize) -> Option<Sheet> {
         5 => obstacles_sheet(ds),
         6 => radios_sheet(ds),
         7 => jammers_sheet(ds),
-        k if k >= 8 => {
-            let b = ds.fires.batteries.get(k - 8)?;
+        8 => radars_sheet(ds),
+        k if k >= 9 => {
+            let b = ds.fires.batteries.get(k - 9)?;
             Sheet {
                 title: b.name.clone(),
                 sub: format!("MIRRORS {}", b.mirrors.to_uppercase()),

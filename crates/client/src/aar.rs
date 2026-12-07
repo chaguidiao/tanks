@@ -156,6 +156,17 @@ impl Recorder {
                         self.friendly_fire.push(FriendlyFire { t, from, to });
                     }
                 }
+                Event::FiresFratricide { side, battery, victim, .. } => {
+                    // Own artillery on own units (E10): from the battery to the victim.
+                    if let Some(st) = self.stats.get_mut(side.0 as usize) {
+                        st.friendly_fire += 1;
+                    }
+                    let from = sim.perceived(*side).fire_support.iter().find(|b| b.id == *battery).map(|b| b.pos);
+                    let to = w.index_of(*victim).map(|k| w.transform[k].pos);
+                    if let (Some(from), Some(to)) = (from, to) {
+                        self.friendly_fire.push(FriendlyFire { t, from, to });
+                    }
+                }
                 Event::SpotReport { side, .. } => {
                     let st = &mut self.stats[side.0 as usize];
                     st.first_report_s.get_or_insert(t);

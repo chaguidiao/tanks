@@ -41,6 +41,8 @@ const SCREEN_M: f64 = 1100.0;
 const PLATOON_INTERVAL_M: f64 = 320.0;
 /// Batteries stand this far behind their side's start (m).
 const BATTERY_BACK_M: f64 = 2500.0;
+/// How far behind the side's start a generated weapon-locating radar stands (m).
+const RADAR_BACK_M: f64 = 1500.0;
 /// The defender's minefield lies across the attacker's route this far out (m), inside the
 /// engagement area in front of the positions (ATP 3-90.8 (2014): obstacles within direct-fire
 /// coverage of the defending force).
@@ -302,6 +304,27 @@ fn battery(
     })
 }
 
+/// A weapon-locating radar behind the side's position, facing the enemy (TODO F14): the first of
+/// the pack's radars in service at the side's year.
+fn radar(
+    ds: &DataSet,
+    map: &BakedMap,
+    orbat: &Orbat,
+    year: i32,
+    start: Vec2,
+    face: Vec2,
+    callsign: &str,
+) -> Vec<sim_data::RadarAssign> {
+    let Some(r) = orbat.radars.iter().filter_map(|r| ds.fires.radar(r)).find(|r| r.in_service.contains(year)) else {
+        return Vec::new();
+    };
+    let (w, h) = (map.elevation.width_m(), map.elevation.height_m());
+    let p = add(start, face, -RADAR_BACK_M);
+    let p = [p[0].clamp(300.0, w - 300.0).round(), p[1].clamp(300.0, h - 300.0).round()];
+    let facing = face[0].atan2(face[1]).to_degrees().rem_euclid(360.0).round();
+    vec![sim_data::RadarAssign { radar: r.id.clone(), callsign: callsign.to_owned(), position: p, facing_deg: facing }]
+}
+
 /// Air assets a side gets in a generated battle (plan AIR-SUPPORT §8): the first helicopter and
 /// the first fixed-wing type in service, from bases beyond the side's own map edge.
 fn air_assets(
@@ -507,6 +530,8 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     };
     let p_fire = fire(&p.player, po, py, p_anchor, p_face, "ARTY 1");
     let e_fire = fire(&p.enemy, eo, ey, e_anchor, e_face, "ARTY 2");
+    let p_radar = if p.player.radar { radar(ds, map, po, py, p_anchor, p_face, "RADAR 1") } else { Vec::new() };
+    let e_radar = if p.enemy.radar { radar(ds, map, eo, ey, e_anchor, e_face, "RADAR 2") } else { Vec::new() };
     let defender_obstacles =
         |f: &sim_data::ForceParams, o: &Orbat, year: i32, defends: bool, toward: Vec2, route: Option<&[Vec2]>| {
             (f.obstacles && defends)
@@ -588,7 +613,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 obstacles: p_obst,
                 demolitions: p_demo,
                 jammers: Vec::new(),
-                radars: Vec::new(),
+                radars: p_radar,
                 air_support: p_air,
             },
             SideDef {
@@ -602,7 +627,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 obstacles: e_obst,
                 demolitions: e_demo,
                 jammers: Vec::new(),
-                radars: Vec::new(),
+                radars: e_radar,
                 air_support: e_air,
             },
         ],

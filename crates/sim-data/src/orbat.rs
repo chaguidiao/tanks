@@ -61,6 +61,10 @@ pub struct Orbat {
     /// first, the first in service).
     #[serde(default)]
     pub air_defence: Vec<String>,
+    /// Weapon-locating radars for a generated battle (`data/combat/fires.ron`), preferred first:
+    /// the first in service at the side's year (TODO F14).
+    #[serde(default)]
+    pub radars: Vec<String>,
     pub source: String,
 }
 

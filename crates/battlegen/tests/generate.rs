@@ -263,3 +263,23 @@ fn bridges_on_the_attackers_route_are_prepared_for_demolition() {
     }
     println!("demolitions prepared: {found}");
 }
+
+#[test]
+fn radars_are_offered_by_year_and_start_in_the_sim() {
+    // TODO F14: a side with `radar` gets the pack's first radar in service at its year, facing
+    // the enemy; none before any is fielded.
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let (m, baked) = maps(&ds).into_iter().next().unwrap();
+    let mut p = params(&m, BattleMission::Attack, 3, 1987, Mix::Combined);
+    p.player.radar = true;
+    p.enemy.radar = true;
+    let s = battlegen::generate(&p, &ds, &baked).unwrap();
+    assert_eq!(s.sides[0].radars.len(), 1);
+    assert_eq!(s.sides[1].radars.len(), 1);
+    assert!(s.sides[0].radars[0].radar.starts_with("tpq"));
+    assert_eq!(s.sides[1].radars[0].radar, "ark1", "Zoopark-1 is from 1989");
+    sim::Sim::new(&s, ds.clone(), Arc::new(baked.clone())).expect("starts with its radars");
+    p.year = 1975;
+    let s = battlegen::generate(&p, &ds, &baked).unwrap();
+    assert!(s.sides.iter().all(|x| x.radars.is_empty()), "no radar fielded in 1975");
+}

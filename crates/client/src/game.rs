@@ -47,6 +47,12 @@ const AGGREGATE_MPP: f64 = 7.0;
 /// A drag shorter than this (px) is a click, not a selection box.
 const BOX_MIN_PX: f32 = 8.0;
 /// Distance of the REVERSE order (m).
+/// Position error ring of a direction-finding fix on the map (m; the sim gives a few hundred).
+const DF_FIX_ERROR_M: f64 = 300.0;
+/// Typical error of a radar location (m): `RadarDef.error_m_per_km` at 10 km.
+const LOCATION_ERROR_M: f64 = 50.0;
+/// A radar location older than this is drawn faint (s): the battery will have displaced.
+const LOCATION_STALE_S: f64 = 300.0;
 const REVERSE_M: f64 = 100.0;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2458,6 +2464,19 @@ impl Game {
                 (None, _) => "UNK".into(),
             };
             let hostile = Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade);
+            if c.kind == Some(sim::view::ContactKind::Emitter) {
+                // A radio fixed by direction finding: nothing has been seen there (E9).
+                symbols::df_fix(f, p, (DF_FIX_ERROR_M / cam.mpp) as f32, hostile);
+                let name = c.type_name.as_deref().unwrap_or("EMITTER");
+                f.text(
+                    &format!("DF FIX {name} {age:.0}S"),
+                    p[0] + 18.0,
+                    free_label_y(&mut labels, p[0] + 18.0, p[1] - 5.0),
+                    style::FONT,
+                    hostile,
+                );
+                continue;
+            }
             match c.level {
                 ContactLevel::Detected => symbols::unknown_frame(f, p, Rgba(214, 196, 110, fade)),
                 _ if infantry => symbols::hostile_infantry(f, p, hostile, symbols::SQUAD_SCALE),
@@ -2477,6 +2496,21 @@ impl Game {
                 free_label_y(&mut labels, p[0] + 18.0, p[1] - 5.0),
                 style::FONT,
                 Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade),
+            );
+        }
+        // Enemy batteries located by radar, with the age of the location (F14).
+        for b in &pic.located_batteries {
+            let age = (pic.time_s - b.time_s).max(0.0);
+            let fade = if age > LOCATION_STALE_S { 110 } else { 255 };
+            let c = Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade);
+            let p = cam.to_screen(b.pos);
+            symbols::located_battery(f, p, (LOCATION_ERROR_M / cam.mpp) as f32, c);
+            f.text(
+                &format!("BTRY (RADAR) {}", format::age(age)),
+                p[0] + 18.0,
+                free_label_y(&mut labels, p[0] + 18.0, p[1] - 5.0),
+                style::FONT,
+                c,
             );
         }
         // Own units: individual vehicles, or platoon symbols when zoomed out.
@@ -4328,6 +4362,17 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
         Event::Fratricide { side, shooter, victim } if *side == pic.side => {
             let cs = |id: &sim::EntityId| pic.unit(*id).map_or("?".to_owned(), |u| u.callsign.clone());
             format!("CHECK FIRE, CHECK FIRE. {} HIT BY FRIENDLY FIRE FROM {}.", cs(victim), cs(shooter))
+        }
+        Event::FiresFratricide { side, battery, victim, kill, men } if *side == pic.side => {
+            // Own artillery on own units (E10): the cease-fire call, in brevity terms.
+            let cs = pic.fire_support.iter().find(|b| b.id == *battery).map_or("ARTY", |b| b.callsign.as_str());
+            let who = pic.unit(*victim).map_or("?".to_owned(), |u| u.callsign.clone());
+            let what = match (kill, men) {
+                (Some(_), _) => "VEHICLE DAMAGED",
+                (None, m) if *m > 0 => "CASUALTIES",
+                _ => "NEAR MISS",
+            };
+            format!("CHECK FIRE, CHECK FIRE. {who} HIT BY FRIENDLY ARTILLERY ({cs}), {what}.")
         }
         Event::FireSupport { side, battery, at, report } if *side == pic.side => {
             let cs = pic.fire_support.iter().find(|b| b.id == *battery).map_or("ARTY", |b| b.callsign.as_str());

@@ -43,6 +43,8 @@ enum Sel {
     Obstacle(usize, usize),
     /// Ground jammer (side, index) (M8e).
     Jammer(usize, usize),
+    /// Weapon-locating radar (side, index) (F13/F14).
+    Radar(usize, usize),
     /// Bridge demolition (side, index) (M8d).
     Demolition(usize, usize),
 }
@@ -126,7 +128,7 @@ impl Page {
                 "OBSTACLES PER SIDE: DITCH, WIRE, ABATIS, TEETH, MINEFIELD (X AT EACH END); BRIDGE DEMOLITIONS (D)"
             }
             Page::Text => "SCENARIO NAME, SIDE NAMES, OBJECTIVE NAMES AND THE BRIEFING",
-            Page::Comms => "GROUND JAMMERS (J PLACES ONE) AND THE REALISM OPTIONS: FRATRICIDE, POSITION LAG",
+            Page::Comms => "JAMMERS (J), DIRECTION FINDERS (F), COUNTER-BATTERY RADARS (K) AND THE REALISM OPTIONS",
             Page::Logi => "RE-ARM, REFUEL AND BATTERY RESTOCK EVENTS AT SET TIMES (OFF-MAP LOGPACS)",
             Page::Cargo => "WHAT THE SELECTED SUPPLY TRUCK CARRIES",
             Page::Ai => {
@@ -153,7 +155,7 @@ impl Page {
                 F::DemEnemy,
             ],
             Page::Text => &[F::TxName, F::Side, F::TxSideName, F::TxObjective, F::TxObjName, F::TxBriefing],
-            Page::Comms => &[F::Side, F::JamSel, F::JamClass, F::JamStart, F::Fratricide, F::PosLag],
+            Page::Comms => &[F::Side, F::JamSel, F::JamClass, F::JamStart, F::RadSel, F::RadClass, F::RadFacing, F::Fratricide, F::PosLag],
             Page::Logi => {
                 &[F::EvSel, F::EvAdd, F::EvDel, F::EvTime, F::EvSide, F::EvKind, F::EvTarget, F::EvAmount, F::EvSmoke]
             }
@@ -238,6 +240,9 @@ pub enum Field {
     JamSel,
     JamClass,
     JamStart,
+    RadSel,
+    RadClass,
+    RadFacing,
     Fratricide,
     PosLag,
     EvSel,
@@ -475,6 +480,12 @@ impl ScenarioEditor {
                 let dist = d(j.at);
                 if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
                     best = Some((dist, Sel::Jammer(si, k)));
+                }
+            }
+            for (k, r) in side.radars.iter().enumerate() {
+                let dist = d(r.position);
+                if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
+                    best = Some((dist, Sel::Radar(si, k)));
                 }
             }
             for (k, dm) in side.demolitions.iter().enumerate() {
@@ -762,6 +773,7 @@ impl ScenarioEditor {
                 Some(Sel::Battery(s, k)) => self.def.sides[s].fire_support[k].position = m,
                 Some(Sel::Supply(s, k)) => self.def.sides[s].supply_points[k].position = m,
                 Some(Sel::Jammer(s, k)) => self.def.sides[s].jammers[k].at = m,
+                Some(Sel::Radar(s, k)) => self.def.sides[s].radars[k].position = m,
                 Some(Sel::Demolition(s, k)) => self.def.sides[s].demolitions[k].at = m,
                 Some(Sel::Obstacle(s, k)) => {
                     let d = [inp.mouse_delta[0] as f64 * cam.mpp, -(inp.mouse_delta[1] as f64) * cam.mpp];
@@ -789,7 +801,13 @@ impl ScenarioEditor {
             self.place_battery(m, ds);
         }
         if inp.hit(Key::Char('j')) && !over_ui {
-            self.place_jammer(m, ds);
+            self.place_jammer(m, ds, false);
+        }
+        if inp.hit(Key::Char('f')) && !over_ui {
+            self.place_jammer(m, ds, true);
+        }
+        if inp.hit(Key::Char('k')) && !over_ui {
+            self.place_radar(m, ds);
         }
         if inp.hit(Key::Char('d')) && !over_ui {
             self.place_demolition(m);
@@ -896,6 +914,10 @@ impl ScenarioEditor {
             }
             Some(Sel::Jammer(s, k)) => {
                 let gone = self.def.sides[s].jammers.remove(k);
+                self.status = format!("REMOVED {}", gone.callsign);
+            }
+            Some(Sel::Radar(s, k)) => {
+                let gone = self.def.sides[s].radars.remove(k);
                 self.status = format!("REMOVED {}", gone.callsign);
             }
             Some(Sel::Demolition(s, k)) => {
@@ -1094,7 +1116,7 @@ impl ScenarioEditor {
                     return;
                 }
             }
-            Field::JamSel | Field::JamClass | Field::JamStart | Field::Fratricide | Field::PosLag => {
+            Field::JamSel | Field::JamClass | Field::JamStart | Field::RadSel | Field::RadClass | Field::RadFacing | Field::Fratricide | Field::PosLag => {
                 if !self.step_comms(f, dir, ds) {
                     return;
                 }
@@ -1189,6 +1211,9 @@ impl ScenarioEditor {
             Field::JamSel => "JAMMER",
             Field::JamClass => "CLASS",
             Field::JamStart => "SWITCHED ON",
+            Field::RadSel => "RADAR",
+            Field::RadClass => "RADAR CLASS",
+            Field::RadFacing => "SECTOR CENTRE",
             Field::Fratricide => "FRATRICIDE",
             Field::PosLag => "POSITION LAG",
             Field::EvSel => "EVENT",
@@ -1274,6 +1299,9 @@ impl ScenarioEditor {
             Field::TxBriefing => "CLICK TO TYPE THE SITUATION AND MISSION TEXT OF THE SELECT SCREEN",
             Field::JamSel => "SELECT THE NEXT JAMMER OF THE SIDE (J PLACES ONE AT THE CURSOR, DEL REMOVES)",
             Field::JamClass => "JAMMER CLASS (DATA/COMBAT/COMMS.RON), IN SERVICE AT THE SIDE'S YEAR",
+            Field::RadSel => "SELECT THE NEXT RADAR OF THE SIDE (K PLACES ONE AT THE CURSOR, DEL REMOVES)",
+            Field::RadClass => "WEAPON-LOCATING RADAR CLASS (DATA/COMBAT/FIRES.RON), IN SERVICE AT THE SIDE'S YEAR",
+            Field::RadFacing => "COMPASS DIRECTION OF THE CENTRE OF THE SEARCH SECTOR (STEP 15 DEG)",
             Field::JamStart => "FROM THE START, WHEN THE SIDE FIRST HAS AN ENEMY CONTACT, OR AT A TIME",
             Field::Fratricide => "CREWS CAN MISTAKE FRIENDS FOR ENEMIES (REALISM OPTION OF THIS SCENARIO)",
             Field::PosLag => "OWN UNITS SHOW WHERE THEY LAST REPORTED, BY THE ERA'S POSITION REPORTING",
@@ -1357,7 +1385,7 @@ impl ScenarioEditor {
             Field::TxName | Field::TxSideName | Field::TxObjective | Field::TxObjName | Field::TxBriefing => {
                 self.value_text(f)
             }
-            Field::JamSel | Field::JamClass | Field::JamStart | Field::Fratricide | Field::PosLag => {
+            Field::JamSel | Field::JamClass | Field::JamStart | Field::RadSel | Field::RadClass | Field::RadFacing | Field::Fratricide | Field::PosLag => {
                 self.value_comms(f, ds)
             }
             Field::EvSel
@@ -2251,7 +2279,7 @@ mod tests {
         let mut ed = ScenarioEditor::new(def, &ds);
         // Jammer: placed, classed, scheduled; realism toggles.
         ed.side = 1;
-        ed.place_jammer([4000.0, 4000.0], &ds);
+        ed.place_jammer([4000.0, 4000.0], &ds, false);
         assert_eq!(ed.def.sides[1].jammers[0].callsign, "JAM 1");
         ed.act(EdAction::Step(Field::JamStart, 1), &ds);
         assert!(ed.def.sides[1].jammers[0].on_contact);

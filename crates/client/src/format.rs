@@ -69,3 +69,8 @@ mod tests {
         assert_eq!(parse_grid("SET IN BP."), None);
     }
 }
+
+/// An age in seconds as `45S` or `12 MIN`.
+pub fn age(s: f64) -> String {
+    if s < 120.0 { format!("{s:.0}S") } else { format!("{:.0} MIN", s / 60.0) }
+}
