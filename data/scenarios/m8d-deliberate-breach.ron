@@ -3,7 +3,8 @@
 // (FM 20-32 turn-effect density) with triple-standard wire in front of it on the direct line,
 // covered by fire from the village 800 m behind it (FM 90-7: obstacles covered by fire). Blue's
 // lead platoons each have a mine plough or roller tank (default ON OBSTACLE: BREACH). The way round
-// to the north is long; without the kits the attack must take it. The Blue AI plan is used only
+// to the north is long; without the kits the attack must take it. Both obstacles are reported
+// (recce found them), so Blue's commander plans the breach from the start (TODO D10, SOSRA). The Blue AI plan is used only
 // when the side is not player-controlled (headless runs, tests).
 (
     id: "m8d-deliberate-breach",
@@ -40,8 +41,8 @@
             doctrine: "generic-opfor",
             obstacles: [
                 (kind: "minefield", points: [(3600.0, 0.0), (3650.0, 1500.0), (3600.0, 3000.0)],
-                    mines: [("at_pressure", 0.6), ("at_full_width", 0.35)]),
-                (kind: "wire", points: [(3520.0, 600.0), (3570.0, 1600.0)]),
+                    mines: [("at_pressure", 0.6), ("at_full_width", 0.35)], reported: true),
+                (kind: "wire", points: [(3520.0, 600.0), (3570.0, 1600.0)], reported: true),
             ],
             units: [
                 (callsign: "211", vehicle: "t72b", position: (4500.0, 1250.0), heading_deg: 270.0, platoon: "21"),

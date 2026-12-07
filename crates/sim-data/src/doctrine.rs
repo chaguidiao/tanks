@@ -222,7 +222,8 @@ pub struct AttackWeights {
 /// Utility weights for the defence methods. Features: `far_view` = share of the far approach
 /// (1.5-3 km out) seen from the position; `near_view` = share of the near approach (0.3-1 km);
 /// `exposure` = far view times the enemy's long-range threat (his artillery bursts seen near the
-/// side, or his superiority); `outnumbered` = max(0, -ratio).
+/// side, or his superiority); `outnumbered` = max(0, -ratio); `obstacle_view` = share of the
+/// side's own obstacles in front of the position that it sees (TODO D10).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DefendWeights {
     pub forward: Stat<f64>,
@@ -233,13 +234,17 @@ pub struct DefendWeights {
     pub exposure: Stat<f64>,
     /// Reverse slope and in depth only.
     pub outnumbered: Stat<f64>,
+    /// Obstacles are covered by observed fire (FM 90-7 (1994) ch. 1; ATP 3-90.8 (2014) ch. 1):
+    /// a position that sees its own obstacles is worth more. `None` = not scored.
+    #[serde(default)]
+    pub obstacle_view: Option<Stat<f64>>,
 }
 
 impl CoaDoctrine {
     /// Every tunable weight by name (`tanks-headless tune`, TODO N7).
     pub fn weights_mut(&mut self) -> Vec<(&'static str, &mut Stat<f64>)> {
         let (a, d) = (&mut self.attack, &mut self.defend);
-        vec![
+        let mut w = vec![
             ("attack.frontal", &mut a.frontal),
             ("attack.envelop", &mut a.envelop),
             ("attack.bypass", &mut a.bypass),
@@ -255,7 +260,11 @@ impl CoaDoctrine {
             ("defend.near_view", &mut d.near_view),
             ("defend.exposure", &mut d.exposure),
             ("defend.outnumbered", &mut d.outnumbered),
-        ]
+        ];
+        if let Some(o) = d.obstacle_view.as_mut() {
+            w.push(("defend.obstacle_view", o));
+        }
+        w
     }
 }
 

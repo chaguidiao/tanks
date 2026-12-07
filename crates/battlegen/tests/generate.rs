@@ -254,6 +254,36 @@ fn bridges_on_the_attackers_route_are_prepared_for_demolition() {
                         found += 1;
                     }
                 }
+                // Every prepared bridge blown, the attacker still has a way onto the objective
+                // (a ford or another bridge): the demolitions never cut his only crossing.
+                for (k, side) in s.sides.iter().enumerate() {
+                    if side.demolitions.is_empty() {
+                        continue;
+                    }
+                    let att = &s.sides[1 - k];
+                    let lead = att.units.iter().find(|u| u.squad.is_none()).expect("an attacking vehicle");
+                    let mut speed = (*baked.mobility(&lead.vehicle).unwrap().speed).clone();
+                    for d in &side.demolitions {
+                        let b = baked
+                            .bridges
+                            .iter()
+                            .find(|b| {
+                                ((b.centre[0] as f64 - d.at[0]).powi(2) + (b.centre[1] as f64 - d.at[1]).powi(2)).sqrt()
+                                    < 1.0
+                            })
+                            .unwrap();
+                        for &i in &b.cells {
+                            speed.data[i as usize] = 0;
+                        }
+                    }
+                    let route = terrain::path::Pathfinder::new().find(
+                        &speed,
+                        baked.elevation.cell,
+                        lead.position,
+                        s.objectives[0].centre,
+                    );
+                    assert!(route.is_some(), "{} {mission:?} {seed}: demolitions cut the attacker off", m.id);
+                }
                 if s.sides.iter().any(|x| !x.demolitions.is_empty()) {
                     let map = Arc::new(baked.clone());
                     sim::Sim::new(&s, ds.clone(), map).expect("the battle starts with its demolitions");
