@@ -1453,8 +1453,13 @@ fn bench(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
     let mut sim_rows = Vec::new();
     let shared = Arc::new(ds.clone());
 
+    // --damage: LOS through the run-time building damage overlay (TODO D4 decision #6: the
+    // overlay must cost under 10 % on this benchmark), every building intact.
+    let damage = a.0.iter().any(|x| x == "--damage");
     for (sc, map) in &maps {
+        let standing = vec![1.0f32; map.buildings.len()];
         let g = Ground::new(map, &ds.terrain);
+        let g = if damage { g.with_standing(&standing) } else { g };
         let name = map.manifest.id.clone();
         let (w, h) = (map.manifest.width_m(), map.manifest.height_m());
         let margin = 50.0;
