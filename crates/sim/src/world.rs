@@ -263,6 +263,10 @@ pub struct World {
     pub cargo: Vec<Option<crate::logistics::Stock>>,
     /// Tow gear of a recovery vehicle (M8c recovery); `Some` marks a recovery vehicle.
     pub tow: Vec<Option<crate::recovery::TowGear>>,
+    /// Flight state of an aircraft (plan AIR-SUPPORT §2.1); `Some` marks an aircraft.
+    pub air: Vec<Option<crate::air::AirState>>,
+    /// Air defence weapons of a vehicle or missile team (plan AIR-SUPPORT §5).
+    pub air_defence: Vec<Option<crate::air::AdState>>,
 }
 
 impl World {
@@ -287,14 +291,34 @@ impl World {
         matches!(self.condition[k], Condition::Operational | Condition::FirepowerKill)
     }
 
-    /// Not on the ground, not seen, not shot at: a squad riding in a carrier.
+    /// Not on the ground, not seen, not shot at: a squad riding in a carrier, or an aircraft that
+    /// is not over the battle (plan AIR-SUPPORT §2.1).
     pub fn mounted(&self, k: usize) -> bool {
         self.squad[k].as_ref().is_some_and(|s| s.mounted_in.is_some())
+            || self.air[k].as_ref().is_some_and(|a| !a.active)
+    }
+
+    /// An aircraft (over the battle or not).
+    pub fn aircraft(&self, k: usize) -> bool {
+        self.air[k].is_some()
+    }
+
+    /// A fixed-wing aircraft: only air defence engages it (plan AIR-SUPPORT decision #7).
+    pub fn jet(&self, k: usize) -> bool {
+        self.air[k].as_ref().is_some_and(|a| a.fixed_wing)
+    }
+
+    /// Height above the ground of an aircraft's lowest point (0 for everything else).
+    pub fn altitude(&self, k: usize) -> f64 {
+        self.air[k].as_ref().map_or(0.0, |a| a.alt)
     }
 
     /// Still a fighting element: vehicles with a gun or able to move, squads above their
     /// combat-effective threshold.
     pub fn fighting(&self, k: usize) -> bool {
+        if self.air[k].is_some() {
+            return false; // aircraft are side assets, not force (plan AIR-SUPPORT §2.1)
+        }
         match &self.squad[k] {
             Some(s) => self.alive(k) && !s.ineffective,
             // Supply trucks and recovery vehicles never count as fighting vehicles (plan
@@ -326,6 +350,8 @@ impl World {
         self.era.push(0);
         self.aps.push(0);
         self.camo.push((1.0, 1.0));
+        self.air.push(None);
+        self.air_defence.push(None);
         id
     }
 
@@ -552,6 +578,13 @@ impl World {
             }
             if let Some(t) = &self.tow[k] {
                 h.u64(t.towing.map_or(u64::MAX, |v| v as u64));
+            }
+            // Only aircraft and air defence carry these, so other hashes stay (plan AIR §10).
+            if let Some(a) = &self.air[k] {
+                a.hash_into(h);
+            }
+            if let Some(a) = &self.air_defence[k] {
+                a.hash_into(h);
             }
             let sm = &self.smoke[k];
             h.u32(sm.salvos);

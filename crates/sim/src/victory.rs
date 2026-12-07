@@ -38,7 +38,7 @@ impl VictoryState {
         for s in 0..n_sides {
             // Supply trucks and recovery vehicles are neither force nor losses (plan
             // M8C-TAILGATE-TRUCKS §8 #3, M8C-RECOVERY §3).
-            let force = |k: usize| w.side[k].0 as usize == s && !w.support(k);
+            let force = |k: usize| w.side[k].0 as usize == s && !w.support(k) && !w.aircraft(k);
             let total = (0..w.len()).filter(|&k| force(k)).count();
             if total == 0 {
                 continue;

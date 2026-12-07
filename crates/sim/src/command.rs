@@ -173,6 +173,25 @@ pub enum Command {
         plan: Plan,
         start: u16,
     },
+    /// Ask air asset `asset` (an id from `PerceivedWorld.air`) for close air support or an
+    /// attack by fire (plan AIR-SUPPORT §3.1, §4.1; JP 3-09.3 immediate request). One radio order.
+    RequestAir {
+        asset: u32,
+        request: ai::picture::AirRequest,
+    },
+    /// Abort the attack in progress before release (JP 3-09.3 abort): a control signal, at once.
+    AbortAir {
+        asset: u32,
+    },
+    /// Send the asset home (helicopters leave their battle position).
+    ReturnAir {
+        asset: u32,
+    },
+    /// Set what the platoon does under air attack (plan AIR-SUPPORT §5).
+    SetAirReaction {
+        platoon: PlatoonId,
+        reaction: ai::picture::AirReaction,
+    },
     /// Set what the platoon does on meeting the enemy (ATP 3-20.15 App. F battle drills).
     SetContactReaction {
         platoon: PlatoonId,
@@ -267,6 +286,7 @@ impl Command {
                 | Command::UpdateTrigger { .. }
                 | Command::CodeWord { .. }
                 | Command::AutoCommander { .. }
+                | Command::AbortAir { .. }
         )
     }
 }
@@ -461,6 +481,12 @@ pub enum Event {
         side: SideId,
         callsign: String,
     },
+    /// Air net traffic of air asset `asset` (index into the sim's asset list; plan AIR-SUPPORT §9).
+    Air {
+        side: SideId,
+        asset: u32,
+        report: AirReport,
+    },
     /// An own vehicle damaged, or own men lost, to an own battery's burst (E10): fire called on
     /// a false contact or too close to friends.
     FiresFratricide {
@@ -472,6 +498,73 @@ pub enum Event {
         kill: Option<KillKind>,
         /// Men lost from a squad (0 for a vehicle).
         men: u32,
+    },
+}
+
+/// Why an air request is refused (plan AIR-SUPPORT §3.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AirDeny {
+    /// Not yet available, or past its window.
+    NotAvailable,
+    /// No sorties left, or every aircraft lost or damaged.
+    Spent,
+    /// Rearming after its last sortie.
+    Rearming,
+    /// An own unit inside the weapons' risk-estimate distance, danger close not accepted.
+    DangerClose,
+    /// The request does not fit the asset (CAS to helicopters or attack by fire to jets).
+    WrongTask,
+}
+
+/// Air net traffic, in brevity terms (ATP 1-02.1; plan AIR-SUPPORT §9).
+#[derive(Debug, Clone, PartialEq)]
+pub enum AirReport {
+    Accepted {
+        eta_s: f64,
+    },
+    Denied(AirDeny),
+    /// Helicopters in their battle position.
+    OnStation,
+    /// Starting an attack pass on the heading (compass rad).
+    In {
+        callsign: String,
+        heading: f64,
+    },
+    /// Target acquired.
+    Tally {
+        callsign: String,
+    },
+    /// Target not found by the release point: a dry pass.
+    NoTally {
+        callsign: String,
+    },
+    /// No release: an own unit inside the risk-estimate distance.
+    AbortFriendlies {
+        callsign: String,
+    },
+    Aborted,
+    /// Off target, passes left for the flight.
+    Off {
+        callsign: String,
+        passes_left: u32,
+    },
+    Winchester,
+    Bingo,
+    Returning,
+    Rearming {
+        ready_in_s: f64,
+    },
+    OnCall,
+    /// An aircraft hit and returning, or shot down.
+    Hit {
+        callsign: String,
+    },
+    ShotDown {
+        callsign: String,
+    },
+    /// Own artillery held while aircraft are in the coordination area (JP 3-09.3).
+    CheckFire {
+        battery: u32,
     },
 }
 
@@ -532,6 +625,8 @@ pub enum FireReport {
     GunLost {
         left: u32,
     },
+    /// Mission held: aircraft in the airspace on the line of fire (JP 3-09.3 check fire).
+    CheckFireAir,
 }
 
 /// Structured platoon reports; the client renders them as radio text.
@@ -571,6 +666,13 @@ pub enum PlatoonReport {
         at: Vec2,
         from: Vec2,
         reaction: ai::picture::AmbushReaction,
+    },
+    /// React to air attack (plan AIR-SUPPORT §5; FM 17-15 (1996) air attack drill): helicopters or
+    /// a jet attacking from `bearing` (compass rad from the platoon).
+    AirAttack {
+        helicopters: bool,
+        bearing: f64,
+        reaction: ai::picture::AirReaction,
     },
     /// React to obstacle (M8d): an obstacle of kind `kind` (its name) at `at` on the route;
     /// `reaction` is what the platoon does about it.

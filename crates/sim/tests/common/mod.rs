@@ -129,6 +129,7 @@ pub fn scenario(start_time_s: u32, blue: Vec<UnitDef>, red: Vec<UnitDef>) -> Sce
                 demolitions: vec![],
                 jammers: vec![],
                 radars: Vec::new(),
+                air_support: vec![],
             },
             SideDef {
                 name: "RED".into(),
@@ -142,6 +143,7 @@ pub fn scenario(start_time_s: u32, blue: Vec<UnitDef>, red: Vec<UnitDef>) -> Sce
                 demolitions: vec![],
                 jammers: vec![],
                 radars: Vec::new(),
+                air_support: vec![],
             },
         ],
         objectives: vec![],

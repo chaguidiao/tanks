@@ -27,6 +27,8 @@ pub struct Mission {
     pub volleys_left: u32,
     pub next_volley_tick: u64,
     pub shot_called: bool,
+    /// Held by a check fire for aircraft (plan AIR-SUPPORT §6), already reported.
+    pub held: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -244,6 +246,7 @@ impl Battery {
             volleys_left: volleys.clamp(1, 6),
             next_volley_tick: tick + (fdc / DT).ceil() as u64,
             shot_called: false,
+            held: false,
         });
         Ok(fdc + Self::tof(d, r))
     }
@@ -277,6 +280,8 @@ pub struct Ctx<'a> {
     /// and (firing side, point) of each HE burst, for counter-battery damage (TODO F13).
     pub volleys: &'a mut Vec<(SideId, Vec2)>,
     pub he_bursts: &'a mut Vec<(SideId, Vec2)>,
+    /// Open airspace coordination areas: (side, from, to, half width) (plan AIR-SUPPORT §6).
+    pub corridors: &'a [(SideId, Vec2, Vec2, f64)],
 }
 
 /// One tick of every battery. Returns (shooter side, position) of vehicles destroyed by bursts.
@@ -287,6 +292,23 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
         let id = bi as u32;
         sustain(b, d, id, ctx);
         // Fire a volley.
+        // Check fire (JP 3-09.3 informal airspace coordination area): a volley whose line of
+        // fire crosses an open air corridor of the own side waits until it closes.
+        if let Some(m) = b.mission.as_mut()
+            && ctx.tick >= m.next_volley_tick
+            && ctx.corridors.iter().any(|c| c.0 == b.side && crate::air::segment_distance(b.pos, m.at, c.1, c.2) < c.3)
+        {
+            m.next_volley_tick = ctx.tick + crate::PLATOON_AI_EVERY;
+            if !m.held {
+                m.held = true;
+                ctx.events.push(Event::FireSupport {
+                    side: b.side,
+                    battery: id,
+                    at: m.at,
+                    report: FireReport::CheckFireAir,
+                });
+            }
+        }
         if let Some(m) = b.mission.as_mut()
             && ctx.tick >= m.next_volley_tick
         {
@@ -372,7 +394,7 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
                 FireKind::Smoke => ctx.smoke.add(b.smoke_kind, f.at),
                 FireKind::He => {
                     ctx.he_bursts.push((b.side, f.at));
-                    destroyed.extend(burst(ctx, b.side, id, f.at))
+                    destroyed.extend(burst(ctx, b.side, Some(id), f.at, 1.0))
                 }
             }
             if f.last {
@@ -442,8 +464,16 @@ fn sustain(b: &mut Battery, d: &BatteryDef, id: u32, ctx: &mut Ctx) {
 /// An HE burst: suppression and damage to every vehicle nearby, whatever its side, and
 /// casualties among squads on the ground (plan M8B-INFANTRY §4). Own vehicles and squads hurt by
 /// it are reported as fratricide (E10: fire called on a false contact or too close to friends).
-fn burst(ctx: &mut Ctx, side: SideId, battery: u32, at: Vec2) -> Vec<(SideId, Vec2)> {
-    let lethal = ctx.model.effects.personnel_lethal_radius_m.get();
+/// Bombs and rockets burst with the artillery shell's effects, radii scaled by `scale` (the cube
+/// root of their charge against the shell's: Hopkinson-Cranz blast scaling; plan AIR-SUPPORT
+/// §3.4). Returns (side, position) of vehicles destroyed.
+pub fn air_burst(ctx: &mut Ctx, side: SideId, at: Vec2, scale: f64) -> Vec<(SideId, Vec2)> {
+    ctx.impacts.push(Impact { tick: ctx.tick, pos: at, smoke: false, seen: None });
+    burst(ctx, side, None, at, scale)
+}
+
+fn burst(ctx: &mut Ctx, side: SideId, battery: Option<u32>, at: Vec2, scale: f64) -> Vec<(SideId, Vec2)> {
+    let lethal = ctx.model.effects.personnel_lethal_radius_m.get() * scale;
     if ctx.world.squad.iter().any(|s| s.is_some()) {
         let own: Vec<(usize, u8)> = (0..ctx.world.len())
             .filter(|&k| ctx.world.side[k] == side && ctx.world.alive(k))
@@ -461,7 +491,8 @@ fn burst(ctx: &mut Ctx, side: SideId, battery: u32, at: Vec2) -> Vec<(SideId, Ve
             ctx.rng,
             ctx.events,
         );
-        for (k, before) in own {
+        for (k, before) in own.into_iter().filter(|_| battery.is_some()) {
+            let battery = battery.expect("filtered");
             let now = ctx.world.squad[k].as_ref().map_or(0, |s| s.strength);
             if now < before {
                 ctx.events.push(Event::FiresFratricide {
@@ -475,10 +506,13 @@ fn burst(ctx: &mut Ctx, side: SideId, battery: u32, at: Vec2) -> Vec<(SideId, Ve
         }
     }
     let (eff, sup) = (&ctx.model.effects, &ctx.model.suppression);
-    let reach = eff.near_radius_m.get().max(sup.burst_radius_m.get());
+    let (direct_r, near_r, sup_r) =
+        (eff.direct_radius_m.get() * scale, eff.near_radius_m.get() * scale, sup.burst_radius_m.get() * scale);
+    let reach = near_r.max(sup_r);
     let mut destroyed = Vec::new();
     for k in 0..ctx.world.len() {
-        if !ctx.world.alive(k) || ctx.world.mounted(k) {
+        // Bursts on the ground do not reach aircraft (plan AIR-SUPPORT §6).
+        if !ctx.world.alive(k) || ctx.world.mounted(k) || ctx.world.aircraft(k) {
             continue;
         }
         let pos = ctx.world.transform[k].pos;
@@ -486,14 +520,14 @@ fn burst(ctx: &mut Ctx, side: SideId, battery: u32, at: Vec2) -> Vec<(SideId, Ve
         if d > reach {
             continue;
         }
-        if d < sup.burst_radius_m.get() && ctx.world.squad[k].is_none() {
+        if d < sup_r && ctx.world.squad[k].is_none() {
             let s = &mut ctx.world.suppression[k];
-            *s = (*s + sup.burst_peak.get() * (1.0 - d / sup.burst_radius_m.get())).min(1.0);
+            *s = (*s + sup.burst_peak.get() * (1.0 - d / sup_r)).min(1.0);
         }
         let Some(class) = ctx.world.vehicle[k].map(|vi| ctx.vehicles[vi].class) else { continue };
         let Some(ce) = ctx.model.class_effect(class) else { continue };
-        let direct = d <= eff.direct_radius_m.get();
-        if !direct && d > eff.near_radius_m.get() {
+        let direct = d <= direct_r;
+        if !direct && d > near_r {
             continue;
         }
         let kill = gunnery::roll(if direct { &ce.direct } else { &ce.near }, 1.0, 1.0, uniform(ctx.rng));
@@ -503,7 +537,9 @@ fn burst(ctx: &mut Ctx, side: SideId, battery: u32, at: Vec2) -> Vec<(SideId, Ve
         crate::infantry::carrier_hit(ctx.world, k, pen, kill, ctx.infantry, ctx.ineffective, None, ctx.rng, ctx.events);
         if let Some(kk) = kill {
             ctx.events.push(Event::Hit { unit: ctx.world.id[k], penetrated: kk != KillKind::Crew, kill });
-            if ctx.world.side[k] == side {
+            if ctx.world.side[k] == side
+                && let Some(battery) = battery
+            {
                 ctx.events.push(Event::FiresFratricide { side, battery, victim: ctx.world.id[k], kill, men: 0 });
             }
             if ctx.world.condition[k] == Condition::Destroyed {

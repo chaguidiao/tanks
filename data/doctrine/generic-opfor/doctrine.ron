@@ -49,6 +49,12 @@
             volleys: 3,
         ),
     ),
+    air_support: (
+        repeat_s: (value: 300.0, source: "estimate", confidence: estimate, notes: "FM 100-2-1 (1984): fire support aviation (helicopters and ground attack aircraft) supports the attack and meets the enemy's armour."),
+        max_contact_age_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Aircraft find the target themselves, so an older report still gives a briefed point."),
+        defence_trigger_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "Request when the enemy closes on a defended position."),
+        engagement_radius_m: (value: 600.0, source: "estimate", confidence: estimate),
+    ),
     assault: (
         assault_position_m: (value: 3000.0, source: "FM 100-2-1 (1984) ch. 5; FM 3-90 ch. 3 (attack position)", confidence: low, notes: "Between the pre-battle distance (4 km) and the battle distance (1.5 km): the platoons stop here, close up abreast and shake out together."),
         in_position_m: (value: 150.0, source: "estimate", confidence: estimate),

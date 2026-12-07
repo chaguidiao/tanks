@@ -296,6 +296,9 @@ pub struct SideDef {
     /// fire, for counter-battery fire.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub radars: Vec<RadarAssign>,
+    /// Attack aircraft and attack helicopters on call (plan AIR-SUPPORT §8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_support: Vec<crate::AirAssign>,
 }
 
 /// A weapon-locating radar given to a side (class in `data/combat/fires.ron`), with the centre of

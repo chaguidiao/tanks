@@ -338,7 +338,7 @@ fn fire_distribution(p: &Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
             ctx.world.sensors[k].as_ref().and_then(|s| {
                 s.tracks
                     .iter()
-                    .filter(|t| dist(ctx.world.transform[t.target].pos, tpos) < 250.0)
+                    .filter(|t| dist(ctx.world.transform[t.target].pos, tpos) < 250.0 && !ctx.world.aircraft(t.target))
                     .min_by(|a, b| {
                         dist(ctx.world.transform[a.target].pos, tpos)
                             .total_cmp(&dist(ctx.world.transform[b.target].pos, tpos))

@@ -100,6 +100,7 @@ fn choose(ctx: &Ctx, k: usize, wi: usize, min_level: ContactLevel) -> Option<Cho
             || ctx.tick.saturating_sub(tr.last_seen_tick) > 20
             || tr.visible_fraction <= 0.0
             || !w.alive(t)
+            || w.aircraft(t)
         {
             continue;
         }
@@ -263,6 +264,10 @@ pub fn track_guidance(projectiles: &mut [Projectile], world: &World, pinned_abov
     for p in projectiles.iter_mut() {
         let Some(op) = p.operator else { continue };
         let above = if world.vehicle[op].is_some() { vehicle_above } else { pinned_above };
+        // A helicopter gunner guides only while unmasked (plan AIR-SUPPORT §2.4).
+        if world.air[op].as_ref().is_some_and(|a| !a.up() || a.damaged) {
+            p.guidance_lost = true;
+        }
         if !world.alive(op)
             || world.condition[op] == ai::picture::Condition::FirepowerKill
             || world.suppression[op] > above

@@ -26,11 +26,20 @@ pub enum Tab {
     Doctrine,
     Combat,
     Modules,
+    Aircraft,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 7] =
-        [Tab::Vehicles, Tab::Infantry, Tab::Ammunition, Tab::Terrain, Tab::Doctrine, Tab::Combat, Tab::Modules];
+    pub const ALL: [Tab; 8] = [
+        Tab::Vehicles,
+        Tab::Infantry,
+        Tab::Ammunition,
+        Tab::Terrain,
+        Tab::Doctrine,
+        Tab::Combat,
+        Tab::Modules,
+        Tab::Aircraft,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -41,6 +50,7 @@ impl Tab {
             Tab::Doctrine => "DOCTRINE",
             Tab::Combat => "COMBAT MODELS",
             Tab::Modules => "MODULES",
+            Tab::Aircraft => "AIRCRAFT",
         }
     }
 
@@ -134,7 +144,7 @@ pub struct Sheet {
 pub struct Database {
     pub tab: Tab,
     /// Selected entry per tab.
-    sel: [usize; 7],
+    sel: [usize; 8],
     scroll: f32,
     /// Show only what is in service in this year (vehicles, ammunition, batteries).
     pub year: Option<i32>,
@@ -294,6 +304,14 @@ pub fn entries(ds: &DataSet, tab: Tab, year: Option<i32>) -> Vec<(usize, String,
             .filter(|(_, m)| live(&m.in_service))
             .map(|(k, m)| (k, m.name.clone(), m.slot.label().to_owned()))
             .collect(),
+        Tab::Aircraft => ds
+            .aircraft
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| live(&a.in_service))
+            .map(|(k, a)| (k, a.name.clone(), format!("{} · {}", a.kind.label(), years(&a.in_service))))
+            .chain(std::iter::once((ds.aircraft.len(), "AIR SUPPORT MODEL".to_owned(), String::new())))
+            .collect(),
     }
 }
 
@@ -320,7 +338,169 @@ pub fn sheet(ds: &DataSet, tab: Tab, k: usize) -> Option<Sheet> {
         Tab::Doctrine => doctrine_sheet(ds.doctrine.get(k)?),
         Tab::Combat => combat_sheet(ds, k)?,
         Tab::Modules => module_sheet(ds, ds.modules.get(k)?),
+        Tab::Aircraft if k == ds.aircraft.len() => air_model_sheet(ds),
+        Tab::Aircraft => aircraft_sheet(ds, ds.aircraft.get(k)?),
     })
+}
+
+/// An attack aircraft or attack helicopter (plan AIR-SUPPORT §2): airframe, flight, protection,
+/// sensors and the loads it flies with by period.
+fn aircraft_sheet(ds: &DataSet, a: &sim_data::AircraftDef) -> Sheet {
+    let f = &a.flight;
+    let min = |x: f64| format!("{:.0} MIN", x / 60.0);
+    let mut l = vec![
+        section("AIRFRAME"),
+        fact("KIND", a.kind.label()),
+        stat("LENGTH", &a.length_m, m),
+        stat(if a.kind == sim_data::AirKind::Helicopter { "ROTOR DIAMETER" } else { "WINGSPAN" }, &a.span_m, m),
+        stat("HEIGHT", &a.height_m, m),
+        stat("FUSELAGE WIDTH (HEAD-ON)", &a.fuselage_width_m, m),
+        stat("SIGHT HEIGHT", &a.sight_height_m, m),
+        stat("PROTECTION (VITAL PARTS)", &a.protection_mm, |x| format!("{x:.0} MM RHA")),
+    ];
+    if let Some(ms) = &a.mast_sight {
+        l.push(stat(&format!("MAST SIGHT ({})", years(&ms.in_service)), &ms.height_m, m));
+    }
+    if let Some(fl) = &a.flares {
+        l.push(stat(&format!("FLARES ({})", years(&fl.in_service)), &fl.factor, |x| {
+            format!("× {x:.2} IR MISSILE KILLS")
+        }));
+    }
+    l.extend([
+        section("FLIGHT"),
+        stat("CRUISE", &f.cruise_mps, kmh),
+        stat(
+            if a.kind == sim_data::AirKind::Helicopter { "NAP OF THE EARTH" } else { "ATTACK RUN" },
+            &f.attack_mps,
+            kmh,
+        ),
+        stat("TERRAIN CLEARANCE", &f.clearance_m, m),
+        stat("CLIMB", &f.climb_mps, |x| format!("{x:.0} M/S")),
+        stat("TURN RATE", &f.turn_rate_rad_s, |x| format!("{:.0} °/S", x.to_degrees())),
+        stat("TIME ON STATION", &f.playtime_s, min),
+        stat("TURNAROUND", &f.turnaround_s, min),
+        stat("RESPONSE FROM ON CALL", &f.response_s, min),
+    ]);
+    for (label, v) in [
+        ("MASKED HOVER", &f.masked_hover_m),
+        ("UNMASK HEIGHT", &f.unmask_m),
+        ("INITIAL POINT", &f.ip_m),
+        ("POP-UP", &f.popup_m),
+        ("APEX", &f.apex_m),
+    ] {
+        if let Some(v) = v {
+            l.push(stat(label, v, m));
+        }
+    }
+    if f.passes > 0 {
+        l.push(fact("PASSES PER SORTIE", f.passes.to_string()));
+    }
+    l.extend([
+        section("WEAPONS"),
+        fact("GUN AND MISSILES", a.gun.clone()),
+        stat("ENGAGEMENT RANGE (CREW)", &a.max_engagement_range_m, |x| format!("{x:.0} M")),
+    ]);
+    for ld in &a.loads {
+        let items: Vec<String> = ld
+            .items
+            .iter()
+            .map(|x| format!("{} × {}", x.count, ds.ammo(&x.ammo).map_or(x.ammo.to_uppercase(), |a| a.name.clone())))
+            .collect();
+        l.push(fact(&format!("{} ({})", ld.name, years(&ld.in_service)), items.join(", ")));
+    }
+    l.push(section("SENSORS"));
+    for se in &a.sensors {
+        l.push(stat(&format!("{} ({})", se.name, years(&se.in_service)), &se.cycles_per_mrad, |x| {
+            format!("{x:.1} CYC/MRAD")
+        }));
+        l.extend(fov_line(ds, se));
+    }
+    Sheet {
+        title: a.name.clone(),
+        sub: format!("MIRRORS {} · IN SERVICE {} · CREW {}", a.mirrors.to_uppercase(), years(&a.in_service), a.crew),
+        lines: l,
+    }
+}
+
+fn outcome_lines(head: &str, o: &sim_data::Outcomes) -> Vec<Line> {
+    vec![section(head), stat("SHOT DOWN", &o.catastrophic, pct), stat("DAMAGED (RETURNS)", &o.mobility, pct)]
+}
+
+/// The air support and air defence model (`data/combat/air.ron`).
+fn air_model_sheet(ds: &DataSet) -> Sheet {
+    let a = &ds.air;
+    let mut l = vec![
+        section("WEAPONS EFFECTS"),
+        stat("REFERENCE SHELL CHARGE", &a.reference_charge_kg, |x| format!("{x:.1} KG")),
+        fact("BOMB AND ROCKET BURSTS", "ARTILLERY RADII × (CHARGE / REFERENCE)^(1/3)"),
+        section("AIR DEFENCE"),
+        stat("GUNS VS HELICOPTERS", &a.helicopter_gun_factor, |x| format!("× {x:.1} HIT CHANCE")),
+        stat("MISSILE COMBAT DEGRADATION", &a.combat_degradation, |x| format!("× {x:.2}")),
+    ];
+    l.extend(outcome_lines("HIT STOPPED BY PROTECTION", &a.protected_hit));
+    l.extend(outcome_lines("HIT THROUGH PROTECTION", &a.unprotected_hit));
+    l.extend(outcome_lines("AIR DEFENCE MISSILE HIT", &a.missile_hit));
+    l.extend([
+        section("DETECTION"),
+        stat("SKY CONTRAST", &a.sky_contrast, |x| format!("× {x:.1}")),
+        stat("ROTOR CUE", &a.rotor_cue, |x| format!("× {x:.1}")),
+        stat("JET CUE", &a.jet_cue, |x| format!("× {x:.1}")),
+        section("CLOSE AIR SUPPORT"),
+        stat("TARGET ACQUIRED WITHIN", &a.acquire_radius_m, |x| format!("{x:.0} M OF THE BRIEFED POINT")),
+        stat("MARK WITHIN", &a.mark_radius_m, |x| format!("{x:.0} M")),
+        stat("BRIEF TO AIRCRAFT ON STATION", &a.brief_s, secs),
+        stat("TRAIL INTERVAL", &a.trail_s, secs),
+        stat("CORRIDOR HALF WIDTH", &a.corridor_half_width_m, |x| format!("{x:.0} M")),
+        stat("CORRIDOR LEAD TIME", &a.corridor_lead_s, secs),
+        section("ATTACK HELICOPTERS"),
+        stat("UNMASK", &a.unmask_s, secs),
+        stat("LONGEST UNMASKED", &a.unmasked_max_s, secs),
+        fact("SHOTS PER FIRING POSITION", a.shots_per_position.to_string()),
+        stat("FIRING POSITION SPACING", &a.position_spacing_m, |x| format!("{x:.0} M")),
+        stat("BATTLE POSITION CLEAR OF ARTILLERY", &a.bp_clear_radius_m, |x| format!("{x:.0} M")),
+        stat("CLIMB OVER WIRES", &a.wire_clearance_m, m),
+        section("REACT TO AIR ATTACK"),
+        stat("ATTACK ON THE PLATOON WITHIN", &a.air_attack_radius_m, |x| format!("{x:.0} M")),
+        stat("DISPERSE", &a.disperse_m, |x| format!("{x:.0} M OFF THE ATTACK LINE")),
+    ]);
+    Sheet { title: "AIR SUPPORT MODEL".into(), sub: "DATA/COMBAT/AIR.RON".into(), lines: l }
+}
+
+/// Rows for an air defence weapon (plan AIR-SUPPORT §5).
+fn air_weapon_lines(w: &sim_data::AirWeaponDef) -> Vec<Line> {
+    let kind = match w.kind {
+        sim_data::AirWeaponKind::Gun => "GUN",
+        sim_data::AirWeaponKind::Missile => "MISSILE",
+    };
+    let mut l = vec![
+        section(&format!("AIR DEFENCE: {} ({kind}, {})", w.name, years(&w.in_service))),
+        stat("MINIMUM RANGE", &w.min_range_m, |x| format!("{x:.0} M")),
+        stat("MAXIMUM RANGE", &w.max_range_m, |x| format!("{x:.0} M")),
+        stat("CEILING", &w.max_alt_m, |x| format!("{x:.0} M")),
+        fact(if kind == "GUN" { "BURSTS" } else { "MISSILES READY" }, w.rounds.to_string()),
+        stat("INTERVAL", &w.interval_s, secs),
+        stat(if kind == "GUN" { "HIT PER BURST, NEAR" } else { "KILL PER MISSILE" }, &w.hit_near, pct),
+    ];
+    if let Some(f) = &w.hit_far {
+        l.push(stat("HIT PER BURST, AT MAXIMUM RANGE", f, pct));
+    }
+    if let Some(sp) = &w.speed_mps {
+        l.push(stat("MISSILE SPEED", sp, |x| format!("{x:.0} M/S")));
+    }
+    if let Some(g) = w.guidance {
+        l.push(fact(
+            "GUIDANCE",
+            match g {
+                sim_data::AirGuidance::Infrared => "INFRARED (FIRE AND FORGET; FLARES DECOY IT)",
+                sim_data::AirGuidance::Command => "COMMAND (GUNNER TRACKS TO IMPACT)",
+            },
+        ));
+    }
+    l.push(stat("PENETRATION OF A HIT", &w.penetration_mm, mm));
+    if let Some(su) = &w.setup_s {
+        l.push(stat("SET-UP TIME", su, secs));
+    }
+    l
 }
 
 /// A workshop module (plan QB-QUICK-BATTLE-WORKSHOP §3): what it is, where its numbers come
@@ -467,6 +647,19 @@ pub fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
     );
     if let Some(c) = &v.coax {
         l.extend(small_arm_lines("COAX", c));
+    }
+    if let Some(ad) = &v.air_defence {
+        l.push(section("AIR DEFENCE"));
+        if let Some(r) = &ad.radar {
+            l.push(stat(&format!("SEARCH RADAR ({})", years(&r.in_service)), &r.range_m, |x| format!("{x:.0} M")));
+            l.push(stat("RADAR LOWEST TARGET", &r.min_alt_m, m));
+        } else {
+            l.push(fact("SEARCH", "VISUAL ONLY"));
+        }
+        l.push(stat("REACTION TIME", &ad.reaction_s, secs));
+        for w in &ad.weapons {
+            l.extend(air_weapon_lines(w));
+        }
     }
     if let Some(t) = &v.troops {
         l.extend([
@@ -703,6 +896,9 @@ fn squad_sheet(ds: &DataSet, s: &SquadDef) -> Sheet {
     for w in &s.anti_armour {
         l.extend(anti_armour_lines(w));
     }
+    for w in &s.anti_air {
+        l.extend(air_weapon_lines(w));
+    }
     l.push(section("SENSORS"));
     for se in &s.sensors {
         l.push(stat(&format!("{} ({})", se.name, years(&se.in_service)), &se.cycles_per_mrad, |x| {
@@ -816,6 +1012,37 @@ fn ammo_sheet(ds: &DataSet, a: &AmmoDef) -> Sheet {
     if let Some(p) = &a.reference_penetration_2km_mm {
         l.push(stat("PUBLISHED PENETRATION, 2 KM", p, |x| format!("{x:.0} MM RHA (VALIDATION ONLY)")));
     }
+    if let Some(d) = &a.delivery {
+        l.push(section("AIR DELIVERY (ATTACK PASS)"));
+        l.push(fact(
+            "MODE",
+            match d.mode {
+                sim_data::DeliveryMode::Gun => "GUN (STRAFE)",
+                sim_data::DeliveryMode::Rockets => "ROCKET SALVO",
+                sim_data::DeliveryMode::Bomb => {
+                    if d.laser {
+                        "LASER-GUIDED BOMB"
+                    } else {
+                        "BOMB"
+                    }
+                }
+                sim_data::DeliveryMode::Missile => "GUIDED MISSILE",
+            },
+        ));
+        l.push(stat("DIVE", &d.dive_deg, |x| format!("{x:.0}°")));
+        l.push(stat("RELEASE SLANT RANGE", &d.release_m, |x| format!("{x:.0} M")));
+        l.push(fact("PER AIRCRAFT PER PASS", d.per_pass.to_string()));
+        if let (Some(b), Some(r)) = (&d.burst_s, &d.rate_rps) {
+            l.push(stat("BURST", b, secs));
+            l.push(stat("RATE", r, |x| format!("{:.0} RDS/MIN", x * 60.0)));
+        }
+        if let Some(c) = &d.charge_kg {
+            l.push(stat("HE CHARGE", c, |x| format!("{x:.0} KG")));
+            let k = (c.get() / ds.air.reference_charge_kg.get()).cbrt();
+            l.push(calc("BURST RADII", format!("× {k:.2} OF A 155 MM SHELL"), "(CHARGE / REFERENCE)^(1/3)"));
+        }
+        l.push(stat("DANGER CLOSE INSIDE", &d.risk_m, |x| format!("{x:.0} M (0.1 % PI)")));
+    }
     l.push(section("FLIGHT AND PENETRATION (SIM MODEL, RHA AT NORMAL)"));
     for r in [0.0, 1000.0, 2000.0, 3000.0, 4000.0] {
         let v = gunnery::velocity_at(a, r);
@@ -839,6 +1066,13 @@ fn ammo_sheet(ds: &DataSet, a: &AmmoDef) -> Sheet {
         for x in v.armament.load.iter().filter(|x| x.ammo == a.id) {
             let when = x.in_service.as_ref().map_or(String::new(), |d| format!(" ({})", years(d)));
             l.push(fact(&v.name, format!("{} ROUNDS · {}{when}", x.count, v.armament.gun)));
+        }
+    }
+    for ac in &ds.aircraft {
+        for ld in &ac.loads {
+            for x in ld.items.iter().filter(|x| x.ammo == a.id) {
+                l.push(fact(&ac.name, format!("{} ROUNDS · {} ({})", x.count, ld.name, years(&ld.in_service))));
+            }
         }
     }
     for s in &ds.squads {
@@ -1294,7 +1528,7 @@ fn tag(o: &Origin) -> (&'static str, Rgba) {
 
 impl Database {
     pub fn new(from_pause: bool) -> Self {
-        Self { tab: Tab::Vehicles, sel: [0; 7], scroll: 0.0, year: None, compare: None, from_pause }
+        Self { tab: Tab::Vehicles, sel: [0; 8], scroll: 0.0, year: None, compare: None, from_pause }
     }
 
     /// Open on a vehicle or squad type (the game's selected-unit card).
@@ -1318,7 +1552,7 @@ impl Database {
         let mut x = 40.0;
         for (k, t) in Tab::ALL.into_iter().enumerate() {
             let w = hud::text_w(t.label(), style::FONT_S) + 36.0;
-            let key = ["1", "2", "3", "4", "5", "6", "7"][k];
+            let key = ["1", "2", "3", "4", "5", "6", "7", "8"][k];
             out.push(
                 Button::new(Rect::new(x, 108.0, w, 28.0), Look::Bar, t.label(), DbAction::Tab(t))
                     .key(key)

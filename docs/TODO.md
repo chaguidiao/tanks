@@ -10,6 +10,7 @@ Rules for every item (CLAUDE.md): data in `data/**/*.ron` with source and confid
 Added 2026-10-21. Remove a line when it is decided, and record the decision on the item it belongs to.
 - (2026-11-29, closed) Quick battle and workshop plan: recommendations accepted, design left to Claude, target 0.1.4 (DESIGN.md §14 #42)
 - (2026-12-06, closed) M8e plan decisions: the user handed the lead to Claude (`docs/plans/PRODUCTION-ROADMAP.md`); the recommendations of `M8E-RECON-COMMS.md` §7 accepted
+- (2026-12-06) AIR plan `docs/plans/AIR-SUPPORT.md`: 18 decisions in §12 with recommendations; nothing built before they are agreed
 - (2026-12-06) Production roadmap R1–R11 to 1.0 (`docs/plans/PRODUCTION-ROADMAP.md`); tags and pushes wait for the user
 - (Earlier, closed) The user hand-played M8d (DELIBERATE BREACH) and did the hand checks (PT18, PT23, PT24, PT28); 0.1.4 release deferred by the user (K5)
 
@@ -328,7 +329,7 @@ Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §1
 - [x] T8 (2026-12-06) The T-90A's historical Shtora-1 in the authored 2005 scenarios, with a balance re-run of DUSK ATTACK, FOG MEETING and DELAY IN DEPTH **Done 2026-12-07**: Shtora-1 is in `t90a.ron` as built and the T-90A's stock APS module; duel re-run in DESIGN.md §13.1; the balance re-run of the three 2005 scenarios is still to do
 
 ## AIR — Air support (manned aircraft only)
-Added 2026-12-06 at the user's request. Manned attack aircraft and attack helicopters only (CLAUDE.md scope rule). Built like fire support (M7d): a side asset with dated data, requested through the picture, never a code branch per era. Needs a plan with sources (JP 3-09.3 *Close Air Support*, ATP 3-09.32 *JFIRE*, FM 3-04 *Army Aviation*, ATP 3-04.1 *Aviation Tactical Employment*; FM 100-2-1/-2 for the OPFOR) and its decisions agreed before code.
+Added 2026-12-06 at the user's request. Manned attack aircraft and attack helicopters only (CLAUDE.md scope rule). Built like fire support (M7d): a side asset with dated data, requested through the picture, never a code branch per era. Needs a plan with sources (JP 3-09.3 *Close Air Support*, ATP 3-09.32 *JFIRE*, FM 3-04 *Army Aviation*, ATP 3-04.1 *Aviation Tactical Employment*; FM 100-2-1/-2 for the OPFOR) and its decisions agreed before code. **Plan drafted 2026-12-06**: `docs/plans/AIR-SUPPORT.md` (model, data, slices, decisions §12).
 - [ ] AS1 Air data: fixed-wing attack aircraft (A-10A/C, Su-25, Tornado/Harrier-class) and attack helicopters (AH-1, AH-64A/D, Mi-24, Ka-50/52) with in-service dates, speeds, time on station, weapons loads; aircraft weapons as ammunition data (GAU-8 and 30 mm guns, rockets, unguided and laser-guided bombs, AGM-65 Maverick, TOW, Hellfire, 9K114 Shturm / 9M120 Ataka, Vikhr) with source and confidence
 - [ ] AS2 Close air support by fixed-wing aircraft: a request through the side's net (target, mark, friendly positions), time to arrive, a run-in heading and attack pass, weapons effects through the existing gunnery and HE models, danger-close checks (ATP 3-09.32), abort; FIRE SUPPORT-style panel and context-menu request
 - [ ] AS3 Attack helicopters on call: holding area, battle position behind cover, pop-up engagements with ATGMs and guns, return to rearm and refuel; a helicopter is seen and engaged like any target (mast or hover height for line of sight)

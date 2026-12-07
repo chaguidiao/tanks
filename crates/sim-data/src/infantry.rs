@@ -36,6 +36,9 @@ pub struct SquadDef {
     /// Combat engineers: open lanes through obstacles by hand (plan M8D-ENGINEERS §3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub engineer: bool,
+    /// Man-portable air defence missiles by period (plan AIR-SUPPORT §5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub anti_air: Vec<crate::AirWeaponDef>,
 }
 
 impl SquadDef {
@@ -375,10 +378,12 @@ mod tests {
         }
         // Tanks carry no troops; every fighting vehicle has a coax (supply trucks are unarmed).
         assert!(ds.vehicle("m1a1").unwrap().troops.is_none());
-        let fighting = ds
-            .vehicles
-            .iter()
-            .filter(|v| !matches!(v.class, crate::VehicleClass::Support | crate::VehicleClass::Recovery));
+        let fighting = ds.vehicles.iter().filter(|v| {
+            !matches!(
+                v.class,
+                crate::VehicleClass::Support | crate::VehicleClass::Recovery | crate::VehicleClass::AirDefence
+            )
+        });
         assert!(fighting.clone().all(|v| v.coax.is_some()), "every fighting vehicle has a coax MG");
         assert!(fighting.count() >= 15);
     }

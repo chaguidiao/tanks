@@ -1,0 +1,23 @@
+// Television-guided air-to-ground missile (AGM-65B Maverick, scene magnification). Plan §3.4.
+(
+    id: "agm65b",
+    name: "AGM-65B MAVERICK",
+    mirrors: "AGM-65B Maverick",
+    kind: heat,
+    guided: true,
+    fire_and_forget: true,
+    in_service: (from: 1975, to: 1995),
+    muzzle_velocity_mps: (value: 300.0, source: "estimate", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 900.0, source: "estimate", confidence: estimate, notes: "57 kg shaped charge: defeats any tank of the period."),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    max_range_m: (value: 8000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt, ifv],
+    delivery: (
+        mode: missile,
+        dive_deg: (value: 10.0, source: "estimate", confidence: estimate),
+        release_m: (value: 3000.0, source: "estimate", confidence: estimate, notes: "Launched from a low-level pop-up once the crew has the target: about 3 km, inside the 4-6 km lock-on reach of a seeker on a tank (estimate; the low-level pattern of FM 90-21 (1983))"),
+        per_pass: 1,
+        risk_m: (value: 200.0, source: "estimate", confidence: estimate),
+    ),
+)

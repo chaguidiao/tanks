@@ -1,0 +1,20 @@
+// 500 lb general-purpose bomb (Mk 82), low-drag, delivered from a shallow dive. Plan §3.4.
+(
+    id: "bomb_mk82",
+    name: "MK 82 500 LB",
+    mirrors: "Mk 82 low-drag general-purpose bomb",
+    kind: he_frag,
+    in_service: (from: 1955),
+    muzzle_velocity_mps: (value: 200.0, source: "estimate", confidence: estimate, notes: "Release speed; no rocket motor."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 60.0, source: "estimate", confidence: estimate, notes: "Unused: a bomb works by its burst."),
+    dispersion_mrad: (value: 12.0, source: "estimate", confidence: estimate, notes: "Delivery error of a manual or computed release: about 15 m at 1.2 km."),
+    delivery: (
+        mode: bomb,
+        dive_deg: (value: 10.0, source: "estimate", confidence: estimate),
+        release_m: (value: 1200.0, source: "estimate", confidence: estimate),
+        per_pass: 2,
+        charge_kg: (value: 87.0, source: "open-source summaries: about 87 kg of Tritonal", confidence: low),
+        risk_m: (value: 425.0, source: "MCWP 3-23.1 Close Air Support (1998) App. F, risk-estimate distances: Mk 82 low drag 250 m (10 % PI) / 425 m (0.1 % PI); read through a search summary", confidence: low, notes: "0.1 % PI is danger close (JP 3-09.3)."),
+    ),
+)

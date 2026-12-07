@@ -147,6 +147,13 @@ pub struct Cues {
     pub contacts: Vec<Vec<(crate::Vec2, Option<ai::picture::PlatoonId>)>>,
     /// Per side: contacts are shared to every crew.
     pub digital: Vec<bool>,
+    /// Jets on an attack pass: (aircraft, briefed point, marked). The crew searches near the
+    /// point only; a mark cues the search (plan AIR-SUPPORT §3.3, JP 3-09.3 marks).
+    pub aims: Vec<(usize, crate::Vec2, bool)>,
+    /// Radius around the briefed point a jet's crew searches (m).
+    pub aim_radius: f64,
+    /// Contrast and cues of aircraft as targets, when any are over the battle.
+    pub air: Option<crate::air::AirLook>,
 }
 
 /// A cue counts this close to the target (m): about a report's position error.
@@ -186,7 +193,7 @@ pub fn step(
         }
         // Observer: a vehicle's sight, or a squad's eyes at its posture (and floor).
         let (eye, obuilding) = match (world.vehicle[o], world.squad[o].as_ref()) {
-            (Some(ovi), _) => (vehicles[ovi].dimensions.sight_height_m.get(), None),
+            (Some(ovi), _) => (vehicles[ovi].dimensions.sight_height_m.get() + world.altitude(o), None),
             (None, Some(s)) => {
                 let (sig, floor) = crate::infantry::signature(&inf.squads[s.def], s, g.map, inf.td);
                 (sig.eye_height_m.get() + floor, s.in_building)
@@ -197,8 +204,21 @@ pub fn step(
         let observer_moving = world.mobility[o].as_ref().is_some_and(|mv| mv.speed > 1.0)
             || world.squad[o].as_ref().is_some_and(|s| s.speed > 0.3);
         let oside = world.side[o].0 as usize;
+        let aim = cues.aims.iter().find(|a| a.0 == o).map(|a| (a.1, a.2));
+        let o_air = world.aircraft(o);
         for t in 0..n {
             if !world.alive(t) || world.mounted(t) {
+                continue;
+            }
+            // Aircrew look at the ground, not at other aircraft; a jet's crew searches only
+            // around its briefed point.
+            if o_air
+                && (world.aircraft(t)
+                    || aim.is_some_and(|(p, _)| crate::dist(p, world.transform[t].pos) > cues.aim_radius))
+            {
+                continue;
+            }
+            if o_air && world.air[o].as_ref().is_some_and(|a| a.fixed_wing) && aim.is_none() {
                 continue;
             }
             // Own vehicles: only with the fratricide option; never the crew's own platoon, which
@@ -282,10 +302,14 @@ pub fn step(
             let check_dt = SENSOR_DT * stride as f64;
             let opos = match obuilding {
                 Some(id) => crate::infantry::facade_point(g.map, id, opos0, tp.pos),
+                // An aircraft off the map looks from where its line of sight enters it: it flies
+                // well above the ground there (plan AIR-SUPPORT §2.2).
+                None if o_air => clip_into_map(g.map, opos0, tp.pos),
                 None => opos0,
             };
+            let t_alt = world.altitude(t);
             let (tpos, (heights, nh)) = match &look {
-                Look::Vehicle(tdef) => (tp.pos, (sample_heights(tdef), 5)),
+                Look::Vehicle(tdef) => (tp.pos, (sample_heights(tdef).map(|h| h + t_alt), 5)),
                 Look::Squad { h, floor, building, .. } => (
                     building.map_or(tp.pos, |id| crate::infantry::facade_point(g.map, id, tp.pos, opos0)),
                     squad_heights(*h, *floor),
@@ -294,6 +318,7 @@ pub fn step(
             // The cache keys on positions only, so a launch cloud's taller samples bypass it.
             let s = match &look {
                 Look::Squad { launch: true, .. } => sight(g, opos, eye, tpos, &heights[..nh]),
+                _ if o_air || t_alt > 0.0 => sight(g, opos, eye, tpos, &heights[..nh]),
                 _ => cache.get(g, (world.id[o].0, world.id[t].0), opos, eye, tpos, &heights[..nh]),
             };
             let mut f = s.fraction();
@@ -310,7 +335,9 @@ pub fn step(
                     let vis_h = tdef.dimensions.height_m.get() * f;
                     // Multispectral camouflage (M9 T6) lowers both contrasts.
                     let (co, ct) = world.camo[t];
-                    (libm::sqrt(w * vis_h), atm.thermal * ct, co)
+                    // An aircraft above the horizon stands out against the sky (plan §2.3).
+                    let sky = if t_alt > 0.0 { cues.air.map_or(1.0, |a| a.sky_contrast) } else { 1.0 };
+                    (libm::sqrt(w * vis_h), atm.thermal * ct, co * sky)
                 }
                 // People stay warmer than their background through the crossover; a launch is hot
                 // and stands out in daylight.
@@ -370,8 +397,12 @@ pub fn step(
             if fired {
                 cue *= m.firing_target_factor.get() * launch;
             }
-            if observer_moving {
+            if observer_moving && !o_air {
                 cue *= m.observer_moving_factor.get();
+            }
+            // Rotor flicker and noise, or a jet's noise and speed, draw the eye (plan §2.3).
+            if let (Some(a), Some(st)) = (cues.air, world.air[t].as_ref()) {
+                cue *= if st.fixed_wing { a.jet_cue } else { a.rotor_cue };
             }
             let tau = m.acquire_tau_s.get();
             let hazard = |p: f64| 1.0 - libm::exp(-p * s.transmittance * cue / tau * check_dt);
@@ -379,13 +410,15 @@ pub fn step(
             // sweeps the search sector (NVESD field-of-regard search, B24 D2); the crew's best
             // look counts. A target that fires shows where to look. Upgrades are made in view.
             // A crew told where to look (hand-off, B34/T7) does not sweep the sector either.
-            let cued = !friend
-                && cues.contacts.get(oside).is_some_and(|cs| {
-                    cs.iter().any(|&(p, by)| {
-                        crate::dist(p, tp.pos) < CUE_RADIUS_M
-                            && (cues.digital[oside] || (by.is_some() && by == world.platoon[o]))
-                    })
-                });
+            let marked = aim.is_some_and(|(_, m)| m);
+            let cued = marked
+                || !friend
+                    && cues.contacts.get(oside).is_some_and(|cs| {
+                        cs.iter().any(|&(p, by)| {
+                            crate::dist(p, tp.pos) < CUE_RADIUS_M
+                                && (cues.digital[oside] || (by.is_some() && by == world.platoon[o]))
+                        })
+                    });
             let clutter = match &look {
                 Look::Squad { clutter, .. } => *clutter,
                 Look::Vehicle(_) => 1.0,
@@ -467,6 +500,26 @@ pub fn step(
         }
     }
     out
+}
+
+/// The point where the segment `from`–`to` enters the map (`from` itself when inside), 10 m in.
+pub fn clip_into_map(map: &terrain::BakedMap, from: crate::Vec2, to: crate::Vec2) -> crate::Vec2 {
+    let (w, h) = (map.manifest.width_m() - 10.0, map.manifest.height_m() - 10.0);
+    let inside = |p: crate::Vec2| p[0] >= 10.0 && p[1] >= 10.0 && p[0] <= w && p[1] <= h;
+    if inside(from) {
+        return from;
+    }
+    let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+    let mut t: f64 = 0.0;
+    for (p, d, lo, hi) in [(from[0], dx, 10.0, w), (from[1], dy, 10.0, h)] {
+        if p < lo && d > 0.0 {
+            t = t.max((lo - p) / d);
+        } else if p > hi && d < 0.0 {
+            t = t.max((hi - p) / d);
+        }
+    }
+    let t = t.min(1.0);
+    [from[0] + dx * t, from[1] + dy * t]
 }
 
 /// Index of a sight kind in per-kind arrays (optical, night channel, thermal).

@@ -1,0 +1,17 @@
+// 23 mm high-explosive tracer round (OFZT) of the ZSU-23-4's 2A7 guns, against ground targets.
+(
+    id: "he_23",
+    name: "OFZT 23 MM",
+    mirrors: "23x152 mm OFZT",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1960),
+    muzzle_velocity_mps: (value: 970.0, source: "open-source summaries of the 23x152 mm round", confidence: low),
+    velocity_loss_mps_per_km: (value: 130.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 20.0, source: "estimate", confidence: estimate, notes: "Belts mix HE and armour-piercing tracer; light armour only."),
+    dispersion_mrad: (value: 2.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 2500.0, source: "Wikipedia, ZSU-23-4: about 2.5 km against ground targets", confidence: low),
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate, notes: "One 'round' is a burst from four barrels."),
+    preferred_vs: [ifv, recon, support, infantry, aircraft],
+    lethal_radius_m: (value: 3.0, source: "estimate", confidence: estimate),
+)

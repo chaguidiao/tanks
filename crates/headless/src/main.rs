@@ -38,6 +38,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
                                                                        incremental re-bake after a brush stroke, load,
                                                                        resident memory, long route (run under taskset to
                                                                        emulate fewer cores)
+  airdef  [--year <y>] [--ranges 300,600,..] [--out <csv>]      air defence Pk per engagement against range
   duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side]
           [--year <y>] [--out <csv>]                                   Monte-Carlo duel validation harness (a squad
                                                                        shooter fires its rockets or missiles, set up
@@ -222,6 +223,7 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
         "perf" => perf(&data, &ds, &a)?,
         "perf-load" => perf_load(&ds, &a)?,
         "duel" => duel(&ds, &a)?,
+        "airdef" => airdef(&ds, &a)?,
         "detect" => detect(&ds, &a)?,
         "firefight" => firefight(&ds, &a)?,
         "replay" => replay(&data, &ds, &a)?,
@@ -602,6 +604,47 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
 /// flat open ground by day; the target holds fire but still screens itself with smoke when shot
 /// at (M7a drill), so a hit that does not kill delays the next shot by the screen's life (about a
 /// minute; `kill_within_120s` counts this, N10). Writes one CSV row per range.
+/// Air defence calibration table (plan AIR-SUPPORT §5): chance one burst or one missile shoots
+/// down or damages each aircraft type, against slant range, for every air defence weapon in
+/// service in `--year`.
+fn airdef(ds: &DataSet, a: &Args) -> Result<(), String> {
+    use std::fmt::Write as _;
+    let year: i32 = a.get("--year").unwrap_or("1987").parse().map_err(|_| "bad --year")?;
+    let ranges: Vec<f64> = a
+        .get("--ranges")
+        .unwrap_or("300,600,1000,1500,2000,3000,4000,5000")
+        .split(',')
+        .map(|r| r.trim().parse::<f64>().map_err(|_| format!("bad range '{r}'")))
+        .collect::<Result<_, _>>()?;
+    let mut csv = String::from("system,weapon,aircraft,slant_m,p_shot_down,p_damaged\n");
+    let mut systems: Vec<(String, Vec<&sim_data::AirWeaponDef>)> = Vec::new();
+    for v in &ds.vehicles {
+        if let Some(ad) = &v.air_defence {
+            systems.push((v.id.clone(), ad.weapons.iter().filter(|w| w.in_service.contains(year)).collect()));
+        }
+    }
+    for s in &ds.squads {
+        if !s.anti_air.is_empty() {
+            systems.push((s.id.clone(), s.anti_air.iter().filter(|w| w.in_service.contains(year)).collect()));
+        }
+    }
+    for (id, weapons) in &systems {
+        for w in weapons {
+            for ac in ds.aircraft.iter().filter(|x| x.in_service.contains(year)) {
+                for &r in &ranges {
+                    let (down, dmg) = sim::air::engagement_odds(&ds.air, w, ac, year, r);
+                    let _ = writeln!(csv, "{id},{},{},{r:.0},{down:.3},{dmg:.3}", w.name, ac.id);
+                }
+            }
+        }
+    }
+    match a.get("--out") {
+        Some(p) => std::fs::write(p, &csv).map_err(|e| e.to_string())?,
+        None => print!("{csv}"),
+    }
+    Ok(())
+}
+
 fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
     use std::fmt::Write as _;
     use std::sync::Arc;
@@ -682,6 +725,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         demolitions: vec![],
                         jammers: vec![],
                         radars: Vec::new(),
+                        air_support: vec![],
                     },
                     SideDef {
                         name: "B".into(),
@@ -707,6 +751,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         demolitions: vec![],
                         jammers: vec![],
                         radars: Vec::new(),
+                        air_support: vec![],
                     },
                 ],
                 objectives: vec![],
@@ -868,6 +913,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
         demolitions: vec![],
         jammers: vec![],
         radars: Vec::new(),
+        air_support: vec![],
     };
     // The observer is a vehicle, or a squad (its eyes, binoculars and night devices).
     let observer_squad = ds.squad(&observer).is_some();
@@ -1058,6 +1104,7 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
         demolitions: vec![],
         jammers: vec![],
         radars: Vec::new(),
+        air_support: vec![],
     };
     let mut csv = String::from(
         "posture,range_m,weapons,guns,trials,p_engaged,mean_first_volley_s,rounds,casualties,rounds_per_casualty,casualties_per_gun_min,shooter_casualties,exchange_ratio\n",

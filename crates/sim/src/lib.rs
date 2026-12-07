@@ -11,6 +11,7 @@
 //! Tick pipeline: deliver orders → platoon AI (1 Hz) → vehicle AI (5 Hz) → sensors (4 Hz) →
 //! reports → gunnery → impacts → mobility → pictures.
 
+pub mod air;
 pub mod antiarmour;
 pub mod breach;
 pub mod builtup;
@@ -49,8 +50,8 @@ use terrain::path::Pathfinder;
 
 pub use ai::picture::{self as view, PerceivedWorld};
 pub use command::{
-    Addressee, CasualtyCause, Command, DenyReason, EndReason, Event, FireKind, FireReport, KillKind, LogpacKind,
-    PlatoonReport, PositionKind, SmokeMode, TimedCommand,
+    Addressee, AirDeny, AirReport, CasualtyCause, Command, DenyReason, EndReason, Event, FireKind, FireReport,
+    KillKind, LogpacKind, PlatoonReport, PositionKind, SmokeMode, TimedCommand,
 };
 pub use world::{EntityId, SideId, World};
 
@@ -77,13 +78,25 @@ pub struct Rngs {
     pub fires: ChaCha8Rng,
     /// Mine strikes (M8d): its own stream, so scenarios without mines draw nothing from it.
     pub mines: ChaCha8Rng,
+    /// Air support and air defence (plan AIR-SUPPORT §10): drawn only with aircraft or air
+    /// defence in the scenario.
+    pub air: ChaCha8Rng,
 }
 
 impl Rngs {
     fn new(seed: u64) -> Self {
         let s =
             |k: u64| ChaCha8Rng::seed_from_u64(terrain::noise::hash_u64(seed ^ k.wrapping_mul(0x9e37_79b9_7f4a_7c15)));
-        Self { mobility: s(1), sensors: s(2), gunnery: s(3), ai: s(4), comms: s(5), fires: s(6), mines: s(7) }
+        Self {
+            mobility: s(1),
+            sensors: s(2),
+            gunnery: s(3),
+            ai: s(4),
+            comms: s(5),
+            fires: s(6),
+            mines: s(7),
+            air: s(8),
+        }
     }
 }
 
@@ -165,6 +178,8 @@ pub struct Sim {
     digital: Vec<bool>,
     /// Per side: the equipment year (scenario date or the side's tech year).
     years: Vec<i32>,
+    /// Air assets, air defence missiles and bursts (plan AIR-SUPPORT).
+    air: air::Air,
 }
 
 /// Resolve the scenario's re-arm events (`ScenarioDef.logistics`) to generated commands at their
@@ -475,6 +490,8 @@ impl Sim {
                                 ambush_reaction: Default::default(),
                                 obstacle_reaction: Default::default(),
                                 obstacle_tick: None,
+                                air_reaction: Default::default(),
+                                air_attack_tick: None,
                                 wait_lane: None,
                                 built_up: Default::default(),
                                 shift_fire: Default::default(),
@@ -722,6 +739,13 @@ impl Sim {
                 .collect();
             builtup::layers(&map, &data.terrain, &fielded)
         };
+        // Air assets and air defence (plan AIR-SUPPORT): aircraft are spawned after every other
+        // unit, so scenarios without them keep their entity ids.
+        let air =
+            air::Air::new(scenario, &data, &mut world, &mut vehicles, &mut loadouts, &mut ammo, &squads, &map, &years)?;
+        for st in world.cargo.iter_mut().flatten().chain(supply.iter_mut().map(|s| &mut s.stock)) {
+            st.rounds.resize(ammo.len(), 0);
+        }
         let code_words: Vec<Vec<String>> = sides.iter().map(|s| s.doctrine.code_words.clone()).collect();
         let obstacle_field = obstacles::ObstacleField::new(scenario, &data.obstacles, &map, &kits, &code_words)?;
         // A platoon given a plough or roller, or of engineers, is the breach force: its default
@@ -785,6 +809,7 @@ impl Sim {
             reporting,
             digital,
             years,
+            air,
         };
         sim.rebuild_layers();
         sim.update_pictures();
@@ -1104,6 +1129,7 @@ impl Sim {
                         ai::commander::Order::Adjust { battery, shift, volleys } => {
                             Command::AdjustFire { battery, shift, volleys }
                         }
+                        ai::commander::Order::RequestAir { asset, request } => Command::RequestAir { asset, request },
                         ai::commander::Order::CallFire { battery, at, volleys, smoke } => Command::CallForFire {
                             battery,
                             at,
@@ -1256,6 +1282,14 @@ impl Sim {
                     })
                     .collect(),
                 digital: self.digital.clone(),
+                aims: if self.air.assets.is_empty() {
+                    Vec::new()
+                } else {
+                    let clouds: Vec<Vec2> = self.smoke.clouds.iter().map(|c| c.pos).collect();
+                    self.air.aims(&self.world, &clouds, self.data.air.mark_radius_m.get())
+                },
+                aim_radius: 2.0 * self.data.air.acquire_radius_m.get(),
+                air: (!self.air.assets.is_empty()).then(|| air::AirLook::of(&self.data.air)),
             };
             let sightings = sensors::step(
                 &mut self.world,
@@ -1300,6 +1334,11 @@ impl Sim {
         let repeats = self.data.comms.report_repeats;
         for side in self.sides.iter_mut() {
             events.extend(side.deliver(&mut self.world, tick, &jam, repeat, repeats, &mut self.rngs.comms));
+        }
+
+        // 5a. Air support and air defence (plan AIR-SUPPORT), only when the scenario has either.
+        if !self.air.is_empty() {
+            self.air_step(tick, &mut events);
         }
 
         // 6. Gunnery.
@@ -1355,6 +1394,14 @@ impl Sim {
             let hit = matches!(&p.effect, gunnery::Effect::Shot { outcome, .. } if outcome.hit);
             events.push(Event::Fired { unit: self.world.id[f.shooter], range_m: r, from: p.from, to: p.to, hit });
             let shooter_side = self.world.side[f.shooter];
+            if self.world.aircraft(f.shooter) {
+                self.air.attacks.push(air::AttackMark {
+                    pos: p.to,
+                    from: p.from,
+                    helicopters: true,
+                    side: shooter_side,
+                });
+            }
             for side in self.sides.iter_mut() {
                 let own = side.picture.side == shooter_side;
                 // The other side sees the shot if it already has the shooter as a contact.
@@ -1364,6 +1411,10 @@ impl Sim {
                 }
             }
             self.projectiles.push(f.projectile);
+        }
+
+        if !self.air.attacks.is_empty() {
+            self.air_attack_drill(tick, &mut events);
         }
 
         // 6a. Small arms and coax (plan M8B-INFANTRY §4).
@@ -1512,6 +1563,18 @@ impl Sim {
                     pl.ambush = Some((tick, p.from));
                 }
             }
+            // Aircraft have their own damage table (plan AIR-SUPPORT decision #8).
+            if self.world.aircraft(target) {
+                let kill = if o.hit && self.world.alive(target) {
+                    let pen = if o.penetrated { 1.0 } else { 0.0 };
+                    air::aircraft_hit(&self.data.air, pen, 0.5, false, &mut self.rngs.air)
+                } else {
+                    None
+                };
+                air::apply_aircraft_hit(&mut self.world, &self.air.assets, target, kill, &mut events);
+                events.push(Event::ShotResult { unit: self.world.id[p.shooter], hit: o.hit, kill });
+                continue;
+            }
             let kill = if o.hit && self.world.alive(target) {
                 if o.era_fired {
                     self.world.era[target] = self.world.era[target].saturating_sub(1);
@@ -1554,6 +1617,11 @@ impl Sim {
         {
             let ineffective = self.ineffective_fractions();
             let (mut volleys, mut he_bursts) = (Vec::new(), Vec::new());
+            let corridors = if self.air.assets.is_empty() {
+                Vec::new()
+            } else {
+                self.air.corridors(&self.world, &self.data.air, &self.data.aircraft, tick)
+            };
             let mut fctx = fires::Ctx {
                 model: &self.data.fires,
                 world: &mut self.world,
@@ -1569,9 +1637,19 @@ impl Sim {
                 td: &self.data.terrain,
                 volleys: &mut volleys,
                 he_bursts: &mut he_bursts,
+                corridors: &corridors,
             };
             for (side, pos) in fires::step(&mut self.batteries, &mut fctx) {
                 self.sides[side.0 as usize].mark_destroyed(pos);
+            }
+            // Bombs and rockets from attack passes (plan AIR-SUPPORT §3.4).
+            let (due, keep): (Vec<_>, Vec<_>) =
+                std::mem::take(&mut self.air.bursts).into_iter().partition(|b| b.tick <= tick);
+            self.air.bursts = keep;
+            for b in due {
+                for (side, pos) in fires::air_burst(&mut fctx, b.side, b.pos, b.scale) {
+                    self.sides[side.0 as usize].mark_destroyed(pos);
+                }
             }
             self.counter_battery(tick, &volleys, &he_bursts, &mut events);
             let decay = self.data.fires.suppression.decay_per_s.get() * DT;
@@ -2012,6 +2090,156 @@ impl Sim {
 
     /// Break contact (ATP 3-20.15 App. F): screen with smoke and withdraw directly away from the
     /// nearest known threat by the doctrine distance, in column.
+    /// Air assets and air defence (plan AIR-SUPPORT): every tick, air defence at the sensor rate.
+    fn air_step(&mut self, tick: u64, events: &mut Vec<Event>) {
+        let own: Vec<Vec<Vec2>> = self
+            .pictures
+            .iter()
+            .map(|p| p.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect())
+            .collect();
+        // Names of air defence types, as a crew would identify them.
+        let ad_names: Vec<&str> = self
+            .vehicles
+            .iter()
+            .filter(|v| v.air_defence.is_some())
+            .map(|v| v.name.as_str())
+            .chain(self.squads.iter().filter(|s| !s.anti_air.is_empty()).map(|s| s.name.as_str()))
+            .collect();
+        let contacts: Vec<Vec<(Vec2, bool, bool)>> = self
+            .pictures
+            .iter()
+            .map(|p| {
+                p.live_contacts()
+                    .filter(|c| p.time_s - c.last_report_s < 120.0 && !c.kind.is_some_and(|k| k.airborne()))
+                    .map(|c| {
+                        (
+                            c.pos,
+                            c.kind == Some(view::ContactKind::Infantry),
+                            c.type_name.as_deref().is_some_and(|n| ad_names.contains(&n)),
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
+        let clouds: Vec<Vec2> = self.smoke.clouds.iter().map(|c| c.pos).collect();
+        let mut ctx = air::Ctx {
+            world: &mut self.world,
+            vehicles: &self.vehicles,
+            ammo: &self.ammo,
+            loadouts: &self.loadouts,
+            data: &self.data,
+            map: &self.map,
+            tick,
+            rng: &mut self.rngs.air,
+            events,
+            projectiles: &mut self.projectiles,
+            own: &own,
+            contacts: &contacts,
+            smoke: &clouds,
+            years: &self.years,
+            fratricide: self.scenario.realism.fratricide,
+        };
+        self.air.step(&mut ctx);
+        if tick.is_multiple_of(sensors::SENSOR_EVERY) {
+            let g = Ground::new(&self.map, &self.data.terrain);
+            self.air.air_defence(&mut ctx, &g);
+        }
+    }
+
+    fn with_air_ctx(&mut self, tick: u64, events: &mut Vec<Event>, f: impl FnOnce(&mut air::Air, &mut air::Ctx)) {
+        let own: Vec<Vec<Vec2>> = self
+            .pictures
+            .iter()
+            .map(|p| p.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect())
+            .collect();
+        let contacts: Vec<Vec<(Vec2, bool, bool)>> = vec![Vec::new(); self.pictures.len()];
+        let clouds: Vec<Vec2> = Vec::new();
+        let mut ctx = air::Ctx {
+            world: &mut self.world,
+            vehicles: &self.vehicles,
+            ammo: &self.ammo,
+            loadouts: &self.loadouts,
+            data: &self.data,
+            map: &self.map,
+            tick,
+            rng: &mut self.rngs.air,
+            events,
+            projectiles: &mut self.projectiles,
+            own: &own,
+            contacts: &contacts,
+            smoke: &clouds,
+            years: &self.years,
+            fratricide: self.scenario.realism.fratricide,
+        };
+        f(&mut self.air, &mut ctx);
+    }
+
+    fn request_air(&mut self, side: SideId, asset: u32, req: ai::picture::AirRequest, events: &mut Vec<Event>) {
+        let tick = self.tick;
+        self.with_air_ctx(tick, events, |a, ctx| a.request(ctx, side, asset, req));
+    }
+
+    fn abort_air(&mut self, side: SideId, asset: u32, events: &mut Vec<Event>) {
+        let tick = self.tick;
+        self.with_air_ctx(tick, events, |a, ctx| a.abort(ctx, side, asset));
+    }
+
+    fn return_air(&mut self, side: SideId, asset: u32, events: &mut Vec<Event>) {
+        let tick = self.tick;
+        self.with_air_ctx(tick, events, |a, ctx| a.return_home(ctx, side, asset));
+    }
+
+    /// React to air attack (plan AIR-SUPPORT §5; FM 44-8 (1981) small unit self-defence against
+    /// air attack and the FM 17-15 (1996) platoon drill, as summarised in the plan: report, move
+    /// out of the line of the attack and open the intervals, return fire under the weapons
+    /// control status). A moving platoon set to DISPERSE sidesteps off the attack line, every
+    /// other vehicle to the other side, then goes on with its route.
+    fn air_attack_drill(&mut self, tick: u64, events: &mut Vec<Event>) {
+        let radius = self.data.air.air_attack_radius_m.get();
+        let off = self.data.air.disperse_m.get();
+        for (pid, from, helicopters) in air::attacked_platoons(&self.world, &self.air.attacks, radius) {
+            let Some(pi) = self.platoons.iter().position(|p| p.id == pid) else { continue };
+            let p = &self.platoons[pi];
+            let recent = p.air_attack_tick.is_some_and(|t| tick.saturating_sub(t) < 30 * TICK_HZ as u64);
+            let members = p.members.clone();
+            let (side, reaction) = (p.side, p.air_reaction);
+            self.platoons[pi].air_attack_tick = Some(tick);
+            if recent {
+                continue;
+            }
+            let alive: Vec<usize> = members.iter().copied().filter(|&k| self.world.alive(k)).collect();
+            if alive.is_empty() {
+                continue;
+            }
+            let n = alive.len() as f64;
+            let c = [
+                alive.iter().map(|&k| self.world.transform[k].pos[0]).sum::<f64>() / n,
+                alive.iter().map(|&k| self.world.transform[k].pos[1]).sum::<f64>() / n,
+            ];
+            let bearing = ai::drive::bearing(c, from);
+            events.push(Event::PlatoonReport {
+                side,
+                platoon: pid,
+                report: PlatoonReport::AirAttack { helicopters, bearing, reaction },
+            });
+            if reaction != ai::picture::AirReaction::Disperse {
+                continue;
+            }
+            for (j, &k) in alive.iter().enumerate() {
+                let pos = self.world.transform[k].pos;
+                let Some(ai) = self.world.ai[k].as_mut() else { continue };
+                if let world::Order::Move { route, segment, .. } = &mut ai.order
+                    && *segment < route.len()
+                {
+                    let side_sign = if j % 2 == 0 { 1.0 } else { -1.0 };
+                    let perp = bearing + side_sign * std::f64::consts::FRAC_PI_2;
+                    let p = [pos[0] + libm::sin(perp) * off, pos[1] + libm::cos(perp) * off];
+                    route.insert(*segment, p);
+                }
+            }
+        }
+    }
+
     fn break_contact(&mut self, side: SideId, id: PlatoonId, events: &mut Vec<Event>) {
         let Some(pi) = self.platoons.iter().position(|p| p.id == id && p.side == side) else { return };
         let alive = self.platoons[pi].alive_members(&self.world);
@@ -2474,6 +2702,17 @@ impl Sim {
                     events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
                 }
             }
+            Command::SetAirReaction { platoon, reaction } => {
+                if let Some(p) = self.platoon_mut(c.side, *platoon) {
+                    p.air_reaction = *reaction;
+                    let r = *reaction;
+                    p.rewrite_leg(|l| l.on_air_attack = Some(r));
+                    events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
+                }
+            }
+            Command::RequestAir { asset, request } => self.request_air(c.side, *asset, request.clone(), events),
+            Command::AbortAir { asset } => self.abort_air(c.side, *asset, events),
+            Command::ReturnAir { asset } => self.return_air(c.side, *asset, events),
             Command::SetObstacleReaction { platoon, reaction } => {
                 if let Some(p) = self.platoon_mut(c.side, *platoon) {
                     p.obstacle_reaction = *reaction;
@@ -2858,6 +3097,9 @@ impl Sim {
                 .map(|(i, b)| b.view(i as u32, &self.data.fires.batteries[b.def], self.tick))
                 .collect();
             let si = dst.side.0 as usize;
+            if !self.air.assets.is_empty() {
+                dst.air = self.air.views(&self.world, &self.data.aircraft, dst.side, self.tick, &self.data.air);
+            }
             if !self.obstacles.kits.is_empty() {
                 for u in dst.own.iter_mut() {
                     if let Some(k) = self.world.index_of(u.id)
@@ -3053,6 +3295,11 @@ impl Sim {
                 h.u64(p.obstacle_tick.unwrap_or(u64::MAX));
                 h.u64(p.wait_lane.map_or(u64::MAX, |o| o as u64));
             }
+            if p.air_reaction != Default::default() || p.air_attack_tick.is_some() {
+                h.u32(p.id.0);
+                h.u8(p.air_reaction as u8);
+                h.u64(p.air_attack_tick.unwrap_or(u64::MAX));
+            }
             if let platoon::PlatoonOrder::Breach { obstacle, breacher, engineers, lane, .. } = &p.order {
                 h.u32(p.id.0);
                 h.u64(*obstacle as u64);
@@ -3063,6 +3310,11 @@ impl Sim {
         }
         for b in &self.batteries {
             b.hash_into(&mut h);
+        }
+        // Air assets (nothing without them: old hashes hold).
+        if !self.air.is_empty() {
+            self.air.hash_into(&mut h);
+            h.u64(self.rngs.air.get_word_pos() as u64);
         }
         // Obstacles, lanes, kits (nothing when a scenario has none: old hashes hold).
         if !self.obstacles.is_empty() {
@@ -3137,7 +3389,7 @@ impl Sim {
 /// Behaviour version of the simulation. A replay records it and is only played back by a build
 /// with the same version: bump it whenever a change makes an old command log play out
 /// differently (plan M8B-INFANTRY §8, DESIGN.md §14 #29). Replays from before versioning read as 0.
-pub const SIM_VERSION: u32 = 10;
+pub const SIM_VERSION: u32 = 11;
 
 /// A recorded game: scenario id plus the external command log. Re-simulating it reproduces the
 /// game exactly (determinism), which is what the after-action review and replays rely on.

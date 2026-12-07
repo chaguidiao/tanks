@@ -88,6 +88,28 @@ pub fn scenario_problems(def: &ScenarioDef, ds: &DataSet) -> Vec<String> {
                 _ => {}
             }
         }
+        // Air assets (plan AIR-SUPPORT §8): known type in service, a load for the year, a base on
+        // or beyond the map edge (where the map size is known).
+        for a in &s.air_support {
+            match ds.aircraft(&a.aircraft) {
+                Some(d) if !d.in_service.contains(year) => {
+                    out.push(format!("{} {} NOT IN SERVICE {year}", a.callsign, d.name.to_uppercase()))
+                }
+                Some(d) if d.load_for(a.load.as_deref(), year).is_none() => {
+                    out.push(format!("{} {}: NO LOAD FOR {year}", a.callsign, d.name.to_uppercase()))
+                }
+                None => out.push(format!("{}: UNKNOWN AIRCRAFT", a.callsign)),
+                _ => {}
+            }
+            let size = def.map.size_m;
+            if size > 0.0 {
+                let [x, y] = a.base;
+                let inside = x > 50.0 && y > 50.0 && x < size - 50.0 && y < size - 50.0;
+                if inside {
+                    out.push(format!("{}: BASE MUST BE ON OR BEYOND THE MAP EDGE", a.callsign));
+                }
+            }
+        }
     }
     if let Some(v) = &def.victory {
         if let Some(o) = &v.objective

@@ -68,6 +68,7 @@ fn scenario(year: i32, pos: [f64; 2], heading_deg: f64) -> ScenarioDef {
             demolitions: vec![],
             jammers: vec![],
             radars: Vec::new(),
+            air_support: vec![],
         }],
         objectives: vec![],
         victory: None,

@@ -1,0 +1,17 @@
+// 9M114 Shturm (AT-6 Spiral): radio-command SACLOS anti-tank missile of the Mi-24V.
+(
+    id: "atgm_shturm",
+    name: "9M114 SHTURM",
+    mirrors: "9K114 Shturm (9M114)",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1976),
+    muzzle_velocity_mps: (value: 345.0, source: "Wikipedia, 9K114 Shturm (read December 2026): 345 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 580.0, source: "Wikipedia, 9K114 Shturm: 560-600 mm", confidence: low),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    reload_s: (value: 10.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 400.0, source: "Wikipedia, 9K114 Shturm", confidence: low),
+    max_range_m: (value: 5000.0, source: "Wikipedia, 9K114 Shturm: 5 km", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

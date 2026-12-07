@@ -1,0 +1,18 @@
+// Hellfire II (AGM-114K): tandem shaped charge, semi-active laser.
+(
+    id: "atgm_hellfire_k",
+    name: "AGM-114K HELLFIRE II",
+    mirrors: "AGM-114K Hellfire II",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 1994),
+    muzzle_velocity_mps: (value: 400.0, source: "Wikipedia, AGM-114 Hellfire: up to Mach 1.3", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 1000.0, source: "estimate", confidence: estimate, notes: "9 kg tandem shaped charge (Wikipedia)."),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reload_s: (value: 8.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 500.0, source: "Wikipedia, AGM-114 Hellfire", confidence: low),
+    max_range_m: (value: 8000.0, source: "Wikipedia, AGM-114 Hellfire: 11 km; 8 km kept for target identification", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

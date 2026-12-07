@@ -383,7 +383,9 @@ fn displace(ctx: &mut Ctx, k: usize) {
     let threat = ctx.world.sensors[k].as_ref().and_then(|sn| {
         sn.tracks
             .iter()
-            .filter(|t| ctx.world.alive(t.target) && ctx.world.vehicle[t.target].is_some())
+            .filter(|t| {
+                ctx.world.alive(t.target) && ctx.world.vehicle[t.target].is_some() && !ctx.world.aircraft(t.target)
+            })
             .min_by(|a, b| a.range_m.total_cmp(&b.range_m).then(a.target.cmp(&b.target)))
             .map(|t| ctx.world.transform[t.target].pos)
     });

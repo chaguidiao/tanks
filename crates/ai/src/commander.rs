@@ -110,6 +110,11 @@ pub enum Order {
         shift: Vec2,
         volleys: u32,
     },
+    /// Ask air asset `asset` for close air support or an attack by fire (plan AIR-SUPPORT §8).
+    RequestAir {
+        asset: u32,
+        request: crate::picture::AirRequest,
+    },
 }
 
 /// A resupply the commander has ordered and is waiting on.
@@ -277,6 +282,8 @@ pub struct Commander {
     pub last_mission: Option<(u32, Vec2, f64, bool)>,
     /// Time of the newest radar location already fired on (s; TODO F13).
     pub countered_s: f64,
+    /// Time of the last air request (s).
+    pub last_air_s: f64,
 }
 
 /// Defending squads take buildings this far beyond the battle position's radius (m; plan
@@ -317,6 +324,7 @@ impl Commander {
             recovery_sent: Vec::new(),
             last_mission: None,
             countered_s: f64::NEG_INFINITY,
+            last_air_s: f64::NEG_INFINITY,
         }
     }
 
@@ -398,6 +406,57 @@ impl Commander {
         // No adjustment: nobody observes the bursts on a battery in depth.
         self.last_mission = Some((b.id, loc.pos, pic.time_s, true));
         Some(Order::CallFire { battery: b.id, at: loc.pos, volleys: cf.volleys, smoke: false })
+    }
+
+    /// Air support (plan AIR-SUPPORT §8; FM 90-21 (1983) JAAT, FM 100-2-1 (1984) aviation in
+    /// support of the attack): in the attack, close air support or attack helicopters on the
+    /// largest fresh group of contacts on or near an objective; in the defence, on the largest fresh
+    /// group closing within the trigger distance of own units. Never danger close (decision #9):
+    /// groups with own units within `danger_close_m` of fire support (or 600 m) are skipped.
+    fn request_air(&mut self, pic: &PerceivedWorld, d: &DoctrinePack, objectives: &[ObjectiveDef]) -> Option<Order> {
+        use crate::picture::{AirRequest, AirStatus};
+        let ad = d.air_support.as_ref()?;
+        if pic.air.is_empty() || pic.time_s - self.last_air_s < ad.repeat_s.get() {
+            return None;
+        }
+        let asset = pic.air.iter().find(|a| a.status == AirStatus::OnCall && a.task.is_none())?;
+        let attacking = self.tasks.iter().any(|t| {
+            matches!(t.mission, Mission::Attack { .. }) && matches!(t.phase, Phase::PreBattle | Phase::Battle)
+        });
+        let defending = self.tasks.iter().any(|t| matches!(t.mission, Mission::Defend { .. }));
+        if !attacking && !defending {
+            return None;
+        }
+        let mine: Vec<Vec2> = pic.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect();
+        let close = d.fire_support.as_ref().map_or(600.0, |f| f.danger_close_m.get());
+        let r = ad.engagement_radius_m.get();
+        let fresh: Vec<Vec2> = pic
+            .live_contacts()
+            .filter(|c| {
+                pic.time_s - c.last_report_s <= ad.max_contact_age_s.get() && !c.kind.is_some_and(|k| k.airborne())
+            })
+            .map(|c| c.pos)
+            .collect();
+        let near_own = |p: Vec2| mine.iter().map(|m| dist(*m, p)).fold(f64::INFINITY, f64::min);
+        let relevant = |p: Vec2| {
+            (attacking && objectives.iter().any(|o| dist(o.centre, p) <= o.radius_m + 500.0))
+                || (defending && near_own(p) <= ad.defence_trigger_m.get())
+        };
+        let mut best: Option<(Vec2, usize)> = None;
+        for &c in fresh.iter().filter(|&&c| relevant(c) && near_own(c) > close) {
+            let n = fresh.iter().filter(|q| dist(**q, c) <= r).count();
+            if best.is_none_or(|(_, m)| n > m) {
+                best = Some((c, n));
+            }
+        }
+        let (at, _) = best?;
+        self.last_air_s = pic.time_s;
+        let request = if asset.helicopter {
+            AirRequest::AttackByFire { centre: at, radius_m: r, bp: None }
+        } else {
+            AirRequest::Cas { target: at, mark: Default::default(), heading_deg: None, danger_close: false }
+        };
+        Some(Order::RequestAir { asset: asset.id, request })
     }
 
     /// Adjust the last mission once from the bursts the side has seen (ATP 3-09.42 adjust fire,
@@ -922,6 +981,9 @@ impl Commander {
         } else if let Some(o) = self.call_fire(pic, d, &prefer) {
             out.push(o);
         }
+        if let Some(o) = self.request_air(pic, d, objectives) {
+            out.push(o);
+        }
         // Where each platoon was posted, for its return from a supply point.
         for o in &out {
             let post = match o {
@@ -958,7 +1020,7 @@ impl Commander {
             | Order::Tailgate { platoon, .. }
             | Order::Recover { platoon, .. } => Some(platoon),
             Order::ReportBypass { platoon, .. } => Some(platoon),
-            Order::CallFire { .. } | Order::Adjust { .. } | Order::CodeWord { .. } => None,
+            Order::CallFire { .. } | Order::Adjust { .. } | Order::CodeWord { .. } | Order::RequestAir { .. } => None,
         }
     }
 

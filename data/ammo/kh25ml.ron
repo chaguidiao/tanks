@@ -1,0 +1,23 @@
+// Laser-guided air-to-ground missile (Kh-25ML), designated by the Su-25's own laser. Plan §3.4.
+(
+    id: "kh25ml",
+    name: "KH-25ML",
+    mirrors: "Kh-25ML",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1981),
+    muzzle_velocity_mps: (value: 400.0, source: "estimate", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 700.0, source: "estimate", confidence: estimate, notes: "86 kg penetrating HE warhead (open sources): a direct hit is modelled as defeating a tank."),
+    dispersion_mrad: (value: 0.4, source: "estimate", confidence: estimate),
+    max_range_m: (value: 10000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt, ifv],
+    delivery: (
+        mode: missile,
+        dive_deg: (value: 15.0, source: "estimate", confidence: estimate),
+        release_m: (value: 3000.0, source: "estimate", confidence: estimate, notes: "Launched from a low-level pop-up once the crew has the target: about 3 km, inside the 4-6 km lock-on reach of a seeker on a tank (estimate; the low-level pattern of FM 90-21 (1983))"),
+        per_pass: 1,
+        charge_kg: (value: 40.0, source: "estimate", confidence: estimate),
+        risk_m: (value: 300.0, source: "estimate", confidence: estimate),
+    ),
+)

@@ -302,6 +302,86 @@ fn battery(
     })
 }
 
+/// Air assets a side gets in a generated battle (plan AIR-SUPPORT §8): the first helicopter and
+/// the first fixed-wing type in service, from bases beyond the side's own map edge.
+fn air_assets(
+    ds: &DataSet,
+    map: &BakedMap,
+    orbat: &Orbat,
+    year: i32,
+    start: Vec2,
+    face: Vec2,
+    tag: &str,
+) -> Vec<sim_data::AirAssign> {
+    let (w, h) = (map.elevation.width_m(), map.elevation.height_m());
+    let mut out = Vec::new();
+    for (kind, cs, back) in
+        [(sim_data::AirKind::Helicopter, "SABRE", 3000.0), (sim_data::AirKind::FixedWing, "HOG", 15000.0)]
+    {
+        let Some(a) = orbat
+            .aircraft
+            .iter()
+            .filter_map(|id| ds.aircraft(id))
+            .find(|a| a.kind == kind && a.in_service.contains(year))
+        else {
+            continue;
+        };
+        // Straight back from the start, past the edge.
+        let mut p = start;
+        while p[0] > 0.0 && p[1] > 0.0 && p[0] < w && p[1] < h {
+            p = add(p, face, -250.0);
+        }
+        let base = add(p, face, -back);
+        out.push(sim_data::AirAssign {
+            callsign: format!("{cs} {tag}"),
+            aircraft: a.id.clone(),
+            count: 2,
+            sorties: 2,
+            from_s: 0.0,
+            until_s: None,
+            response_s: None,
+            base: [base[0].round(), base[1].round()],
+            load: None,
+        });
+    }
+    out
+}
+
+/// The organic air defence a side facing enemy aircraft takes: one vehicle or team behind its
+/// start (plan AIR-SUPPORT §8).
+fn air_defence_unit(
+    ds: &DataSet,
+    map: &BakedMap,
+    orbat: &Orbat,
+    year: i32,
+    anchor: Vec2,
+    face: Vec2,
+    taken: &mut Vec<Vec2>,
+) -> Option<UnitDef> {
+    let pick = orbat.air_defence.iter().find(|id| {
+        ds.vehicle(id).is_some_and(|v| v.in_service.contains(year))
+            || ds.squad(id).is_some_and(|s| s.anti_air.iter().any(|w| w.in_service.contains(year)))
+    })?;
+    let class = ds.vehicle(pick).map_or("m1", |v| v.id.as_str());
+    let speed = map.mobility(class).or_else(|| map.mobility("m1")).map(|m| &m.speed)?;
+    let at = snap(map, speed, add(anchor, face, -300.0), taken, 30.0).unwrap_or(anchor);
+    taken.push(at);
+    let squad = ds.squad(pick).is_some();
+    Some(UnitDef {
+        callsign: "AD1".into(),
+        vehicle: if squad { String::new() } else { pick.clone() },
+        position: pt(at),
+        heading_deg: face[0].atan2(face[1]).to_degrees().rem_euclid(360.0).round(),
+        platoon: Some("AD".into()),
+        squad: squad.then(|| pick.clone()),
+        mounted_in: None,
+        cargo: None,
+        ammo_fraction: None,
+        fuel_fraction: None,
+        kit: None,
+    })
+}
+
 /// A minefield across the attacker's route `MINEFIELD_OUT_M` out from the objective.
 fn minefield(
     ds: &DataSet,
@@ -468,6 +548,21 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     } else {
         Vec::new()
     };
+    // Air support and the air defence that faces it (plan AIR-SUPPORT §8).
+    let p_air = if p.player.air { air_assets(ds, map, po, py, p_anchor, p_face, "1") } else { Vec::new() };
+    let e_air = if p.enemy.air { air_assets(ds, map, eo, ey, e_anchor, e_face, "2") } else { Vec::new() };
+    let mut p_units = pp.units.clone();
+    let mut e_units = ep.units.clone();
+    if !e_air.is_empty()
+        && let Some(u) = air_defence_unit(ds, map, po, py, p_anchor, p_face, &mut taken)
+    {
+        p_units.push(u);
+    }
+    if !p_air.is_empty()
+        && let Some(u) = air_defence_unit(ds, map, eo, ey, e_anchor, e_face, &mut taken)
+    {
+        e_units.push(u);
+    }
     let enemy_name =
         if eo.side_name == po.side_name { format!("{} (ENEMY)", eo.side_name) } else { eo.side_name.clone() };
     let length_min = if short { p.length_min.min(20) } else { p.length_min };
@@ -486,7 +581,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 name: po.side_name.clone(),
                 doctrine: p.player.doctrine.clone(),
                 tech_year: p.player.tech_year,
-                units: pp.units.clone(),
+                units: p_units,
                 ai: Some(AiPlan { tasks: p_tasks }),
                 fire_support: p_fire,
                 supply_points: supply,
@@ -494,12 +589,13 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 demolitions: p_demo,
                 jammers: Vec::new(),
                 radars: Vec::new(),
+                air_support: p_air,
             },
             SideDef {
                 name: enemy_name,
                 doctrine: p.enemy.doctrine.clone(),
                 tech_year: p.enemy.tech_year,
-                units: ep.units.clone(),
+                units: e_units,
                 ai: Some(AiPlan { tasks: e_tasks }),
                 fire_support: e_fire,
                 supply_points: Vec::new(),
@@ -507,6 +603,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 demolitions: e_demo,
                 jammers: Vec::new(),
                 radars: Vec::new(),
+                air_support: e_air,
             },
         ],
         objectives: vec![ObjectiveDef { name: objective.clone(), centre: pt(obj), radius_m: site.radius_m }],

@@ -1,0 +1,362 @@
+//! Air support and air defence on synthetic maps (docs/plans/AIR-SUPPORT.md §11).
+
+mod common;
+
+use common::*;
+use sim::view::{AirMark, AirRequest, AirStatus};
+use sim::{AirDeny, AirReport, Command, Event, Sim};
+use sim_data::AirAssign;
+
+const BLUE: sim::SideId = sim::SideId(0);
+const RED: sim::SideId = sim::SideId(1);
+
+/// A ridge running east-west at y = 2000 m, 15 m high: helicopters south of it hide from tanks
+/// to the north.
+fn ridge(x: f64, y: f64) -> f64 {
+    let _ = x;
+    15.0 * (-((y - 2000.0) / 60.0).powi(2)).exp()
+}
+
+fn assign(cs: &str, aircraft: &str, base: [f64; 2]) -> AirAssign {
+    AirAssign {
+        callsign: cs.into(),
+        aircraft: aircraft.into(),
+        count: 2,
+        sorties: 2,
+        from_s: 0.0,
+        until_s: None,
+        response_s: Some(30.0),
+        base,
+        load: None,
+    }
+}
+
+fn helo_sim(year: i32, red: Vec<sim_data::UnitDef>) -> Sim {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", ridge);
+    let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [400.0, 400.0], 0.0, Some("1"))], red);
+    sc.date = (year, 6, 1);
+    sc.sides[0].air_support = vec![assign("SABRE", "ah64a", [2000.0, -2000.0])];
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    // The tank on our side holds fire: the helicopters do the killing.
+    let id = sim.truth().id[0];
+    sim.submit_immediate(
+        BLUE,
+        Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+    );
+    sim
+}
+
+fn air_reports(ev: &[Event]) -> Vec<AirReport> {
+    ev.iter()
+        .filter_map(|e| match e {
+            Event::Air { report, .. } => Some(report.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A helicopter hovering masked behind a crest is not seen by a tank beyond it; once it unmasks
+/// the tank sees it (plan §2.3, §11).
+#[test]
+fn a_masked_helicopter_is_hidden_and_seen_once_unmasked() {
+    let mut sim = helo_sim(1990, vec![unit("R1", "t72a", [2000.0, 3600.0], 180.0, Some("1"))]);
+    // Weapons hold: the team only hovers, unmasks and remasks.
+    let req = AirRequest::AttackByFire { centre: [2000.0, 3500.0], radius_m: 400.0, bp: Some([2000.0, 1780.0]) };
+    sim.submit_immediate(BLUE, Command::RequestAir { asset: 0, request: req });
+    let red_tank = 1usize; // world index: B1 = 0, R1 = 1, aircraft after
+    let mut seen_masked = 0;
+    let mut seen_up = 0;
+    let mut up_ticks = 0;
+    let mut masked_ticks = 0;
+    for _ in 0..(400 * 20) {
+        sim.step();
+        let w = sim.truth();
+        for k in 0..w.len() {
+            let Some(a) = w.air[k].as_ref() else { continue };
+            if !a.active {
+                continue;
+            }
+            let tracked = w.sensors[red_tank]
+                .as_ref()
+                .and_then(|s| s.track(k))
+                .is_some_and(|t| t.last_seen_tick == sim.tick() - 1 || t.last_seen_tick + 5 >= sim.tick());
+            match a.heli {
+                sim::air::HeliPhase::Masked { since, .. } if sim.tick() - since > 100 => {
+                    masked_ticks += 1;
+                    seen_masked += tracked as u32;
+                }
+                sim::air::HeliPhase::Up { since, .. } if sim.tick() - since > 100 => {
+                    up_ticks += 1;
+                    seen_up += tracked as u32;
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(masked_ticks > 100, "the team hovered masked ({masked_ticks})");
+    assert!(up_ticks > 100, "the team unmasked ({up_ticks})");
+    assert_eq!(seen_masked, 0, "a masked helicopter is not seen");
+    assert!(seen_up > 0, "an unmasked helicopter is seen");
+}
+
+/// The team arrives after its response time, kills from its battle position and goes home at
+/// winchester or bingo, then rearms (plan §4.4).
+#[test]
+fn an_attack_helicopter_team_engages_from_its_battle_position_and_returns() {
+    let red: Vec<_> =
+        (0..4).map(|i| unit(&format!("R{i}"), "t72a", [1700.0 + 200.0 * i as f64, 3400.0], 180.0, Some("1"))).collect();
+    let mut sim = helo_sim(1990, red);
+    // The company holds fire: this test is about the engagement cycle, not about ground fire.
+    for k in 1..5 {
+        let id = sim.truth().id[k];
+        sim.submit_immediate(
+            RED,
+            Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+        );
+    }
+    let req = AirRequest::AttackByFire { centre: [2000.0, 3400.0], radius_m: 500.0, bp: Some([2000.0, 1780.0]) };
+    sim.submit_immediate(BLUE, Command::RequestAir { asset: 0, request: req });
+    let ev = run(&mut sim, 3000.0);
+    let reports = air_reports(&ev);
+    assert!(matches!(reports.first(), Some(AirReport::Accepted { .. })), "{reports:?}");
+    assert!(reports.contains(&AirReport::OnStation), "{reports:?}");
+    let kills = (1..5).filter(|&k| sim.truth().condition[k] != sim::view::Condition::Operational).count();
+    assert!(kills >= 1, "the team hurt the company from stand-off: {kills}");
+    assert!(
+        reports.iter().any(|r| matches!(r, AirReport::Winchester | AirReport::Bingo | AirReport::Returning)),
+        "{reports:?}"
+    );
+    assert!(reports.iter().any(|r| matches!(r, AirReport::Rearming { .. })), "{reports:?}");
+}
+
+fn cas_sim(blue_at: [f64; 2], with_battery: bool) -> Sim {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+    let red: Vec<_> =
+        (0..3).map(|i| unit(&format!("R{i}"), "t72a", [1800.0 + 150.0 * i as f64, 3000.0], 180.0, Some("1"))).collect();
+    let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", blue_at, 0.0, Some("1"))], red);
+    sc.date = (1987, 6, 1);
+    let mut a = assign("HOG", "a10a", [2000.0, -9000.0]);
+    a.sorties = 1;
+    sc.sides[0].air_support = vec![a];
+    if with_battery {
+        sc.sides[0].fire_support = vec![sim_data::BatteryAssign {
+            callsign: "STEEL".into(),
+            battery: "sph155_btry".into(),
+            position: [3800.0, 200.0],
+            he_rounds: None,
+            smoke_rounds: None,
+            resupplies: None,
+        }];
+    }
+    // Both sides hold fire: the test is about the pass.
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    for k in 0..4 {
+        let id = sim.truth().id[k];
+        sim.submit_immediate(
+            if k == 0 { BLUE } else { RED },
+            Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+        );
+    }
+    sim
+}
+
+fn cas(target: [f64; 2], danger_close: bool) -> Command {
+    Command::RequestAir {
+        asset: 0,
+        request: AirRequest::Cas { target, mark: AirMark::None, heading_deg: None, danger_close },
+    }
+}
+
+/// Danger close (ATP 3-09.32 risk-estimate distances, JP 3-09.3): an own unit inside the
+/// distance refuses the request unless the commander accepts it.
+#[test]
+fn danger_close_is_refused_unless_accepted() {
+    let mut sim = cas_sim([2000.0, 2900.0], false);
+    sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+    let ev = run(&mut sim, 2.0);
+    assert!(air_reports(&ev).contains(&AirReport::Denied(AirDeny::DangerClose)), "{:?}", air_reports(&ev));
+    sim.submit_immediate(BLUE, cas([2000.0, 3000.0], true));
+    let ev = run(&mut sim, 2.0);
+    assert!(matches!(air_reports(&ev).first(), Some(AirReport::Accepted { .. })), "{:?}", air_reports(&ev));
+}
+
+/// A pass arrives after the response time, the crew acquires the target and the gun or a
+/// missile hurts the tanks (plan §3.2–3.4).
+#[test]
+fn a_cas_pass_arrives_acquires_and_strikes() {
+    let mut sim = cas_sim([2000.0, 600.0], false);
+    sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+    let ev = run(&mut sim, 600.0);
+    let r = air_reports(&ev);
+    assert!(r.iter().any(|x| matches!(x, AirReport::In { .. })), "{r:?}");
+    assert!(r.iter().any(|x| matches!(x, AirReport::Tally { .. })), "{r:?}");
+    let hurt = (1..4).filter(|&k| sim.truth().condition[k] != sim::view::Condition::Operational).count();
+    assert!(hurt >= 1, "{r:?}");
+}
+
+/// ABORT before release means no impact (JP 3-09.3).
+#[test]
+fn abort_before_release_means_no_impact() {
+    let mut sim = cas_sim([2000.0, 600.0], false);
+    sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+    // Response 30 s, then about 9 km at 160 m/s: abort while the flight runs in.
+    let ev = run(&mut sim, 40.0);
+    assert!(air_reports(&ev).iter().any(|x| matches!(x, AirReport::In { .. })));
+    sim.submit_immediate(BLUE, Command::AbortAir { asset: 0 });
+    let ev = run(&mut sim, 300.0);
+    assert!(!ev.iter().any(|e| matches!(e, Event::Hit { .. })), "no strike after the abort");
+    assert!(!air_reports(&ev).iter().any(|x| matches!(x, AirReport::Tally { .. })));
+}
+
+/// A battery mission whose line of fire crosses the pass is held while the aircraft are in the
+/// airspace, then fired (JP 3-09.3 informal airspace coordination area; plan §6).
+#[test]
+fn a_battery_mission_across_the_pass_is_held_then_fired() {
+    let mut sim = cas_sim([2000.0, 600.0], true);
+    sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+    run(&mut sim, 1.0);
+    sim.submit_immediate(
+        BLUE,
+        Command::CallForFire { battery: 0, at: [2300.0, 3100.0], kind: sim::FireKind::He, volleys: 1 },
+    );
+    let ev = run(&mut sim, 400.0);
+    let held = ev.iter().position(|e| matches!(e, Event::FireSupport { report: sim::FireReport::CheckFireAir, .. }));
+    let shot = ev.iter().position(|e| matches!(e, Event::FireSupport { report: sim::FireReport::Shot, .. }));
+    assert!(held.is_some(), "the mission is held");
+    assert!(shot.is_some_and(|s| s > held.unwrap()), "and fired afterwards");
+}
+
+/// The asset views show on call, then en route, then on station (plan §9).
+#[test]
+fn the_air_view_follows_the_asset() {
+    let mut sim = cas_sim([2000.0, 600.0], false);
+    assert_eq!(sim.perceived(BLUE).air[0].status, AirStatus::OnCall);
+    assert!(sim.perceived(RED).air.is_empty(), "the enemy does not see our assets");
+    sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+    run(&mut sim, 1.0);
+    assert!(matches!(sim.perceived(BLUE).air[0].status, AirStatus::EnRoute { .. }));
+    run(&mut sim, 40.0);
+    assert!(matches!(sim.perceived(BLUE).air[0].status, AirStatus::OnStation { .. }));
+}
+
+/// A ZSU-23-4 and a Strela-10 covering the target make low passes costly (plan §5, §11): over a
+/// few seeds the flight takes hits, and none without the air defence.
+#[test]
+fn air_defence_over_the_target_makes_low_passes_costly() {
+    let mut hit_with = 0;
+    let mut hit_without = 0;
+    for seed in 1..=4u64 {
+        for with_ad in [true, false] {
+            let ds = data();
+            let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+            let mut red: Vec<_> = (0..3)
+                .map(|i| unit(&format!("R{i}"), "t72a", [1800.0 + 150.0 * i as f64, 3000.0], 180.0, Some("1")))
+                .collect();
+            if with_ad {
+                red.push(unit("AD1", "zsu23_4", [2000.0, 3300.0], 180.0, Some("AD")));
+                red.push(unit("AD2", "strela10", [1700.0, 3300.0], 180.0, Some("AD")));
+            }
+            let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [2000.0, 300.0], 0.0, Some("1"))], red);
+            sc.date = (1987, 6, 1);
+            sc.seed = seed;
+            let mut a = assign("HOG", "a10a", [2000.0, -9000.0]);
+            a.sorties = 1;
+            sc.sides[0].air_support = vec![a];
+            let mut sim = Sim::new(&sc, ds, map).unwrap();
+            sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+            let ev = run(&mut sim, 900.0);
+            let n = air_reports(&ev)
+                .iter()
+                .filter(|r| matches!(r, AirReport::Hit { .. } | AirReport::ShotDown { .. }))
+                .count();
+            if with_ad {
+                hit_with += n;
+            } else {
+                hit_without += n;
+            }
+        }
+    }
+    assert_eq!(hit_without, 0);
+    assert!(hit_with >= 1, "air defence hit the flight {hit_with} times in 4 battles");
+    assert!(hit_with <= 12, "but does not wipe it out every time: {hit_with}");
+}
+
+/// Tanks engage an unmasked helicopter with their guns (plan §2.4), and a Stinger team fires at
+/// helicopters (plan §5).
+#[test]
+fn ground_fire_and_missile_teams_engage_helicopters() {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", ridge);
+    let blue = vec![
+        unit("B1", "m1", [1900.0, 3500.0], 180.0, Some("1")),
+        unit("B2", "m1", [2100.0, 3500.0], 180.0, Some("1")),
+        squad("S1", "manpads_b", [2000.0, 3300.0], Some("AD"), None),
+    ];
+    let mut sc = scenario(12 * 3600, blue, vec![unit("R1", "t72a", [400.0, 400.0], 0.0, Some("1"))]);
+    sc.date = (1987, 6, 1);
+    sc.sides[1].air_support = vec![assign("ROTOR", "mi24v", [2000.0, -3000.0])];
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    let id = sim.truth().id[3];
+    sim.submit_immediate(
+        RED,
+        Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+    );
+    let req = AirRequest::AttackByFire { centre: [2000.0, 3500.0], radius_m: 400.0, bp: Some([2000.0, 1780.0]) };
+    sim.submit_immediate(RED, Command::RequestAir { asset: 0, request: req });
+    let ev = run(&mut sim, 1500.0);
+    let w = sim.truth();
+    let tank_ids = [w.id[0], w.id[1]];
+    let team = w.id[2];
+    // Shots towards the battle position south of the ridge are shots at the helicopters.
+    let at_heli = |unit: sim::EntityId| {
+        ev.iter().any(|e| matches!(e, Event::Fired { unit: u, to, .. } if *u == unit && to[1] < 2300.0))
+    };
+    assert!(tank_ids.iter().any(|&t| at_heli(t)), "a tank fired at the helicopters");
+    assert!(at_heli(team), "the Stinger team fired");
+}
+
+/// React to air attack (plan §5): a platoon struck from the air reports it, and a moving one
+/// set to DISPERSE sidesteps off the attack line.
+#[test]
+fn a_platoon_under_air_attack_reports_and_disperses() {
+    let ds = data();
+    let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+    let red: Vec<_> =
+        (0..3).map(|i| unit(&format!("R{i}"), "t72a", [1800.0 + 150.0 * i as f64, 3200.0], 180.0, Some("1"))).collect();
+    let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [2000.0, 300.0], 0.0, Some("1"))], red);
+    sc.date = (1987, 6, 1);
+    sc.sides[0].air_support = vec![assign("HOG", "a10a", [2000.0, -9000.0])];
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    for k in 0..4 {
+        let id = sim.truth().id[k];
+        sim.submit_immediate(
+            if k == 0 { BLUE } else { RED },
+            Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+        );
+    }
+    let platoon = sim.perceived(RED).platoons[0].id;
+    sim.submit_immediate(
+        RED,
+        Command::PlatoonMove {
+            platoon,
+            destination: [1950.0, 2000.0],
+            via: vec![],
+            formation: None,
+            technique: sim_data::Technique::Traveling,
+            speed_limit_mps: Some(2.0),
+        },
+    );
+    sim.submit_immediate(BLUE, cas([1950.0, 3100.0], false));
+    let ev = run(&mut sim, 400.0);
+    let report =
+        ev.iter().find_map(|e| match e {
+            Event::PlatoonReport {
+                side, report: sim::PlatoonReport::AirAttack { reaction, helicopters, .. }, ..
+            } if *side == RED => Some((*reaction, *helicopters)),
+            _ => None,
+        });
+    assert_eq!(report, Some((sim::view::AirReaction::Disperse, false)));
+    assert!(sim.perceived(RED).platoons[0].air_attack_tick.is_some());
+}

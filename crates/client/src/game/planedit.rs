@@ -1198,6 +1198,7 @@ impl Game {
             TriggerCondition::Ambushed { .. } => "AMBUSHED".into(),
             TriggerCondition::ObstacleMet { .. } => "OBSTACLE".into(),
             TriggerCondition::Jammed { .. } => "JAMMED".into(),
+            TriggerCondition::AirAttack { .. } => "AIR ATTACK".into(),
             TriggerCondition::PlatoonAt { platoon, step } => {
                 let v = pic.platoon(*platoon);
                 let n = v
@@ -1241,6 +1242,10 @@ impl Game {
                     format!("FIRE {}", if *kind == FireKind::He { "HE" } else { "SMK" })
                 }
                 StepAction::Report => "REPORT".into(),
+                StepAction::RequestAir { request, .. } => match request {
+                    sim::view::AirRequest::Cas { .. } => "REQ CAS".into(),
+                    sim::view::AirRequest::AttackByFire { .. } => "REQ ATK HELO".into(),
+                },
                 StepAction::Dismount => "DISMOUNT".into(),
                 StepAction::Mount => "MOUNT".into(),
                 StepAction::OccupyBuilding => "OCC BLDG".into(),
@@ -1700,6 +1705,7 @@ mod tests {
             demolitions: vec![],
             jammers: vec![],
             radars: Vec::new(),
+            air_support: vec![],
         };
         let sc = ScenarioDef {
             id: "t".into(),

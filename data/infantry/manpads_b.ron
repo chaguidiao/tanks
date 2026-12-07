@@ -1,0 +1,72 @@
+// Blue man-portable air defence team (plan AIR-SUPPORT §5): two men, a team chief and a gunner, with
+// the FIM-92 Stinger (in service 1981; Wikipedia, FIM-92 Stinger, read December 2026: 0.2-4.8 km, to
+// 3.8 km altitude, two-man team; FIM-92C from 1989). The Redeye before it is not modelled.
+(
+    id: "manpads_b",
+    name: "AD TEAM (STINGER)",
+    mirrors: "US Stinger team (two-man, FM 44-100)",
+    in_service: (from: 1981),
+    men: 2,
+    weapons: [
+        (name: "5.56 MM RIFLES", count: 2,
+            rounds_per_burst: (value: 3.0, source: "as for the rifle squad", confidence: low),
+            burst_interval_s: (value: 10.0, source: "as for the rifle squad", confidence: low),
+            max_range_m: (value: 500.0, source: "FM 3-22.9 (2008)", confidence: medium),
+            dispersion_mrad: (value: 6.0, source: "as for the rifle squad", confidence: low),
+            bursts: 50),
+    ],
+    sensors: [
+        (name: "EYES", kind: optical, in_service: (from: 1900),
+            cycles_per_mrad: (value: 1.7, source: "estimate: visual acuity of about 1 arcminute per detail", confidence: estimate)),
+        (name: "BINOCULARS", kind: optical, in_service: (from: 1900),
+            field_of_view_deg: (value: 8.5, source: "open-source summaries (6x30 and 7x50 military binoculars, 2026): 7-8.5 deg", confidence: low),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate)),
+    ],
+    signature: (
+        moving: (
+            width_m: (value: 1.2, source: "estimate (plan M8B-AT-TEAMS §4: a smaller group than a squad)", confidence: estimate, notes: "Three men carrying the launcher and rounds."),
+            height_m: (value: 1.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.5, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.6, source: "estimate", confidence: estimate)),
+        halted: (
+            width_m: (value: 0.8, source: "estimate", confidence: estimate),
+            height_m: (value: 0.6, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.15, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.7, source: "estimate", confidence: estimate)),
+        dug_in: (
+            width_m: (value: 0.6, source: "estimate", confidence: estimate),
+            height_m: (value: 0.3, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.06, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.5, source: "estimate", confidence: estimate)),
+        in_building: (
+            width_m: (value: 0.6, source: "estimate as for a squad: a window", confidence: estimate),
+            height_m: (value: 0.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.1, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.5, source: "estimate", confidence: estimate)),
+    ),
+    dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
+    anti_air: [
+        (name: "FIM-92A STINGER", in_service: (from: 1981, to: 1988), kind: missile,
+            min_range_m: (value: 200.0, source: "Wikipedia, FIM-92 Stinger", confidence: low),
+            max_range_m: (value: 4800.0, source: "Wikipedia, FIM-92 Stinger: 4.8 km", confidence: low),
+            max_alt_m: (value: 3800.0, source: "Wikipedia, FIM-92 Stinger: 3.8 km", confidence: low),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and gripstock."),
+            hit_near: (value: 0.55, source: "estimate", confidence: estimate, notes: "Before combat degradation and flares; claims range from 79 % (Mujahideen reports) to about 10 % (Soviet losses), Wikipedia."),
+            speed_mps: (value: 700.0, source: "Wikipedia, FIM-92 Stinger: Mach 2.2", confidence: low),
+            guidance: infrared,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Hit-to-kill or blast-fragmentation warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "Gripstock, IFF and seeker cool-down.")),
+        (name: "FIM-92C STINGER RMP", in_service: (from: 1989), kind: missile,
+            min_range_m: (value: 200.0, source: "Wikipedia, FIM-92 Stinger", confidence: low),
+            max_range_m: (value: 4800.0, source: "Wikipedia, FIM-92 Stinger", confidence: low),
+            max_alt_m: (value: 3800.0, source: "Wikipedia, FIM-92 Stinger", confidence: low),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and gripstock."),
+            hit_near: (value: 0.6, source: "estimate", confidence: estimate, notes: "UV and IR seeker rejects flares better (Wikipedia); estimate."),
+            speed_mps: (value: 700.0, source: "Wikipedia, FIM-92 Stinger", confidence: low),
+            guidance: infrared,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Hit-to-kill or blast-fragmentation warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate)),
+    ],
+)

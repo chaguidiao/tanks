@@ -1,0 +1,18 @@
+// 9M120 Ataka: radio-command anti-tank missile with a tandem warhead (Mi-24V/P late, Mi-28, Ka-52).
+(
+    id: "atgm_ataka",
+    name: "9M120 ATAKA",
+    mirrors: "9M120 Ataka",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 1985),
+    muzzle_velocity_mps: (value: 400.0, source: "estimate", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 800.0, source: "estimate", confidence: estimate, notes: "Tandem charge; public figures not read for this data set."),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    reload_s: (value: 10.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 400.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 6000.0, source: "estimate", confidence: estimate, notes: "Wikipedia (9K114 Shturm) reports an Ataka hit at 4.7 km in a 1995 demonstration."),
+    preferred_vs: [mbt, ifv],
+)

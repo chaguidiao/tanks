@@ -1,0 +1,51 @@
+// Air support and air defence model (docs/plans/AIR-SUPPORT.md). Manned attack aircraft and attack
+// helicopters only (CLAUDE.md scope rule). Most values are estimates: public sources describe the
+// patterns (Yom Kippur 1973 and the ZSU-23-4, Afghanistan and MANPADS, Desert Storm and Karbala
+// 2003 for attack helicopters) rather than numbers a model can take directly.
+(
+    reference_charge_kg: (value: 6.6, source: "open sources: 155 mm M107 HE shell, about 6.6-7 kg of TNT or Composition B", confidence: low,
+        notes: "The charge the HE effects in fires.ron describe; bomb and rocket bursts scale from it by the cube root of their own charge (Hopkinson-Cranz blast scaling)."),
+    protected_hit: (
+        catastrophic: (value: 0.03, source: "estimate", confidence: estimate, notes: "A hit stopped by the crew tub or the armoured vital parts: the A-10 and AH-64 are rated against 23 mm (Wikipedia, A-10 and AH-64 articles, read December 2026)."),
+        firepower: (value: 0.0, source: "estimate", confidence: estimate),
+        mobility: (value: 0.25, source: "estimate", confidence: estimate, notes: "Damaged: the crew breaks off and returns (mission kill). Karbala 2003: 31 of the Apaches damaged, 1 lost."),
+        crew: (value: 0.0, source: "estimate", confidence: estimate)),
+    unprotected_hit: (
+        catastrophic: (value: 0.35, source: "estimate", confidence: estimate, notes: "A hit that beats the protection: engine, rotor drive, fuel or crew."),
+        firepower: (value: 0.0, source: "estimate", confidence: estimate),
+        mobility: (value: 0.45, source: "estimate", confidence: estimate, notes: "Damaged: returns (mission kill)."),
+        crew: (value: 0.0, source: "estimate", confidence: estimate)),
+    missile_hit: (
+        catastrophic: (value: 0.7, source: "estimate", confidence: estimate, notes: "Desert Storm: of the A-10s hit by missiles 4 were lost; armoured attack aircraft sometimes survive a MANPADS hit."),
+        firepower: (value: 0.0, source: "estimate", confidence: estimate),
+        mobility: (value: 0.3, source: "estimate", confidence: estimate),
+        crew: (value: 0.0, source: "estimate", confidence: estimate)),
+    helicopter_gun_factor: (value: 1.8, source: "estimate", confidence: estimate,
+        notes: "A helicopter at a hover or in slow flight is a far easier gun target than a jet crossing at 200 m/s."),
+    combat_degradation: (value: 0.45, source: "estimate", confidence: estimate,
+        notes: "Manufacturer Pk figures are upper bounds: Igla-1 0.30-0.48 falling to 0.24 with flares (Kolomna, via Wikipedia); Afghan Stinger claims of 79 % against Soviet loss figures near 10 % per engagement (Wikipedia, FIM-92 Stinger)."),
+    sky_contrast: (value: 1.5, source: "estimate", confidence: estimate,
+        notes: "An aircraft above the horizon stands out against the sky more than a vehicle against ground."),
+    rotor_cue: (value: 2.0, source: "estimate", confidence: estimate, notes: "Rotor flicker, noise and dust at a hover draw the eye."),
+    jet_cue: (value: 3.0, source: "estimate", confidence: estimate, notes: "Noise and speed: a jet on a low pass is heard before it is seen."),
+    acquire_radius_m: (value: 400.0, source: "estimate", confidence: estimate,
+        notes: "JP 3-09.3: aircrew attack the target described by the controller; one further off is not the briefed target."),
+    mark_radius_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "JP 3-09.3 marks: a mark is useful when the target is described from it."),
+    brief_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Passing the CAS brief to a flight already on station."),
+    trail_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "The second aircraft follows the leader in trail."),
+    reattack_s: (value: 150.0, source: "estimate", confidence: estimate,
+        notes: "Egress, turn and set up a new run-in from another initial point: a few minutes; FM 90-21 (1983) JAAT passes alternate with the helicopters' fire."),
+    corridor_half_width_m: (value: 750.0, source: "estimate", confidence: estimate,
+        notes: "JP 3-09.3 informal airspace coordination area by lateral separation; width not fixed by doctrine."),
+    corridor_lead_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "Separation by time before the aircraft enter."),
+    bp_clear_radius_m: (value: 600.0, source: "estimate", confidence: estimate),
+    unmask_s: (value: 6.0, source: "estimate", confidence: estimate, notes: "FM 1-112 (1997): rise vertically from a masked hover to see over the crest."),
+    unmasked_max_s: (value: 40.0, source: "estimate", confidence: estimate,
+        notes: "FM 1-112 / FM 3-04.126: limit time unmasked and shift firing positions after firing."),
+    shots_per_position: 2,
+    position_spacing_m: (value: 300.0, source: "estimate", confidence: estimate, notes: "Firing positions a few hundred metres apart in the battle position."),
+    wire_clearance_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "Cross wires over the pylons or well clear above them."),
+    air_attack_radius_m: (value: 400.0, source: "estimate", confidence: estimate),
+    disperse_m: (value: 150.0, source: "estimate", confidence: estimate,
+        notes: "FM 17-15 (1996) air attack drill: move out of the line of the attack, open the intervals, return fire."),
+)

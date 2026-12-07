@@ -112,6 +112,9 @@ pub struct DoctrinePack {
     /// Commander-level call for fire on fresh contacts; `None` = the AI never calls fire.
     #[serde(default)]
     pub fire_support: Option<FireSupportDoctrine>,
+    /// Commander-level requests for air support (plan AIR-SUPPORT §8); `None` = never.
+    #[serde(default)]
+    pub air_support: Option<crate::AirSupportDoctrine>,
     /// Synchronised assault: platoons close up on an assault position before the shake-out.
     #[serde(default)]
     pub assault: Option<AssaultDoctrine>,
