@@ -1,6 +1,7 @@
 //! Files the player keeps next to the options file (`<config dir>/tanks/`): saved vehicle
 //! configurations (`configs/*.ron`), the last quick-battle setup (`quickbattle.ron`) and the
-//! campaign record (`progress.ron`, TODO J2).
+//! campaign record (`progress.ron`, TODO J2) and the playbook of plan templates (`plays/*.ron`,
+//! TODO G5).
 //! Plain RON in the data format, so they can be shared or dropped into a mod.
 
 use std::path::PathBuf;
@@ -57,6 +58,35 @@ pub fn save_config(c: &VehicleConfig) -> Result<PathBuf, String> {
 pub fn delete_config(c: &VehicleConfig) -> Result<(), String> {
     let d = configs_dir().ok_or("NO CONFIG DIRECTORY")?;
     std::fs::remove_file(d.join(file_name(c))).map_err(|e| e.to_string())
+}
+
+/// Saved plays (plan templates in the platoon's own frame, TODO G5): (name, plan), by name.
+pub fn load_plays() -> Vec<(String, sim::view::Plan)> {
+    let Some(d) = dir().map(|d| d.join("plays")) else { return Vec::new() };
+    let mut out: Vec<(String, sim::view::Plan)> = std::fs::read_dir(d)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "ron"))
+        .filter_map(|e| {
+            let name = e.path().file_stem()?.to_string_lossy().to_uppercase();
+            Some((name, sim_data::load_ron::<sim::view::Plan>(&e.path()).ok()?))
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// Save a play as `plays/play-<n>.ron` with the first free number; returns its name.
+pub fn save_play(plan: &sim::view::Plan) -> Result<String, String> {
+    let d = dir().ok_or("NO CONFIG DIRECTORY")?.join("plays");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let n = (1..).find(|n| !d.join(format!("play-{n}.ron")).exists()).expect("a free name");
+    let text = sim_data::ron_options()
+        .to_string_pretty(plan, ron::ser::PrettyConfig::default().struct_names(false))
+        .map_err(|e| e.to_string())?;
+    std::fs::write(d.join(format!("play-{n}.ron")), text).map_err(|e| e.to_string())?;
+    Ok(format!("PLAY-{n}"))
 }
 
 pub fn load_setup() -> Option<BattleParams> {

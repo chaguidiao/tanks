@@ -104,6 +104,12 @@ Every condition reads *your* picture: what your crews have reported, never the t
 - **HALT** pauses the plan; **RESUME** continues the same step.
 - **A new move, battle position or break-contact order replaces the plan.** The ghost line warns you (`REPLACES PLAN`), and <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings the old plan back as a draft.
 
+## The playbook and the execution matrix
+
+**SAVE AS PLAY** (<kbd>S</kbd> in the checkpoint menu) keeps the draft in your **playbook**, in the platoon's own frame: positions relative to the platoon, turned so that "forward" is toward the last checkpoint. **PLAYBOOK** (<kbd>K</kbd> in the map menu, a platoon selected) lays a play down for that platoon as a draft, forward toward the point you right-clicked: a drill learnt once ("bound to the crest, occupy a BP, wait for HAMMER, smoke and go") is reused anywhere without redrawing it. Positions, bearings, leg settings, actions, code words, times and conditions about the platoon itself come along; conditions that name a phase line, an objective, another platoon or a clock time do not (add them again). Plays are files in `plays/` next to the options file (`play-1.ron`, …); rename them to name them.
+
+**MATRIX** (top bar, <kbd>Ctrl</kbd>+<kbd>M</kbd>) shows the **execution matrix**: a row per platoon and a column per phase, H-HOUR and then each code word in the order the plans wait for it. Each checkpoint sits in the phase of the last code word its platoon waited for, with its actions, waits and branches, so you can check at a glance who does what on HAMMER (FM 6-0). Drafts are included and marked `(DRAFT)`; a platoon without a plan shows its task.
+
 <div class="doctrine" markdown="1">
 <span class="label">Realism note</span>
 Real orders are mostly intent plus a few control measures, and subordinates use their initiative. A short plan with one or two contingencies is more realistic, and usually works better, than a long rigid script. The defaults leave the platoon AI free to react (contact drill on).

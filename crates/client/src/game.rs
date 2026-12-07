@@ -32,7 +32,9 @@ mod codewords;
 mod ctx;
 mod feedback;
 mod gfxedit;
+mod matrix;
 mod planedit;
+mod playbook;
 mod posture;
 mod refs;
 use ctx::{MenuTarget, Rmb};
@@ -193,6 +195,8 @@ pub enum Cmd {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameAction {
     Pause,
+    /// Show or hide the execution matrix (TODO G5).
+    Matrix,
     AutoCommander,
     Speed(usize),
     Execute,
@@ -364,6 +368,8 @@ pub struct Game {
     /// While a plan goes out to a multi-selection: its checkpoints that sit on a phase line
     /// (step id, line id); each follower's copy is put back onto the line (TODO G1).
     plan_on_lines: Vec<(u16, u32)>,
+    /// The execution matrix panel is shown (TODO G5).
+    matrix_shown: bool,
     /// Drafts of the other platoons (they survive selection changes).
     parked: BTreeMap<PlatoonId, PlanDraft>,
     /// What the last replace order overwrote, per platoon: Ctrl+Z brings it back as a draft.
@@ -446,6 +452,7 @@ impl Game {
             pending_held: Vec::new(),
             plan: None,
             plan_on_lines: Vec::new(),
+            matrix_shown: false,
             parked: BTreeMap::new(),
             replaced: BTreeMap::new(),
             revert_armed: false,
@@ -1019,6 +1026,9 @@ impl Game {
             }
         }
         if inp.ctrl {
+            if inp.hit(Key::Char('m')) {
+                a.push(GameAction::Matrix);
+            }
             if inp.hit(Key::Char('z')) {
                 a.push(GameAction::Cmd(if inp.shift { C::Redo } else { C::Undo }));
             }
@@ -1357,6 +1367,7 @@ impl Game {
             }
             GameAction::Execute => self.execute(),
             GameAction::Aar => self.toggle_aar(),
+            GameAction::Matrix => self.matrix_shown = !self.matrix_shown,
             GameAction::AutoCommander => {
                 if self.sim.has_commander(self.side) {
                     let on = !self.sim.ai_on(self.side);
@@ -2962,6 +2973,12 @@ impl Game {
             );
         }
         bar.push(
+            Button::new(Rect::new(0.0, 0.0, 0.0, 0.0), Look::Bar, "MATRIX", GameAction::Matrix)
+                .key("CTRL+M")
+                .tip("EXECUTION MATRIX: EACH PLATOON'S CHECKPOINTS BY PHASE (H-HOUR, THEN EACH CODE WORD)")
+                .active(self.matrix_shown),
+        );
+        bar.push(
             Button::new(Rect::new(0.0, 0.0, 0.0, 0.0), Look::Bar, "AAR", GameAction::Aar)
                 .key("F8")
                 .tip("AFTER-ACTION REVIEW: REPLAY THE BATTLE WITH GROUND TRUTH")
@@ -3885,7 +3902,14 @@ impl Game {
         } else {
             0.0
         };
-        f.text(&format!("{side}  /  {}", self.scenario.name), 470.0 + auto_w, 10.0, style::FONT_S, style::TEXT_DIM);
+        let matrix_w = hud::text_w("MATRIX", style::FONT_S) + 20.0;
+        f.text(
+            &format!("{side}  /  {}", self.scenario.name),
+            470.0 + auto_w + matrix_w,
+            10.0,
+            style::FONT_S,
+            style::TEXT_DIM,
+        );
         let w = &self.sim.perceived(self.side).weather;
         let sky = match w.sun_elevation_deg {
             e if e > 0.0 => "DAY",
@@ -4003,6 +4027,9 @@ impl Game {
                 f.text(head, cr.x + 8.0, r.y + 18.0, style::FONT, style::TEXT_DIM);
                 f.text(tail, cr.x + 8.0, r.y + 30.0, style::FONT, style::TEXT_DIM);
             }
+        }
+        if self.matrix_shown {
+            self.draw_matrix(f, screen);
         }
     }
 

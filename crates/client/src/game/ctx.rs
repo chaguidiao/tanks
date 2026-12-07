@@ -223,6 +223,7 @@ impl Game {
                 v.push(at);
                 let cp = MenuItem::new("ADD CP", MenuAct::AddCp).key("P");
                 v.push(if sel.is_some() { cp } else { cp.disabled(no_unit) });
+                v.push(self.playbook_item());
                 let bp = MenuItem::new("BATTLE POSITION HERE", MenuAct::BattlePositionHere).key("B");
                 v.push(if self.unarmed_selected() {
                     bp.disabled("NOT A FIGHTING PLATOON")

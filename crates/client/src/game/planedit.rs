@@ -208,6 +208,10 @@ pub enum PlanEdit {
     Branch(u16, Option<Branch>),
     /// A checkpoint wherever the route crosses a drawn phase line (TODO G1).
     PhaseLines,
+    /// Save the draft in the playbook (TODO G5).
+    SavePlay,
+    /// Lay down a saved play for the selected platoon, forward toward the menu point.
+    Play(String),
 }
 
 /// Plan step list rows → submenu path of the checkpoint menu.
@@ -1306,6 +1310,9 @@ impl Game {
             self.phase_lines_item(),
             MenuItem::new("DELETE CP", Self::pa(PlanEdit::Delete(id))).key("D"),
             MenuItem::new("START HERE", Self::pa(PlanEdit::StartHere(id))).checked(start == Some(id)),
+            MenuItem::new("SAVE AS PLAY", Self::pa(PlanEdit::SavePlay))
+                .key("S")
+                .tip("KEEP THIS PLAN IN THE PLAYBOOK, TO LAY IT DOWN FOR ANY PLATOON FROM THE MAP MENU"),
             MenuItem::new("CLEAR PLAN", Self::pa(PlanEdit::Clear)),
         ];
         (format!("CP {}  GRID {}", i + 1, format::grid(st.at)), v)
@@ -1322,6 +1329,11 @@ impl Game {
     }
 
     pub(super) fn run_plan_edit(&mut self, e: PlanEdit, at: [f64; 2]) {
+        match &e {
+            PlanEdit::Play(name) => return self.apply_play(name, at),
+            PlanEdit::SavePlay => return self.save_play(),
+            _ => {}
+        }
         if let PlanEdit::Edit(p) = e {
             self.sel_platoon = Some(p);
             self.sel_unit = self.picture().platoon(p).and_then(|v| v.members.first().copied());
@@ -1494,7 +1506,7 @@ impl Game {
         format!("IF {} > CP {to}", self.condition_set_text(&b.when))
     }
 
-    fn actions_text(&self, acts: &[StepAction]) -> String {
+    pub(super) fn actions_text(&self, acts: &[StepAction]) -> String {
         if acts.is_empty() {
             return "NONE".into();
         }
@@ -2645,5 +2657,28 @@ mod tests {
         let labels: Vec<&str> = items.iter().map(|m| m.label.as_str()).collect();
         assert!(labels.contains(&"ADD CONDITION") && labels.contains(&"MATCH"), "{labels:?}");
         assert_eq!(g.condition_set_text(&set), "HAMMER OR 5 MIN");
+    }
+
+    /// TODO G5: the execution matrix puts each CP in the phase of the last code word its
+    /// platoon waited for; on-release actions open the code word's column.
+    #[test]
+    fn the_execution_matrix_splits_plans_by_code_word() {
+        let mut g = game();
+        let (a, b) = platoons(&g);
+        select(&mut g, Some(a));
+        g.plan_add_cp([700.0, 800.0]);
+        g.plan_add_cp([700.0, 1000.0]);
+        {
+            let d = g.plan.as_mut().unwrap();
+            d.plan.steps[0].wait = Some(one(TriggerCondition::CodeWord { word: 0 }));
+            d.plan.steps[0].on_release = vec![StepAction::SmokeScreen];
+        }
+        let m = g.matrix();
+        assert_eq!(m.phases, vec!["H-HOUR".to_owned(), "ON HAMMER".to_owned()]);
+        let row = &m.rows.iter().find(|r| r.0 == g.platoon_cs(a)).unwrap().1;
+        assert_eq!(row[0], vec!["(DRAFT)".to_owned(), "CP 1, WAIT HAMMER".to_owned()]);
+        assert_eq!(row[1], vec!["CP 1: SMOKE".to_owned(), "CP 2".to_owned()]);
+        let other = &m.rows.iter().find(|r| r.0 == g.platoon_cs(b)).unwrap().1;
+        assert_eq!(other[1], Vec::<String>::new());
     }
 }
