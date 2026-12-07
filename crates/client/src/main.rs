@@ -23,6 +23,7 @@ mod format;
 mod game;
 mod hud;
 mod keys;
+mod lang;
 mod mapscreen;
 mod menu;
 mod quick;

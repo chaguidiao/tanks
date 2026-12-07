@@ -8,6 +8,7 @@ use terrain::{Grid, Heightfield};
 
 use crate::format;
 use crate::hud::{self, Button, Look, Rect};
+use crate::lang;
 use crate::mapscreen::ScreenAction;
 use crate::render::{Frame, Input, Key, P2, Rgba, Tex};
 use crate::settings::Settings;
@@ -266,8 +267,8 @@ impl Previews {
             }
             None => {
                 f.rect_lines(r.x, r.y, r.w, r.h, style::PANEL_EDGE);
-                f.text("NO PREVIEW", r.x + 12.0, r.y + 12.0, style::FONT_S, style::TEXT_OFF);
-                f.text("MAP NOT GENERATED", r.x + 12.0, r.y + 32.0, style::FONT_S, style::TEXT_OFF);
+                f.text(lang::t("list.no_preview"), r.x + 12.0, r.y + 12.0, style::FONT_S, style::TEXT_OFF);
+                f.text(lang::t("list.not_generated"), r.x + 12.0, r.y + 32.0, style::FONT_S, style::TEXT_OFF);
             }
         }
     }
@@ -399,21 +400,21 @@ pub fn draw_buttons<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2, screen: 
 
 pub fn draw_title(f: &mut Frame, bd: &Backdrop, screen: P2, t: f32) {
     bd.draw(f, screen);
-    let title = "T A N K S";
+    let title = lang::t("title.name");
     let tw = f.text_width(title, style::FONT_TITLE);
     let y = (screen[1] * 0.36).round();
     f.text(title, (screen[0] - tw) / 2.0, y, style::FONT_TITLE, style::TEXT);
-    let sub = "TANK COMMAND SIMULATION";
+    let sub = lang::t("title.sub");
     let sw = f.text_width(sub, style::FONT_M);
     f.text(sub, (screen[0] - sw) / 2.0, y + 66.0, style::FONT_M, style::AMBER);
     let rule = 260.0;
     f.line([(screen[0] - rule) / 2.0, y + 56.0], [(screen[0] + rule) / 2.0, y + 56.0], 1.0, style::PANEL_EDGE);
-    let line = "PLATOONS · DOCTRINE · TERRAIN · FOG OF WAR";
+    let line = lang::t("title.line");
     let lw = f.text_width(line, style::FONT_S);
     f.text(line, (screen[0] - lw) / 2.0, y + 96.0, style::FONT_S, style::TEXT_DIM);
     // Slow, steady blink (1 s period): the only motion on the screen.
     if (t % 1.2) < 0.8 {
-        let p = "PRESS ANY KEY";
+        let p = lang::t("title.press");
         let pw = f.text_width(p, style::FONT_S);
         f.text(p, (screen[0] - pw) / 2.0, screen[1] * 0.72, style::FONT_S, style::TEXT);
     }
@@ -432,27 +433,27 @@ pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuActio
     let (x, y, w) = main_col(screen);
     let mut items = Vec::new();
     if let Some(s) = suspended {
-        items.push((format!("RESUME  {}", short(s, 24)), MenuAction::Resume, ""));
+        items.push((lang::f("main.resume", &[("name", &short(s, 24))]), MenuAction::Resume, ""));
     }
     items.extend([
-        ("QUICK BATTLE".to_owned(), MenuAction::Quick, ""),
-        ("SCENARIOS".to_owned(), MenuAction::Play, ""),
-        ("SCENARIO EDITOR".to_owned(), MenuAction::EditScenario, ""),
-        ("TERRAIN EDITOR".to_owned(), MenuAction::EditTerrain, ""),
-        ("WORKSHOP".to_owned(), MenuAction::Workshop, ""),
-        ("DATABASE".to_owned(), MenuAction::Database, ""),
-        ("OPTIONS".to_owned(), MenuAction::Options, ""),
-        ("QUIT".to_owned(), MenuAction::Quit, ""),
+        (lang::t("main.quick").to_owned(), MenuAction::Quick, ""),
+        (lang::t("main.scenarios").to_owned(), MenuAction::Play, ""),
+        (lang::t("main.scenario_editor").to_owned(), MenuAction::EditScenario, ""),
+        (lang::t("main.terrain_editor").to_owned(), MenuAction::EditTerrain, ""),
+        (lang::t("main.workshop").to_owned(), MenuAction::Workshop, ""),
+        (lang::t("main.database").to_owned(), MenuAction::Database, ""),
+        (lang::t("main.options").to_owned(), MenuAction::Options, ""),
+        (lang::t("main.quit").to_owned(), MenuAction::Quit, ""),
     ]);
     let tips = [
-        "PICK A MAP, MISSION, YEAR AND FORCES; THE GENERATOR PLACES BOTH SIDES. WHAT-IF BATCHES",
-        "THE AUTHORED SCENARIOS: READ THE BRIEFING, TAKE COMMAND",
-        "PLACE UNITS AND OBJECTIVES, SET DATE AND TIME, PLAY TEST",
-        "SHAPE THE GROUND: HEIGHT BRUSHES, RIVERS, ROADS, FORESTS, BUILDINGS",
-        "CONFIGURE VEHICLES: GUN, SIGHTS, FIRE CONTROL, ARMOUR, ERA, ENGINE, ROUNDS",
-        "VEHICLES, AMMUNITION, TERRAIN, DOCTRINE AND COMBAT MODELS, WITH SOURCES",
-        "DISPLAY, CONTROLS AND MAP DEFAULTS",
-        "EXIT TO DESKTOP",
+        lang::t("main.quick.tip"),
+        lang::t("main.scenarios.tip"),
+        lang::t("main.scenario_editor.tip"),
+        lang::t("main.terrain_editor.tip"),
+        lang::t("main.workshop.tip"),
+        lang::t("main.database.tip"),
+        lang::t("main.options.tip"),
+        lang::t("main.quit.tip"),
     ];
     let mut b = column(x, y, w, items);
     let n = b.len();
@@ -473,13 +474,13 @@ fn short(s: &str, n: usize) -> String {
 pub fn draw_main(f: &mut Frame, bd: &Backdrop, screen: P2, status: &str) {
     bd.draw(f, screen);
     let (x, y, _) = main_col(screen);
-    f.text("T A N K S", x, y - 150.0, style::FONT_TITLE, style::TEXT);
-    f.text("TANK COMMAND SIMULATION", x + 4.0, y - 86.0, style::FONT_M, style::AMBER);
+    f.text(lang::t("title.name"), x, y - 150.0, style::FONT_TITLE, style::TEXT);
+    f.text(lang::t("title.sub"), x + 4.0, y - 86.0, style::FONT_M, style::AMBER);
     f.line([x + 4.0, y - 30.0], [x + 380.0, y - 30.0], 1.0, style::PANEL_EDGE);
     if !status.is_empty() {
         f.text(status, x, y + 9.0 * (ROW_H + ROW_GAP) + 16.0, style::FONT_S, style::HOSTILE);
     }
-    let hint = "UP/DOWN SELECT   ENTER OPEN";
+    let hint = lang::t("main.hint");
     f.text(hint, x, screen[1] - 56.0, style::FONT_S, style::TEXT_DIM);
     footer(f, screen);
 }
@@ -509,7 +510,7 @@ fn list_buttons(screen: P2, rows: Vec<(String, String)>, sel: usize, go: &str, g
         .filter(|b| b.r.y + b.r.h <= l.y + l.h)
         .collect();
     let y = screen[1] - 80.0;
-    out.push(menu_button(Rect::new(40.0, y, 200.0, ROW_H), "BACK", MenuAction::Back, "ESC"));
+    out.push(menu_button(Rect::new(40.0, y, 200.0, ROW_H), lang::t("list.back"), MenuAction::Back, "ESC"));
     let d = detail_frame(screen);
     out.push(menu_button(Rect::new(d.x + d.w - 280.0, y, 280.0, ROW_H), go, MenuAction::Start, "ENTER").enabled(go_ok));
     out
@@ -534,15 +535,17 @@ impl ScenarioList {
             .entries
             .iter()
             .map(|e| match &e.def {
-                Ok(d) if e.id.is_empty() => ("NEW SCENARIO".into(), format!("BLANK · {} MAP", d.map.id.to_uppercase())),
+                Ok(d) if e.id.is_empty() => {
+                    (lang::t("select.new_scenario").into(), format!("BLANK · {} MAP", d.map.id.to_uppercase()))
+                }
                 Ok(d) => {
                     let mut v = Vec::new();
                     if d.id == TUTORIAL {
-                        v.push("START HERE".to_owned());
+                        v.push(lang::t("select.start_here").to_owned());
                     }
                     match self.progress.get(&d.id) {
                         Some(true) => v.push("WON".into()),
-                        Some(false) => v.push("PLAYED".into()),
+                        Some(false) => v.push(lang::t("select.played").into()),
                         None => {}
                     }
                     if let Some(c) = d.campaign {
@@ -552,26 +555,26 @@ impl ScenarioList {
                     let n = d.campaign.map_or(String::new(), |c| format!("{:02}  ", c.order));
                     (format!("{n}{}", d.name.to_uppercase()), v.join(" · "))
                 }
-                Err(_) => (e.id.to_uppercase(), "ERROR".into()),
+                Err(_) => (e.id.to_uppercase(), lang::t("select.error").into()),
             })
             .collect();
         let ok = self.entries.get(self.sel).is_some_and(|e| e.def.is_ok());
-        let go = if self.purpose == Purpose::Play { "START" } else { "EDIT SCENARIO" };
+        let go = if self.purpose == Purpose::Play { lang::t("select.start") } else { lang::t("select.edit") };
         list_buttons(screen, rows, self.sel, go, ok)
     }
 
     pub fn draw(&self, f: &mut Frame, bd: &Backdrop, screen: P2, pv: &Previews) {
         bd.draw(f, screen);
         let (t, sub) = match self.purpose {
-            Purpose::Play => ("SELECT SCENARIO", "YOU COMMAND THE FIRST SIDE; THE OTHER IS THE COMPUTER"),
-            Purpose::Edit => ("SCENARIO EDITOR", "PICK A SCENARIO TO EDIT; SAVING WRITES <ID>-CUSTOM"),
+            Purpose::Play => (lang::t("select.play.title"), lang::t("select.play.sub")),
+            Purpose::Edit => (lang::t("select.edit.title"), lang::t("select.edit.sub")),
         };
         heading(f, 40.0, 50.0, t, sub);
         let l = list_frame(screen);
         panel(f, l);
         f.text(&format!("SCENARIOS ({})", self.entries.len()), l.x + 12.0, l.y + 10.0, style::FONT, style::TEXT_DIM);
         if self.entries.is_empty() {
-            f.text("NO SCENARIOS IN DATA/SCENARIOS", l.x + 12.0, l.y + 40.0, style::FONT_S, style::HOSTILE);
+            f.text(lang::t("select.none"), l.x + 12.0, l.y + 40.0, style::FONT_S, style::HOSTILE);
         }
         let d = detail_frame(screen);
         panel(f, d);
@@ -661,7 +664,7 @@ impl ScenarioList {
         y += 14.0;
         f.line([x, y], [x + w, y], 1.0, style::PANEL_EDGE);
         y += 16.0;
-        f.text("BRIEFING", x, y, style::FONT, style::TEXT_DIM);
+        f.text(lang::t("select.briefing"), x, y, style::FONT, style::TEXT_DIM);
         y += 22.0;
         let side = (d.y + d.h - 24.0 - y).clamp(0.0, 300.0);
         if side > 120.0 {
@@ -760,7 +763,7 @@ pub fn draw_loading(
     bd.draw(f, screen);
     let r = modal(screen, 640.0, 220.0);
     panel(f, r);
-    let head = if error.is_some() { "LOADING FAILED" } else { "LOADING" };
+    let head = if error.is_some() { lang::t("loading.failed") } else { lang::t("loading.title") };
     f.text(head, r.x + 20.0, r.y + 18.0, style::FONT_S, if error.is_some() { style::HOSTILE } else { style::TEXT_DIM });
     f.text(&short(what, 40), r.x + 20.0, r.y + 40.0, style::FONT_L, style::AMBER);
     let mut y = r.y + 82.0;
