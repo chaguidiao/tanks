@@ -94,6 +94,50 @@ fn an_outnumbered_defender_takes_the_reverse_slope() {
     assert_eq!(pressed[0].method, DefendMethod::ReverseSlope, "{pressed:#?}");
 }
 
+/// TODO D10 (FM 90-7 ch. 1: obstacles are covered by observed fire): an own minefield on the far
+/// slope, seen from the forward slope and not from behind the crest, counts for the forward
+/// position.
+#[test]
+fn a_defender_prefers_the_position_that_watches_its_own_obstacle() {
+    let ds = data();
+    let m = map(&ds, 1000, 1500, "grassland", |_, y| 25.0 * (1.0 - ((y - 2000.0) / 700.0).powi(2)).max(0.0));
+    let g = Ground::new(&m, &ds.terrain);
+    let d = ds.doctrine_pack("western-combined").unwrap();
+    let bp = BattlePosition { centre: [2000.0, 2200.0], radius_m: 200.0, facing_deg: 0.0 };
+    let mut pic = PerceivedWorld::empty(SideId(0));
+    pic.contacts = (0..12).map(|k| contact(k, [1500.0 + 80.0 * k as f64, 5000.0])).collect();
+    let inp = |pic: &PerceivedWorld| {
+        ai::coa::defend_options(&DefendInput {
+            g: &g,
+            pic,
+            coa: d.coa.as_ref().unwrap(),
+            bp: &bp,
+            alternates: &[],
+            platoons: 1,
+            own: 4,
+        })
+    };
+    let without = inp(&pic);
+    pic.obstacles = vec![ai::picture::ObstacleView {
+        id: 1,
+        kind: "minefield".into(),
+        name: "MINEFIELD".into(),
+        points: vec![[1500.0, 2800.0], [2500.0, 2800.0]],
+        width_m: 100.0,
+        own: true,
+        blocks: true,
+        breachable: true,
+        lanes: Vec::new(),
+    }];
+    let with = inp(&pic);
+    let of = |o: &[ai::coa::DefendCoa], m: DefendMethod| o.iter().find(|c| c.method == m).unwrap().clone();
+    let (fw, rv) = (of(&with, DefendMethod::Forward), of(&with, DefendMethod::ReverseSlope));
+    assert!(fw.features.obstacle_view > 0.9, "{fw:#?}");
+    assert!(rv.features.obstacle_view < fw.features.obstacle_view - 0.5, "{rv:#?}");
+    let gain = |m: DefendMethod| of(&with, m).utility - of(&without, m).utility;
+    assert!(gain(DefendMethod::Forward) > gain(DefendMethod::ReverseSlope) + 0.2);
+}
+
 /// TODO F2: the commander's attack is a set of checkpoint plans: the assault platoons wait at
 /// the assault position for the code word, one platoon goes into support by fire, and the
 /// commander sends the word once they are in position.

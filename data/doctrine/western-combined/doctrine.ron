@@ -102,6 +102,7 @@
             near_view: (value: 0.5, source: "estimate", confidence: estimate, notes: "The near approach must be covered from any position."),
             exposure: (value: -1.0, source: "FM 3-90 (2023) ch. 6: reverse slope when the enemy's long-range fire or artillery dominates the forward slope; estimate", confidence: estimate),
             outnumbered: (value: 0.3, source: "FM 3-90 (2023) ch. 6; estimate", confidence: estimate, notes: "Per unit of ln(enemy/own): a weaker defender trades ground and range for survival."),
+            obstacle_view: (value: 0.4, source: "FM 90-7 (1994) ch. 1 and ATP 3-90.8 (2014) ch. 1: an obstacle not covered by observed fire is only a delay; estimate", confidence: estimate, notes: "Per share of the own obstacle line in front of the position that it sees: about as much as the near approach, so a position that cannot watch its own belt loses to one that can."),
         ),
     ),
     breach: (

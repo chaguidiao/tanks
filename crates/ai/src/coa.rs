@@ -343,6 +343,8 @@ pub struct DefendFeatures {
     pub near_view: f64,
     pub exposure: f64,
     pub outnumbered: f64,
+    /// Share of the side's own obstacles in front of the position that it sees (TODO D10).
+    pub obstacle_view: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -404,6 +406,28 @@ pub fn long_range_threat(pic: &PerceivedWorld, ratio: f64) -> f64 {
     (bursts as f64 / 12.0 + (-ratio).max(0.0) / 2.0).clamp(0.0, 1.0)
 }
 
+/// Points along the side's own blocking obstacles in front of a position (within 3 km and
+/// ahead of it), every 100 m: what its fire must cover (FM 90-7 (1994) ch. 1, obstacles are
+/// covered by observed fire).
+fn own_obstacle_points(pic: &PerceivedWorld, c: Vec2, facing: f64) -> Vec<Vec2> {
+    let f = dir_vec(facing);
+    let mut out = Vec::new();
+    for o in pic.obstacles.iter().filter(|o| o.own && o.blocks) {
+        for w in o.points.windows(2) {
+            let n = (dist(w[0], w[1]) / 100.0).ceil().max(1.0) as usize;
+            for k in 0..=n {
+                let t = k as f64 / n as f64;
+                let p = [w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t];
+                let ahead = (p[0] - c[0]) * f[0] + (p[1] - c[1]) * f[1];
+                if ahead > 0.0 && dist(p, c) <= 3000.0 {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Every defence course of action that applies, scored, best first.
 pub fn defend_options(inp: &DefendInput) -> Vec<DefendCoa> {
     let (g, bp, cd) = (inp.g, inp.bp, inp.coa);
@@ -412,16 +436,25 @@ pub fn defend_options(inp: &DefendInput) -> Vec<DefendCoa> {
     let ratio = force_ratio(inp.pic, inp.own);
     let threat = long_range_threat(inp.pic, ratio);
     let far_pts = fan(g, bp.centre, facing, &[1500.0, 2250.0, 3000.0], 600.0);
+    let obst_pts = own_obstacle_points(inp.pic, bp.centre, facing);
     let feats = |p: Vec2| -> DefendFeatures {
         let far = view(g, p, &far_pts);
         let near = view(g, p, &fan(g, p, facing, &[300.0, 550.0, 800.0], 300.0));
-        DefendFeatures { far_view: far, near_view: near, exposure: far * threat, outnumbered: (-ratio).max(0.0) }
+        DefendFeatures {
+            far_view: far,
+            near_view: near,
+            exposure: far * threat,
+            outnumbered: (-ratio).max(0.0),
+            obstacle_view: view(g, p, &obst_pts),
+        }
     };
+    let w_obst = w.obstacle_view.as_ref().map_or(0.0, |s| s.get());
     let score = |prior: f64, f: &DefendFeatures, deep: bool| {
         prior
             + w.far_view.get() * f.far_view
             + w.near_view.get() * f.near_view
             + w.exposure.get() * f.exposure
+            + w_obst * f.obstacle_view
             + if deep { w.outnumbered.get() * f.outnumbered } else { 0.0 }
     };
     let mut out = Vec::new();
@@ -467,6 +500,7 @@ pub fn defend_options(inp: &DefendInput) -> Vec<DefendCoa> {
             near_view: (fwd.near_view + fr.near_view) / 2.0,
             exposure: (fwd.exposure + fr.exposure) / 2.0,
             outnumbered: fwd.outnumbered,
+            obstacle_view: (fwd.obstacle_view + fr.obstacle_view) / 2.0,
         };
         out.push(DefendCoa {
             method: DefendMethod::InDepth,
