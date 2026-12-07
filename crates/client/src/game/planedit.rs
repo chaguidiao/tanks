@@ -36,6 +36,8 @@ pub struct PlanDraft {
     pub passed: Vec<u16>,
     /// START HERE: the step the sent plan begins with.
     pub start: Option<u16>,
+    /// Checkpoints placed on phase lines by CPS ON PHASE LINES: (step id, line id) (TODO G1).
+    pub on_lines: Vec<(u16, u32)>,
     /// Undo and redo stacks of (plan, start), and the last state they were committed at.
     undo: Vec<Snap>,
     redo: Vec<Snap>,
@@ -48,7 +50,18 @@ type Snap = (Plan, Option<u16>);
 impl PlanDraft {
     pub fn new(platoon: PlatoonId, plan: Plan, sel: Option<u16>, running: Option<u16>, passed: Vec<u16>) -> Self {
         let base = (plan.clone(), None);
-        Self { platoon, plan, sel, running, passed, start: None, undo: Vec::new(), redo: Vec::new(), base }
+        Self {
+            platoon,
+            plan,
+            sel,
+            running,
+            passed,
+            start: None,
+            on_lines: Vec::new(),
+            undo: Vec::new(),
+            redo: Vec::new(),
+            base,
+        }
     }
 
     /// Only positions: nothing a plain move order cannot say.
@@ -193,6 +206,8 @@ pub enum PlanEdit {
     ClearActs(u16, bool),
     Wait(u16, Option<ConditionSet>),
     Branch(u16, Option<Branch>),
+    /// A checkpoint wherever the route crosses a drawn phase line (TODO G1).
+    PhaseLines,
 }
 
 /// Plan step list rows → submenu path of the checkpoint menu.
@@ -320,6 +335,104 @@ pub(super) fn reaction_short(r: ContactReaction) -> &'static str {
 
 fn one(c: TriggerCondition) -> ConditionSet {
     ConditionSet { all: false, conditions: vec![c] }
+}
+
+/// `cur` with `c` added (TODO G4: combine conditions from the menu); a condition already in it
+/// is taken out instead, so the menu entry toggles.
+fn with(cur: &ConditionSet, c: TriggerCondition) -> Option<ConditionSet> {
+    let mut set = cur.clone();
+    match set.conditions.iter().position(|x| *x == c) {
+        Some(i) => {
+            set.conditions.remove(i);
+        }
+        None => set.conditions.push(c),
+    }
+    (!set.conditions.is_empty()).then_some(set)
+}
+
+/// Where segment a-b crosses segment c-d: (fraction along a-b, point).
+fn crossing(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<(f64, [f64; 2])> {
+    let (r, q) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]]);
+    let den = r[0] * q[1] - r[1] * q[0];
+    if den.abs() < 1e-9 {
+        return None;
+    }
+    let (ex, ey) = (c[0] - a[0], c[1] - a[1]);
+    let t = (ex * q[1] - ey * q[0]) / den;
+    let u = (ex * r[1] - ey * r[0]) / den;
+    ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then(|| (t, [a[0] + r[0] * t, a[1] + r[1] * t]))
+}
+
+/// The point of polyline `line` nearest `p`.
+pub fn nearest_on_line(line: &[[f64; 2]], p: [f64; 2]) -> [f64; 2] {
+    let mut best = (f64::INFINITY, p);
+    for w in line.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let ab = [b[0] - a[0], b[1] - a[1]];
+        let len2 = ab[0] * ab[0] + ab[1] * ab[1];
+        let t = if len2 > 0.0 { (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len2).clamp(0.0, 1.0) } else { 0.0 };
+        let q = [a[0] + ab[0] * t, a[1] + ab[1] * t];
+        let d = (q[0] - p[0]).hypot(q[1] - p[1]);
+        if d < best.0 {
+            best = (d, q);
+        }
+    }
+    best.1
+}
+
+/// A new checkpoint on a phase line closer than this to an existing one is not added (m).
+const PL_CP_MIN_M: f64 = 40.0;
+
+/// CPS ON PHASE LINES (TODO G1; ADP 3-90: phase lines control the advance, units report crossing
+/// them and halt on them on order): a checkpoint with REPORT wherever a leg not yet passed
+/// crosses a phase line; with `group` (the other platoons of a multi-selection sent the same
+/// plan) the checkpoint waits until every platoon of the group is on the line. Returns the new
+/// checkpoints as (step id, line id).
+pub fn phase_line_cps(
+    plan: &mut Plan,
+    passed: &[u16],
+    from: Option<[f64; 2]>,
+    lines: &[(u32, Vec<[f64; 2]>)],
+    group: &[PlatoonId],
+) -> Vec<(u16, u32)> {
+    let mut out = Vec::new();
+    let mut next = plan.steps.iter().map(|s| s.id).max().map_or(1, |m| m + 1);
+    let mut prev = from;
+    let mut i = 0;
+    while i < plan.steps.len() {
+        let b = plan.steps[i].at;
+        let done = passed.contains(&plan.steps[i].id);
+        let mut found: Vec<(f64, [f64; 2], u32)> = Vec::new();
+        if let (Some(a), false) = (prev, done) {
+            for (id, pts) in lines {
+                for w in pts.windows(2) {
+                    if let Some((t, q)) = crossing(a, b, w[0], w[1]) {
+                        found.push((t, q, *id));
+                    }
+                }
+            }
+        }
+        found.sort_by(|x, y| x.0.total_cmp(&y.0));
+        for (_, q, line) in found {
+            if plan.steps.iter().any(|s| (s.at[0] - q[0]).hypot(s.at[1] - q[1]) < PL_CP_MIN_M) {
+                continue;
+            }
+            let mut st = PlanStep::new(next, q);
+            st.actions.push(StepAction::Report);
+            if !group.is_empty() {
+                let conditions =
+                    group.iter().map(|&platoon| TriggerCondition::PlatoonAt { platoon, step: next }).collect();
+                st.wait = Some(ConditionSet { all: true, conditions });
+            }
+            plan.steps.insert(i, st);
+            out.push((next, line));
+            next += 1;
+            i += 1;
+        }
+        prev = Some(b);
+        i += 1;
+    }
+    out
 }
 
 impl Game {
@@ -655,7 +768,39 @@ impl Game {
             kind: GraphicKind::Plan { plan: d.plan.clone() },
             acknowledged: false,
         });
+        self.plan_on_lines = d.on_lines.clone();
         self.order(Command::SetPlan { platoon: p, plan: d.plan, start });
+        self.plan_on_lines.clear();
+    }
+
+    /// CPS ON PHASE LINES on the draft (TODO G1).
+    fn plan_on_phase_lines(&mut self, from: Option<[f64; 2]>) {
+        let lines: Vec<(u32, Vec<[f64; 2]>)> = self
+            .picture()
+            .graphics
+            .iter()
+            .filter_map(|g| match &g.kind {
+                SimGraphic::PhaseLine { points } => Some((g.id, points.clone())),
+                _ => None,
+            })
+            .collect();
+        if lines.is_empty() {
+            self.radio("NO PHASE LINE DRAWN: DRAW ONE (G) FIRST.".into());
+            return;
+        }
+        let Some(p) = self.plan.as_ref().map(|d| d.platoon) else { return };
+        let group = if self.sel_platoon == Some(p) { self.followers() } else { Vec::new() };
+        let d = self.plan.as_mut().expect("draft");
+        let added = phase_line_cps(&mut d.plan, &d.passed, from, &lines, &group);
+        if added.is_empty() {
+            self.radio("THE ROUTE CROSSES NO PHASE LINE (OR ALREADY HAS A CP THERE).".into());
+            return;
+        }
+        d.sel = added.last().map(|a| a.0);
+        d.on_lines.extend(added.iter().copied());
+        let n = added.len();
+        let how = if group.is_empty() { "REPORT" } else { "REPORT, WAIT FOR ALL ON THE LINE" };
+        self.radio(format!("PLAN: {n} CP ON PHASE LINES ({how})."));
     }
 
     /// Release a code word: every plan and contingency waiting on it goes (FM 6-0).
@@ -964,10 +1109,40 @@ impl Game {
     }
 
     fn wait_items(&self, id: u16, p: PlatoonId, cur: &Option<ConditionSet>) -> Vec<MenuItem<MenuAct>> {
-        let w = |c: TriggerCondition| {
-            let set = one(c);
-            let checked = cur.as_ref() == Some(&set);
-            (Self::pa(PlanEdit::Wait(id, Some(set))), checked)
+        let mut v = self.wait_lists(id, p, cur, false);
+        let none = v.pop().expect("NONE row");
+        if let Some(c) = cur {
+            // TODO G4: combine conditions from the menu (one level: all or any of a list).
+            let mut add = self.wait_lists(id, p, cur, true);
+            add.pop();
+            v.push(
+                MenuItem::submenu("ADD CONDITION", add)
+                    .key("A")
+                    .tip("ADD ANOTHER CONDITION TO THE WAIT (PICK ONE ALREADY IN IT TO TAKE IT OUT)"),
+            );
+            let flip = ConditionSet { all: !c.all, conditions: c.conditions.clone() };
+            let m = MenuItem::new("MATCH", Self::pa(PlanEdit::Wait(id, Some(flip))))
+                .key("M")
+                .value(if c.all { "ALL" } else { "ANY ONE" })
+                .tip("ALL: EVERY CONDITION MUST HOLD; ANY ONE: THE FIRST THAT HOLDS RELEASES");
+            v.push(if c.conditions.len() > 1 { m } else { m.disabled("ONE CONDITION") });
+        }
+        v.push(none);
+        v
+    }
+
+    /// The WAIT condition lists; `add` = each entry adds to (or takes out of) the current set.
+    fn wait_lists(&self, id: u16, p: PlatoonId, cur: &Option<ConditionSet>, add: bool) -> Vec<MenuItem<MenuAct>> {
+        let w = |c: TriggerCondition| match (add, cur) {
+            (true, Some(set)) => {
+                let checked = set.conditions.contains(&c);
+                (Self::pa(PlanEdit::Wait(id, with(set, c))), checked)
+            }
+            _ => {
+                let set = one(c);
+                let checked = cur.as_ref() == Some(&set);
+                (Self::pa(PlanEdit::Wait(id, Some(set))), checked)
+            }
         };
         let item = |label: String, c: TriggerCondition| {
             let (a, ch) = w(c);
@@ -1049,9 +1224,9 @@ impl Game {
             ("STRENGTH <= 2", TriggerCondition::StrengthAtMost { platoon: p, remaining: 2 }),
         ];
         let mut v: Vec<MenuItem<MenuAct>> = conds
-            .into_iter()
+            .iter()
             .map(|(label, c)| {
-                let when = one(c);
+                let when = one(c.clone());
                 let targets = plan
                     .steps
                     .iter()
@@ -1068,8 +1243,37 @@ impl Game {
                 if it.enabled { it } else { it.disabled("NO OTHER CP") }
             })
             .collect();
+        if let Some(b) = cur {
+            // TODO G4: more conditions for the same branch.
+            let add: Vec<MenuItem<MenuAct>> = conds
+                .iter()
+                .map(|(label, c)| {
+                    let when = with(&b.when, c.clone());
+                    let act = when.map(|when| Branch { when, goto: b.goto });
+                    MenuItem::new(*label, Self::pa(PlanEdit::Branch(id, act))).checked(b.when.conditions.contains(c))
+                })
+                .collect();
+            v.push(MenuItem::submenu("ADD CONDITION", add).key("A"));
+            let flip =
+                Branch { when: ConditionSet { all: !b.when.all, conditions: b.when.conditions.clone() }, goto: b.goto };
+            let m = MenuItem::new("MATCH", Self::pa(PlanEdit::Branch(id, Some(flip)))).key("M").value(if b.when.all {
+                "ALL"
+            } else {
+                "ANY ONE"
+            });
+            v.push(if b.when.conditions.len() > 1 { m } else { m.disabled("ONE CONDITION") });
+        }
         v.push(MenuItem::new("NONE", Self::pa(PlanEdit::Branch(id, None))).key("N").checked(cur.is_none()));
         v
+    }
+
+    /// CPS ON PHASE LINES (TODO G1).
+    fn phase_lines_item(&self) -> MenuItem<MenuAct> {
+        let m = MenuItem::new("CPS ON PHASE LINES", Self::pa(PlanEdit::PhaseLines)).key("H").tip(
+            "A CP WITH REPORT WHERE THE ROUTE CROSSES EACH PHASE LINE; WITH SEVERAL PLATOONS SELECTED, EACH WAITS THERE UNTIL ALL ARE ON THE LINE",
+        );
+        let any = self.picture().graphics.iter().any(|g| matches!(g.kind, SimGraphic::PhaseLine { .. }));
+        if any { m } else { m.disabled("NO PHASE LINE DRAWN") }
     }
 
     fn plan_platoon(&self) -> Option<PlatoonId> {
@@ -1099,6 +1303,7 @@ impl Game {
                 .value(st.branch.as_ref().map_or("NONE".into(), |b| self.branch_text(plan, b))),
             MenuItem::new("MOVE CP...", Self::pa(PlanEdit::Move(id))).key("M"),
             MenuItem::new("INSERT CP BEFORE", Self::pa(PlanEdit::InsertBefore(id))).key("I"),
+            self.phase_lines_item(),
             MenuItem::new("DELETE CP", Self::pa(PlanEdit::Delete(id))).key("D"),
             MenuItem::new("START HERE", Self::pa(PlanEdit::StartHere(id))).checked(start == Some(id)),
             MenuItem::new("CLEAR PLAN", Self::pa(PlanEdit::Clear)),
@@ -1110,7 +1315,8 @@ impl Game {
     pub(super) fn plan_leg_menu(&self, id: u16) -> (String, Vec<MenuItem<MenuAct>>) {
         let Some((_, plan, ..)) = self.shown_plan() else { return (String::new(), Vec::new()) };
         let Some(i) = plan.index_of(id) else { return (String::new(), Vec::new()) };
-        let mut v = vec![MenuItem::new("INSERT CP HERE", Self::pa(PlanEdit::InsertHere(id))).key("I")];
+        let mut v =
+            vec![MenuItem::new("INSERT CP HERE", Self::pa(PlanEdit::InsertHere(id))).key("I"), self.phase_lines_item()];
         v.extend(self.leg_items(id, &plan.steps[i].leg));
         (format!("LEG TO CP {}", i + 1), v)
     }
@@ -1140,6 +1346,10 @@ impl Game {
             return;
         }
         let centre = self.plan.as_ref().and_then(|d| self.platoon_centre(d.platoon));
+        if e == PlanEdit::PhaseLines {
+            self.plan_on_phase_lines(centre);
+            return;
+        }
         let d = self.plan.as_mut().expect("draft");
         match e {
             PlanEdit::InsertBefore(id) | PlanEdit::InsertHere(id) => {
@@ -1260,6 +1470,11 @@ impl Game {
             TriggerCondition::AirAttack { .. } => "AIR ATTACK".into(),
             TriggerCondition::PlatoonAt { platoon, step } => {
                 let v = pic.platoon(*platoon);
+                // A group's phase-line CP (TODO G1): the same step id on the same line.
+                let line = self.plan.as_ref().and_then(|d| d.on_lines.iter().find(|x| x.0 == *step)).map(|x| x.1);
+                if let Some(line) = line {
+                    return format!("PLT {} ON {}", v.map_or("?".into(), |v| v.callsign.clone()), label(line, "PL"));
+                }
                 let n = v
                     .and_then(|v| v.plan.as_ref())
                     .and_then(|pv| pv.plan.index_of(*step))
@@ -2369,5 +2584,66 @@ mod tests {
         assert!(matches!(g.picture().triggers[0].condition, TriggerCondition::AtTime { time_s } if time_s == 600.0));
         g.run_gfx_edit(GfxEdit::CancelTrigger(t));
         assert!(g.picture().triggers.is_empty());
+    }
+
+    /// TODO G1, G2: CPS ON PHASE LINES with two platoons selected puts a CP with REPORT on the
+    /// line, waiting for the other platoon; SEND gives the follower the same plan, its CP back on
+    /// the line and its wait naming the primary.
+    #[test]
+    fn a_group_plan_halts_on_phase_lines_until_all_are_there() {
+        let mut g = game();
+        let (a, b) = platoons(&g);
+        select(&mut g, Some(a));
+        g.also_of = Some(a);
+        g.add_follower(b);
+        g.add_graphic("PL RED".into(), SimGraphic::PhaseLine { points: vec![[0.0, 800.0], [1600.0, 900.0]] });
+        let line = g.picture().graphics[0].id;
+        g.plan_add_cp([700.0, 1400.0]);
+        g.run_plan_edit(PlanEdit::PhaseLines, [0.0, 0.0]);
+        let d = g.plan.as_ref().expect("draft");
+        assert_eq!(d.plan.steps.len(), 2, "one CP on the line before the end");
+        let cp = &d.plan.steps[0];
+        assert!((cp.at[1] - (800.0 + 700.0 / 16.0)).abs() < 1.0, "on the line: {:?}", cp.at);
+        assert_eq!(cp.actions, vec![StepAction::Report]);
+        let want =
+            ConditionSet { all: true, conditions: vec![TriggerCondition::PlatoonAt { platoon: b, step: cp.id }] };
+        assert_eq!(cp.wait, Some(want));
+        assert_eq!(d.on_lines, vec![(cp.id, line)]);
+        let id = cp.id;
+        // A second pass adds nothing.
+        g.run_plan_edit(PlanEdit::PhaseLines, [0.0, 0.0]);
+        assert_eq!(g.plan.as_ref().unwrap().plan.steps.len(), 2);
+        g.send_plan();
+        g.advance_ticks(600);
+        let pb = g.picture().platoon(b).and_then(|v| v.plan.clone()).expect("the follower has the plan");
+        let st = &pb.plan.steps[0];
+        let x = st.at[0];
+        assert!((st.at[1] - (800.0 + x / 16.0)).abs() < 1.0, "follower CP on the line: {:?}", st.at);
+        assert!((x - 900.0).abs() < 30.0, "follower keeps its offset: {:?}", st.at);
+        let want = ConditionSet { all: true, conditions: vec![TriggerCondition::PlatoonAt { platoon: a, step: id }] };
+        assert_eq!(st.wait, Some(want));
+    }
+
+    /// TODO G4: ADD CONDITION builds an AND/OR list in the WAIT menu, MATCH flips it, picking a
+    /// condition again takes it out.
+    #[test]
+    fn wait_conditions_combine_from_the_menu() {
+        let c1 = TriggerCondition::CodeWord { word: 0 };
+        let c2 = TriggerCondition::Elapsed { s: 300.0 };
+        let set = with(&one(c1.clone()), c2.clone()).expect("two");
+        assert_eq!(set.conditions, vec![c1.clone(), c2.clone()]);
+        assert!(!set.all);
+        assert_eq!(with(&set, c2).expect("one left").conditions, vec![c1.clone()]);
+        assert_eq!(with(&one(c1.clone()), c1), None, "the last one out: no wait");
+        let mut g = game();
+        let (a, _) = platoons(&g);
+        select(&mut g, Some(a));
+        g.plan_add_cp([700.0, 800.0]);
+        let id = g.plan.as_ref().unwrap().plan.steps[0].id;
+        g.run_plan_edit(PlanEdit::Wait(id, Some(set.clone())), [0.0, 0.0]);
+        let items = g.wait_items(id, a, &Some(set.clone()));
+        let labels: Vec<&str> = items.iter().map(|m| m.label.as_str()).collect();
+        assert!(labels.contains(&"ADD CONDITION") && labels.contains(&"MATCH"), "{labels:?}");
+        assert_eq!(g.condition_set_text(&set), "HAMMER OR 5 MIN");
     }
 }

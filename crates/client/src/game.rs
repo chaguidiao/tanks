@@ -361,6 +361,9 @@ pub struct Game {
     pending_held: Vec<(Addressee, bool, f64)>,
     /// Plan being edited (sent with SEND; drawn dashed until then).
     pub plan: Option<PlanDraft>,
+    /// While a plan goes out to a multi-selection: its checkpoints that sit on a phase line
+    /// (step id, line id); each follower's copy is put back onto the line (TODO G1).
+    plan_on_lines: Vec<(u16, u32)>,
     /// Drafts of the other platoons (they survive selection changes).
     parked: BTreeMap<PlatoonId, PlanDraft>,
     /// What the last replace order overwrote, per platoon: Ctrl+Z brings it back as a draft.
@@ -442,6 +445,7 @@ impl Game {
             recover_request: false,
             pending_held: Vec::new(),
             plan: None,
+            plan_on_lines: Vec::new(),
             parked: BTreeMap::new(),
             replaced: BTreeMap::new(),
             revert_armed: false,
@@ -720,6 +724,19 @@ impl Game {
         }
     }
 
+    /// Put each checkpoint that was placed on a phase line back onto it (nearest point), for a
+    /// follower's shifted copy of a phase-line plan (TODO G1).
+    fn onto_lines(&self, plan: &mut sim::view::Plan) {
+        for &(id, line) in &self.plan_on_lines {
+            let Some(SimGraphic::PhaseLine { points }) = self.picture().graphic(line).map(|g| g.kind.clone()) else {
+                continue;
+            };
+            if let Some(st) = plan.steps.iter_mut().find(|s| s.id == id) {
+                st.at = planedit::nearest_on_line(&points, st.at);
+            }
+        }
+    }
+
     /// The same order for another platoon of a multi-selection. Destinations keep the platoons'
     /// current offset from the primary, so they move as a group instead of piling onto one point,
     /// but stay on the map.
@@ -751,6 +768,23 @@ impl Game {
             Command::SetContactReaction { platoon, .. } | Command::Resupply { platoon, .. } if *platoon == primary => {
                 *platoon = p
             }
+            Command::SetPlan { platoon, plan, .. } if *platoon == primary => {
+                // One plan for the group (TODO G2): every checkpoint keeps the platoon's offset;
+                // conditions on the primary become conditions on this platoon and the other way
+                // round (a wait for "all on the line" names the others); fire and air requests
+                // stay with the primary, so a mission is called once.
+                *platoon = p;
+                for st in &mut plan.steps {
+                    st.at = shift(st.at);
+                    st.actions.retain(|a| !matches!(a, StepAction::CallForFire { .. } | StepAction::RequestAir { .. }));
+                    st.on_release
+                        .retain(|a| !matches!(a, StepAction::CallForFire { .. } | StepAction::RequestAir { .. }));
+                    let sets = st.wait.iter_mut().chain(st.branch.iter_mut().map(|b| &mut b.when));
+                    for c in sets.flat_map(|w| w.conditions.iter_mut()) {
+                        swap_platoon(c, primary, p);
+                    }
+                }
+            }
             Command::Halt { to }
             | Command::Resume { to }
             | Command::SetSpeed { to, .. }
@@ -771,6 +805,18 @@ impl Game {
         let cs = self.platoon_cs(p);
         let from = self.platoon_centre(p);
         match c {
+            Command::SetPlan { plan, .. } if !plan.steps.is_empty() => {
+                let last = format::grid(plan.steps[plan.steps.len() - 1].at);
+                self.radio(format!("TO {cs}: PLAN, {} CP, LAST CP GRID {last}.", plan.steps.len()));
+                self.remember_replaced(p);
+                self.graphics.retain(|g| g.platoon != Some(p));
+                self.graphics.push(OrderGraphic {
+                    platoon: Some(p),
+                    unit: None,
+                    kind: GraphicKind::Plan { plan: plan.clone() },
+                    acknowledged: false,
+                });
+            }
             Command::PlatoonMove { destination, via, .. } => {
                 let mut points: Vec<[f64; 2]> = from.into_iter().collect();
                 points.extend(via.iter().copied());
@@ -810,7 +856,10 @@ impl Game {
                 };
                 let m = &self.sim.map().manifest;
                 let (w, h) = (m.width_m(), m.height_m());
-                if let Some(c) = Self::for_follower(&cmd, primary, p, off, [w, h]) {
+                if let Some(mut c) = Self::for_follower(&cmd, primary, p, off, [w, h]) {
+                    if let Command::SetPlan { plan, .. } = &mut c {
+                        self.onto_lines(plan);
+                    }
                     self.order_mode = mode;
                     self.follower_note(p, &c);
                     self.order_one(c);
@@ -4542,5 +4591,30 @@ fn air_text(cs: &str, report: &sim::AirReport) -> String {
         R::Hit { callsign } => format!("{callsign}: HIT, RETURNING."),
         R::ShotDown { callsign } => format!("{cs}: {callsign} SHOT DOWN."),
         R::CheckFire { .. } => format!("{cs}: CHECK FIRE."),
+    }
+}
+
+/// The platoon of a condition: `a` becomes `b` and `b` becomes `a`.
+fn swap_platoon(c: &mut TriggerCondition, a: PlatoonId, b: PlatoonId) {
+    let p = match c {
+        TriggerCondition::FriendlyCrosses { platoon, .. }
+        | TriggerCondition::ContactWithin { platoon, .. }
+        | TriggerCondition::StrengthAtMost { platoon, .. }
+        | TriggerCondition::UnderFire { platoon }
+        | TriggerCondition::Ambushed { platoon }
+        | TriggerCondition::ObstacleMet { platoon }
+        | TriggerCondition::PlatoonAt { platoon, .. }
+        | TriggerCondition::Jammed { platoon }
+        | TriggerCondition::AirAttack { platoon } => platoon,
+        TriggerCondition::EnemyCrosses { .. }
+        | TriggerCondition::AtTime { .. }
+        | TriggerCondition::Elapsed { .. }
+        | TriggerCondition::CodeWord { .. }
+        | TriggerCondition::EnemyInArea { .. } => return,
+    };
+    if *p == a {
+        *p = b;
+    } else if *p == b {
+        *p = a;
     }
 }

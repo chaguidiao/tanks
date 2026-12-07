@@ -731,3 +731,54 @@ fn a_contact_branch_leaves_at_once_under_the_default_drill() {
     let halts = reports(&ev).iter().filter(|r| matches!(r, PlatoonReport::Contact { .. })).count();
     assert_eq!(halts, 0, "the drill does not halt the platoon again while it leaves");
 }
+
+/// TODO G1, plans for a group on phase lines: two platoons each wait at their checkpoint until
+/// the other is at its own (all on the line), then both go on; a platoon that no longer exists
+/// is not waited for.
+#[test]
+fn a_group_waits_until_all_are_on_the_line_and_never_for_a_lost_platoon() {
+    let mut sim = two_platoon_sim();
+    let plan = |me_far: f64, other: PlatoonId| {
+        let mut a = step_at(1, [0.0, me_far]);
+        a.wait =
+            Some(ConditionSet { all: true, conditions: vec![TriggerCondition::PlatoonAt { platoon: other, step: 1 }] });
+        (a, step_at(2, [0.0, 2000.0]))
+    };
+    // P1's line checkpoint is close, P2's far: P1 waits for P2.
+    let (mut a1, mut b1) = plan(700.0, P2);
+    a1.at[0] = 550.0;
+    b1.at[0] = 550.0;
+    let (mut a2, mut b2) = plan(1300.0, P1);
+    a2.at[0] = 1150.0;
+    b2.at[0] = 1150.0;
+    send_to(&mut sim, P1, Plan { steps: vec![a1, b1] });
+    send_to(&mut sim, P2, Plan { steps: vec![a2, b2] });
+    let mut p1_waited = false;
+    let mut p1_left = None;
+    let mut p2_waiting_at = None;
+    for t in 0..(400 * sim::TICK_HZ) {
+        sim.step();
+        let secs = t as f64 / sim::TICK_HZ as f64;
+        p1_waited |= task_of(&sim, P1).starts_with("WAITING");
+        if p2_waiting_at.is_none() && task_of(&sim, P2).starts_with("WAITING") {
+            p2_waiting_at = Some(secs);
+        }
+        if p1_waited && p1_left.is_none() && !task_of(&sim, P1).starts_with("WAITING") {
+            p1_left = Some(secs);
+        }
+    }
+    let left = p1_left.expect("P1 goes on");
+    // P2 may be released in the same second it arrives, before the task reads WAITING.
+    let p2 = p2_waiting_at.unwrap_or(left);
+    assert!(left + 2.0 >= p2, "P1 left at {left:.0} s before P2 reached the line ({p2:.0} s)");
+    // A platoon that does not exist: no wait.
+    let mut sim = two_platoon_sim();
+    let mut a = step_at(1, [1150.0, 600.0]);
+    a.wait = waits(TriggerCondition::PlatoonAt { platoon: PlatoonId(99), step: 1 });
+    send_to(&mut sim, P2, Plan { steps: vec![a, step_at(2, [1150.0, 1400.0])] });
+    let mut ev = Vec::new();
+    for _ in 0..(200 * sim::TICK_HZ) {
+        ev.extend(sim.step());
+    }
+    assert!(reports(&ev).contains(&PlatoonReport::PlanComplete), "{:?}", reports(&ev));
+}

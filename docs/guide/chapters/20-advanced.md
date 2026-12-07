@@ -56,7 +56,7 @@ The whole plan is one radio order. Everything it says to do later happens withou
 | <span class="pinref">4</span> | **ON RELEASE** | Actions to run when the wait ends, before the next leg: the classic "on HAMMER: smoke, fire, go" |
 | <span class="pinref">5</span> | **IF ON LEG** | A **branch**: if a condition happens while on the leg to this CP or while waiting here, continue at another CP instead. A branch is carried out at once, even in the middle of a contact or ambush drill, and the platoon does not halt for contact again for a minute while it leaves (it still returns fire). It waits only for a dismount or mount in progress, so no squad is left behind |
 
-Below these: **MOVE CP…**, **INSERT CP BEFORE**, **DELETE CP**, **START HERE** (the plan begins at this CP when sent) and **CLEAR PLAN**. Items ending in "…" take one more map click (a bearing or a target point).
+Below these: **MOVE CP…**, **INSERT CP BEFORE**, **CPS ON PHASE LINES** (below), **DELETE CP**, **START HERE** (the plan begins at this CP when sent) and **CLEAR PLAN**. Items ending in "…" take one more map click (a bearing or a target point).
 
 ### Wait conditions
 
@@ -70,9 +70,11 @@ Below these: **MOVE CP…**, **INSERT CP BEFORE**, **DELETE CP**, **START HERE**
 | **PLT REACHES** ▸ PLT *n* ▸ CP *m* | Another platoon reaches one of its checkpoints. Use it to sequence platoons ("2nd moves when 1st is at CP 3") |
 | **NONE** | No wait |
 
+Once a wait is set, **ADD CONDITION** adds another from the same lists (picking one already in the wait takes it out) and **MATCH** chooses whether **ALL** of them must hold or **ANY ONE** releases: `HAMMER OR 5 MIN` goes on the code word, or after five minutes if it never comes. Branches combine the same way. There is one level only: all of a list, or any of it.
+
 ### Branch conditions
 
-**IF CONTACT < 1 / 2 / 3 KM**, **IF UNDER FIRE**, **IF AMBUSHED**, **IF OBSTACLE**, **IF STRENGTH <= 3 / 2**, each followed by **GO TO CP n**. On the map a branch is a dotted arrow to the target CP, labelled with its condition.
+**IF CONTACT < 1 / 2 / 3 KM**, **IF UNDER FIRE**, **IF AMBUSHED**, **IF OBSTACLE**, **IF AIR ATTACK**, **IF JAMMED**, **IF STRENGTH <= 3 / 2**, each followed by **GO TO CP n**. On the map a branch is a dotted arrow to the target CP, labelled with its condition.
 
 <div class="warn" markdown="1">
 Every condition reads *your* picture: what your crews have reported, never the truth. "Enemy crosses PL RED" fires when a contact is *reported* beyond the line. A well-hidden enemy can cross without triggering anything.
@@ -211,7 +213,11 @@ Select several platoons with <kbd>Shift</kbd>+click or a box ({{ch:Selecting uni
 
 ::fig h-multi | crop=0,30,1600,850 | w=90 | Two platoons selected. The card title reads `PLATOON 1 + 2`.
 
-Store a selection with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> and recall it with <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd>. Plans and engage orders are per platoon or vehicle.
+Store a selection with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> and recall it with <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd>. Engage orders are per platoon or vehicle.
+
+**One plan for several platoons.** With several platoons selected, **PLAN** drafts a plan for the first one; **SEND** gives every selected platoon the same plan, each checkpoint shifted by the platoon's offset from the first one. Conditions about the platoon itself (under fire, strength, contact) apply to each platoon's own state. Fire missions and air requests in the plan are sent by the first platoon only, so a target is engaged once.
+
+**Phase lines.** **CPS ON PHASE LINES** (<kbd>H</kbd> in the checkpoint or leg menu) puts a checkpoint with **REPORT** wherever the route crosses a phase line you have drawn. With several platoons selected, each of those checkpoints also waits until every platoon of the group is on the line (`PLT 2 ON PL RED`), so the group crosses each line together, as an advance controlled by phase lines does (ADP 3-90). Every platoon's copy sits on the line itself, not merely shifted. A platoon that has been destroyed is not waited for. Add a code word to the wait (**ADD CONDITION**) to hold the group on a line until you release it.
 
 # Infantry
 

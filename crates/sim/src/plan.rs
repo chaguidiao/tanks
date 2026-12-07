@@ -6,7 +6,9 @@
 //! - Execution on conditions ("on order" / by code word): FM 6-0 execution matrix.
 //! - Leg settings (speed, formation, technique, weapons): per-leg tactics as in ATP 3-20.15 ch. 3.
 
-use ai::picture::{ConditionSet, LegSettings, Plan, PlanView, PlatoonId, SpeedSetting, StepAction, TriggerCondition};
+use ai::picture::{
+    Condition, ConditionSet, LegSettings, Plan, PlanView, PlatoonId, SpeedSetting, StepAction, TriggerCondition,
+};
 use terrain::hash::StableHasher;
 
 use crate::command::{Addressee, Command, PlatoonReport, SmokeMode};
@@ -609,7 +611,11 @@ pub fn set_met(
             pic.platoon(*platoon).and_then(|v| v.air_attack_tick).is_some_and(|t| t >= since)
         }
         TriggerCondition::PlatoonAt { platoon, step } => {
-            pic.platoon(*platoon).and_then(|v| v.plan.as_ref()).map_or_else(
+            // A platoon with nothing left (every vehicle and squad destroyed, or none at all)
+            // will never get there: there is nobody to wait for (TODO G1, a group waiting on a
+            // phase line).
+            let lost = !pic.own.iter().any(|u| u.platoon == Some(*platoon) && u.condition != Condition::Destroyed);
+            lost || pic.platoon(*platoon).and_then(|v| v.plan.as_ref()).map_or_else(
                 || pic.platoon(*platoon).is_some_and(|v| v.plan_done.contains(step)),
                 |pl| pl.passed.contains(step) || (pl.cursor_id == *step && pl.waiting.is_some()),
             )

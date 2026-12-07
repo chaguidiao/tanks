@@ -265,7 +265,7 @@ That delay is why **pre-planned orders** are so valuable: a plan or contingency 
 
 ::fig x-box | crop=560,480,480,200 | w=60 | Box selection: drag on empty ground. Every platoon with a vehicle inside the box is selected.
 
-With several platoons selected, the command card reads `PLATOON 1 + 2`. Orders go to every selected platoon; move orders keep each platoon's offset from the first one, so they don't pile onto one point. Plans are built for one platoon at a time.
+With several platoons selected, the command card reads `PLATOON 1 + 2`. Orders go to every selected platoon; move orders keep each platoon's offset from the first one, so they don't pile onto one point. A plan drafted with several platoons selected goes to all of them ({{ch:Commanding several platoons}}).
 
 ## The selection panel
 
