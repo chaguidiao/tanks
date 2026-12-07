@@ -241,11 +241,19 @@ fn start_breach(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
     if n[0] * toward[0] + n[1] * toward[1] < 0.0 {
         n = [-n[0], -n[1]];
     }
-    let over = if breacher.is_some() { model.lane_overrun_m.get() } else { HAND_OVERRUN_M };
+    let line = breacher.and_then(|k| line_charge(ctx, k));
+    // A charge lands from the near edge of the band on (its stand-off is behind it).
+    let over = match (breacher, line) {
+        (Some(_), None) => model.lane_overrun_m.get(),
+        (Some(_), Some(_)) => 0.0,
+        _ => HAND_OVERRUN_M,
+    };
     let reach = ob.half + over;
+    // A line charge is fired from its stand-off short of the band (FM 20-32 (1998) ch. 10).
+    let back = reach + line.map_or(0.0, |l| l.standoff_m);
     let (m, e) = (&ctx.map.manifest, 2.0 * ctx.map.manifest.cell_size_m);
     let clamp = |v: Vec2| [v[0].clamp(e, m.width_m() - e), v[1].clamp(e, m.height_m() - e)];
-    let entry = clamp([q[0] - n[0] * reach, q[1] - n[1] * reach]);
+    let entry = clamp([q[0] - n[0] * back, q[1] - n[1] * back]);
     let exit = clamp([q[0] + n[0] * reach, q[1] + n[1] * reach]);
     // Everyone else halts in place and overwatches.
     for &k in &p.members {
@@ -267,7 +275,14 @@ fn start_breach(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
 fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
     let kind = &ctx.obstacle_model.kinds[ctx.obstacles.list[o].kind];
     let breacher = (!p.dismount && kind.kit_breach)
-        .then(|| movers(p, ctx).into_iter().find(|k| ctx.obstacles.kits.get(k).is_some_and(|s| !s.wrecked)))
+        .then(|| {
+            movers(p, ctx).into_iter().find(|k| {
+                ctx.obstacles.kits.get(k).is_some_and(|s| {
+                    let kd = &ctx.obstacle_model.kits[s.kit];
+                    !s.wrecked && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
+                })
+            })
+        })
         .flatten();
     let engineers = if p.dismount && (kind.hand_breach_s.is_some() || kind.vehicle == VehicleRule::Mined) {
         engineers_of(p, ctx)
@@ -275,6 +290,25 @@ fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
         Vec::new()
     };
     (breacher, engineers)
+}
+
+/// What a line-charge kit on vehicle `k` does (None for a plough or roller).
+#[derive(Debug, Clone, Copy)]
+struct LineCharge {
+    charges: u32,
+    length_m: f64,
+    fire_s: f64,
+    standoff_m: f64,
+}
+
+fn line_charge(ctx: &Ctx, k: usize) -> Option<LineCharge> {
+    let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits.get(&k)?.kit];
+    (kd.kind == sim_data::KitKind::LineCharge).then(|| LineCharge {
+        charges: kd.charges.as_ref().map_or(0, |c| c.get() as u32),
+        length_m: kd.lane_length_m.as_ref().map_or(0.0, |l| l.get()),
+        fire_s: kd.fire_s.as_ref().map_or(0.0, |f| f.get()),
+        standoff_m: kd.standoff_m.as_ref().map_or(0.0, |d| d.get()),
+    })
 }
 
 fn can_breach(p: &Platoon, ctx: &Ctx, o: usize) -> bool {
@@ -324,6 +358,64 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
         p.order = PlatoonOrder::new_move(resume.0, resume.1.clone());
     };
     match (breacher, engineers.is_empty()) {
+        // Line charge (TODO D9; FM 20-32 (1998) ch. 10, FM 90-13-1 (1991)): from the launch point
+        // the charge is fired across the band and clears its length at once; the launcher moves
+        // up the cleared lane to fire the next. The lane is not proofed: the mines the blast
+        // missed are still in it.
+        (Some(k), _) if line_charge(ctx, k).is_some() => {
+            let lc = line_charge(ctx, k).expect("checked");
+            if !ctx.world.can_move(k) {
+                return fail(p, ctx);
+            }
+            let kit = ctx.obstacles.kits.get(&k).cloned().expect("a kit");
+            let kd = &model.kits[kit.kit];
+            let head = lane.map_or(entry, |li| ctx.obstacles.list[o].lanes[li].b);
+            // Launch from the stand-off behind the head of the lane (the entry for the first).
+            let along_head = along(head);
+            let launch = if lane.is_none() {
+                entry
+            } else {
+                let s = (along_head - lc.standoff_m).max(0.0);
+                [entry[0] + dir[0] * s, entry[1] + dir[1] * s]
+            };
+            let pos = ctx.world.transform[k].pos;
+            if dist(pos, launch) > AT_ENTRY_M {
+                if idle(ctx, k) {
+                    route_to(ctx, k, launch, p.side);
+                }
+                if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
+                    st.armed = None;
+                }
+            } else if kit.fired >= lc.charges {
+                return fail(p, ctx);
+            } else {
+                ctx.world.halt(k);
+                let armed = *ctx.obstacles.kits.get_mut(&k).expect("a kit").armed.get_or_insert(ctx.tick);
+                if (ctx.tick - armed) as f64 * DT >= lc.fire_s {
+                    let reach = (along_head + lc.standoff_m.max(0.0) + lc.length_m).min(total);
+                    let b = [entry[0] + dir[0] * reach, entry[1] + dir[1] * reach];
+                    let li = match lane {
+                        Some(li) => li,
+                        None => {
+                            let residual = 1.0 - kd.clear_pressure.get().min(kd.clear_full_width.get());
+                            let half = model.lane_width_m.get() / 2.0;
+                            let lanes = &mut ctx.obstacles.list[o].lanes;
+                            lanes.push(Lane { a: entry, b: entry, half, residual, open: true });
+                            lanes.len() - 1
+                        }
+                    };
+                    ctx.obstacles.list[o].lanes[li].b = b;
+                    ctx.obstacles.touch(o);
+                    let st = ctx.obstacles.kits.get_mut(&k).expect("a kit");
+                    st.fired += 1;
+                    st.armed = None;
+                    lane = Some(li);
+                    if reach >= total - 3.0 {
+                        return done(p, ctx, li);
+                    }
+                }
+            }
+        }
         // Plough or roller.
         (Some(k), _) => {
             let kit = ctx.obstacles.kits.get(&k).cloned();

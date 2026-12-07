@@ -987,7 +987,6 @@ impl Sim {
         &self.pictures[side.0 as usize]
     }
 
-    /// Ground truth. Only for AAR, tests and the client's `debug-truth` feature.
     /// The sim's ammunition table (truth-side: tests and tools index world stocks with it).
     pub fn ammo_table(&self) -> &[AmmoDef] {
         &self.ammo
@@ -998,6 +997,12 @@ impl Sim {
         self.world.vehicle[k].map_or(&[], |vi| &self.loadouts[vi])
     }
 
+    /// Ground truth of the obstacles, lanes and kits (AAR, tests; not for AI or player UI).
+    pub fn truth_obstacles(&self) -> &obstacles::ObstacleField {
+        &self.obstacles
+    }
+
+    /// Ground truth. Only for AAR, tests and the client's `debug-truth` feature.
     pub fn truth(&self) -> &World {
         &self.world
     }

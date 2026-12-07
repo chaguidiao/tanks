@@ -217,6 +217,49 @@ fn a_plough_tank_breaches_a_minefield_and_the_platoon_goes_through_the_lane() {
     assert!(through >= 3, "through the lane: {:?} {:?}", ys(&sim, 4), sim.truth().condition);
 }
 
+/// TODO D9 (FM 20-32 (1998) ch. 10): a line charge (M58 MICLIC class) is fired from its stand-off
+/// short of the field and clears its 100 m lane at once, sooner than a plough ploughs it; the
+/// lane is not proofed, so it keeps most of the full-width mines the blast missed.
+#[test]
+fn a_line_charge_clears_a_lane_at_once_and_leaves_it_unproofed() {
+    let field = |sc: &mut ScenarioDef, kit: &str| {
+        sc.sides[1].obstacles.push(ObstacleDef {
+            mines: vec![("at_pressure".into(), 0.6), ("at_full_width".into(), 0.3)],
+            ..obstacle("minefield", &[[0.0, 800.0], [1600.0, 800.0]])
+        });
+        sc.sides[0].units[0].kit = Some(kit.into());
+    };
+    let lane_open_at = |kit: &str| {
+        let mut sim = setup(4, |sc| field(sc, kit));
+        sim.submit_immediate(
+            BLUE,
+            Command::SetObstacleReaction { platoon: P1, reaction: ai::picture::ObstacleReaction::Breach },
+        );
+        run(&mut sim, 1.0);
+        sim.submit(BLUE, pmove([700.0, 1400.0]));
+        let mut at = None;
+        for t in 0..900 {
+            if reports(&run(&mut sim, 1.0)).iter().any(|r| matches!(r, sim::PlatoonReport::LaneOpen { .. })) {
+                at = Some(t);
+                break;
+            }
+        }
+        let residual = sim.truth_obstacles().list[0].lanes.first().map(|l| l.residual);
+        (at, residual, sim)
+    };
+    let (miclic, residual, mut sim) = lane_open_at("miclic_b");
+    let (plough, plough_residual, _) = lane_open_at("plough_b");
+    let (miclic, plough) = (miclic.expect("the line charge opens a lane"), plough.expect("the plough opens a lane"));
+    assert!(miclic < plough, "line charge {miclic} s, plough {plough} s");
+    assert!(residual.unwrap() > 5.0 * plough_residual.unwrap(), "{residual:?} {plough_residual:?}");
+    // The one charge is spent; the platoon goes on through the lane, and the unproofed lane
+    // costs it vehicles (FM 20-32 ch. 10: a line-charge lane is proofed by a roller or plough).
+    run(&mut sim, 600.0);
+    let through = ys(&sim, 4).iter().filter(|y| **y > 900.0).count();
+    let struck = sim.truth().condition[..4].iter().filter(|c| **c != sim::view::Condition::Operational).count();
+    assert!(through >= 1 && struck >= 1, "through the lane: {:?} {:?}", ys(&sim, 4), sim.truth().condition);
+}
+
 #[test]
 fn ordered_to_breach_without_an_asset_the_platoon_holds_and_engineers_open_the_way() {
     // Red abatis across the road: closed to tanks, cut by engineers by hand (about 15 min). The
