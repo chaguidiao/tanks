@@ -103,7 +103,7 @@ pub fn force_summary<'a>(
             Some(VehicleClass::Recon) => 2,
             Some(VehicleClass::AirDefence) => 3,
             Some(VehicleClass::Support) => 4,
-            Some(VehicleClass::Recovery) => 5,
+            Some(VehicleClass::Recovery | VehicleClass::Engineer) => 5,
             Some(VehicleClass::Helicopter | VehicleClass::FixedWing) => 6,
             None => 7,
         }] += 1;

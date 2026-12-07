@@ -591,3 +591,29 @@ fn engineers_riding_in_the_carriers_get_out_and_cut_a_lane_through_the_abatis() 
     let ys: Vec<f64> = (0..2).map(|k| sim.truth().transform[k].pos[1]).collect();
     assert!(ys.iter().all(|y| *y > 1200.0), "the carriers are through: {ys:?} {r:?}");
 }
+
+/// TODO D9 (FM 5-34; ATP 3-90.4 gap crossing): a tank platoon with an M60 AVLB meets an
+/// anti-tank ditch too wide for its tanks; the AVLB lays its bridge in about three minutes and the
+/// tanks cross on it. A platoon with an M728 CEV meets an abatis: the blade pushes a lane through.
+#[test]
+fn a_bridge_layer_spans_the_ditch_and_a_cev_blade_clears_the_abatis() {
+    let crossed = |obstacle_kind: &str, vehicle: &str, kit: &str| {
+        let mut sim = setup(3, |sc| {
+            sc.sides[1]
+                .obstacles
+                .push(ObstacleDef { reported: true, ..obstacle(obstacle_kind, &[[0.0, 800.0], [1600.0, 800.0]]) });
+            let mut v = unit("1-4", vehicle, [820.0, 250.0], 0.0, Some("1"));
+            v.kit = Some(kit.into());
+            sc.sides[0].units.push(v);
+        });
+        assert_eq!(sim.perceived(BLUE).platoons[0].obstacle_reaction, ai::picture::ObstacleReaction::Breach);
+        run(&mut sim, 1.0);
+        sim.submit(BLUE, pmove([700.0, 1400.0]));
+        let ev = run(&mut sim, 1500.0);
+        let r = reports(&ev);
+        assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{obstacle_kind}: {r:?}");
+        ys(&sim, 3).iter().filter(|y| **y > 900.0).count()
+    };
+    assert_eq!(crossed("ditch", "m60_avlb", "avlb_b"), 3, "the tanks crossed on the bridge");
+    assert_eq!(crossed("abatis", "m728", "cev_blade_b"), 3, "the tanks went through the cleared lane");
+}

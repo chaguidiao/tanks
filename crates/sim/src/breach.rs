@@ -9,7 +9,7 @@
 //! and obscuration are the commander's: other platoons, smoke, fire missions.
 
 use ai::picture::ObstacleReaction;
-use sim_data::VehicleRule;
+use sim_data::{KitKind, VehicleRule};
 
 use crate::command::PlatoonReport;
 use crate::obstacles::{Lane, Passage};
@@ -293,10 +293,12 @@ fn start_breach(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
         n = [-n[0], -n[1]];
     }
     let line = breacher.and_then(|k| line_charge(ctx, k));
-    // A charge lands from the near edge of the band on (its stand-off is behind it).
-    let over = match (breacher, line) {
-        (Some(_), None) => model.lane_overrun_m.get(),
-        (Some(_), Some(_)) => 0.0,
+    let timed = breacher.and_then(|k| timed_kit(ctx, k));
+    // A charge lands from the near edge of the band on (its stand-off is behind it); a bridge or
+    // a blade works from the edge.
+    let over = match (breacher, line, timed) {
+        (Some(_), Some(_), _) => 0.0,
+        (Some(_), None, None) => model.lane_overrun_m.get(),
         _ => HAND_OVERRUN_M,
     };
     let reach = ob.half + over;
@@ -325,12 +327,20 @@ fn start_breach(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
 /// The plough or roller tank and the engineer squads able to breach obstacle `o`.
 fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
     let kind = &ctx.obstacle_model.kinds[ctx.obstacles.list[o].kind];
-    let breacher = (!p.dismount && kind.kit_breach)
+    let width = 2.0 * ctx.obstacles.list[o].half;
+    // What each kit can reduce: ploughs, rollers and line charges the kit-breach kinds (mines,
+    // wire); a bridge a gap it spans; a blade ditches, abatis and teeth.
+    let fits = |kd: &sim_data::KitDef| match kd.kind {
+        KitKind::Plough | KitKind::Roller | KitKind::LineCharge => kind.kit_breach,
+        KitKind::Bridge => kind.vehicle == VehicleRule::Gap && kd.span_m.as_ref().is_some_and(|s| width <= s.get()),
+        KitKind::Blade => kind.blade_breach,
+    };
+    let breacher = (!p.dismount)
         .then(|| {
             movers(p, ctx).into_iter().find(|k| {
                 ctx.obstacles.kits.get(k).is_some_and(|s| {
                     let kd = &ctx.obstacle_model.kits[s.kit];
-                    !s.wrecked && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
+                    !s.wrecked && fits(kd) && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
                 })
             })
         })
@@ -422,6 +432,12 @@ struct LineCharge {
     standoff_m: f64,
 }
 
+/// The work time of a bridge or blade kit on vehicle `k` (None for other kits).
+fn timed_kit(ctx: &Ctx, k: usize) -> Option<f64> {
+    let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits.get(&k)?.kit];
+    matches!(kd.kind, KitKind::Bridge | KitKind::Blade).then(|| kd.work_s.as_ref().map_or(0.0, |w| w.get()))
+}
+
 fn line_charge(ctx: &Ctx, k: usize) -> Option<LineCharge> {
     let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits.get(&k)?.kit];
     (kd.kind == sim_data::KitKind::LineCharge).then(|| LineCharge {
@@ -479,6 +495,45 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
         p.order = PlatoonOrder::new_move(resume.0, resume.1.clone());
     };
     match (breacher, engineers.is_empty()) {
+        // Bridge layer (TODO D9; FM 90-13 (1998) gap crossing, FM 5-34: an AVLB launches its
+        // scissors bridge over the gap in a few minutes) or a combat engineer vehicle's blade
+        // (FM 5-34: the dozer fills a lane through a ditch or pushes felled trees and blocks
+        // aside): at the near edge, `work_s` of work, then the lane is open across the band.
+        (Some(k), _) if timed_kit(ctx, k).is_some() => {
+            let work = timed_kit(ctx, k).expect("checked");
+            if !ctx.world.can_move(k) {
+                return fail(p, ctx);
+            }
+            let pos = ctx.world.transform[k].pos;
+            if dist(pos, entry) > AT_ENTRY_M {
+                if idle(ctx, k) {
+                    route_to(ctx, k, entry, p.side);
+                }
+                return;
+            }
+            ctx.world.halt(k);
+            let li = match lane {
+                Some(li) => li,
+                None => {
+                    let half = model.lane_width_m.get() / 2.0;
+                    let lanes = &mut ctx.obstacles.list[o].lanes;
+                    lanes.push(Lane { a: entry, b: entry, half, residual: 0.0, open: true });
+                    if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
+                        st.armed = Some(ctx.tick);
+                    }
+                    lanes.len() - 1
+                }
+            };
+            lane = Some(li);
+            let armed = ctx.obstacles.kits.get(&k).and_then(|s| s.armed).unwrap_or(ctx.tick);
+            if (ctx.tick - armed) as f64 * DT >= work {
+                if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
+                    st.fired += 1;
+                    st.armed = None;
+                }
+                return done(p, ctx, li);
+            }
+        }
         // Line charge (TODO D9; FM 20-32 (1998) ch. 10, FM 90-13-1 (1991)): from the launch point
         // the charge is fired across the band and clears its length at once; the launcher moves
         // up the cleared lane to fire the next. The lane is not proofed: the mines the blast

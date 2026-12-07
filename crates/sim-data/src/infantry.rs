@@ -381,7 +381,10 @@ mod tests {
         let fighting = ds.vehicles.iter().filter(|v| {
             !matches!(
                 v.class,
-                crate::VehicleClass::Support | crate::VehicleClass::Recovery | crate::VehicleClass::AirDefence
+                crate::VehicleClass::Support
+                    | crate::VehicleClass::Recovery
+                    | crate::VehicleClass::Engineer
+                    | crate::VehicleClass::AirDefence
             )
         });
         assert!(fighting.clone().all(|v| v.coax.is_some()), "every fighting vehicle has a coax MG");

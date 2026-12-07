@@ -74,6 +74,9 @@ pub struct ObstacleKindDef {
     /// platoon at work (s); None = not built in battle (TODO D9).
     #[serde(default)]
     pub build_s_per_100m: Option<Stat<f64>>,
+    /// A dozer blade (combat engineer vehicle) pushes a lane through it (TODO D9).
+    #[serde(default)]
+    pub blade_breach: bool,
 }
 
 /// How a mine is set off.
@@ -111,6 +114,12 @@ pub enum KitKind {
     /// A rocket-projected line charge (TODO D9; MICLIC class): fired from short of the obstacle,
     /// it clears a lane of `lane_length_m` at once; more charges extend it.
     LineCharge,
+    /// A vehicle-launched bridge (TODO D9; AVLB class): laid over a gap no wider than `span_m`
+    /// in `work_s`; one bridge (`charges`).
+    Bridge,
+    /// A combat engineer vehicle's dozer blade (TODO D9; CEV class): pushes a lane through a
+    /// ditch, abatis or teeth (`blade_breach` kinds) in `work_s`.
+    Blade,
 }
 
 /// A mine plough or roller fitted to a tank (`UnitDef::kit`).
@@ -140,6 +149,14 @@ pub struct KitDef {
     pub fire_s: Option<Stat<f64>>,
     #[serde(default)]
     pub standoff_m: Option<Stat<f64>>,
+    /// Bridge or blade: time at the obstacle to lay the bridge or push the lane (s); a bridge's
+    /// longest gap (m) and its load class.
+    #[serde(default)]
+    pub work_s: Option<Stat<f64>>,
+    #[serde(default)]
+    pub span_m: Option<Stat<f64>>,
+    #[serde(default)]
+    pub mlc: Option<Stat<f64>>,
 }
 
 impl ObstacleModel {
@@ -179,6 +196,12 @@ impl ObstacleModel {
                 && (k.charges.is_none() || k.lane_length_m.is_none() || k.fire_s.is_none() || k.standoff_m.is_none())
             {
                 return Err(format!("kit {}: a line charge needs charges, lane_length_m, fire_s and standoff_m", k.id));
+            }
+            if k.kind == KitKind::Bridge && (k.work_s.is_none() || k.span_m.is_none() || k.charges.is_none()) {
+                return Err(format!("kit {}: a bridge needs work_s, span_m and charges", k.id));
+            }
+            if k.kind == KitKind::Blade && k.work_s.is_none() {
+                return Err(format!("kit {}: a blade needs work_s", k.id));
             }
             for v in [k.clear_pressure.get(), k.clear_full_width.get()] {
                 if !(0.0..=1.0).contains(&v) {
