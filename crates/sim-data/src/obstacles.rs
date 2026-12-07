@@ -29,6 +29,9 @@ pub struct ObstacleModel {
     pub breach_detour_factor: Stat<f64>,
     /// A breaching vehicle or squad stops work while suppressed above this level (0–1).
     pub breach_suppression_stop: Stat<f64>,
+    /// Mines per metre of front of a hasty minefield laid by engineers in battle (TODO D9).
+    #[serde(default)]
+    pub hasty_density: Option<Stat<f64>>,
 }
 
 /// What an obstacle does to a vehicle.
@@ -67,6 +70,10 @@ pub struct ObstacleKindDef {
     /// A plough or roller opens a lane through it (minefields; wire is crushed anyway).
     #[serde(default)]
     pub kit_breach: bool,
+    /// Engineer squads build 100 m of it in this time during the battle, all squads of the
+    /// platoon at work (s); None = not built in battle (TODO D9).
+    #[serde(default)]
+    pub build_s_per_100m: Option<Stat<f64>>,
 }
 
 /// How a mine is set off.

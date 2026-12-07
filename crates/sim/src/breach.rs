@@ -292,6 +292,76 @@ fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
     (breacher, engineers)
 }
 
+/// Engineers build an obstacle during the battle (TODO D9; FM 90-7 (1994) ch. 2: obstacles are
+/// emplaced by engineer squads along the line the commander sites; ATP 3-90.8 (2014) ch. 3). Each
+/// squad works its own stretch of the line from the side the platoon came from; work goes on at
+/// the share of squads at their stretch and not suppressed above `breach_suppression_stop`.
+/// Finished, the obstacle is the side's (a minefield with the side's pressure mine at
+/// `hasty_density`); the platoon reports and stands.
+pub fn build_step(p: &mut Platoon, ctx: &mut Ctx) {
+    let PlatoonOrder::Build { kind, a, b, toward, mut done_s, need_s } = p.order.clone() else { return };
+    let model = ctx.obstacle_model;
+    let kd = &model.kinds[kind];
+    let eng = engineers_of(p, ctx);
+    if eng.is_empty() {
+        p.order = PlatoonOrder::None;
+        report(p, ctx, PlatoonReport::BuildStopped);
+        return;
+    }
+    let dt = crate::PLATOON_AI_EVERY as f64 * DT;
+    let len = dist(a, b).max(1.0);
+    let (tx, ty) = ((b[0] - a[0]) / len, (b[1] - a[1]) / len);
+    let mut nrm = [-ty, tx];
+    let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    if nrm[0] * (toward[0] - mid[0]) + nrm[1] * (toward[1] - mid[1]) < 0.0 {
+        nrm = [-nrm[0], -nrm[1]];
+    }
+    let back = kd.width_m.get() / 2.0 + 10.0;
+    let n = eng.len();
+    let stop = model.breach_suppression_stop.get();
+    let mut working = 0usize;
+    for (i, &k) in eng.iter().enumerate() {
+        let t = (i as f64 + 0.5) / n as f64 * len;
+        let spot = [a[0] + tx * t + nrm[0] * back, a[1] + ty * t + nrm[1] * back];
+        let pos = ctx.world.transform[k].pos;
+        if dist(pos, spot) <= AT_HEAD_M {
+            if ctx.world.suppression[k] < stop {
+                working += 1;
+            }
+        } else if idle(ctx, k) {
+            route_to(ctx, k, spot, p.side);
+        }
+    }
+    done_s += dt * working as f64 / n as f64;
+    if done_s < need_s {
+        if let PlatoonOrder::Build { done_s: d, .. } = &mut p.order {
+            *d = done_s;
+        }
+        return;
+    }
+    let mines = if kd.vehicle == VehicleRule::Mined {
+        let year = ctx.years[p.side.0 as usize];
+        let mine = model
+            .mines
+            .iter()
+            .position(|m| m.fuze == sim_data::Fuze::Pressure && m.in_service.contains(year))
+            .or_else(|| model.mines.iter().position(|m| m.in_service.contains(year)));
+        match (mine, model.hasty_density.as_ref()) {
+            (Some(mi), Some(d)) => vec![(mi, d.get())],
+            _ => {
+                p.order = PlatoonOrder::None;
+                report(p, ctx, PlatoonReport::BuildStopped);
+                return;
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    ctx.obstacles.add(p.side, kind, vec![a, b], kd.width_m.get() / 2.0, kd.height_m.get(), mines);
+    p.order = PlatoonOrder::None;
+    report(p, ctx, PlatoonReport::ObstacleBuilt { kind: kd.name.clone(), at: mid });
+}
+
 /// What a line-charge kit on vehicle `k` does (None for a plough or roller).
 #[derive(Debug, Clone, Copy)]
 struct LineCharge {

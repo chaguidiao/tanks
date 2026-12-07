@@ -477,3 +477,57 @@ fn artillery_lays_a_scatterable_minefield_across_the_tanks_path() {
     assert_eq!(sim.truth().condition[0], sim::view::Condition::Operational);
     assert!(sim.truth().transform[0].pos[1] > 1900.0, "{:?}", sim.truth().transform[0].pos);
 }
+
+/// TODO D9 (FM 90-7 (1994) ch. 2): an engineer platoon builds wire and then a hasty minefield
+/// across a road during the battle; each exists only when finished, and the minefield carries
+/// the side's pressure mine.
+#[test]
+fn engineers_build_wire_and_a_hasty_minefield_in_battle() {
+    let mut sim = setup(1, |sc| {
+        for i in 0..3 {
+            sc.sides[0].units.push(squad(
+                &format!("E-{}", i + 1),
+                "engineer_squad_b",
+                [600.0 + 60.0 * i as f64, 650.0],
+                Some("E"),
+                None,
+            ));
+        }
+    });
+    let eng = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "E").unwrap().id;
+    let build = |sim: &mut Sim, kind: &str, y: f64| {
+        sim.submit_immediate(
+            BLUE,
+            Command::BuildObstacle { platoon: eng, kind: kind.into(), from: [500.0, y], to: [800.0, y] },
+        );
+    };
+    build(&mut sim, "wire", 900.0);
+    let mut built = Vec::new();
+    for t in 0..5000 {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { report: sim::PlatoonReport::ObstacleBuilt { kind, .. }, .. } = e {
+                built.push((kind, t));
+            }
+        }
+        if !built.is_empty() {
+            break;
+        }
+    }
+    let own =
+        |sim: &Sim| sim.perceived(BLUE).obstacles.iter().filter(|o| o.own).map(|o| o.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(built.len(), 1, "wire finished");
+    // 300 m at 1200 s per 100 m, plus the walk out.
+    assert!((3600..4200).contains(&built[0].1), "{built:?}");
+    assert_eq!(own(&sim), vec!["wire".to_owned()]);
+    assert!(sim.perceived(SideId(1)).obstacles.is_empty(), "Red has not seen it");
+
+    build(&mut sim, "minefield", 1200.0);
+    run(&mut sim, 600.0);
+    assert_eq!(own(&sim).len(), 1, "not there until it is finished");
+    run(&mut sim, 4500.0);
+    assert_eq!(own(&sim), vec!["wire".to_owned(), "minefield".to_owned()]);
+    let field = sim.truth_obstacles().list.last().unwrap();
+    assert_eq!(field.mines.len(), 1);
+    let ds = data();
+    assert_eq!(ds.obstacles.mines[field.mines[0].0].fuze, sim_data::Fuze::Pressure);
+}

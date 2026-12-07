@@ -4333,6 +4333,10 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: LANE OPEN AT GRID {}. MOVING THROUGH.", format::grid(*at))
                 }
                 PlatoonReport::BreachFailed => format!("{cs}: BREACH FAILED. HOLDING."),
+                PlatoonReport::ObstacleBuilt { kind, at } => {
+                    format!("{cs}: {kind} COMPLETE, GRID {}.", format::grid(*at))
+                }
+                PlatoonReport::BuildStopped => format!("{cs}: OBSTACLE WORK STOPPED. NO ENGINEERS FIT TO WORK."),
                 PlatoonReport::Bypass { enemy, via } => {
                     format!("{cs}: ENEMY AT GRID {}. BYPASS VIA GRID {}.", format::grid(*enemy), format::grid(*via))
                 }

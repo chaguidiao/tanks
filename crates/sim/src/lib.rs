@@ -1224,6 +1224,7 @@ impl Sim {
                 squads: &self.squads,
                 recalled: Vec::new(),
                 repairs: &mut self.repairs,
+                years: &self.years,
             };
             platoon_ai::step(&mut self.platoons, &mut ctx);
             for (side, cmd) in sim_cmds {
@@ -3023,6 +3024,43 @@ impl Sim {
                 events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
                 events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*trucks) });
             }
+            Command::BuildObstacle { platoon, kind, from, to } => {
+                let model = &self.data.obstacles;
+                let Some(ki) = model.kind_index(kind) else { return };
+                let Some(per) = model.kinds[ki].build_s_per_100m.as_ref().map(|s| s.get()) else { return };
+                let len = dist(*from, *to);
+                if len < 5.0 {
+                    return;
+                }
+                let world = &self.world;
+                let squads = &self.squads;
+                let Some(p) = self.platoons.iter_mut().find(|p| p.side == c.side && p.id == *platoon) else { return };
+                let eng: Vec<usize> = p
+                    .members
+                    .iter()
+                    .copied()
+                    .filter(|&k| world.squad[k].as_ref().is_some_and(|s| squads[s.def].engineer))
+                    .collect();
+                if !p.dismount || eng.is_empty() {
+                    return;
+                }
+                let n = eng.len() as f64;
+                let toward = [
+                    eng.iter().map(|&k| world.transform[k].pos[0]).sum::<f64>() / n,
+                    eng.iter().map(|&k| world.transform[k].pos[1]).sum::<f64>() / n,
+                ];
+                p.order = platoon::PlatoonOrder::Build {
+                    kind: ki,
+                    a: *from,
+                    b: *to,
+                    toward,
+                    done_s: 0.0,
+                    need_s: per * len / 100.0,
+                };
+                p.plan = None;
+                p.held = None;
+                events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
+            }
             Command::Recover { platoon, by } => {
                 let world = &self.world;
                 let own = |p: &&platoon::Platoon, id: PlatoonId| p.side == c.side && p.id == id;
@@ -3378,6 +3416,11 @@ impl Sim {
                 h.u32(p.id.0);
                 h.u8(p.air_reaction as u8);
                 h.u64(p.air_attack_tick.unwrap_or(u64::MAX));
+            }
+            if let platoon::PlatoonOrder::Build { kind, done_s, .. } = &p.order {
+                h.u32(p.id.0);
+                h.u64(*kind as u64);
+                h.f64(*done_s);
             }
             if let platoon::PlatoonOrder::Breach { obstacle, breacher, engineers, lane, .. } = &p.order {
                 h.u32(p.id.0);

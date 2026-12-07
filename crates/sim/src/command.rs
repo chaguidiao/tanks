@@ -83,6 +83,16 @@ pub enum Command {
         platoon: PlatoonId,
         trucks: PlatoonId,
     },
+    /// Obstacles built during the battle (TODO D9; FM 90-7 (1994) ch. 2, ATP 3-90.8 (2014)):
+    /// the engineer squads of dismount platoon `platoon` build an obstacle of `kind` (a kind
+    /// with `build_s_per_100m` in `obstacles.ron`) along `from`-`to`, working from the side they
+    /// come from; it exists once finished.
+    BuildObstacle {
+        platoon: PlatoonId,
+        kind: String,
+        from: Vec2,
+        to: Vec2,
+    },
     /// Recovery (docs/plans/M8C-RECOVERY.md): the recovery vehicles of platoon `by` tow the
     /// immobilised vehicles of `platoon`, one at a time, to the collection point (where they are
     /// when the order arrives), where they are repaired.
@@ -697,6 +707,13 @@ pub enum PlatoonReport {
     },
     /// The breach stopped short (breacher lost or the kit wrecked): halted.
     BreachFailed,
+    /// An obstacle the platoon was building is finished at `at` (TODO D9).
+    ObstacleBuilt {
+        kind: String,
+        at: Vec2,
+    },
+    /// Building stopped: no engineers left fit to work.
+    BuildStopped,
     /// Reconnaissance (TODO E7; FM 3-98 ch. 4): enemy at `enemy`, bypass via `via`.
     Bypass {
         enemy: Vec2,

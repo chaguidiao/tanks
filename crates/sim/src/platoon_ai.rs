@@ -78,6 +78,8 @@ pub struct Ctx<'a> {
     pub recalled: Vec<PlatoonId>,
     /// Recovered vehicles in repair at the collection point (M8c recovery).
     pub repairs: &'a mut Vec<crate::recovery::Repair>,
+    /// Each side's year (what is in service).
+    pub years: &'a [i32],
 }
 
 impl<'a> Ctx<'a> {
@@ -192,6 +194,9 @@ pub fn step(platoons: &mut [Platoon], ctx: &mut Ctx) {
             // Orders of dismount platoons: crate::infantry; plans run here like any platoon's.
             crate::plan::step(p, ctx);
             crate::breach::step(p, ctx);
+            if matches!(p.order, PlatoonOrder::Build { .. }) {
+                crate::breach::build_step(p, ctx);
+            }
             continue;
         }
         // Supply trucks and recovery vehicles fight nothing: no plans, no fire distribution, no
@@ -232,6 +237,7 @@ pub fn step(platoons: &mut [Platoon], ctx: &mut Ctx) {
             PlatoonOrder::Contact => contact_step(p, ctx),
             PlatoonOrder::Resupply { .. } => resupply_step(p, ctx),
             PlatoonOrder::Tailgate { .. }
+            | PlatoonOrder::Build { .. }
             | PlatoonOrder::Breach { .. }
             | PlatoonOrder::Deliver { .. }
             | PlatoonOrder::Recover { .. }

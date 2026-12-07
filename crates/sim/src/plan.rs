@@ -233,6 +233,7 @@ fn run(st: &mut PlanState, p: &mut Platoon, ctx: &mut Ctx) -> bool {
                 | PlatoonOrder::Resupply { .. }
                 | PlatoonOrder::Tailgate { .. }
                 | PlatoonOrder::Deliver { .. }
+                | PlatoonOrder::Build { .. }
                 | PlatoonOrder::Recover { .. } => return false,
             },
             Phase::Waiting { since, signs } => {
