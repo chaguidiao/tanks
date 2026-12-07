@@ -3991,13 +3991,11 @@ impl Game {
             0.0
         };
         let matrix_w = hud::text_w("MATRIX", style::FONT_S) + 20.0;
-        f.text(
-            &format!("{side}  /  {}", self.scenario.name),
-            470.0 + auto_w + matrix_w,
-            10.0,
-            style::FONT_S,
-            style::TEXT_DIM,
-        );
+        let title = format!("{side}  /  {}", self.scenario.name);
+        let title_x = 470.0 + auto_w + matrix_w;
+        f.text(&title, title_x, 10.0, style::FONT_S, style::TEXT_DIM);
+        // The weather follows a long title (a quick battle's) instead of running into it.
+        let wx_x = (title_x + f.text_width(&title, style::FONT_S) + 24.0).max(800.0);
         let w = &self.sim.perceived(self.side).weather;
         let sky = match w.sun_elevation_deg {
             e if e > 0.0 => "DAY",
@@ -4014,12 +4012,12 @@ impl Game {
         }
         // Between the left bar and the map-screen buttons on the right (about 500 px); shortened,
         // then left out, on narrow screens (small windows, large UI scale).
-        let room = screen[0] - 500.0 - 800.0;
+        let room = screen[0] - 500.0 - wx_x;
         let short = format!("VIS {}", format::distance(w.visibility_m));
         if f.text_width(&wx, style::FONT_S) <= room {
-            f.text(&wx, 800.0, 10.0, style::FONT_S, style::TEXT_DIM);
+            f.text(&wx, wx_x, 10.0, style::FONT_S, style::TEXT_DIM);
         } else if f.text_width(&short, style::FONT_S) <= room {
-            f.text(&short, 800.0, 10.0, style::FONT_S, style::TEXT_DIM);
+            f.text(&short, wx_x, 10.0, style::FONT_S, style::TEXT_DIM);
         }
 
         let prompt = self.prompt();

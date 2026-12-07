@@ -580,6 +580,8 @@ pub struct Layer {
     key: std::cell::Cell<Option<u64>>,
     /// Redraws so far (tests and checks).
     redraws: std::cell::Cell<u64>,
+    /// The driver could not make a complete framebuffer: draw directly from now on.
+    failed: std::cell::Cell<bool>,
 }
 
 impl Layer {
@@ -636,8 +638,18 @@ impl Frame<'_> {
                 layer.key.set(None);
             }
             if rt.is_none() {
+                if layer.failed.get() {
+                    draw(self);
+                    return;
+                }
                 let r = ffi::LoadRenderTexture(w, h);
-                if !ffi::IsRenderTextureValid(r) {
+                // An incomplete framebuffer (seen with Mesa llvmpipe under Xvfb) draws as an
+                // opaque black sheet over the map: fall back to drawing the layer directly.
+                if !ffi::IsRenderTextureValid(r) || !ffi::rlFramebufferComplete(r.id) {
+                    if ffi::IsRenderTextureValid(r) {
+                        ffi::UnloadRenderTexture(r);
+                    }
+                    layer.failed.set(true);
                     draw(self);
                     return;
                 }
