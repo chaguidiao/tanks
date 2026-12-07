@@ -80,6 +80,8 @@ pub struct Ctx<'a> {
     pub repairs: &'a mut Vec<crate::recovery::Repair>,
     /// Each side's year (what is in service).
     pub years: &'a [i32],
+    /// The scenario's seed (keyed draws that need no stream, e.g. beyond-repair).
+    pub seed: u64,
 }
 
 impl<'a> Ctx<'a> {
@@ -908,8 +910,14 @@ fn recover_step(p: &mut Platoon, ctx: &mut Ctx) {
             RecoveryStep::Unhooking => {
                 if ctx.tick >= job.until {
                     drop_tow(ctx.world, k);
-                    let done_tick = ctx.tick + ticks(ctx.logistics.repair_mobility_s.get());
-                    ctx.repairs.push(Repair { k: t, platoon: ctx.world.platoon[t], done_tick });
+                    let share = ctx.logistics.beyond_repair_share.as_ref().map_or(0.0, |s| s.get());
+                    if crate::recovery::beyond_repair(ctx.seed, t, share) {
+                        let vehicle = ctx.world.callsign[t].clone();
+                        ctx.report(p, PlatoonReport::BeyondRepair { vehicle });
+                    } else {
+                        let done_tick = ctx.tick + ticks(ctx.logistics.repair_mobility_s.get());
+                        ctx.repairs.push(Repair { k: t, platoon: ctx.world.platoon[t], done_tick });
+                    }
                     recovered = recovered.saturating_add(1);
                     job.target = None;
                     job.step = RecoveryStep::Idle;

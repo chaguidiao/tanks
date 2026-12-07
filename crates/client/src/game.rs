@@ -4285,6 +4285,7 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: RECOVERY COMPLETE, {recovered} AT UMCP.")
                 }
                 PlatoonReport::Repaired { vehicle } => format!("{vehicle}: REPAIRED AT UMCP, OPERATIONAL."),
+                PlatoonReport::BeyondRepair { vehicle } => format!("{cs}: {vehicle} BEYOND REPAIR, EVACUATING."),
                 PlatoonReport::SetInPosition { hull_down, turret_down, exposed, masked, facing } => {
                     let masked = if *masked > 0 { format!(", {masked} MASKED") } else { String::new() };
                     format!(

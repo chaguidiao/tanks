@@ -775,6 +775,11 @@ pub enum PlatoonReport {
     Repaired {
         vehicle: String,
     },
+    /// `vehicle`, recovered to the collection point, is beyond the unit's repair and is
+    /// evacuated (TODO C6): it stays immobilised for the rest of the battle.
+    BeyondRepair {
+        vehicle: String,
+    },
     /// An off-map LOGPAC arrived: `refuel` = fuel, else ammunition.
     LogpacReceived {
         refuel: bool,

@@ -1228,12 +1228,17 @@ impl Sim {
                 recalled: Vec::new(),
                 repairs: &mut self.repairs,
                 years: &self.years,
+                seed: self.scenario.seed,
             };
             platoon_ai::step(&mut self.platoons, &mut ctx);
             for (side, cmd) in sim_cmds {
                 self.apply(&TimedCommand { tick, side, cmd, immediate: true, generated: true }, &mut events);
             }
-            // Repairs at the collection point (plan M8C-RECOVERY §3).
+            // Repairs at the collection point (plan M8C-RECOVERY §3), firepower kills too (C6).
+            if let Some(rs) = self.data.logistics.repair_firepower_s.as_ref() {
+                let near = 4.0 * self.data.logistics.hitch_m.get().max(10.0);
+                recovery::firepower_repairs(&self.world, &mut self.repairs, rs.get(), near, tick);
+            }
             for r in recovery::repair_step(&mut self.world, &mut self.repairs, tick) {
                 if let Some(pid) = r.platoon {
                     events.push(Event::PlatoonReport {
@@ -3514,7 +3519,7 @@ impl Sim {
 /// Behaviour version of the simulation. A replay records it and is only played back by a build
 /// with the same version: bump it whenever a change makes an old command log play out
 /// differently (plan M8B-INFANTRY §8, DESIGN.md §14 #29). Replays from before versioning read as 0.
-pub const SIM_VERSION: u32 = 13;
+pub const SIM_VERSION: u32 = 14;
 
 /// A recorded game: scenario id plus the external command log. Re-simulating it reproduces the
 /// game exactly (determinism), which is what the after-action review and replays rely on.
