@@ -23,7 +23,8 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
   run     --scenario <id> [--seconds <s>] [--move <x,y>] [--seed <n>] [--summary]
                                                                        run a scenario headless (--summary: one CSV line;
                                                                        default --seconds: time limit + 60; --no-air: without
-                                                                       either side's air support)
+                                                                       either side's air support; --plans [--contacts]: plans
+                                                                       and contacts once a minute)
   detect  [--observer <vehicle|squad>] [--squad <id>] [--posture moving,halted,dug_in] [--ranges m,..] [--hour h]
           [--cover <landcover>] [--year y] [--trials n] [--out <csv>]   infantry time-to-detect by posture
   firefight [--shooter <squad>] [--target <squad>] [--weapons all|<name part>,..] [--posture halted,..]
@@ -644,6 +645,21 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
                         v.task,
                         v.plan_done
                     );
+                }
+                // --contacts: the side's live contacts and their age.
+                if a.0.iter().any(|x| x == "--contacts") {
+                    for c in pic.live_contacts() {
+                        println!(
+                            "t={:7.1}s  CONTACT {s} #{} {:?} {:?} at ({:.0},{:.0}) age {:.0}s",
+                            sim.time_s(),
+                            c.id.0,
+                            c.level,
+                            c.type_name,
+                            c.pos[0],
+                            c.pos[1],
+                            sim.time_s() - c.last_report_s
+                        );
+                    }
                 }
             }
         }
