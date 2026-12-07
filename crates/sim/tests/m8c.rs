@@ -1039,3 +1039,69 @@ fn after_tailgate_resupply_the_platoon_is_still_set_in_its_position() {
     run(&mut sim, 2.0);
     assert_eq!(task(&sim), set);
 }
+
+/// TODO C5 (plan M8C-TAILGATE-TRUCKS §8 #4): emptied trucks sent to a supply point take on a
+/// full load of their type there, and their own fuel, from its stock (conserved), and report.
+#[test]
+fn emptied_trucks_reload_at_a_supply_point() {
+    let ds = data();
+    let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
+    let mut sc = trucks_scenario(vec![]);
+    let stocked = 2000;
+    sc.sides[0].supply_points = vec![SupplyPointDef {
+        callsign: "SP 1".into(),
+        position: [900.0, 1500.0],
+        unlimited: false,
+        fuel_l: 30000.0,
+        rounds: ["apfsds_120_early", "apfsds_120a", "heat_120a", "smoke_120"]
+            .iter()
+            .map(|a| (a.to_string(), stocked))
+            .collect(),
+        smoke_salvos: 0,
+    }];
+    let mut sim = Sim::new(&sc, ds.clone(), m).unwrap();
+    let stock = |sim: &Sim| {
+        let p = sim.perceived(SideId(0)).supply_points[0].clone();
+        (p.rounds.iter().map(|r| r.1).sum::<u32>(), p.fuel_l)
+    };
+    let load = |sim: &Sim, k: usize| sim.truth().cargo_load[k].clone().unwrap();
+    let full_rounds: u32 = load(&sim, 4).rounds.iter().sum();
+    let full_fuel = load(&sim, 5).fuel_l;
+    assert_eq!(full_rounds, ds.vehicle("m977").unwrap().cargo.as_ref().unwrap().main_gun_rounds);
+    {
+        let w = sim.truth_mut();
+        for k in [4, 5] {
+            let c = w.cargo[k].as_mut().unwrap();
+            c.rounds.iter_mut().for_each(|n| *n = 0);
+            c.fuel_l = 0.0;
+            w.mobility[k].as_mut().unwrap().fuel_l *= 0.5;
+        }
+    }
+    let point_before = stock(&sim);
+    let pid = sim.perceived(SideId(0)).platoons.iter().find(|p| p.callsign == "SUP").unwrap().id;
+    sim.submit_immediate(SideId(0), Command::Resupply { platoon: pid, point: 0 });
+    let mut complete = None;
+    for _ in 0..4000 {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { report: PlatoonReport::Resupplied { complete: c }, platoon, .. } = e
+                && platoon == pid
+            {
+                complete = Some(c);
+            }
+        }
+        if complete.is_some() {
+            break;
+        }
+    }
+    assert_eq!(complete, Some(true), "the trucks report a full reload");
+    let w = sim.truth();
+    let cargo_rounds: u32 = w.cargo[4].as_ref().unwrap().rounds.iter().sum();
+    assert_eq!(cargo_rounds, full_rounds);
+    assert!((w.cargo[5].as_ref().unwrap().fuel_l - full_fuel).abs() < 1e-6);
+    let tank = ds.vehicle("m977").unwrap().mobility.fuel_capacity_l.get();
+    assert!(w.mobility[4].as_ref().unwrap().fuel_l > tank - 1.0, "the truck's own tank is filled");
+    // Stock conserved: what the trucks took left the point.
+    let after = stock(&sim);
+    assert_eq!(point_before.0 - after.0, full_rounds);
+    assert!(after.1 < point_before.1 - full_fuel + 1.0);
+}

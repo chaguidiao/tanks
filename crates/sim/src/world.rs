@@ -261,6 +261,9 @@ pub struct World {
     pub coax: Vec<Option<SmallArmState>>,
     /// What a supply truck carries (M8c tailgate resupply); `Some` marks a supply vehicle.
     pub cargo: Vec<Option<crate::logistics::Stock>>,
+    /// A supply truck's full load of its type (its capacity shared over the side's rounds), what
+    /// a reload at a supply point brings it back to (TODO C5).
+    pub cargo_load: Vec<Option<crate::logistics::Stock>>,
     /// Tow gear of a recovery vehicle (M8c recovery); `Some` marks a recovery vehicle.
     pub tow: Vec<Option<crate::recovery::TowGear>>,
     /// Flight state of an aircraft (plan AIR-SUPPORT §2.1); `Some` marks an aircraft.
@@ -417,6 +420,7 @@ impl World {
         self.carrier.push(None);
         self.coax.push(None);
         self.cargo.push(None);
+        self.cargo_load.push(None);
         self.tow.push(None);
         let k = self.len() - 1;
         if let Some(c) = carrier
@@ -484,6 +488,7 @@ impl World {
         self.coax.push(def.coax.as_ref().map(|c| SmallArmState::new(0, c)));
         // Filled once every unit is placed (the default cargo depends on the side's vehicles).
         self.cargo.push(def.cargo.as_ref().map(|_| crate::logistics::Stock::default()));
+        self.cargo_load.push(None);
         self.tow.push(def.recovery.as_ref().map(|_| crate::recovery::TowGear::default()));
         id
     }

@@ -117,11 +117,20 @@ pub struct ServiceState {
     pub goal: Vec2,
     /// For the picture only (follows from the fields above and positions; not hashed).
     pub stage: ServiceStage,
+    /// A supply truck's reload at the point (TODO C5): the share of its full load reached (0-1).
+    pub reload: f64,
 }
 
 impl ServiceState {
     pub fn new() -> Self {
-        Self { done: false, short: false, credit: [0.0; 4], goal: [f64::NAN, f64::NAN], stage: ServiceStage::ToPoint }
+        Self {
+            done: false,
+            short: false,
+            credit: [0.0; 4],
+            goal: [f64::NAN, f64::NAN],
+            stage: ServiceStage::ToPoint,
+            reload: 0.0,
+        }
     }
 
     /// In the queue at a supply point, until a station falls free.
@@ -134,6 +143,7 @@ impl ServiceState {
         for c in self.credit {
             h.f64(c);
         }
+        h.f64(self.reload);
     }
 }
 
@@ -233,6 +243,67 @@ pub fn transfer(
         st.credit[SMOKE] = 0.0;
     }
     !wants
+}
+
+/// Reload a supply truck's `cargo` from a supply point's stock towards its full `load` for `dt`
+/// seconds (TODO C5; plan M8C-TAILGATE-TRUCKS §8 #4; FM 17-15 (1996): the LOGPAC trucks are
+/// reloaded at the supply point and go forward again). The truck's share of its load grows by
+/// `dt / reload_s`; every item is filled up to that share, as far as the point holds it, so the
+/// stock is conserved. Returns true when the load is full or the point has nothing more of what
+/// the truck lacks.
+pub fn reload(
+    cargo: &mut Stock,
+    load: &Stock,
+    point: &mut Stock,
+    st: &mut ServiceState,
+    reload_s: f64,
+    dt: f64,
+) -> bool {
+    st.reload = (st.reload + dt / reload_s.max(1.0)).min(1.0);
+    let share = st.reload;
+    let fuel_to = load.fuel_l * share;
+    if cargo.fuel_l < fuel_to {
+        let give = (fuel_to - cargo.fuel_l).min(if point.unlimited { f64::INFINITY } else { point.fuel_l });
+        cargo.fuel_l += give;
+        if !point.unlimited {
+            point.fuel_l -= give;
+        }
+    }
+    cargo.rounds.resize(load.rounds.len().max(cargo.rounds.len()), 0);
+    for (i, &full) in load.rounds.iter().enumerate() {
+        let to = (full as f64 * share).floor() as u32;
+        if cargo.rounds[i] < to {
+            let need = to - cargo.rounds[i];
+            let give = if point.unlimited { need } else { need.min(point.rounds.get(i).copied().unwrap_or(0)) };
+            cargo.rounds[i] += give;
+            if !point.unlimited {
+                point.rounds[i] -= give;
+            }
+        }
+    }
+    let smoke_to = (load.smoke_salvos as f64 * share).floor() as u32;
+    if cargo.smoke_salvos < smoke_to {
+        let need = smoke_to - cargo.smoke_salvos;
+        let give = if point.unlimited { need } else { need.min(point.smoke_salvos) };
+        cargo.smoke_salvos += give;
+        if !point.unlimited {
+            point.smoke_salvos -= give;
+        }
+    }
+    let lacks_fuel = cargo.fuel_l < load.fuel_l - 1e-6 && (point.unlimited || point.fuel_l > 1e-6);
+    let lacks_rounds =
+        load.rounds.iter().enumerate().any(|(i, &full)| {
+            cargo.rounds[i] < full && (point.unlimited || point.rounds.get(i).is_some_and(|&n| n > 0))
+        });
+    let lacks_smoke = cargo.smoke_salvos < load.smoke_salvos && (point.unlimited || point.smoke_salvos > 0);
+    !(lacks_fuel || lacks_rounds || lacks_smoke)
+}
+
+/// Whether a truck's cargo is short of its full load in anything.
+pub fn short_of(cargo: &Stock, load: &Stock) -> bool {
+    cargo.fuel_l < load.fuel_l - 1e-6
+        || cargo.smoke_salvos < load.smoke_salvos
+        || load.rounds.iter().enumerate().any(|(i, &n)| cargo.rounds.get(i).copied().unwrap_or(0) < n)
 }
 
 /// Fuel a vehicle must lack before a truck stops to fill it (l): an idling engine is never quite

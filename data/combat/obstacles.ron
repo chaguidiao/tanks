@@ -80,6 +80,19 @@
             clear_pressure: (value: 0.95, source: "estimate", confidence: estimate),
             clear_full_width: (value: 0.7, source: "estimate", confidence: estimate),
             strikes: (value: 2.0, source: "estimate: as the Western roller (FM 20-32 ch. 10)", confidence: estimate)),
+        // TODO D9: the M58 mine-clearing line charge on its trailer, towed by a tank of the breach
+        // force (FM 90-13-1 (1991) and FM 3-34.2 (2000) breach organisation). No Red kit: the
+        // Soviet UR-77 is a vehicle of its own, not a kit (a mod can add it as a vehicle later).
+        (id: "miclic_b", name: "LINE CHARGE (M58 MICLIC)", kind: line_charge, in_service: (from: 1985),
+            fits: ["m1", "m1a1", "m1a2_sep"],
+            breach_speed_mps: (value: 3.0, source: "estimate", confidence: estimate, notes: "Only the drive to the launch point with the trailer in tow; the breach itself is the blast."),
+            clear_pressure: (value: 0.9, source: "FM 20-32 (1998) ch. 10: the line charge is effective against single-impulse, pressure-fuzed anti-tank mines; estimate of the share", confidence: low),
+            clear_full_width: (value: 0.3, source: "FM 20-32 (1998) ch. 10: not effective against magnetically fuzed and blast-resistant mines, so the lane must be proofed; estimate of the share", confidence: estimate,
+                notes: "Tilt rods near the charge are broken by the blast; magnetic and double-impulse fuzes mostly survive it."),
+            charges: (value: 1.0, source: "FM 20-32 (1998) ch. 10: one line charge on the trailer; reloading it is a long job left out here", confidence: medium),
+            lane_length_m: (value: 100.0, source: "FM 20-32 (1998) ch. 10: one charge clears a lane about 100 m long (14 m wide; the marked vehicle lane stays lane_width_m)", confidence: medium),
+            fire_s: (value: 90.0, source: "estimate", confidence: estimate, notes: "Halt, uncover and arm the rocket, fire, detonate the charge once it has landed: a minute or two."),
+            standoff_m: (value: 60.0, source: "estimate", confidence: estimate, notes: "The rocket pulls the charge out ahead of the trailer; the charge lands some tens of metres in front of the launcher, which therefore stops short of the obstacle.")),
     ],
     lane_width_m: (value: 4.5, source: "FM 20-32 (1998) ch. 10, initial lane marking: a mounted lane is 4.5 m wide", confidence: high),
     lane_overrun_m: (value: 100.0, source: "FM 20-32 (1998) ch. 10: the plough starts about 100 m short of the estimated leading edge and goes on 100 m past the far edge", confidence: high),

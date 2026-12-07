@@ -431,6 +431,10 @@ A platoon halted at an obstacle goes on by itself once a lane through it is open
 
 Obstacles are meant to be **covered by fire**: the defender watches them, and a breach under fire is costly. Do it as the manuals say: suppress the defenders (overwatch, artillery), obscure the breach with smoke, then reduce the obstacle and push through.
 
+The computer's commanders do the same. An attacking commander that knows of an obstacle across its approach (seen, met, or **reported** in the briefing: recce has found it, and it is on the map from the start) and has a platoon with a plough, a roller or engineers plans a **deliberate breach**: the breach platoon goes for the point of breach with ON OBSTACLE: BREACH, the others wait hull-down about 500 m short of the obstacle and overwatch, smoke is called beyond the point of breach as the breach platoon closes, and its fire missions go first on the enemy covering the breach; the others follow through the lane once it is open (or after 15 minutes). A defending commander picks the position that watches its own obstacles, and calls fire first on any enemy held at them.
+
+In a quick battle with **SUPPORT** set for the defender, the minefield is laid on the attacker's route where the defence on the objective can see it, and bridges on that route are prepared for demolition, blown when the enemy comes within 600 m. A bridge is never prepared if blowing it would leave the attacker no way onto the objective (a ford or another bridge must remain).
+
 **Bridges** carry a load class (MLC, shown when zoomed in on a bridge that has its own). A tank heavier than the class does not plan over it. A defender may have a bridge prepared for demolition: it is blown at a set time, on a code word, or when the enemy comes close, and the drill then plans round to another crossing.
 
 ::fig o-breach | crop=480,150,780,560 | w=70 | A plough tank's lane through a minefield (two lines), and the platoon going through it.
@@ -655,7 +659,7 @@ Every row works like the scenario editor's: click or <kbd>→</kbd>/<kbd>=</kbd>
 | **PLATOON 1–4** | Platoon type (tank, mechanised with squads, scouts) and vehicle. **AUTO** is the side's standard vehicle for the year; you may pick any vehicle of the class in service that year, including the other side's, or a configuration from the workshop |
 | **STRENGTH**, **MIX** | The enemy's size against yours. **DOCTRINAL** uses the planning ratio for the mission (an attacker wants 3:1 against a prepared defence, FM 3-90-1); **WEAK**, **STRONG** and **EVEN** move it. The mix is tanks, mechanised or combined arms (with a recon element ahead when the enemy attacks) |
 | **TANKS**, **MECHANISED** | The enemy's vehicle for those platoons, **AUTO** or your choice |
-| **SUPPORT** | Artillery for either side, and a minefield in front of whichever side defends |
+| **SUPPORT** | Artillery for either side, and for whichever side defends a minefield on the attacker's route and bridges on it prepared for demolition (see Obstacles and breaching) |
 | **ASSISTS** | **FAST REPORTS** (your reports and orders take the doctrine's shortest delay), **FULL RESUPPLY** (an unlimited supply point behind your start), **SHORT BATTLE** (20 minutes, the forces closer). Assists never show you anything your crews have not reported, and every briefing and result lists them |
 
 **L** or the small box at the left of a row locks it; **RANDOMISE** (<kbd>R</kbd>) rolls every unlocked row. The preview generates the battle in the background as you change rows: the objective, your start (blue) and an arrow for the enemy's direction, with the briefing below. The enemy's positions are for you to find out. **START** (<kbd>Enter</kbd>) opens the game in the planning phase, as a scenario does. **SAVE SCENARIO** writes the generated battle to the scenario list (as `<ID>-CUSTOM`), where the scenario editor can change it.

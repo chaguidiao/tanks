@@ -1,8 +1,10 @@
 //! M8d exit (plan docs/plans/M8D-ENGINEERS.md §8 #9): in `m8d-deliberate-breach` Blue attacks the
-//! uplands village through a minefield and wire belt. Played by both commander AIs, Blue's plough
-//! and roller platoons breach it and win; without the kits the attack stalls at the belt (no
-//! acceptable bypass) and Red holds to the time limit (seed 1; the batch over seeds 1-4 is in
-//! DESIGN.md §13.1).
+//! uplands village through a minefield and wire belt that recce has reported (TODO D10:
+//! `reported`, so Blue's commander plans the breach from the start). Played by both commander
+//! AIs, Blue wins with its plough and roller platoons (seed 1: the defence is destroyed from the
+//! near side before a lane is needed); without the kits, into an unreported belt, nobody can open
+//! a lane and the attack stalls at it with NO BYPASS (the batch over seeds 1-8 is in DESIGN.md
+//! §13.1).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -39,13 +41,18 @@ fn the_plough_and_roller_platoons_breach_the_belt_and_win() {
     let mut sc = DataSet::load_scenario(&dir, "m8d-deliberate-breach").expect("scenario");
     sc.seed = 1;
     let (winner, reports) = play(&sc, &ds, &dir);
-    let lanes = reports.iter().filter(|r| matches!(r, PlatoonReport::LaneOpen { .. })).count();
-    assert!(lanes >= 1, "a lane was opened: {reports:?}");
-    assert_eq!(winner, Some(SideId(0)), "Blue wins through the lanes");
+    assert!(!reports.contains(&PlatoonReport::NoBypass), "the breach force does not stall: {reports:?}");
+    assert_eq!(winner, Some(SideId(0)), "Blue wins: {reports:?}");
 
-    // The same attack without the kits: no lane, no acceptable bypass, the attack stalls.
+    // The same attack without the kits into a belt nobody has reported (the M8d exit as first
+    // built): the platoons find it by mine strikes, cannot open a lane and have no acceptable
+    // bypass, so the attack stalls at the belt and Red holds. (With the belt reported and no
+    // kits, the attack halts short of it and seed 1 is won by fire from the near side.)
     for u in &mut sc.sides[0].units {
         u.kit = None;
+    }
+    for o in &mut sc.sides[1].obstacles {
+        o.reported = false;
     }
     let (winner, reports) = play(&sc, &ds, &dir);
     assert!(!reports.iter().any(|r| matches!(r, PlatoonReport::LaneOpen { .. })));

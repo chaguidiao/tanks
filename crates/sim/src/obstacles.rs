@@ -102,6 +102,9 @@ pub struct KitState {
     /// Mine strikes it has taken (rollers wear out).
     pub strikes: u32,
     pub wrecked: bool,
+    /// Line charges fired, and when the next one was set up at its launch point (tick).
+    pub fired: u32,
+    pub armed: Option<u64>,
 }
 
 /// What a body moving through an obstacle cell meets.
@@ -240,7 +243,7 @@ impl ObstacleField {
         let mut fitted = BTreeMap::new();
         for (k, id) in kits {
             let kit = model.kit_index(id).ok_or_else(|| format!("unknown kit '{id}'"))?;
-            fitted.insert(*k, KitState { kit, strikes: 0, wrecked: false });
+            fitted.insert(*k, KitState { kit, strikes: 0, wrecked: false, fired: 0, armed: None });
         }
         let mut demolitions = Vec::new();
         for (si, s) in scenario.sides.iter().enumerate() {
@@ -419,6 +422,8 @@ impl ObstacleField {
             h.u64(*k as u64);
             h.u32(s.strikes);
             h.u8(s.wrecked as u8);
+            h.u32(s.fired);
+            h.u64(s.armed.map_or(0, |t| t + 1));
         }
         for d in &self.demolitions {
             h.u8(d.blown as u8);
