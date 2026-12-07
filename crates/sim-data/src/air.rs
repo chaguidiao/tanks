@@ -387,6 +387,22 @@ pub struct AirModel {
     /// it, is an air attack on the platoon (m); distance a platoon disperses off the attack line.
     pub air_attack_radius_m: Stat<f64>,
     pub disperse_m: Stat<f64>,
+    /// Ground laser target designator with the side's terminal controller (the JTAC chain is
+    /// abstracted into the request, decision #4): a LASER mark cues the aircrew and lets them drop
+    /// laser-guided bombs. None = no laser marks.
+    #[serde(default)]
+    pub laser_designator: Option<LaserDesignatorDef>,
+}
+
+/// A ground laser target designator (plan AIR-SUPPORT §3.3).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LaserDesignatorDef {
+    pub name: String,
+    pub in_service: ServiceDates,
+    pub source: String,
+    pub confidence: crate::Confidence,
+    #[serde(default)]
+    pub notes: Option<String>,
 }
 
 /// Commander AI use of air support (plan §8; `DoctrinePack::air_support`).
@@ -450,7 +466,7 @@ mod tests {
     #[test]
     fn aircraft_load_with_dated_loads_and_resolve_to_targets() {
         let ds = ds();
-        for id in ["a10a", "su25", "ah1f", "ah64a", "ah64d", "mi24v", "ka50", "ka52"] {
+        for id in ["a10a", "a10c", "su25", "ah1f", "ah64a", "ah64d", "mi24v", "ka50", "ka52"] {
             let a = ds.aircraft(id).unwrap_or_else(|| panic!("{id}"));
             let year = a.in_service.from;
             let load = a.load_for(None, year).unwrap_or_else(|| panic!("{id}: a load in {year}"));

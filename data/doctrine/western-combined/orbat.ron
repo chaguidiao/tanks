@@ -23,6 +23,6 @@
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
-    aircraft: ["ah64d", "ah64a", "ah1f", "a10a"],
+    aircraft: ["ah64d", "ah64a", "ah1f", "a10c", "a10a"],
     air_defence: ["m163", "manpads_b"],
 )

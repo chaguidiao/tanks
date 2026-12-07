@@ -4400,6 +4400,7 @@ fn air_text(cs: &str, report: &sim::AirReport) -> String {
                 sim::AirDeny::Rearming => "REARMING",
                 sim::AirDeny::DangerClose => "DANGER CLOSE, NOT ACCEPTED",
                 sim::AirDeny::WrongTask => "WRONG TASK FOR THE ASSET",
+                sim::AirDeny::NoLaser => "NO LASER DESIGNATOR",
             }
         ),
         R::OnStation => format!("{cs}: ON STATION, IN POSITION."),
