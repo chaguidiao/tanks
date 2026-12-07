@@ -1110,6 +1110,14 @@ impl Sim {
             self.apply(&c, &mut events);
         }
 
+        // 1a'. Scheduled weather changes (TODO J11); none in most scenarios.
+        if self.weather.has_changes()
+            && let Some(w) = self.weather.advance(tick as f64 * DT)
+        {
+            self.smoke.set_wind(w.wind.0, w.wind.1);
+            events.push(Event::WeatherChanged { label: w.label, visibility_m: w.visibility_m });
+        }
+
         // 1b. Triggers (1 Hz): release contingency orders as code words.
         if tick.is_multiple_of(PLATOON_AI_EVERY) {
             for si in 0..self.sides.len() {
@@ -3376,6 +3384,10 @@ impl Sim {
         }
         for s in &self.sides {
             h.u64(s.triggers.iter().filter(|t| t.fired).count() as u64);
+        }
+        // Weather changes (TODO J11): only with a schedule, so other hashes stay.
+        if self.weather.has_changes() {
+            h.u64(self.weather.applied() as u64);
         }
         // Radar locations (TODO F13): only with radars, so other hashes stay.
         if !self.radars.is_empty() {

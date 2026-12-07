@@ -7,6 +7,7 @@
 //!        [--screenshot <png> [--frames <n>] [--order <unit-or-platoon>:<x>,<y>[,<x>,<y>..]] [--bp <platoon>:<x>,<y>,<deg>]
 //!         [--pl -:<x>,<y>,<x>,<y>..] [--plan <platoon>:<x>,<y>,..|@<plan.ron> [--plan-draft]]
 //!         [--advance <s>] [--code-word <name>] [--advance <s>].. [--aar] [--save-replay <ron>]
+//!         [--aar-replay <ron>] (re-simulate a saved replay and open its AAR)
 //!         [--zoom <m-per-px>] [--center <x>,<y>] [--layer relief|slope|traffic|cover]]
 //!         [--rclick <x>,<y>[,<hold_s>]] [--click <x>,<y>] [--keys <k>,..]
 //! ```
@@ -22,6 +23,7 @@ mod format;
 mod game;
 mod hud;
 mod keys;
+mod lang;
 mod mapscreen;
 mod menu;
 mod quick;
@@ -60,6 +62,8 @@ struct Opts {
     shift: bool,
     aar: bool,
     save_replay: Option<String>,
+    /// `--aar-replay <ron>`: re-simulate a saved replay and open the AAR on it (TODO J6).
+    aar_replay: Option<String>,
     screenshot: Option<String>,
     frames: u32,
     /// ("--order" | "--bp", callsign, numbers)
@@ -96,6 +100,7 @@ impl Opts {
             || self.aar
             || self.pause
             || self.save_replay.is_some()
+            || self.aar_replay.is_some()
             || !self.orders.is_empty()
             || !self.timeline.is_empty()
             || !self.plans.is_empty()
@@ -161,6 +166,7 @@ fn opts() -> Result<Opts, String> {
         shift: a.iter().any(|x| x == "--shift"),
         aar: a.iter().any(|x| x == "--aar"),
         save_replay: get("--save-replay"),
+        aar_replay: get("--aar-replay"),
         screenshot: get("--screenshot"),
         frames: get("--frames").and_then(|v| v.parse().ok()).unwrap_or(6),
         orders,
@@ -492,6 +498,10 @@ fn run() -> Result<(), String> {
             && frame >= o.frames
         {
             app.gfx.screenshot(path);
+            // The contour cache (TODO N3): redraws against frames, for scripted checks.
+            if let Screen::Map(ms) = &app.screen {
+                eprintln!("contour layer: {} redraws in {frame} frames", ms.view.contour_redraws());
+            }
             break;
         }
     }
@@ -506,7 +516,22 @@ impl App {
     /// Scripted start (CLI options): load synchronously, apply orders, advance.
     fn direct(&mut self, o: &Opts) -> Result<MapScreen, String> {
         let load = |id: &str| DataSet::load_scenario(&self.data_dir, id).map_err(|e| e.to_string());
+        let replay = match &o.aar_replay {
+            Some(path) => {
+                let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+                Some(sim::Replay::from_ron(&text).map_err(|e| format!("{path}: {e}"))?)
+            }
+            None => None,
+        };
+        let from_replay = match &replay {
+            Some(r) => Some(match &r.scenario_def {
+                Some(d) => d.clone(),
+                None => load(&r.scenario)?,
+            }),
+            None => None,
+        };
         let scenario = match (&o.scenario, &o.map) {
+            _ if from_replay.is_some() => from_replay,
             (Some(s), _) => Some(load(s)?),
             (None, Some(_)) => None,
             (None, None) => Some(load("m1-move")?),
@@ -521,14 +546,17 @@ impl App {
                 .map_err(|e| e.to_string())?,
         );
         let ctx = self.ctx();
-        let mut ms = match scenario {
-            Some(s) if o.scenario_editor && !o.edit => MapScreen::scenario_editor(map, s, &ctx),
-            Some(s) if !o.edit => MapScreen::game(map, s, &ctx)?,
-            _ => {
-                let pkg = AuthoringPackage::load(&workflow::map_dir(&self.data_dir, &map_ref.id))
-                    .map_err(|e| e.to_string())?;
-                MapScreen::terrain_editor(map_ref.id.clone(), map, pkg, &ctx)
-            }
+        let mut ms = match (scenario, &replay) {
+            (Some(s), Some(r)) => MapScreen::replay(map, s, r, &ctx)?,
+            (scenario, _) => match scenario {
+                Some(s) if o.scenario_editor && !o.edit => MapScreen::scenario_editor(map, s, &ctx),
+                Some(s) if !o.edit => MapScreen::game(map, s, &ctx)?,
+                _ => {
+                    let pkg = AuthoringPackage::load(&workflow::map_dir(&self.data_dir, &map_ref.id))
+                        .map_err(|e| e.to_string())?;
+                    MapScreen::terrain_editor(map_ref.id.clone(), map, pkg, &ctx)
+                }
+            },
         };
         if let Some(l) = &o.layer {
             ms.view.base = match l.as_str() {

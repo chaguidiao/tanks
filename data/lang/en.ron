@@ -1,0 +1,52 @@
+// English UI strings (TODO J7): the client's string table. English is the only language shipped;
+// this file is built into the client, so it is always complete. A translation is a copy of this
+// file as `data/lang/<code>.ron` with the texts translated and the ids kept; ids it leaves out
+// fall back to English. `{name}` marks a value the client fills in (callsign, grid, number);
+// keep every placeholder of a text in its translation.
+//
+// Ids are grouped by screen: `title.*`, `main.*`, `list.*`, `select.*`, `loading.*`.
+{
+    "title.name": "T A N K S",
+    "title.sub": "TANK COMMAND SIMULATION",
+    "title.line": "PLATOONS · DOCTRINE · TERRAIN · FOG OF WAR",
+    "title.press": "PRESS ANY KEY",
+
+    "main.resume": "RESUME  {name}",
+    "main.quick": "QUICK BATTLE",
+    "main.scenarios": "SCENARIOS",
+    "main.scenario_editor": "SCENARIO EDITOR",
+    "main.terrain_editor": "TERRAIN EDITOR",
+    "main.workshop": "WORKSHOP",
+    "main.database": "DATABASE",
+    "main.options": "OPTIONS",
+    "main.quit": "QUIT",
+    "main.quick.tip": "PICK A MAP, MISSION, YEAR AND FORCES; THE GENERATOR PLACES BOTH SIDES. WHAT-IF BATCHES",
+    "main.scenarios.tip": "THE AUTHORED SCENARIOS: READ THE BRIEFING, TAKE COMMAND",
+    "main.scenario_editor.tip": "PLACE UNITS AND OBJECTIVES, SET DATE AND TIME, PLAY TEST",
+    "main.terrain_editor.tip": "SHAPE THE GROUND: HEIGHT BRUSHES, RIVERS, ROADS, FORESTS, BUILDINGS",
+    "main.workshop.tip": "CONFIGURE VEHICLES: GUN, SIGHTS, FIRE CONTROL, ARMOUR, ERA, ENGINE, ROUNDS",
+    "main.database.tip": "VEHICLES, AMMUNITION, TERRAIN, DOCTRINE AND COMBAT MODELS, WITH SOURCES",
+    "main.options.tip": "DISPLAY, CONTROLS AND MAP DEFAULTS",
+    "main.quit.tip": "EXIT TO DESKTOP",
+    "main.hint": "UP/DOWN SELECT   ENTER OPEN",
+
+    "list.back": "BACK",
+    "list.no_preview": "NO PREVIEW",
+    "list.not_generated": "MAP NOT GENERATED",
+
+    "select.new_scenario": "NEW SCENARIO",
+    "select.start_here": "START HERE",
+    "select.played": "PLAYED",
+    "select.error": "ERROR",
+    "select.start": "START",
+    "select.edit": "EDIT SCENARIO",
+    "select.play.title": "SELECT SCENARIO",
+    "select.play.sub": "YOU COMMAND THE FIRST SIDE; THE OTHER IS THE COMPUTER",
+    "select.edit.title": "SCENARIO EDITOR",
+    "select.edit.sub": "PICK A SCENARIO TO EDIT; SAVING WRITES <ID>-CUSTOM",
+    "select.none": "NO SCENARIOS IN DATA/SCENARIOS",
+    "select.briefing": "BRIEFING",
+
+    "loading.title": "LOADING",
+    "loading.failed": "LOADING FAILED",
+}

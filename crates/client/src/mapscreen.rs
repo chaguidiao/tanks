@@ -144,6 +144,22 @@ impl MapScreen {
         Ok(ms)
     }
 
+    /// A saved battle, re-simulated from its replay and opened in the AAR (TODO J6). The
+    /// scenario is played as recorded: the options' realism settings are not applied.
+    pub fn replay(
+        map: Arc<BakedMap>,
+        def: sim_data::ScenarioDef,
+        replay: &sim::Replay,
+        ctx: &Ctx,
+    ) -> Result<Self, String> {
+        let (id, class) = (def.map.id.clone(), traffic_class(&def));
+        let game = Box::new(Game::from_replay(replay, def, ctx.ds.clone(), map.clone())?);
+        let mode = Mode::Game { game, from_editor: None, end_closed: true };
+        let mut ms = Self::new(id, map, &class, mode, ctx.settings);
+        ms.fit_pending = true;
+        Ok(ms)
+    }
+
     pub fn scenario_editor(map: Arc<BakedMap>, def: sim_data::ScenarioDef, ctx: &Ctx) -> Self {
         let (id, class) = (def.map.id.clone(), traffic_class(&def));
         let editor = Box::new(ScenarioEditor::new(def, ctx.ds));

@@ -748,7 +748,7 @@ pub enum BatteryStatus {
     /// A mission is under way: aiming at `at`, with `volleys_left` still to fire (0 = last rounds in flight).
     Mission {
         at: Vec2,
-        smoke: bool,
+        kind: FireKind,
         volleys_left: u32,
         impact_in_s: Option<f64>,
     },

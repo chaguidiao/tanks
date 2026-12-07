@@ -708,7 +708,7 @@ impl Game {
             Pick::FireSmoke => StepAction::FireSmoke { at: world, rounds: 1 },
             Pick::CallFire(kind) => {
                 let Some(battery) = battery else { return };
-                let volleys = if kind == FireKind::He { 3 } else { 1 };
+                let volleys = super::fire_volleys(kind);
                 StepAction::CallForFire { battery, at: world, kind, volleys }
             }
             Pick::RequestAir(asset) => {
@@ -1044,6 +1044,10 @@ impl Game {
                 vec![
                     MenuItem::new("HE...", act(ActKind::Pick(Pick::CallFire(FireKind::He)))),
                     MenuItem::new("SMOKE...", act(ActKind::Pick(Pick::CallFire(FireKind::Smoke)))),
+                    {
+                        let m = MenuItem::new("MINES...", act(ActKind::Pick(Pick::CallFire(FireKind::Mines))));
+                        if self.mines_available() { m } else { m.disabled("NO MINE ROUNDS") }
+                    },
                 ],
             )
             .key(key);
@@ -1525,7 +1529,7 @@ impl Game {
                 StepAction::EngineSmoke(on) => format!("ENG SMK {}", if *on { "ON" } else { "OFF" }),
                 StepAction::FireSmoke { .. } => "SMK RD".into(),
                 StepAction::CallForFire { kind, .. } => {
-                    format!("FIRE {}", if *kind == FireKind::He { "HE" } else { "SMK" })
+                    format!("FIRE {}", super::fire_kind_short(*kind))
                 }
                 StepAction::Report => "REPORT".into(),
                 StepAction::RequestAir { request, .. } => match request {
@@ -1967,6 +1971,15 @@ mod tests {
 
     /// Blue `units` on a flat synthetic map edited by `edit`, the planning phase over.
     fn game_with(blue: Vec<UnitDef>, edit: impl FnOnce(&mut AuthoringPackage)) -> Game {
+        game_scenario(blue, edit, |_| {})
+    }
+
+    /// As `game_with`, with the scenario edited by `scenario` before the game starts.
+    fn game_scenario(
+        blue: Vec<UnitDef>,
+        edit: impl FnOnce(&mut AuthoringPackage),
+        scenario: impl FnOnce(&mut ScenarioDef),
+    ) -> Game {
         let ds = Arc::new(DataSet::load(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")).unwrap());
         let manifest = MapManifest {
             id: "synthetic".into(),
@@ -2018,6 +2031,8 @@ mod tests {
             configs: Vec::new(),
             generated: None,
         };
+        let mut sc = sc;
+        scenario(&mut sc);
         let mut g = Game::new(sc, ds, map).unwrap();
         g.execute();
         g
@@ -2504,6 +2519,135 @@ mod tests {
         assert!(shown.iter().any(|l| l == "MOVE"));
         g.press(Cmd::BattlePosition);
         assert_eq!(g.tool, Tool::None, "B does nothing for trucks");
+    }
+
+    #[test]
+    fn a_truck_platoon_reloads_at_a_supply_point() {
+        // TODO C8: RESUPPLY on a truck platoon's card sends it to the supply point to reload.
+        let truck = UnitDef { vehicle: "m977".into(), ..unit("9-1", 900.0, "9") };
+        let mut g = game_scenario(
+            vec![unit("1-1", 700.0, "1"), truck],
+            |_| {},
+            |sc| {
+                sc.sides[0].supply_points.push(sim_data::SupplyPointDef {
+                    callsign: "SP1".into(),
+                    position: [1000.0, 300.0],
+                    unlimited: true,
+                    fuel_l: 0.0,
+                    rounds: vec![],
+                    smoke_salvos: 0,
+                });
+            },
+        );
+        let trucks = g.picture().platoons.iter().find(|p| p.callsign == "9").unwrap().id;
+        select(&mut g, Some(trucks));
+        let sources = g.resupply_sources(trucks);
+        assert_eq!(sources.len(), 1, "{sources:?}");
+        assert!(sources[0].1.contains("RELOAD"));
+        let cell = g.card().into_iter().find(|(_, b)| b.label == "RESUPPLY").unwrap().1;
+        assert!(cell.enabled && cell.value == "SP1", "{:?}", cell.value);
+        g.press(Cmd::Resupply);
+        assert_eq!(g.log.back().map(|l| l.1.as_str()), Some("TO 9: RELOAD AT SP1."));
+    }
+
+    #[test]
+    fn engineers_build_an_obstacle_from_the_card() {
+        // TODO D12: BUILD OBST takes the ENG SMOKE cell for a platoon of engineer squads; a kind
+        // from the list, then a click at each end, sends the order.
+        let squad = |cs: &str, x: f64| UnitDef {
+            vehicle: String::new(),
+            squad: Some("engineer_squad_b".into()),
+            ..unit(cs, x, "5")
+        };
+        let mut g = game_with(vec![unit("1-1", 700.0, "1"), squad("5-1", 900.0), squad("5-2", 920.0)], |_| {});
+        let id = |g: &Game, cs: &str| g.picture().platoons.iter().find(|p| p.callsign == cs).unwrap().id;
+        let tanks = id(&g, "1");
+        select(&mut g, Some(tanks));
+        assert!(g.engineer_platoon().is_none());
+        let label = |g: &Game| g.card().into_iter().find(|(i, _)| *i == 14).unwrap().1.label;
+        assert_eq!(label(&g), "ENG SMOKE");
+        let eng = id(&g, "5");
+        select(&mut g, Some(eng));
+        assert_eq!(g.engineer_platoon(), Some(eng));
+        assert_eq!(label(&g), "BUILD OBST");
+        let kinds = g.buildable_obstacles();
+        assert!(kinds.iter().any(|k| k.0 == "wire") && kinds.iter().any(|k| k.0 == "minefield"), "{kinds:?}");
+        g.press(Cmd::BuildObstacle);
+        assert!(g.build_request, "several kinds: the list opens");
+        g.build_request = false;
+        let mut fx = GameFx::default();
+        g.run_menu_act(MenuAct::BuildObstacle("wire".into(), false), [0.0, 0.0], &mut fx);
+        g.build_obstacle_click("wire".into(), None, [800.0, 1000.0]);
+        assert_eq!(g.tool, Tool::BuildObstacle { kind: "wire".into(), a: Some([800.0, 1000.0]) });
+        g.build_obstacle_click("wire".into(), Some([800.0, 1000.0]), [900.0, 1000.0]);
+        assert_eq!(g.tool, Tool::None);
+        assert!(g.log.back().is_some_and(|l| l.1.starts_with("TO 5: BUILD")), "{:?}", g.log.back());
+        // The game core takes the order: the card shows the work under way.
+        for _ in 0..20 * 120 {
+            g.sim.step();
+        }
+        let task = g.picture().platoon(eng).unwrap().task.clone();
+        assert!(task.starts_with("BUILDING OBSTACLE"), "{task}");
+        let cell = g.card().into_iter().find(|(i, _)| *i == 14).unwrap().1;
+        assert!(cell.value.ends_with('%'), "{}", cell.value);
+    }
+
+    #[test]
+    fn scatterable_mines_are_called_from_the_fires_menu() {
+        // TODO F15: a battery with mine rounds offers SCATTERABLE MINES; Y cycles to MINES.
+        let mut g = game_scenario(
+            vec![unit("1-1", 700.0, "1")],
+            |_| {},
+            |sc| {
+                sc.sides[0].fire_support.push(sim_data::BatteryAssign {
+                    callsign: "K".into(),
+                    battery: "sph155_btry".into(),
+                    position: [200.0, 100.0],
+                    he_rounds: None,
+                    smoke_rounds: None,
+                    resupplies: None,
+                });
+            },
+        );
+        assert!(g.mines_available());
+        let items = g.fire_submenu();
+        let m = items.iter().find(|i| i.label == "SCATTERABLE MINES").expect("mines item");
+        assert!(m.enabled);
+        g.press(Cmd::CallFire);
+        g.press(Cmd::CallFire);
+        g.press(Cmd::CallFire);
+        assert_eq!(g.fire_kind, FireKind::Mines);
+        let cell = g.card().into_iter().find(|(i, _)| *i == 17).unwrap().1;
+        assert_eq!(cell.value, "MINES 24");
+        g.call_for_fire([1000.0, 1200.0]);
+        assert!(g.log.back().is_some_and(|l| l.1.contains("SCATTERABLE MINES")), "{:?}", g.log.back());
+        g.press(Cmd::CallFire);
+        assert_eq!(g.fire_kind, FireKind::He, "Y goes round to HE");
+    }
+
+    #[test]
+    fn a_replay_re_simulates_into_the_same_review() {
+        // TODO J6: the AAR rebuilt from the replay alone matches the one recorded in play,
+        // graphics included, and the end state matches the recording.
+        let mut g = game();
+        let (a, _) = platoons(&g);
+        select(&mut g, Some(a));
+        g.add_phase_line(vec![[500.0, 900.0], [1200.0, 900.0]]);
+        g.issue_move(Vec::new(), [800.0, 1200.0]);
+        g.advance_ticks(20 * 90);
+        let replay = sim::Replay::record(&g.sim);
+        let (ds, map) = (g.sim.data().clone(), g.sim.map().clone());
+        let r = Game::from_replay(&replay, g.scenario.clone(), ds, map).unwrap();
+        assert_eq!(r.replayed, Some(true));
+        assert!(r.aar.as_ref().is_some_and(|v| v.source.is_some()));
+        let (live, again) = (&g.recorder, &r.recorder);
+        assert_eq!(live.frames.len(), again.frames.len());
+        let last = |rec: &crate::aar::Recorder| {
+            rec.frames.last().unwrap().units.iter().map(|u| (u.id, u.pos)).collect::<Vec<_>>()
+        };
+        assert_eq!(last(live), last(again));
+        let pls = |rec: &crate::aar::Recorder| rec.graphics_at(sim::view::SideId(0), 90.0).len();
+        assert_eq!((pls(live), pls(again)), (1, 1), "the phase line is in both reviews");
     }
 
     #[test]

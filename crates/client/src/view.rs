@@ -7,7 +7,7 @@ use terrain::features::RoadClass;
 use terrain::shade::{self, CellRect};
 
 use crate::hud::Rect;
-use crate::render::{Frame, Gfx, P2, Rgba, Tex};
+use crate::render::{Frame, Gfx, Layer, P2, Rgba, Tex};
 use crate::style;
 
 #[derive(Debug, Clone, Copy)]
@@ -125,6 +125,10 @@ pub struct MapView {
     pub overlay: Option<(Tex, [f64; 4])>,
     contour_bbox: Vec<[f32; 4]>,
     range: (f32, f32),
+    /// Contours and their labels, cached per camera and zoom band (TODO N3).
+    contour_cache: Layer,
+    /// Bumped when the baked map changes (the cache key).
+    generation: u64,
 }
 
 fn slot(b: BaseLayer) -> usize {
@@ -168,6 +172,8 @@ impl MapView {
             overlay: None,
             contour_bbox: Vec::new(),
             range: (0.0, 1.0),
+            contour_cache: Layer::default(),
+            generation: 0,
         };
         v.invalidate(baked);
         v
@@ -177,6 +183,8 @@ impl MapView {
     pub fn invalidate(&mut self, baked: &BakedMap) {
         self.textures = [None, None, None, None];
         self.range = baked.elevation.min_max();
+        self.generation += 1;
+        self.contour_cache.invalidate();
         self.contour_bbox = baked
             .contours
             .iter()
@@ -247,7 +255,8 @@ impl MapView {
             draw_features(f, cam, baked);
         }
         if self.contours {
-            self.draw_contours(f, cam, baked);
+            let key = self.contour_key(cam, baked);
+            f.cached(&self.contour_cache, key, |f| self.draw_contours(f, cam, baked));
         }
         if self.grid {
             draw_grid(f, cam, w_m, h_m);
@@ -266,6 +275,27 @@ impl MapView {
         if b[0] > a[0] && b[1] > a[1] {
             f.rect_lines(a[0], a[1], b[0] - a[0], b[1] - a[1], style::SELECT);
         }
+    }
+
+    /// What the contour image depends on: the camera (a pan or zoom redraws; the zoom band,
+    /// which picks the contour classes and labels, follows from the scale), the map and the
+    /// theme. A still camera reuses the image.
+    fn contour_key(&self, cam: &Camera, baked: &BakedMap) -> u64 {
+        let mut h = terrain::hash::StableHasher::new();
+        h.f64(cam.centre[0]);
+        h.f64(cam.centre[1]);
+        h.f64(cam.mpp);
+        h.f64(f64::from(cam.screen[0]));
+        h.f64(f64::from(cam.screen[1]));
+        h.u64(self.generation);
+        h.u64(baked.contours.len() as u64);
+        h.u64(style::map() as *const _ as usize as u64);
+        h.finish()
+    }
+
+    /// Contour redraws so far (the cache works when this stays put while the camera is still).
+    pub fn contour_redraws(&self) -> u64 {
+        self.contour_cache.redraws()
     }
 
     fn draw_contours(&self, f: &mut Frame, cam: &Camera, baked: &BakedMap) {

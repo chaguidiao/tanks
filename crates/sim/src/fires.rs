@@ -164,7 +164,7 @@ impl Battery {
         let status = match &self.mission {
             Some(m) => BatteryStatus::Mission {
                 at: m.at,
-                smoke: m.kind == FireKind::Smoke,
+                kind: m.kind,
                 volleys_left: m.volleys_left,
                 impact_in_s: self
                     .flights
@@ -176,7 +176,7 @@ impl Battery {
             None => match self.flights.iter().min_by_key(|f| f.impact_tick) {
                 Some(f) => BatteryStatus::Mission {
                     at: f.target,
-                    smoke: f.kind == FireKind::Smoke,
+                    kind: f.kind,
                     volleys_left: 0,
                     impact_in_s: Some(f.impact_tick.saturating_sub(tick) as f64 * DT),
                 },

@@ -52,6 +52,12 @@ impl SmokeField {
         self.clouds.is_empty()
     }
 
+    /// A new wind (a weather change, TODO J11): clouds drift with it from now on.
+    pub fn set_wind(&mut self, wind_from_deg: f64, wind_speed_mps: f64) {
+        let to = (wind_from_deg + 180.0).to_radians();
+        self.wind = [libm::sin(to) * wind_speed_mps, libm::cos(to) * wind_speed_mps];
+    }
+
     pub fn add(&mut self, kind: usize, pos: Vec2) {
         self.clouds.push(Cloud { kind, pos, age_s: 0.0 });
     }
