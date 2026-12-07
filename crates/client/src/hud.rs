@@ -180,6 +180,17 @@ pub fn bar_width<A>(items: &[Button<A>]) -> f32 {
     items.iter().map(|b| text_w(&b.label, style::FONT_S) + 20.0).sum()
 }
 
+/// One line of text over the map on a panel-coloured strip, so it reads on any map theme (the
+/// PAPER map is light).
+pub fn backed_text(f: &mut Frame, s: &str, x: f32, y: f32, size: i32, c: Rgba) {
+    if s.is_empty() {
+        return;
+    }
+    let w = f.text_width(s, size);
+    f.rect(x - 4.0, y - 3.0, w + 8.0, size as f32 + 6.0, style::PANEL);
+    f.text(s, x, y, size, c);
+}
+
 pub fn panel(f: &mut Frame, r: Rect) {
     f.rect(r.x, r.y, r.w, r.h, style::PANEL);
     f.rect_lines(r.x, r.y, r.w, r.h, style::PANEL_EDGE);

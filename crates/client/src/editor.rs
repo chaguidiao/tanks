@@ -16,6 +16,7 @@ use terrain::features::{
 use terrain::shade::CellRect;
 use terrain::{AuthoringPackage, BakedMap, Features, Heightfield};
 
+use crate::hud;
 use crate::render::{Frame, Input, Key, P2};
 use crate::style;
 use crate::view::Camera;
@@ -592,8 +593,8 @@ impl Editor {
         } else {
             "LMB ADD POINT  ENTER FINISH  BKSP UNDO POINT  ESC CANCEL"
         };
-        f.text(hint, 10.0, screen[1] - 44.0, style::FONT_L - 8, style::TEXT_DIM);
-        f.text(&self.status, 220.0, 44.0, style::FONT_L - 8, style::AMBER);
+        hud::backed_text(f, hint, 10.0, screen[1] - 44.0, style::FONT_L - 8, style::TEXT_DIM);
+        hud::backed_text(f, &self.status, 220.0, 44.0, style::FONT_L - 8, style::AMBER);
     }
 
     /// A feature is being drawn (Esc cancels it rather than opening the menu).

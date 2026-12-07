@@ -244,6 +244,15 @@ impl Fonts {
     fn face(&self, size: i32) -> Option<&Face> {
         self.faces.iter().min_by_key(|f| (f.logical - size).abs())
     }
+
+    /// Text of logical `size` at UI scale `sc`: the atlas nearest the scaled pixel size, that
+    /// size, and the vertical offset; widths are the unscaled ones times `sc`.
+    fn scaled(&self, size: i32, sc: f32) -> Option<(&Font, f32, f32)> {
+        let f = self.face(size)?;
+        let px = f.px * size as f32 / f.logical as f32 * sc;
+        let g = self.faces.iter().min_by(|a, b| (a.px - px).abs().total_cmp(&(b.px - px).abs()))?;
+        Some((&g.font, px, f.dy * sc))
+    }
 }
 
 const KEYMAP: &[(KeyboardKey, Key)] = &[
@@ -385,6 +394,10 @@ impl Gfx {
             let px = (want / adv).round().max(6.0);
             let font =
                 self.rl.load_font_ex(&self.thread, file, px as i32, Some(FONT_CHARS)).map_err(|e| e.to_string())?;
+            // Bilinear: at a scaled UI the glyphs land on fractional pixels, and point
+            // sampling drops thin strokes there; at the atlas size and whole pixels it is exact.
+            // SAFETY: a texture owned by the just-loaded font.
+            unsafe { ffi::SetTextureFilter(font.texture, ffi::TextureFilter::TEXTURE_FILTER_BILINEAR as i32) };
             let (top, h) = cap_box(&font);
             let scale = size.max(10) as f32 / d_base;
             let dy = ((d_top + d_h / 2.0) * scale - (top + h / 2.0)).round();
@@ -536,7 +549,7 @@ impl Gfx {
     pub fn frame(&mut self, draw: impl FnOnce(&mut Frame)) {
         let sc = self.scale;
         let d = self.rl.begin_drawing(&self.thread);
-        let mut f = Frame { d, fonts: &self.fonts, ink: None };
+        let mut f = Frame { d, fonts: &self.fonts, ink: None, scale: sc };
         if sc != 1.0 {
             // SAFETY: matrix stack calls inside a drawing frame, balanced below.
             unsafe {
@@ -561,6 +574,8 @@ pub struct Frame<'a> {
     fonts: &'a Fonts,
     /// Colour transform for everything but textures (map themes: `style::world_ink`).
     ink: Option<fn(Rgba) -> Rgba>,
+    /// UI scale of the frame's matrix; text is drawn outside it at the scaled size (J3).
+    scale: f32,
 }
 
 impl Frame<'_> {
@@ -635,21 +650,54 @@ impl Frame<'_> {
     }
 
     pub fn text(&mut self, s: &str, x: f32, y: f32, size: i32, c: Rgba) {
-        match self.fonts.face(size) {
-            Some(f) => {
-                // Exact atlas size, whole-pixel position: crisp glyphs.
-                let px = f.px * size as f32 / f.logical as f32;
-                let pos = Vector2::new(x.round(), (y + f.dy).round());
-                self.d.draw_text_ex(&f.font, s, pos, px, 0.0, self.tone(c));
+        let sc = self.scale;
+        if sc == 1.0 {
+            match self.fonts.face(size) {
+                Some(f) => {
+                    // Exact atlas size, whole-pixel position: crisp glyphs.
+                    let px = f.px * size as f32 / f.logical as f32;
+                    let pos = Vector2::new(x.round(), (y + f.dy).round());
+                    self.d.draw_text_ex(&f.font, s, pos, px, 0.0, self.tone(c));
+                }
+                None => self.d.draw_text(s, x as i32, y as i32, size, self.tone(c)),
             }
-            None => self.d.draw_text(s, x as i32, y as i32, size, self.tone(c)),
+            return;
+        }
+        // Scaled UI: glyphs scaled through the matrix lose thin strokes, so the text is drawn
+        // outside it at whole screen pixels, with the atlas nearest the scaled size.
+        let tone = self.tone(c);
+        // SAFETY: matrix stack calls inside a drawing frame; `frame` pushed the scale matrix
+        // and it is restored right after the text.
+        unsafe { ffi::rlPopMatrix() };
+        match self.fonts.scaled(size, sc) {
+            Some((font, px, dy)) => {
+                let pos = Vector2::new((x * sc).round(), (y * sc + dy).round());
+                self.d.draw_text_ex(font, s, pos, px, 0.0, tone);
+            }
+            None => {
+                let sz = (size as f32 * sc).round() as i32;
+                self.d.draw_text(s, (x * sc).round() as i32, (y * sc).round() as i32, sz, tone)
+            }
+        }
+        // SAFETY: as above: puts back the frame's scale matrix.
+        unsafe {
+            ffi::rlPushMatrix();
+            ffi::rlScalef(sc, sc, 1.0);
         }
     }
 
     pub fn text_width(&self, s: &str, size: i32) -> f32 {
-        match self.fonts.face(size) {
-            Some(f) => f.font.measure_text(s, f.px * size as f32 / f.logical as f32, 0.0).x,
-            None => self.d.measure_text(s, size) as f32,
+        let sc = self.scale;
+        if sc == 1.0 {
+            return match self.fonts.face(size) {
+                Some(f) => f.font.measure_text(s, f.px * size as f32 / f.logical as f32, 0.0).x,
+                None => self.d.measure_text(s, size) as f32,
+            };
         }
+        let w = match self.fonts.scaled(size, sc) {
+            Some((font, px, _)) => font.measure_text(s, px, 0.0).x,
+            None => self.d.measure_text(s, (size as f32 * sc).round() as i32) as f32,
+        };
+        w / sc
     }
 }

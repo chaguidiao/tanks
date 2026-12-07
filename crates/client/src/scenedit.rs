@@ -19,7 +19,7 @@ mod logi;
 mod text;
 
 use crate::format;
-use crate::hud::{Button, Look, Rect};
+use crate::hud::{self, Button, Look, Rect};
 use crate::render::{Frame, Input, Key, P2, Rgba};
 use crate::style;
 use crate::symbols;
@@ -1787,14 +1787,15 @@ impl ScenarioEditor {
             Page::Cargo => "LMB SELECT A SUPPLY TRUCK  CLICK CARGO FOR A CUSTOM FILL",
             Page::Ai => "A AXIS POINT  B BATTLE POSITION  N ALTERNATE (ALL AT THE CURSOR)  CLICK OR + NEXT  - PREVIOUS",
         };
-        f.text(
+        hud::backed_text(
+            f,
             &format!("{help}   1-{} PAGES  CTRL+S SAVE  F9 PLAY TEST  ESC MENU", Page::ALL.len()),
             10.0,
             screen[1] - 44.0,
             style::FONT_S,
             style::TEXT_DIM,
         );
-        f.text(&self.status, r.x + r.w + 12.0, 44.0, style::FONT_S, style::AMBER);
+        hud::backed_text(f, &self.status, r.x + r.w + 12.0, 44.0, style::FONT_S, style::AMBER);
     }
 
     pub fn over_ui(&self, s: P2, ds: &DataSet) -> bool {
