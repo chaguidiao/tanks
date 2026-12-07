@@ -13,6 +13,7 @@ use sim_data::{
 };
 
 mod ai;
+mod air;
 mod comms;
 mod logi;
 mod text;
@@ -120,7 +121,7 @@ impl Page {
         match self {
             Page::Units => "SIDES, DOCTRINE, VEHICLES, SQUADS AND PLATOONS",
             Page::Weather => "DATE, START TIME, WEATHER PRESET, WIND, LATITUDE AND MOON",
-            Page::Fires => "FIRE SUPPORT: BATTERIES PER SIDE (B PLACES ONE AT THE CURSOR)",
+            Page::Fires => "FIRE SUPPORT: BATTERIES PER SIDE (B PLACES ONE AT THE CURSOR) AND AIR ASSETS",
             Page::Victory => "VICTORY CONDITIONS: TIME LIMIT, OBJECTIVE, ATTACKER, LOSS LIMIT",
             Page::Obstacles => {
                 "OBSTACLES PER SIDE: DITCH, WIRE, ABATIS, TEETH, MINEFIELD (X AT EACH END); BRIDGE DEMOLITIONS (D)"
@@ -174,7 +175,23 @@ impl Page {
                 F::AiAxis,
                 F::AiAlt,
             ],
-            Page::Fires => &[F::Side, F::Battery, F::BatteryType, F::BatteryHe, F::BatterySmoke, F::BatteryResupply],
+            Page::Fires => &[
+                F::Side,
+                F::Battery,
+                F::BatteryType,
+                F::BatteryHe,
+                F::BatterySmoke,
+                F::BatteryResupply,
+                F::AirSel,
+                F::AirAdd,
+                F::AirDel,
+                F::AirType,
+                F::AirCount,
+                F::AirSorties,
+                F::AirFrom,
+                F::AirResponse,
+                F::AirBase,
+            ],
             Page::Victory => &[F::VicOn, F::VicTime, F::VicObjective, F::VicAttacker, F::VicLoss],
             Page::Weather => {
                 &[F::Year, F::Month, F::Day, F::Start, F::Preset, F::WindFrom, F::WindSpeed, F::Latitude, F::Moon]
@@ -226,6 +243,16 @@ pub enum Field {
     VicLoss,
     /// Battery restock loads in the trains (`BatteryAssign::resupplies`).
     BatteryResupply,
+    /// Air assets of the side (`SideDef::air_support`): select, add, remove, then the rows.
+    AirSel,
+    AirAdd,
+    AirDel,
+    AirType,
+    AirCount,
+    AirSorties,
+    AirFrom,
+    AirResponse,
+    AirBase,
     DemSel,
     DemTime,
     DemWord,
@@ -367,6 +394,8 @@ pub struct ScenarioEditor {
     cg_round: String,
     /// AI task the AI page edits, of the current side.
     ai_sel: usize,
+    /// Selected air asset of the side (FIRES page).
+    air_sel: usize,
     /// Where the map cursor last was (placing defaults for the AI page).
     cursor: [f64; 2],
 }
@@ -434,12 +463,19 @@ impl ScenarioEditor {
             ev_sel: 0,
             cg_round: String::new(),
             ai_sel: 0,
+            air_sel: 0,
             cursor: [0.0, 0.0],
         }
     }
 
     fn year(&self) -> i32 {
         self.def.sides[self.side].tech_year.unwrap_or(self.def.date.0)
+    }
+
+    /// Map extent (m), for base points beyond its edges.
+    fn map_size(&self) -> [f64; 2] {
+        let s = self.def.map.size_m.max(1000.0);
+        [s, s]
     }
 
     fn pick(&self, cam: &Camera, s: P2) -> Option<Sel> {
@@ -939,6 +975,7 @@ impl ScenarioEditor {
                 self.side = (s as i64 + i64::from(dir)).rem_euclid(n) as usize;
                 self.sel = None;
                 self.ai_sel = 0;
+                self.air_sel = 0;
                 self.status = format!("SIDE {}", self.def.sides[self.side].name);
                 return;
             }
@@ -1084,6 +1121,19 @@ impl ScenarioEditor {
                     return;
                 }
             }
+            Field::AirSel
+            | Field::AirAdd
+            | Field::AirDel
+            | Field::AirType
+            | Field::AirCount
+            | Field::AirSorties
+            | Field::AirFrom
+            | Field::AirResponse
+            | Field::AirBase => {
+                if !self.step_air(f, dir, ds, self.map_size()) {
+                    return;
+                }
+            }
             Field::DemSel | Field::DemTime | Field::DemWord | Field::DemEnemy => {
                 if !self.step_demo(f, dir, ds) {
                     return;
@@ -1177,6 +1227,15 @@ impl ScenarioEditor {
             Field::VicAttacker => "ATTACKER",
             Field::VicLoss => "LOSS LIMIT",
             Field::BatteryResupply => "RESTOCK LOADS",
+            Field::AirSel => "AIR ASSET",
+            Field::AirAdd => "ADD AIR ASSET",
+            Field::AirDel => "REMOVE AIR ASSET",
+            Field::AirType => "AIRCRAFT",
+            Field::AirCount => "NUMBER",
+            Field::AirSorties => "SORTIES",
+            Field::AirFrom => "AVAILABLE FROM",
+            Field::AirResponse => "RESPONSE",
+            Field::AirBase => "BASE",
             Field::DemSel => "DEMOLITION",
             Field::DemTime => "BLOW AT",
             Field::DemWord => "BLOW ON WORD",
@@ -1263,6 +1322,15 @@ impl ScenarioEditor {
             Field::VicAttacker => "ATTACKING SIDE; THE OTHER SIDE DEFENDS",
             Field::VicLoss => "A SIDE THAT LOSES THIS SHARE OF ITS VEHICLES LOSES AT ONCE",
             Field::BatteryResupply => "BASIC LOADS HELD IN THE TRAINS FOR THE SELECTED BATTERY; TYPE = THE TYPE'S OWN",
+            Field::AirSel => "SELECT THE NEXT AIR ASSET OF THE SIDE (ATTACK AIRCRAFT OR ATTACK HELICOPTERS ON CALL)",
+            Field::AirAdd => "ADD AN AIR ASSET: THE FIRST AIRCRAFT IN SERVICE AT THE SIDE'S YEAR, A PAIR, ONE SORTIE",
+            Field::AirDel => "REMOVE THE SELECTED AIR ASSET",
+            Field::AirType => "AIRCRAFT TYPE (DATA/AIRCRAFT), IN SERVICE AT THE SIDE'S YEAR",
+            Field::AirCount => "AIRCRAFT IN THE FLIGHT OR TEAM (1-4)",
+            Field::AirSorties => "SORTIES IN THE BATTLE: AFTER EACH THE ASSET REARMS FOR ITS TURNAROUND TIME",
+            Field::AirFrom => "TIME AFTER THE START FROM WHICH IT TAKES REQUESTS, 5 MIN STEPS",
+            Field::AirResponse => "TIME FROM AN ACCEPTED REQUEST TO ON STATION, 1 MIN STEPS; TYPE = THE AIRCRAFT'S OWN",
+            Field::AirBase => "THE MAP EDGE THE AIRCRAFT COME FROM (BASE BEYOND IT, LEVEL WITH THE SIDE'S UNITS)",
             Field::DemSel => "SELECT THE NEXT DEMOLITION OF THE SIDE (D PLACES ONE ON A BRIDGE, DEL REMOVES)",
             Field::DemTime => "BLOW THE BRIDGE NEAREST THE MARK AT THIS TIME OF DAY, 5 MIN STEPS; NEVER = NOT ON TIME",
             Field::DemWord => "BLOW IT WHEN THE SIDE SENDS THIS CODE WORD (ITS DOCTRINE'S LIST)",
@@ -1353,6 +1421,15 @@ impl ScenarioEditor {
                 self.victory_value(f)
             }
             Field::BatteryResupply => self.value_resupplies(ds),
+            Field::AirSel
+            | Field::AirAdd
+            | Field::AirDel
+            | Field::AirType
+            | Field::AirCount
+            | Field::AirSorties
+            | Field::AirFrom
+            | Field::AirResponse
+            | Field::AirBase => self.value_air(f, ds, self.map_size()),
             Field::DemSel | Field::DemTime | Field::DemWord | Field::DemEnemy => self.value_demo(f),
             Field::TxName | Field::TxSideName | Field::TxObjective | Field::TxObjName | Field::TxBriefing => {
                 self.value_text(f)
@@ -2242,6 +2319,36 @@ mod tests {
             let ed = ScenarioEditor::new(DataSet::load_scenario(&data_dir(), id).unwrap(), &ds);
             assert!(ed.problems(&ds).is_empty(), "{id}: {:?}", ed.problems(&ds));
         }
+    }
+
+    /// AIR rows (AS8): add an asset in service at the year, change its rows, validate, remove.
+    #[test]
+    fn air_assets_are_added_edited_and_removed() {
+        let ds = DataSet::load(&data_dir()).unwrap();
+        let mut def = DataSet::load_scenario(&data_dir(), "m1-move").unwrap();
+        def.date = (1987, 6, 1);
+        let mut ed = ScenarioEditor::new(def, &ds);
+        ed.side = 0;
+        assert_eq!(ed.field_value(Field::AirSel, &ds), "NONE");
+        ed.act(EdAction::Step(Field::AirAdd, 1), &ds);
+        let a = ed.def.sides[0].air_support[0].clone();
+        assert!(ds.aircraft(&a.aircraft).unwrap().in_service.contains(1987));
+        assert!(a.base[0] < 0.0, "Blue's aircraft come from beyond the west edge: {:?}", a.base);
+        ed.act(EdAction::Step(Field::AirType, 1), &ds);
+        ed.act(EdAction::Step(Field::AirCount, 1), &ds);
+        ed.act(EdAction::Step(Field::AirSorties, 1), &ds);
+        ed.act(EdAction::Step(Field::AirFrom, 1), &ds);
+        ed.act(EdAction::Step(Field::AirResponse, -1), &ds);
+        ed.act(EdAction::Step(Field::AirBase, 1), &ds);
+        let b = &ed.def.sides[0].air_support[0];
+        assert_ne!(b.aircraft, a.aircraft);
+        assert_eq!((b.count, b.sorties, b.from_s), (3, 2, 300.0));
+        assert!(b.response_s.is_some() && b.base[1] < 0.0, "{b:?}");
+        assert_eq!(ed.field_value(Field::AirFrom, &ds), "H+5 MIN");
+        assert_eq!(ed.field_value(Field::AirBase, &ds), "SOUTH OF THE MAP");
+        assert!(ed.problems(&ds).iter().all(|p| !p.contains("AIR")), "{:?}", ed.problems(&ds));
+        ed.act(EdAction::Step(Field::AirDel, 1), &ds);
+        assert!(ed.def.sides[0].air_support.is_empty());
     }
 
     #[test]

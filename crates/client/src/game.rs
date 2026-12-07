@@ -27,6 +27,7 @@ use crate::style;
 use crate::symbols;
 use crate::view::{Camera, Minimap};
 
+mod air;
 mod codewords;
 mod ctx;
 mod feedback;
@@ -91,6 +92,14 @@ pub enum Tool {
     /// A drawn graphic picked up from its menu: the next left click puts it down there.
     MoveGraphic {
         id: u32,
+    },
+    /// Request air support from `asset` (plan AIR-SUPPORT §9): the next click is the CAS target,
+    /// or the engagement area (`ea`) and then the helicopters' battle position.
+    RequestAir {
+        asset: u32,
+        mark: sim::view::AirMark,
+        danger: bool,
+        ea: Option<[f64; 2]>,
     },
 }
 
@@ -164,6 +173,12 @@ pub enum Cmd {
     /// Ctrl+Z / Ctrl+Y: draft edit history.
     Undo,
     Redo,
+    /// SHIFT+Y: request air support (the request tool, or its next asset).
+    Air,
+    /// SHIFT+X: abort the air mission in progress.
+    AirAbort,
+    /// SHIFT+R: send the air asset home.
+    AirReturn,
 }
 
 /// What a HUD click or hotkey asks the game to do.
@@ -189,6 +204,8 @@ pub enum GameAction {
     CodeWord(u8),
     /// Selection panel: open the menu of contingency order `id`.
     Contingency(u32),
+    /// AIR SUPPORT panel: request, abort or return an asset.
+    Air(air::AirAct),
 }
 
 const PL_NAMES: [&str; 8] = ["RED", "BLUE", "GREEN", "AMBER", "BLACK", "WHITE", "GOLD", "SILVER"];
@@ -936,8 +953,9 @@ impl Game {
         }
         let drawing_line =
             matches!(&self.tool, Tool::Graphic { kind: DrawKind::PhaseLine, points } if !points.is_empty());
+        let air_ea = matches!(self.tool, Tool::RequestAir { ea: Some(_), .. });
         if inp.hit(Key::Enter) {
-            if drawing_line || !self.draft.is_empty() || self.plan.is_some() {
+            if drawing_line || air_ea || !self.draft.is_empty() || self.plan.is_some() {
                 a.push(GameAction::Cmd(C::Send));
             } else if self.planning {
                 a.push(GameAction::Execute);
@@ -986,7 +1004,20 @@ impl Game {
             (Key::Char('g'), C::Graphics),
             (Key::Delete, C::PlanDelete),
         ] {
-            if inp.hit(k) && !(inp.ctrl && matches!(k, Key::Char(_))) {
+            // SHIFT+Y / X / R: air support (request, abort, return).
+            let air = match k {
+                Key::Char('y') => Some(C::Air),
+                Key::Char('x') => Some(C::AirAbort),
+                Key::Char('r') => Some(C::AirReturn),
+                _ => None,
+            };
+            if inp.hit(k)
+                && inp.shift
+                && !inp.ctrl
+                && let Some(c) = air
+            {
+                a.push(GameAction::Cmd(c));
+            } else if inp.hit(k) && !(inp.ctrl && matches!(k, Key::Char(_))) {
                 a.push(GameAction::Cmd(c));
             }
         }
@@ -1169,6 +1200,7 @@ impl Game {
                     self.place_moved_graphic(id, world);
                     self.tool = Tool::None;
                 }
+                Tool::RequestAir { .. } => self.air_click(world),
                 Tool::Graphic { kind, mut points } => match kind {
                     DrawKind::PhaseLine => {
                         points.push(world);
@@ -1213,6 +1245,7 @@ impl Game {
                 | Tool::OccupyBuilding
                 | Tool::Graphic { .. }
                 | Tool::MoveGraphic { .. }
+                | Tool::RequestAir { .. }
                 | Tool::PlanCp
                 | Tool::PlanPick { .. } => {
                     self.tool = Tool::None;
@@ -1310,6 +1343,7 @@ impl Game {
             }
             GameAction::CodeWord(w) => self.send_code_word(w),
             GameAction::Contingency(id) => self.menu_request = Some((MenuTarget::Trigger(id), Vec::new(), None)),
+            GameAction::Air(a) => self.air_act(a),
         }
     }
 
@@ -1491,6 +1525,7 @@ impl Game {
                     self.radio(format!("TO {cs}: REVERSE {} M.", REVERSE_M as u32));
                 }
             }
+            Cmd::NextPlatoon if matches!(self.tool, Tool::RequestAir { .. }) => self.air_tool(None),
             Cmd::NextPlatoon => {
                 let ps: Vec<(PlatoonId, Option<EntityId>)> =
                     self.picture().platoons.iter().map(|p| (p.id, p.members.first().copied())).collect();
@@ -1513,6 +1548,12 @@ impl Game {
                 self.viewshed_at = None;
             }
             Cmd::Los => self.toggle_tool(Tool::Los { a: None, b: None, result: None }),
+            Cmd::Send if self.air_send_without_bp() => {}
+            Cmd::Air => self.air_tool(None),
+            Cmd::AirAbort => self.abort_air(None),
+            Cmd::AirReturn => self.return_air(None),
+            Cmd::RadiusDown if matches!(self.tool, Tool::RequestAir { .. }) => self.air_cycle_mark(),
+            Cmd::RadiusUp if matches!(self.tool, Tool::RequestAir { .. }) => self.air_toggle_danger(),
             Cmd::Send => match self.tool.clone() {
                 Tool::Graphic { kind: DrawKind::PhaseLine, points } if points.len() >= 2 => {
                     self.add_phase_line(points);
@@ -2458,7 +2499,14 @@ impl Game {
                 (None, _) => "UNK".into(),
             };
             let hostile = Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade);
+            let heli = c.kind == Some(sim::view::ContactKind::RotaryWing);
+            let label = match (c.airborne(), c.type_name.is_some()) {
+                (true, false) if heli => "HELO".into(),
+                (true, false) => "JET".into(),
+                _ => label,
+            };
             match c.level {
+                _ if c.airborne() => symbols::aircraft(f, p, hostile, false, heli),
                 ContactLevel::Detected => symbols::unknown_frame(f, p, Rgba(214, 196, 110, fade)),
                 _ if infantry => symbols::hostile_infantry(f, p, hostile, symbols::SQUAD_SCALE),
                 _ if truck => symbols::hostile_supply(f, p, hostile),
@@ -2479,6 +2527,8 @@ impl Game {
                 Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade),
             );
         }
+        // Own aircraft and their task graphics (AIR AS8).
+        self.draw_air(f, cam);
         // Own units: individual vehicles, or platoon symbols when zoomed out.
         let aggregate = cam.mpp > AGGREGATE_MPP;
         let mut drawn_platoons = Vec::new();
@@ -2632,6 +2682,19 @@ impl Game {
                 f.circle_lines(mouse, 12.0, style::TEXT);
                 f.circle_lines(mouse, 4.0, style::TEXT);
             }
+            Tool::RequestAir { ea, .. } => {
+                if let Some(c) = ea {
+                    let (q, r) = (cam.to_screen(*c), (air::EA_RADIUS_M / cam.mpp) as f32);
+                    f.circle_lines(q, r, style::AMBER);
+                    f.text("EA", q[0] - 6.0, q[1] - 6.0, style::FONT_S, style::AMBER);
+                    f.line(q, mouse, 1.0, style::FRIENDLY);
+                    f.circle_lines(mouse, 10.0, style::FRIENDLY);
+                } else {
+                    f.circle_lines(mouse, 12.0, style::AMBER);
+                    f.line([mouse[0] - 16.0, mouse[1]], [mouse[0] + 16.0, mouse[1]], 1.0, style::AMBER);
+                    f.line([mouse[0], mouse[1] - 16.0], [mouse[0], mouse[1] + 16.0], 1.0, style::AMBER);
+                }
+            }
             Tool::CallFire | Tool::AdjustFire => {
                 let r = (35.0 / cam.mpp) as f32;
                 f.circle_lines(mouse, r.max(8.0), style::AMBER);
@@ -2744,6 +2807,7 @@ impl Game {
             }
             Tool::PlanPick { pick, .. } => format!("PLAN: {}   (RIGHT CLICK / ESC CANCEL)", pick.prompt()),
             Tool::MoveGraphic { .. } => "MOVE GRAPHIC: CLICK ITS NEW POSITION   (RIGHT CLICK / ESC CANCEL)".into(),
+            Tool::RequestAir { .. } => self.air_prompt(),
         }
     }
 
@@ -2829,7 +2893,8 @@ impl Game {
             );
         }
 
-        // Code words in use (left, under the roster and fire support).
+        // Air support and code words in use (left, under the roster and fire support).
+        out.extend(self.air_buttons(self.roster().len() as f32));
         out.extend(self.code_buttons(self.roster().len() as f32));
 
         // Selection panel: member rows select a single vehicle.
@@ -2958,6 +3023,9 @@ impl Game {
                 (1, b("UNDO PT", Cmd::UndoPoint).key("BKSP").tip("REMOVE THE LAST POINT")),
                 cancel,
             ];
+        }
+        if let Tool::RequestAir { .. } = self.tool {
+            return self.air_card();
         }
         if let Tool::BattlePosition { .. } = self.tool {
             let r = format!("{:.0} M", self.bp_radius);
@@ -3668,6 +3736,7 @@ impl Game {
         vec![self.info(screen).0, Rect::new(4.0, TOP_H + 4.0, ROSTER_W + 4.0, 24.0 + n * 24.0)]
             .into_iter()
             .chain(self.fire_panel(n))
+            .chain(self.air_panel(n))
             .chain(self.code_panel(n))
             .chain([hud::minimap_frame(screen), hud::log_frame(screen), hud::card_frame(screen)])
             .collect()
@@ -3782,6 +3851,7 @@ impl Game {
                 f.text(l, r.x + 8.0, r.y + 24.0 + k as f32 * 16.0, style::FONT_S, *c);
             }
         }
+        self.draw_air_panel(f, n);
         if let Some(r) = self.code_panel(n) {
             hud::panel(f, r);
             f.text("CODE WORDS", r.x + 8.0, r.y + 6.0, style::FONT, style::TEXT_DIM);

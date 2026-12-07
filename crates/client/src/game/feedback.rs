@@ -71,6 +71,10 @@ impl Game {
                 if self.fire_kind == FireKind::He { "HE" } else { "SMOKE" }
             )),
             Tool::AdjustFire => Some("LMB ADJUST FIRE TO HERE · RMB / ESC CANCEL".to_owned()),
+            Tool::RequestAir { ea: None, .. } => Some("LMB AIR TARGET / ENGAGEMENT AREA · RMB / ESC CANCEL".to_owned()),
+            Tool::RequestAir { .. } => {
+                Some("LMB HELICOPTER BATTLE POSITION · ENTER TEAM CHOOSES · RMB / ESC CANCEL".to_owned())
+            }
             Tool::BattlePosition { centre: None } => Some("LMB PLACE BP CENTRE · RMB CANCEL · [ ] RADIUS".to_owned()),
             Tool::BattlePosition { .. } => Some("LMB SET THREAT DIRECTION · RMB CANCEL · [ ] RADIUS".to_owned()),
             Tool::OccupyBuilding => Some("LMB BUILDING TO OCCUPY · RMB / ESC CANCEL".to_owned()),

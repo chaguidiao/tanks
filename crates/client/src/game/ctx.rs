@@ -62,6 +62,8 @@ pub enum MenuAct {
     Resupply(super::ResupplySource),
     /// Recover the selected platoon's immobilised vehicles with this recovery platoon.
     Recover(PlatoonId),
+    /// Ask air asset `id` for CAS or an attack by fire on the menu point.
+    RequestAirAt(u32),
 }
 
 pub(super) fn reaction_name(r: ContactReaction) -> &'static str {
@@ -232,6 +234,7 @@ impl Game {
                 let sm = MenuItem::new("SMOKE ROUNDS HERE", MenuAct::SmokeRoundAt).key("N");
                 v.push(if self.smoke_rounds(sel) > 0 { sm } else { sm.disabled("NO SMOKE ROUNDS") });
                 v.push(self.fire_item("CALL FOR FIRE").key("Y"));
+                v.push(self.air_menu_item("REQUEST AIR"));
                 v.push(MenuItem::submenu(
                     "DRAW",
                     vec![
@@ -290,6 +293,7 @@ impl Game {
                         eng.disabled("NO VEHICLE SELECTED")
                     },
                     self.fire_item("CALL FOR FIRE ON"),
+                    self.air_menu_item("REQUEST AIR ON"),
                     if self.smoke_rounds(sel) > 0 { sm } else { sm.disabled("NO SMOKE ROUNDS") },
                     {
                         let l = MenuItem::new("LOS TO", MenuAct::LosTo);
@@ -348,6 +352,11 @@ impl Game {
             MenuAct::CallFireAt(k) => {
                 self.fire_kind = k;
                 self.call_for_fire(at);
+            }
+            MenuAct::RequestAirAt(id) => {
+                if let Some(h) = self.picture().air.iter().find(|a| a.id == id).map(|a| a.helicopter) {
+                    self.send_air(id, air::request_at(h, at));
+                }
             }
             MenuAct::Draw(DrawKind::Trp) => {
                 self.counts[2] += 1;

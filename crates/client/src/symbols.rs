@@ -1,6 +1,7 @@
 //! NATO symbology subset (MIL-STD-2525D / APP-6D) drawn from primitives: frame shape encodes
-//! affiliation (rectangle friendly, diamond hostile), the ellipse is the armour icon and the
-//! crossed diagonals the infantry icon.
+//! affiliation (rectangle friendly, diamond hostile; arches for aircraft), the ellipse is the
+//! armour icon, the crossed diagonals the infantry icon, an aircraft or a bow tie the fixed- and
+//! rotary-wing icons.
 
 use crate::render::{Frame, P2, Rgba};
 use crate::style;
@@ -129,6 +130,69 @@ pub fn field_artillery(f: &mut Frame, p: P2, c: Rgba, friendly: bool) {
         }
     }
     f.circle(p, 3.5, c);
+}
+
+/// Air frame (APP-6D air dimension): friendly is an arch open at the bottom, hostile a pointed
+/// arch with straight sides (plan AIR-SUPPORT §9).
+pub fn air_frame(f: &mut Frame, p: P2, c: Rgba, friendly: bool) {
+    let (w2, h) = (W / 2.0, H);
+    if friendly {
+        let n = 16;
+        let pts: Vec<P2> = (0..=n)
+            .map(|k| {
+                let a = std::f32::consts::PI * k as f32 / n as f32;
+                [p[0] - w2 * a.cos(), p[1] + h * 0.35 - h * 0.85 * a.sin()]
+            })
+            .collect();
+        for w in pts.windows(2) {
+            f.line(w[0], w[1], 2.0, c);
+        }
+        f.line([p[0] - w2, p[1] + h * 0.35], [p[0] - w2, p[1] + h * 0.6], 2.0, c);
+        f.line([p[0] + w2, p[1] + h * 0.35], [p[0] + w2, p[1] + h * 0.6], 2.0, c);
+    } else {
+        let r = H * 0.9;
+        let pts = [
+            [p[0] - r, p[1] + r * 0.6],
+            [p[0] - r, p[1]],
+            [p[0], p[1] - r],
+            [p[0] + r, p[1]],
+            [p[0] + r, p[1] + r * 0.6],
+        ];
+        for w in pts.windows(2) {
+            f.line(w[0], w[1], 2.0, c);
+        }
+    }
+}
+
+/// Military fixed-wing icon (APP-6D): a stylised aircraft, nose up.
+pub fn fixed_wing(f: &mut Frame, p: P2, c: Rgba) {
+    f.line([p[0], p[1] - 6.0], [p[0], p[1] + 6.0], 1.5, c);
+    f.line([p[0] - 8.0, p[1]], [p[0] + 8.0, p[1] - 1.5], 1.5, c);
+    f.line([p[0] - 8.0, p[1] - 1.5], [p[0] + 8.0, p[1]], 1.5, c);
+    f.line([p[0] - 3.5, p[1] + 5.0], [p[0] + 3.5, p[1] + 5.0], 1.5, c);
+}
+
+/// Military rotary-wing icon (APP-6D): a bow tie.
+pub fn rotary_wing(f: &mut Frame, p: P2, c: Rgba) {
+    let (w, h) = (8.0, 4.5);
+    for s in [-1.0f32, 1.0] {
+        f.line([p[0], p[1]], [p[0] + s * w, p[1] - h], 1.5, c);
+        f.line([p[0] + s * w, p[1] - h], [p[0] + s * w, p[1] + h], 1.5, c);
+        f.line([p[0] + s * w, p[1] + h], [p[0], p[1]], 1.5, c);
+    }
+}
+
+/// An aircraft symbol: air frame, fixed- or rotary-wing icon and the attack modifier "A"
+/// (APP-6D sector 1 modifier, attack/strike).
+pub fn aircraft(f: &mut Frame, p: P2, c: Rgba, friendly: bool, helicopter: bool) {
+    f.circle(p, 9.0, Rgba(10, 18, 24, 170));
+    air_frame(f, p, c, friendly);
+    if helicopter {
+        rotary_wing(f, [p[0], p[1] + 2.0], c);
+    } else {
+        fixed_wing(f, [p[0], p[1] + 2.0], c);
+    }
+    f.text("A", p[0] - 3.0, p[1] - H * 0.55 - 1.0, 9, c);
 }
 
 /// Direction-of-movement staff from the symbol centre.
