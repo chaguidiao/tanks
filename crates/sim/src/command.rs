@@ -343,6 +343,12 @@ pub enum KillKind {
 /// grids, mils) in the display layer. Each event is addressed to one side.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// The weather changed as the scenario schedules (TODO J11): the new preset's name and
+    /// visibility.
+    WeatherChanged {
+        label: String,
+        visibility_m: f64,
+    },
     OrderReceived {
         side: SideId,
         to: Addressee,

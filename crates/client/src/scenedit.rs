@@ -17,6 +17,7 @@ mod air;
 mod comms;
 mod logi;
 mod text;
+mod weather;
 
 use crate::format;
 use crate::hud::{self, Button, Look, Rect};
@@ -122,7 +123,7 @@ impl Page {
     fn tip(self) -> &'static str {
         match self {
             Page::Units => "SIDES, DOCTRINE, VEHICLES, SQUADS AND PLATOONS",
-            Page::Weather => "DATE, START TIME, WEATHER PRESET, WIND, LATITUDE AND MOON",
+            Page::Weather => "DATE, START TIME, WEATHER PRESET, WIND, LATITUDE, MOON AND WEATHER CHANGES",
             Page::Fires => "FIRE SUPPORT: BATTERIES PER SIDE (B PLACES ONE AT THE CURSOR) AND AIR ASSETS",
             Page::Victory => "VICTORY CONDITIONS: TIME LIMIT, OBJECTIVE, ATTACKER, LOSS LIMIT",
             Page::Obstacles => {
@@ -206,9 +207,24 @@ impl Page {
                 F::AirBase,
             ],
             Page::Victory => &[F::VicOn, F::VicTime, F::VicObjective, F::VicAttacker, F::VicLoss],
-            Page::Weather => {
-                &[F::Year, F::Month, F::Day, F::Start, F::Preset, F::WindFrom, F::WindSpeed, F::Latitude, F::Moon]
-            }
+            Page::Weather => &[
+                F::Year,
+                F::Month,
+                F::Day,
+                F::Start,
+                F::Preset,
+                F::WindFrom,
+                F::WindSpeed,
+                F::Latitude,
+                F::Moon,
+                F::WxSel,
+                F::WxAdd,
+                F::WxDel,
+                F::WxTime,
+                F::WxPreset,
+                F::WxWindFrom,
+                F::WxWindSpeed,
+            ],
         }
     }
 }
@@ -247,6 +263,14 @@ pub enum Field {
     WindSpeed,
     Latitude,
     Moon,
+    /// Scheduled weather changes (TODO J11): select, add, remove, time, preset, wind.
+    WxSel,
+    WxAdd,
+    WxDel,
+    WxTime,
+    WxPreset,
+    WxWindFrom,
+    WxWindSpeed,
     Battery,
     BatteryType,
     BatteryHe,
@@ -408,6 +432,8 @@ pub struct ScenarioEditor {
     blink: f32,
     /// Re-arm event the LOGI page edits.
     ev_sel: usize,
+    /// Selected weather change (TODO J11).
+    wx_sel: usize,
     /// Round type the CARGO page sets.
     cg_round: String,
     /// AI task the AI page edits, of the current side.
@@ -479,6 +505,7 @@ impl ScenarioEditor {
             text_obj: 0,
             blink: 0.0,
             ev_sel: 0,
+            wx_sel: 0,
             cg_round: String::new(),
             ai_sel: 0,
             air_sel: 0,
@@ -1212,6 +1239,17 @@ impl ScenarioEditor {
                     return;
                 }
             }
+            Field::WxSel
+            | Field::WxAdd
+            | Field::WxDel
+            | Field::WxTime
+            | Field::WxPreset
+            | Field::WxWindFrom
+            | Field::WxWindSpeed => {
+                if !self.step_wx(f, dir, ds) {
+                    return;
+                }
+            }
             Field::CgFill | Field::CgFuel | Field::CgSmoke | Field::CgRound | Field::CgRounds => {
                 if !self.step_cargo(f, dir, ds) {
                     return;
@@ -1304,6 +1342,13 @@ impl ScenarioEditor {
             Field::RadFacing => "SECTOR CENTRE",
             Field::Fratricide => "FRATRICIDE",
             Field::PosLag => "POSITION LAG",
+            Field::WxSel => "WX CHANGE",
+            Field::WxAdd => "ADD WX CHANGE",
+            Field::WxDel => "REMOVE WX CHANGE",
+            Field::WxTime => "CHANGE AT",
+            Field::WxPreset => "CHANGE TO",
+            Field::WxWindFrom => "NEW WIND FROM",
+            Field::WxWindSpeed => "NEW WIND",
             Field::EvSel => "EVENT",
             Field::EvAdd => "ADD EVENT",
             Field::EvDel => "REMOVE EVENT",
@@ -1405,6 +1450,13 @@ impl ScenarioEditor {
             Field::JamStart => "FROM THE START, WHEN THE SIDE FIRST HAS AN ENEMY CONTACT, OR AT A TIME",
             Field::Fratricide => "CREWS CAN MISTAKE FRIENDS FOR ENEMIES (REALISM OPTION OF THIS SCENARIO)",
             Field::PosLag => "OWN UNITS SHOW WHERE THEY LAST REPORTED, BY THE ERA'S POSITION REPORTING",
+            Field::WxSel => "SELECT THE NEXT SCHEDULED WEATHER CHANGE",
+            Field::WxAdd => "ADD A WEATHER CHANGE 30 MIN AFTER THE LAST ONE (A FRONT PASSING: IT TAKES EFFECT AT ONCE)",
+            Field::WxDel => "REMOVE THE SELECTED WEATHER CHANGE",
+            Field::WxTime => "WHEN THE SELECTED CHANGE TAKES EFFECT, 15 MIN STEPS",
+            Field::WxPreset => "THE WEATHER FROM THAT TIME: VISIBILITY, LIGHT, GOING",
+            Field::WxWindFrom => "THE WIND FROM THAT TIME (SAME = UNCHANGED), 15° STEPS",
+            Field::WxWindSpeed => "THE WIND SPEED FROM THAT TIME (SAME = UNCHANGED)",
             Field::EvSel => "SELECT THE NEXT RE-ARM EVENT",
             Field::EvAdd => "ADD AN EVENT (A LOGPAC 30 MIN INTO THE SCENARIO)",
             Field::EvDel => "REMOVE THE SELECTED EVENT",
@@ -1513,6 +1565,13 @@ impl ScenarioEditor {
             | Field::EvTarget
             | Field::EvAmount
             | Field::EvSmoke => self.value_events(f),
+            Field::WxSel
+            | Field::WxAdd
+            | Field::WxDel
+            | Field::WxTime
+            | Field::WxPreset
+            | Field::WxWindFrom
+            | Field::WxWindSpeed => self.value_wx(f, ds),
             Field::CgFill | Field::CgFuel | Field::CgSmoke | Field::CgRound | Field::CgRounds => {
                 self.value_cargo(f, ds)
             }
@@ -1590,7 +1649,10 @@ impl ScenarioEditor {
                 ));
                 lines.extend(self.carrier_line(ds));
             }
-            Page::Weather => lines.extend(self.weather_lines(ds)),
+            Page::Weather => {
+                lines.extend(self.weather_lines(ds));
+                lines.extend(self.lines_wx(ds));
+            }
             Page::Fires => lines.extend(self.fires_lines(ds)),
             Page::Victory => lines.extend(self.victory_lines()),
             Page::Obstacles => {
@@ -2285,6 +2347,41 @@ mod tests {
         assert_eq!(ed.def.sides[0].tech_year, Some(ed.def.date.0 + 1));
         ed.act(EdAction::Step(Field::TechYear, -1), &ds);
         assert_eq!(ed.def.sides[0].tech_year, None, "back at the scenario date means no override");
+    }
+
+    #[test]
+    fn weather_changes_are_scheduled_on_the_time_page() {
+        // TODO J11: add, time, preset and wind rows, in time order; saved and loaded back.
+        let ds = DataSet::load(&data_dir()).unwrap();
+        let def = DataSet::load_scenario(&data_dir(), "m1-move").unwrap();
+        let mut ed = ScenarioEditor::new(def, &ds);
+        ed.act(EdAction::Page(Page::Weather), &ds);
+        assert_eq!(ed.value_wx(Field::WxSel, &ds), "0 OF 0");
+        ed.act(EdAction::Step(Field::WxAdd, 1), &ds);
+        ed.act(EdAction::Step(Field::WxAdd, 1), &ds);
+        let ch = &ed.def.weather.changes;
+        assert_eq!((ch.len(), ch[0].at_s, ch[1].at_s), (2, 1800.0, 3600.0));
+        assert_ne!(ch[0].preset, "clear", "a change changes the weather");
+        // Moving the second change before the first re-sorts and keeps it selected.
+        for _ in 0..4 {
+            ed.act(EdAction::Step(Field::WxTime, -1), &ds);
+        }
+        assert_eq!(ed.def.weather.changes[0].at_s, 0.0);
+        assert_eq!(ed.wx_sel, 0);
+        ed.act(EdAction::Step(Field::WxWindFrom, 1), &ds);
+        ed.act(EdAction::Step(Field::WxWindSpeed, 1), &ds);
+        ed.act(EdAction::Step(Field::WxWindSpeed, 1), &ds);
+        let c = &ed.def.weather.changes[0];
+        assert_eq!((c.wind_from_deg, c.wind_speed_mps), (Some(0.0), Some(1.0)));
+        assert_eq!(ed.value_wx(Field::WxWindSpeed, &ds), "1 M/S");
+        let tmp = std::env::temp_dir().join(format!("tanks-scenedit-wx-{}", std::process::id()));
+        std::fs::create_dir_all(tmp.join("scenarios")).unwrap();
+        ed.prepare_save();
+        DataSet::save_scenario(&tmp, &ed.def).unwrap();
+        let back = DataSet::load_scenario(&tmp, &ed.def.id).unwrap();
+        assert_eq!(back.weather.changes, ed.def.weather.changes);
+        ed.act(EdAction::Step(Field::WxDel, 1), &ds);
+        assert_eq!(ed.def.weather.changes.len(), 1);
     }
 
     #[test]

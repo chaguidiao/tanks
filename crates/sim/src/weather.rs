@@ -7,6 +7,8 @@
 //!   cloud and rain (`sky_light`) only matter when it is not full daylight.
 //! - Thermal contrast collapses around sunrise and sunset (crossover).
 //! - Atmospheric transmittance `exp(-β·r)`; visible extinction by Koschmieder, `β = 3.912 / V`.
+//! - Scheduled changes (TODO J11): at each `WeatherDef.changes` time the preset (and the wind,
+//!   if given) switches, as a front passing; nothing changes for a scenario without them.
 
 use ai::picture::WeatherView;
 use sim_data::{DetectionModel, ScenarioDef, WeatherDef, WeatherPreset, WeatherTable};
@@ -17,6 +19,19 @@ pub struct Weather {
     preset: WeatherPreset,
     def: WeatherDef,
     date: (i32, u8, u8),
+    /// Scheduled changes, in time order: (seconds after the start, preset, wind from, wind speed).
+    changes: Vec<(f64, WeatherPreset, Option<f64>, Option<f64>)>,
+    /// Changes applied so far.
+    applied: usize,
+}
+
+/// A scheduled change that has just taken effect.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeatherChange {
+    pub label: String,
+    pub visibility_m: f64,
+    /// The wind now (from deg, speed m/s).
+    pub wind: (f64, f64),
 }
 
 /// Atmosphere and illumination at one moment.
@@ -38,7 +53,52 @@ impl Weather {
             .preset(&scenario.weather.preset)
             .ok_or_else(|| format!("unknown weather preset '{}'", scenario.weather.preset))?
             .clone();
-        Ok(Self { preset, def: scenario.weather.clone(), date: scenario.date })
+        let mut changes = Vec::new();
+        for c in &scenario.weather.changes {
+            let p =
+                table.preset(&c.preset).ok_or_else(|| format!("unknown weather preset '{}' in a change", c.preset))?;
+            if !(c.at_s.is_finite() && c.at_s >= 0.0) {
+                return Err(format!("weather change at {} s: the time must be at or after the start", c.at_s));
+            }
+            changes.push((c.at_s, p.clone(), c.wind_from_deg, c.wind_speed_mps));
+        }
+        // Stable: changes at the same time apply in the order written, the last one holding.
+        changes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Ok(Self { preset, def: scenario.weather.clone(), date: scenario.date, changes, applied: 0 })
+    }
+
+    /// The scenario schedules weather changes.
+    pub fn has_changes(&self) -> bool {
+        !self.changes.is_empty()
+    }
+
+    /// Changes applied so far (for the state hash).
+    pub fn applied(&self) -> usize {
+        self.applied
+    }
+
+    /// Apply the changes due by `elapsed_s` after the start; the last one applied, if any.
+    pub fn advance(&mut self, elapsed_s: f64) -> Option<WeatherChange> {
+        let mut out = None;
+        while let Some((at, p, from, speed)) = self.changes.get(self.applied) {
+            if *at > elapsed_s {
+                break;
+            }
+            self.preset = p.clone();
+            if let Some(f) = from {
+                self.def.wind_from_deg = *f;
+            }
+            if let Some(s) = speed {
+                self.def.wind_speed_mps = *s;
+            }
+            self.applied += 1;
+            out = Some(WeatherChange {
+                label: self.preset.name.clone(),
+                visibility_m: self.preset.visibility_m.get(),
+                wind: (self.def.wind_from_deg, self.def.wind_speed_mps),
+            });
+        }
+        out
     }
 
     /// Going: (traction factor, rolling-resistance factor) applied to every soil.

@@ -4409,6 +4409,9 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
         Event::BatteryLocated { side, at } if *side == pic.side => {
             format!("RADAR: HOSTILE BATTERY LOCATED, GRID {}.", format::grid(*at))
         }
+        Event::WeatherChanged { label, visibility_m } => {
+            format!("WEATHER: {}, VISIBILITY {}.", label.to_uppercase(), format::distance(*visibility_m))
+        }
         Event::BridgeBlown { side, at } if *side == pic.side => format!("BRIDGE AT GRID {} BLOWN.", format::grid(*at)),
         Event::ObstacleSeen { side, obstacle } if *side == pic.side => {
             let o = pic.obstacles.iter().find(|o| o.id == *obstacle)?;

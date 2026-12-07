@@ -109,6 +109,24 @@ pub struct WeatherDef {
     /// Water-depth factor overriding the climate's month (a flood, a drought).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub water_level: Option<f64>,
+    /// Scheduled changes during the battle (TODO J11), in time order; empty = the weather holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<WeatherChangeDef>,
+}
+
+/// A change of the weather during the scenario (TODO J11): from `at_s` seconds after the start
+/// the preset is `preset`, and the wind what is given (else it keeps blowing as before). The
+/// change is a front passing: it takes effect at once, like the start weather.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeatherChangeDef {
+    /// Seconds after the scenario start.
+    pub at_s: f64,
+    /// Weather preset id (`data/combat/weather.ron`).
+    pub preset: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind_from_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wind_speed_mps: Option<f64>,
 }
 
 fn default_preset() -> String {
@@ -130,6 +148,7 @@ impl Default for WeatherDef {
             climate: None,
             ice_cm: None,
             water_level: None,
+            changes: Vec::new(),
         }
     }
 }
