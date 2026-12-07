@@ -320,6 +320,33 @@ impl ObstacleField {
         deck
     }
 
+    /// Add an obstacle laid during the battle (TODO D9: scatterable mines, obstacles built in
+    /// battle): known to its side at once, to the enemy when seen. Where bands overlap the
+    /// earlier one keeps its cells. Returns its index.
+    pub fn add(
+        &mut self,
+        side: SideId,
+        kind: usize,
+        points: Vec<Vec2>,
+        half: f64,
+        height: f64,
+        mines: Vec<(usize, f64)>,
+    ) -> usize {
+        let (w, h) = (self.raster.w, self.raster.h);
+        let cells = band_cells(&points, half, self.cell_m, w, h);
+        let mut known = vec![false; self.dirty.len()];
+        known[side.0 as usize] = true;
+        let id = self.list.len();
+        for &(i, j) in &cells {
+            if self.raster.get(i as usize, j as usize) == 0 {
+                self.raster.set(i as usize, j as usize, id as u16 + 1);
+            }
+        }
+        self.list.push(Obstacle { side, kind, points, half, height, mines, known, lanes: Vec::new(), cells });
+        self.dirty[side.0 as usize] = true;
+        id
+    }
+
     /// The obstacle whose band covers `p`.
     pub fn at(&self, p: Vec2) -> Option<usize> {
         let (i, j) = ((p[0] / self.cell_m).floor(), (p[1] / self.cell_m).floor());

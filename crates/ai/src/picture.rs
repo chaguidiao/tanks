@@ -388,6 +388,9 @@ pub enum FireKind {
     /// High explosive, fire for effect.
     He,
     Smoke,
+    /// Scatterable anti-tank mines (TODO D9; FM 20-32 (1998) ch. 7, artillery-delivered mines):
+    /// the mission lays a minefield across the line of fire at the aim point.
+    Mines,
 }
 
 /// A checkpoint plan for a platoon (DESIGN.md §8.3): a route whose legs and checkpoints carry
@@ -774,6 +777,8 @@ pub struct BatteryView {
     pub tubes: u32,
     pub he_rounds: u32,
     pub smoke_rounds: u32,
+    /// Scatterable-mine rounds (TODO D9); 0 when the battery has none in service.
+    pub mine_rounds: u32,
     pub min_range_m: f64,
     pub max_range_m: f64,
     pub status: BatteryStatus,

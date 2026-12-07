@@ -74,6 +74,11 @@ pub struct Battery {
     pub lost: u32,
     /// Survivability moves made (the side of the next one alternates).
     moves: u32,
+    /// Scatterable-mine rounds held, and at the start (TODO D9).
+    pub mines: u32,
+    mines_basic: u32,
+    /// Mine rounds of the current mission that have landed.
+    mines_landed: u32,
 }
 
 impl Battery {
@@ -97,10 +102,19 @@ impl Battery {
             displaced_until: None,
             lost: 0,
             moves: 0,
+            mines: 0,
+            mines_basic: 0,
+            mines_landed: 0,
         }
     }
 
     /// Set the starting stock (scenario overrides); it becomes the basic load.
+    /// Scatterable-mine rounds at the start (0 when the battery has none in service).
+    pub fn set_mines(&mut self, n: u32) {
+        self.mines = n;
+        self.mines_basic = n;
+    }
+
     pub fn set_stock(&mut self, he: u32, smoke: u32) {
         (self.he, self.smoke) = (he, smoke);
         self.basic = (he, smoke);
@@ -129,6 +143,10 @@ impl Battery {
         h.u32(self.loads_left);
         h.u64(self.restock_tick.unwrap_or(0));
         h.u32(self.missions_here);
+        if self.mines != self.mines_basic || self.mines_landed > 0 {
+            h.u32(self.mines);
+            h.u32(self.mines_landed);
+        }
         h.u64(self.displaced_until.unwrap_or(0));
         if self.lost > 0 || self.moves > 0 {
             h.u32(self.lost);
@@ -176,6 +194,7 @@ impl Battery {
             tubes: self.tubes(d),
             he_rounds: self.he,
             smoke_rounds: self.smoke,
+            mine_rounds: self.mines,
             min_range_m: d.min_range_m.get(),
             max_range_m: d.max_range_m.get(),
             status,
@@ -235,7 +254,11 @@ impl Battery {
         if r < d.min_range_m.get() {
             return Err(DenyReason::TooClose);
         }
-        let stock = if kind == FireKind::He { self.he } else { self.smoke };
+        let stock = match kind {
+            FireKind::He => self.he,
+            FireKind::Smoke => self.smoke,
+            FireKind::Mines => self.mines,
+        };
         if stock == 0 {
             return Err(DenyReason::NoAmmo);
         }
@@ -282,6 +305,19 @@ pub struct Ctx<'a> {
     pub he_bursts: &'a mut Vec<(SideId, Vec2)>,
     /// Open airspace coordination areas: (side, from, to, half width) (plan AIR-SUPPORT §6).
     pub corridors: &'a [(SideId, Vec2, Vec2, f64)],
+    /// Out: minefields laid by scatterable-mine missions this tick (TODO D9).
+    pub minefields: &'a mut Vec<Minefield>,
+}
+
+/// A scatterable minefield laid by a battery: centred on the aim point `at`, across the line
+/// of fire from `from`; `rounds` mine rounds landed.
+#[derive(Debug, Clone, Copy)]
+pub struct Minefield {
+    pub side: SideId,
+    pub at: Vec2,
+    pub from: Vec2,
+    pub def: usize,
+    pub rounds: u32,
 }
 
 /// One tick of every battery. Returns (shooter side, position) of vehicles destroyed by bursts.
@@ -312,7 +348,11 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
         if let Some(m) = b.mission.as_mut()
             && ctx.tick >= m.next_volley_tick
         {
-            let stock = if m.kind == FireKind::He { &mut b.he } else { &mut b.smoke };
+            let stock = match m.kind {
+                FireKind::He => &mut b.he,
+                FireKind::Smoke => &mut b.smoke,
+                FireKind::Mines => &mut b.mines,
+            };
             let n = (*stock).min(d.tubes.saturating_sub(b.lost));
             if n == 0 {
                 ctx.events.push(Event::FireSupport {
@@ -396,6 +436,12 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
                     ctx.he_bursts.push((b.side, f.at));
                     destroyed.extend(burst(ctx, b.side, Some(id), f.at, 1.0))
                 }
+                FireKind::Mines => b.mines_landed += 1,
+            }
+            // The last mine round down: the field is laid across the line of fire (TODO D9).
+            if f.kind == FireKind::Mines && f.last {
+                let n = std::mem::take(&mut b.mines_landed);
+                ctx.minefields.push(Minefield { side: b.side, at: f.target, from: b.pos, def: b.def, rounds: n });
             }
             if f.last {
                 ctx.events.push(Event::FireSupport {

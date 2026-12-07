@@ -614,6 +614,13 @@ impl Sim {
                     .ok_or_else(|| format!("{}: unknown smoke kind '{}'", d.id, d.smoke_kind))?;
                 let mut b = fires::Battery::new(SideId(si as u8), a.callsign.clone(), di, d, a.position, sk);
                 b.set_stock(a.he_rounds.unwrap_or(d.he_rounds), a.smoke_rounds.unwrap_or(d.smoke_rounds));
+                // Scatterable mines in service at the side's date (TODO D9).
+                if let Some(m) = d.mines.as_ref().filter(|m| m.in_service.contains(years[si])) {
+                    if data.obstacles.mine(&m.mine).is_none() {
+                        return Err(format!("{}: unknown mine '{}'", d.id, m.mine));
+                    }
+                    b.set_mines(m.rounds);
+                }
                 if let Some(n) = a.resupplies {
                     b.loads_left = n;
                 }
@@ -769,10 +776,13 @@ impl Sim {
         // reaction to an obstacle is to breach it (ATP 3-90.4 deliberate breach; every other
         // platoon bypasses by default).
         for p in platoons.iter_mut() {
-            let engineers = p
-                .members
-                .iter()
-                .any(|&k| world.squad[k].as_ref().is_some_and(|s| squads.get(s.def).is_some_and(|d| d.engineer)));
+            // Engineers in the platoon, or riding in its carriers (TODO D8).
+            let engineers = (0..world.len()).any(|k| {
+                world.squad[k].as_ref().is_some_and(|s| {
+                    squads.get(s.def).is_some_and(|d| d.engineer)
+                        && (p.members.contains(&k) || s.mounted_in.is_some_and(|c| p.members.contains(&c)))
+                })
+            });
             if engineers || p.members.iter().any(|k| obstacle_field.kits.contains_key(k)) {
                 p.obstacle_reaction = ai::picture::ObstacleReaction::Breach;
             }
@@ -997,6 +1007,27 @@ impl Sim {
         self.world.vehicle[k].map_or(&[], |vi| &self.loadouts[vi])
     }
 
+    /// Scatterable minefields laid this tick become obstacles of the firing side (TODO D9;
+    /// FM 20-32 (1998) ch. 7): a band across the line of fire, `front_m` long and `depth_m`
+    /// deep, with the mines that landed spread along its front.
+    fn lay_minefields(&mut self, fields: &[fires::Minefield]) {
+        let model = &self.data.obstacles;
+        let Some(kind) = model.kind_index("scatterable") else { return };
+        for f in fields {
+            let Some(m) = self.data.fires.batteries[f.def].mines.as_ref() else { continue };
+            let Some(mi) = model.mine_index(&m.mine) else { continue };
+            let front = m.front_m.get();
+            let (dx, dy) = (f.at[0] - f.from[0], f.at[1] - f.from[1]);
+            let r = (dx * dx + dy * dy).sqrt().max(1.0);
+            let across = [-dy / r * front / 2.0, dx / r * front / 2.0];
+            let points = vec![[f.at[0] - across[0], f.at[1] - across[1]], [f.at[0] + across[0], f.at[1] + across[1]]];
+            let density = f.rounds as f64 * m.mines_per_round.get() / front.max(1.0);
+            if density > 0.0 {
+                self.obstacles.add(f.side, kind, points, m.depth_m.get() / 2.0, 0.0, vec![(mi, density)]);
+            }
+        }
+    }
+
     /// Ground truth of the obstacles, lanes and kits (AAR, tests; not for AI or player UI).
     pub fn truth_obstacles(&self) -> &obstacles::ObstacleField {
         &self.obstacles
@@ -1196,12 +1227,18 @@ impl Sim {
                 squads: &self.squads,
                 recalled: Vec::new(),
                 repairs: &mut self.repairs,
+                years: &self.years,
+                seed: self.scenario.seed,
             };
             platoon_ai::step(&mut self.platoons, &mut ctx);
             for (side, cmd) in sim_cmds {
                 self.apply(&TimedCommand { tick, side, cmd, immediate: true, generated: true }, &mut events);
             }
-            // Repairs at the collection point (plan M8C-RECOVERY §3).
+            // Repairs at the collection point (plan M8C-RECOVERY §3), firepower kills too (C6).
+            if let Some(rs) = self.data.logistics.repair_firepower_s.as_ref() {
+                let near = 4.0 * self.data.logistics.hitch_m.get().max(10.0);
+                recovery::firepower_repairs(&self.world, &mut self.repairs, rs.get(), near, tick);
+            }
             for r in recovery::repair_step(&mut self.world, &mut self.repairs, tick) {
                 if let Some(pid) = r.platoon {
                     events.push(Event::PlatoonReport {
@@ -1638,7 +1675,7 @@ impl Sim {
         // 7a. Fire support: volleys, rounds in flight, bursts; suppression decays.
         {
             let ineffective = self.ineffective_fractions();
-            let (mut volleys, mut he_bursts) = (Vec::new(), Vec::new());
+            let (mut volleys, mut he_bursts, mut minefields) = (Vec::new(), Vec::new(), Vec::new());
             let corridors = if self.air.assets.is_empty() {
                 Vec::new()
             } else {
@@ -1660,6 +1697,7 @@ impl Sim {
                 volleys: &mut volleys,
                 he_bursts: &mut he_bursts,
                 corridors: &corridors,
+                minefields: &mut minefields,
             };
             for (side, pos) in fires::step(&mut self.batteries, &mut fctx) {
                 self.sides[side.0 as usize].mark_destroyed(pos);
@@ -1674,6 +1712,7 @@ impl Sim {
                 }
             }
             self.counter_battery(tick, &volleys, &he_bursts, &mut events);
+            self.lay_minefields(&minefields);
             let decay = self.data.fires.suppression.decay_per_s.get() * DT;
             for s in self.world.suppression.iter_mut() {
                 *s = (*s - decay).max(0.0);
@@ -2993,6 +3032,43 @@ impl Sim {
                 events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
                 events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*trucks) });
             }
+            Command::BuildObstacle { platoon, kind, from, to } => {
+                let model = &self.data.obstacles;
+                let Some(ki) = model.kind_index(kind) else { return };
+                let Some(per) = model.kinds[ki].build_s_per_100m.as_ref().map(|s| s.get()) else { return };
+                let len = dist(*from, *to);
+                if len < 5.0 {
+                    return;
+                }
+                let world = &self.world;
+                let squads = &self.squads;
+                let Some(p) = self.platoons.iter_mut().find(|p| p.side == c.side && p.id == *platoon) else { return };
+                let eng: Vec<usize> = p
+                    .members
+                    .iter()
+                    .copied()
+                    .filter(|&k| world.squad[k].as_ref().is_some_and(|s| squads[s.def].engineer))
+                    .collect();
+                if !p.dismount || eng.is_empty() {
+                    return;
+                }
+                let n = eng.len() as f64;
+                let toward = [
+                    eng.iter().map(|&k| world.transform[k].pos[0]).sum::<f64>() / n,
+                    eng.iter().map(|&k| world.transform[k].pos[1]).sum::<f64>() / n,
+                ];
+                p.order = platoon::PlatoonOrder::Build {
+                    kind: ki,
+                    a: *from,
+                    b: *to,
+                    toward,
+                    done_s: 0.0,
+                    need_s: per * len / 100.0,
+                };
+                p.plan = None;
+                p.held = None;
+                events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
+            }
             Command::Recover { platoon, by } => {
                 let world = &self.world;
                 let own = |p: &&platoon::Platoon, id: PlatoonId| p.side == c.side && p.id == id;
@@ -3349,6 +3425,11 @@ impl Sim {
                 h.u8(p.air_reaction as u8);
                 h.u64(p.air_attack_tick.unwrap_or(u64::MAX));
             }
+            if let platoon::PlatoonOrder::Build { kind, done_s, .. } = &p.order {
+                h.u32(p.id.0);
+                h.u64(*kind as u64);
+                h.f64(*done_s);
+            }
             if let platoon::PlatoonOrder::Breach { obstacle, breacher, engineers, lane, .. } = &p.order {
                 h.u32(p.id.0);
                 h.u64(*obstacle as u64);
@@ -3438,7 +3519,7 @@ impl Sim {
 /// Behaviour version of the simulation. A replay records it and is only played back by a build
 /// with the same version: bump it whenever a change makes an old command log play out
 /// differently (plan M8B-INFANTRY §8, DESIGN.md §14 #29). Replays from before versioning read as 0.
-pub const SIM_VERSION: u32 = 13;
+pub const SIM_VERSION: u32 = 15;
 
 /// A recorded game: scenario id plus the external command log. Re-simulating it reproduces the
 /// game exactly (determinism), which is what the after-action review and replays rely on.

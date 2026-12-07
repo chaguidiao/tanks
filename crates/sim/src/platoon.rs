@@ -78,6 +78,16 @@ pub enum PlatoonOrder {
         lane: Option<usize>,
         resume: (Vec2, Vec<Vec2>),
     },
+    /// Engineers building an obstacle of `kind` (index) along `a`-`b`, from the side `toward`
+    /// points away from; `done_s` of `need_s` of work done (TODO D9).
+    Build {
+        kind: usize,
+        a: Vec2,
+        b: Vec2,
+        toward: Vec2,
+        done_s: f64,
+        need_s: f64,
+    },
     /// Recovery vehicles recovering the immobilised vehicles of platoon `from` (plan
     /// M8C-RECOVERY §3). `targets` = its members' world indices in platoon order; `home` = the
     /// collection point; one `RecoveryJob` per member of this platoon; `recovered` so far.
@@ -290,6 +300,9 @@ impl Platoon {
             PlatoonOrder::Contact => "IN CONTACT".to_owned(),
             PlatoonOrder::Breach { lane: None, .. } => "MOVING TO BREACH".to_owned(),
             PlatoonOrder::Breach { .. } => "BREACHING".to_owned(),
+            PlatoonOrder::Build { done_s, need_s, .. } => {
+                format!("BUILDING OBSTACLE {:.0} %", 100.0 * done_s / need_s.max(1.0))
+            }
             PlatoonOrder::Resupply { members, .. } | PlatoonOrder::Tailgate { members, .. } => {
                 format!("RESUPPLY {}/{}", members.iter().filter(|m| m.done).count(), members.len())
             }

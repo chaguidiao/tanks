@@ -112,13 +112,46 @@ pub fn drop_tow(world: &mut World, k: usize) {
 /// Repairs finished at `tick`: the vehicle is operational again. Returns the vehicles repaired;
 /// repairs of vehicles destroyed meanwhile are dropped.
 pub fn repair_step(world: &mut World, repairs: &mut Vec<Repair>, tick: u64) -> Vec<Repair> {
-    repairs.retain(|r| world.condition[r.k] == Condition::MobilityKill);
+    repairs.retain(|r| matches!(world.condition[r.k], Condition::MobilityKill | Condition::FirepowerKill));
     let (done, keep): (Vec<_>, Vec<_>) = std::mem::take(repairs).into_iter().partition(|r| tick >= r.done_tick);
     *repairs = keep;
     for r in &done {
         world.condition[r.k] = Condition::Operational;
     }
     done
+}
+
+/// Firepower kills brought to the collection point (TODO C6; FM 17-15 (1996): the maintenance
+/// team at the UMCP repairs what can be fixed by replacing parts): a halted vehicle with a
+/// firepower kill within `near_m` of a live recovery vehicle of its side that is not towing
+/// goes into repair for `repair_s`.
+pub fn firepower_repairs(world: &World, repairs: &mut Vec<Repair>, repair_s: f64, near_m: f64, tick: u64) {
+    for k in 0..world.len() {
+        if world.condition[k] != Condition::FirepowerKill
+            || repairs.iter().any(|r| r.k == k)
+            || world.mobility[k].as_ref().is_none_or(|m| m.speed.abs() > 0.5)
+        {
+            continue;
+        }
+        let p = world.transform[k].pos;
+        let at_point = (0..world.len()).any(|q| {
+            world.side[q] == world.side[k]
+                && world.alive(q)
+                && world.tow[q].as_ref().is_some_and(|g| g.towing.is_none())
+                && crate::dist(world.transform[q].pos, p) <= near_m
+        });
+        if at_point {
+            let done_tick = tick + (repair_s / crate::DT).ceil() as u64;
+            repairs.push(Repair { k, platoon: world.platoon[k], done_tick });
+        }
+    }
+}
+
+/// Is recovered vehicle `k` beyond the unit's repair (TODO C6)? A draw keyed on the scenario
+/// seed and the vehicle, so it is the same in every replay and needs no random stream.
+pub fn beyond_repair(seed: u64, k: usize, share: f64) -> bool {
+    let h = terrain::noise::hash_u64(seed ^ (k as u64).wrapping_mul(0xa076_1d64_78bd_642f) ^ 0xc6);
+    ((h >> 11) as f64 / (1u64 << 53) as f64) < share
 }
 
 /// Picture stage of a vehicle in repair, if it is.

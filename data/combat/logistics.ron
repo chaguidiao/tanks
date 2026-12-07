@@ -26,4 +26,8 @@
         notes: "FM 17-15 (1996) / FM 71-1 (1998): what cannot be fixed on the spot is recovered to the UMCP and repaired there. A typical mobility kill (track, road wheels, suspension arm) is crew-and-mechanic work of about an hour at the collection point; 40 min keeps a repaired tank inside a scenario's time. No public per-repair times."),
     truck_reload_s: (value: 1800.0, source: "estimate", confidence: estimate,
         notes: "TODO C5: an emptied truck returns to the supply point and is reloaded there (FM 17-15 (1996) LOGPAC; ATP 4-90 (2020), supply point distribution). Palletised rounds and a fuel transfer by the truck's own crane and pump: about half an hour for a full load."),
+    repair_firepower_s: (value: 1800.0, source: "estimate", confidence: estimate,
+        notes: "TODO C6: FM 17-15 (1996) / FM 4-30.3: the maintenance team at the UMCP replaces line-replaceable parts (fire-control boxes, sights, gun controls); about half an hour where the part is on hand."),
+    beyond_repair_share: (value: 0.2, source: "estimate", confidence: estimate,
+        notes: "TODO C6: some mobility kills (a broken hull, a burnt-out engine compartment) need the support battalion or depot; one in five is taken as beyond the company's repair in the battle's time."),
 )

@@ -33,6 +33,10 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
           [--seed <n> | --seeds <a-b>] [--out <scenario.ron>] [--summary] [--csv <file>]
                                                                        generate quick battles (plan QB): --out writes the
                                                                        scenario; --summary runs each seed AI against AI
+  tune    --pack <doctrine> --scenarios <id,..> [--seeds <a-b>] [--step <x>] [--weights <name,..>] [--jobs <n>]
+                                                                       COA utility weights (TODO N7): every weight at
+                                                                       -step, 0, +step over the scenarios and seeds; score
+                                                                       of the sides that use the pack (win 1, draw 0.5)
   replay  --file <replay.ron>                                          re-simulate a replay, verify its hash
   bench   [--samples <n>] [--ticks <n>] [--csv]                        timings: LOS, viewshed, battle-position search, sim throughput
   perf    [--recipe <preset>] [--seed <n>] [--size <m>] [--classes <n>] terrain targets (TERRAIN.md §8): generate, bake,
@@ -229,7 +233,124 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
         "firefight" => firefight(&ds, &a)?,
         "replay" => replay(&data, &ds, &a)?,
         "battle" => battle(&data, &ds, &a)?,
+        "tune" => tune(&data, &ds, &a)?,
         _ => return Err(format!("unknown command '{cmd}'\n{USAGE}")),
+    }
+    Ok(())
+}
+
+/// `tune` (TODO N7): offline sensitivity of the commander's course-of-action weights. Each weight of
+/// the pack's `coa` block is moved by `-step` and `+step` alone (one at a time) and every scenario
+/// is played AI against AI over the seeds; the score is that of the sides using the pack (win 1,
+/// draw 0.5, loss 0) with the vehicle exchange as the tie-break. The data are not changed: a weight
+/// moves in `doctrine.ron` only when a variant beats the base by more than the noise.
+fn tune(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
+    use std::sync::{Arc, Mutex};
+
+    let pack = a.req("--pack")?.to_owned();
+    let ids: Vec<String> = a.req("--scenarios")?.split(',').map(str::to_owned).collect();
+    let seeds: Vec<u64> = {
+        let r = a.get("--seeds").unwrap_or("1-2");
+        let (lo, hi) = r.split_once('-').ok_or("--seeds expects a-b")?;
+        (lo.parse().map_err(|_| "bad --seeds")?..=hi.parse().map_err(|_| "bad --seeds")?).collect()
+    };
+    let step: f64 = a.get("--step").unwrap_or("0.3").parse().map_err(|_| "bad --step")?;
+    let jobs: usize = a.get("--jobs").unwrap_or("4").parse().map_err(|_| "bad --jobs")?;
+    let only: Option<Vec<&str>> = a.get("--weights").map(|w| w.split(',').collect());
+    let mut base = ds.clone();
+    let names: Vec<&'static str> = {
+        let d = base.doctrine.iter_mut().find(|d| d.id == pack).ok_or_else(|| format!("no doctrine pack {pack}"))?;
+        let c = d.coa.as_mut().ok_or_else(|| format!("{pack} has no coa block"))?;
+        c.weights_mut().into_iter().map(|(n, _)| n).collect()
+    };
+    let mut variants: Vec<(String, Arc<DataSet>)> = vec![("base".into(), Arc::new(base.clone()))];
+    for n in names.iter().filter(|n| only.as_ref().is_none_or(|o| o.contains(n))) {
+        for sign in [-1.0, 1.0] {
+            let mut v = base.clone();
+            let d = v.doctrine.iter_mut().find(|d| d.id == pack).unwrap();
+            for (m, w) in d.coa.as_mut().unwrap().weights_mut() {
+                if m == *n {
+                    w.value += sign * step;
+                }
+            }
+            variants.push((format!("{n} {:+.2}", sign * step), Arc::new(v)));
+        }
+    }
+    let mut scenarios = Vec::new();
+    for id in &ids {
+        let sc = DataSet::load_scenario(data, id).map_err(|e| e.to_string())?;
+        let map = Arc::new(workflow::ensure_map(data, ds, &sc.map, |s| eprintln!("{s}")).map_err(|e| e.to_string())?);
+        scenarios.push((sc, map));
+    }
+    let mut work = Vec::new();
+    for v in 0..variants.len() {
+        for s in 0..scenarios.len() {
+            for &seed in &seeds {
+                work.push((v, s, seed));
+            }
+        }
+    }
+    eprintln!(
+        "{} variants x {} scenarios x {} seeds = {} runs",
+        variants.len(),
+        scenarios.len(),
+        seeds.len(),
+        work.len()
+    );
+    let queue = Mutex::new(work.into_iter());
+    // Per variant: score sum, runs, own vehicles lost, enemy vehicles lost.
+    let totals = Mutex::new(vec![(0.0f64, 0u32, 0u32, 0u32); variants.len()]);
+    let error = Mutex::new(None::<String>);
+    std::thread::scope(|sc| {
+        for _ in 0..jobs.max(1) {
+            sc.spawn(|| {
+                loop {
+                    let Some((v, s, seed)) = queue.lock().unwrap().next() else { break };
+                    let (def, map) = &scenarios[s];
+                    let mut def = def.clone();
+                    def.seed = seed;
+                    let r = match analysis::run(&def, variants[v].1.clone(), map.clone(), None) {
+                        Ok(r) => r,
+                        Err(e) => {
+                            *error.lock().unwrap() = Some(e);
+                            break;
+                        }
+                    };
+                    let mine: Vec<usize> = (0..def.sides.len()).filter(|&k| def.sides[k].doctrine == pack).collect();
+                    let mut t = totals.lock().unwrap();
+                    for k in mine {
+                        let score = match r.winner {
+                            Some(w) if w == k => 1.0,
+                            Some(_) => 0.0,
+                            None => 0.5,
+                        };
+                        t[v].0 += score;
+                        t[v].1 += 1;
+                        t[v].2 += r.sides[k].vehicles_lost;
+                        t[v].3 += r
+                            .sides
+                            .iter()
+                            .enumerate()
+                            .filter(|(j, _)| *j != k)
+                            .map(|(_, x)| x.vehicles_lost)
+                            .sum::<u32>();
+                    }
+                }
+            });
+        }
+    });
+    if let Some(e) = error.into_inner().unwrap() {
+        return Err(e);
+    }
+    let t = totals.into_inner().unwrap();
+    println!("variant,score,runs,own_lost,enemy_lost,exchange");
+    for (k, (name, _)) in variants.iter().enumerate() {
+        let (sum, n, own, en) = t[k];
+        println!(
+            "{name},{:.3},{n},{own},{en},{:.2}",
+            if n > 0 { sum / n as f64 } else { 0.0 },
+            en as f64 / (own.max(1)) as f64
+        );
     }
     Ok(())
 }
@@ -1332,8 +1453,13 @@ fn bench(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> {
     let mut sim_rows = Vec::new();
     let shared = Arc::new(ds.clone());
 
+    // --damage: LOS through the run-time building damage overlay (TODO D4 decision #6: the
+    // overlay must cost under 10 % on this benchmark), every building intact.
+    let damage = a.0.iter().any(|x| x == "--damage");
     for (sc, map) in &maps {
+        let standing = vec![1.0f32; map.buildings.len()];
         let g = Ground::new(map, &ds.terrain);
+        let g = if damage { g.with_standing(&standing) } else { g };
         let name = map.manifest.id.clone();
         let (w, h) = (map.manifest.width_m(), map.manifest.height_m());
         let margin = 50.0;

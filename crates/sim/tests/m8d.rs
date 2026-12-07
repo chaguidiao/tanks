@@ -440,3 +440,180 @@ fn an_enemy_close_to_a_prepared_bridge_sets_it_off() {
     assert!(ev.iter().any(|e| matches!(e, Event::BridgeBlown { side: RED, .. })), "blown");
     assert_eq!(sim.perceived(RED).obstacles.iter().filter(|o| o.kind == "blown_bridge").count(), 1);
 }
+
+/// TODO D9 (FM 20-32 (1998) ch. 7): a 155 mm battery fires scatterable mines (RAAMS) across a
+/// tank's path; the field is on the firing side's map at once, the tank's side learns of it only
+/// when it sees the surface-laid mines close up, and then goes round it.
+#[test]
+fn artillery_lays_a_scatterable_minefield_across_the_tanks_path() {
+    let mut sim = setup(1, |sc| {
+        sc.sides[1].fire_support = vec![sim_data::BatteryAssign {
+            callsign: "ARTY 2".into(),
+            battery: "sph155_btry".into(),
+            position: [800.0, 2380.0 + 8000.0],
+            he_rounds: None,
+            smoke_rounds: None,
+            resupplies: None,
+        }];
+    });
+    let red = SideId(1);
+    assert_eq!(sim.perceived(red).fire_support[0].mine_rounds, 24);
+    sim.submit_immediate(
+        red,
+        Command::CallForFire { battery: 0, at: [700.0, 1300.0], kind: sim::FireKind::Mines, volleys: 4 },
+    );
+    run(&mut sim, 300.0);
+    let laid: Vec<_> =
+        sim.perceived(red).obstacles.iter().filter(|o| o.own && o.kind == "scatterable").cloned().collect();
+    assert_eq!(laid.len(), 1, "{:?}", sim.perceived(red).obstacles);
+    assert_eq!(sim.perceived(red).fire_support[0].mine_rounds, 8, "4 volleys of 4 guns");
+    assert!(sim.perceived(BLUE).obstacles.is_empty(), "Blue has not seen it yet");
+    sim.submit(BLUE, pmove([700.0, 2000.0]));
+    let ev = run(&mut sim, 600.0);
+    let met = sim.perceived(BLUE).obstacles.iter().any(|o| o.kind == "scatterable");
+    let r = reports(&ev);
+    assert!(met && r.iter().any(|x| matches!(x, sim::PlatoonReport::Obstacle { .. })), "{r:?}");
+    // A 400 m field is not worth a breach: the tank went round it, unharmed.
+    assert_eq!(sim.truth().condition[0], sim::view::Condition::Operational);
+    assert!(sim.truth().transform[0].pos[1] > 1900.0, "{:?}", sim.truth().transform[0].pos);
+}
+
+/// TODO D9 (FM 90-7 (1994) ch. 2): an engineer platoon builds wire and then a hasty minefield
+/// across a road during the battle; each exists only when finished, and the minefield carries
+/// the side's pressure mine.
+#[test]
+fn engineers_build_wire_and_a_hasty_minefield_in_battle() {
+    let mut sim = setup(1, |sc| {
+        for i in 0..3 {
+            sc.sides[0].units.push(squad(
+                &format!("E-{}", i + 1),
+                "engineer_squad_b",
+                [600.0 + 60.0 * i as f64, 650.0],
+                Some("E"),
+                None,
+            ));
+        }
+    });
+    let eng = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "E").unwrap().id;
+    let build = |sim: &mut Sim, kind: &str, y: f64| {
+        sim.submit_immediate(
+            BLUE,
+            Command::BuildObstacle { platoon: eng, kind: kind.into(), from: [500.0, y], to: [800.0, y] },
+        );
+    };
+    build(&mut sim, "wire", 900.0);
+    let mut built = Vec::new();
+    for t in 0..5000 {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { report: sim::PlatoonReport::ObstacleBuilt { kind, .. }, .. } = e {
+                built.push((kind, t));
+            }
+        }
+        if !built.is_empty() {
+            break;
+        }
+    }
+    let own =
+        |sim: &Sim| sim.perceived(BLUE).obstacles.iter().filter(|o| o.own).map(|o| o.kind.clone()).collect::<Vec<_>>();
+    assert_eq!(built.len(), 1, "wire finished");
+    // 300 m at 1200 s per 100 m, plus the walk out.
+    assert!((3600..4200).contains(&built[0].1), "{built:?}");
+    assert_eq!(own(&sim), vec!["wire".to_owned()]);
+    assert!(sim.perceived(SideId(1)).obstacles.is_empty(), "Red has not seen it");
+
+    build(&mut sim, "minefield", 1200.0);
+    run(&mut sim, 600.0);
+    assert_eq!(own(&sim).len(), 1, "not there until it is finished");
+    run(&mut sim, 4500.0);
+    assert_eq!(own(&sim), vec!["wire".to_owned(), "minefield".to_owned()]);
+    let field = sim.truth_obstacles().list.last().unwrap();
+    assert_eq!(field.mines.len(), 1);
+    let ds = data();
+    assert_eq!(ds.obstacles.mines[field.mines[0].0].fuze, sim_data::Fuze::Pressure);
+}
+
+/// TODO D8 (FM 3-34.2 (2000) ch. 2): a Bradley platoon carrying two engineer squads meets an
+/// abatis across its route; carrying engineers it is a breach force (ON OBSTACLE: BREACH by
+/// default), so with no plough the engineers dismount, cut a
+/// lane through the felled trees by hand, and the carriers go on through it.
+#[test]
+fn engineers_riding_in_the_carriers_get_out_and_cut_a_lane_through_the_abatis() {
+    let ds = data();
+    let m = map(&ds, 400, 600, "cropland", |_, _| 0.0);
+    let mut blue: Vec<_> = (0..2)
+        .map(|i| unit(&format!("1-{}", i + 1), "m2_bradley", [700.0 + i as f64 * 40.0, 300.0], 0.0, Some("1")))
+        .collect();
+    for i in 0..2 {
+        blue.push(squad(
+            &format!("E-{}", i + 1),
+            "engineer_squad_b",
+            [700.0 + i as f64 * 40.0, 300.0],
+            Some("1-D"),
+            Some(&format!("1-{}", i + 1)),
+        ));
+    }
+    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.sides[1].obstacles.push(ObstacleDef { reported: true, ..obstacle("abatis", &[[0.0, 800.0], [1600.0, 800.0]]) });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(BLUE, false);
+    sim.set_ai_enabled(RED, false);
+    let carriers = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "1").unwrap();
+    assert_eq!(
+        carriers.obstacle_reaction,
+        ai::picture::ObstacleReaction::Breach,
+        "carrying engineers: the breach force"
+    );
+    let carriers = carriers.id;
+    run(&mut sim, 1.0);
+    sim.submit(
+        BLUE,
+        Command::PlatoonMove {
+            platoon: carriers,
+            destination: [700.0, 1400.0],
+            via: vec![],
+            formation: Some(Formation::Column),
+            technique: Technique::Traveling,
+            speed_limit_mps: None,
+        },
+    );
+    let ev = run(&mut sim, 2400.0);
+    let r: Vec<_> = ev
+        .iter()
+        .filter_map(|e| match e {
+            Event::PlatoonReport { side: BLUE, report, .. } => Some(report.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::Dismounted)), "{r:?}");
+    assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{r:?}");
+    assert!(!r.iter().any(|x| matches!(x, sim::PlatoonReport::NoBreachAsset)), "{r:?}");
+    let ys: Vec<f64> = (0..2).map(|k| sim.truth().transform[k].pos[1]).collect();
+    assert!(ys.iter().all(|y| *y > 1200.0), "the carriers are through: {ys:?} {r:?}");
+}
+
+/// TODO D9 (FM 5-34; ATP 3-90.4 gap crossing): a tank platoon with an M60 AVLB meets an
+/// anti-tank ditch too wide for its tanks; the AVLB lays its bridge in about three minutes and the
+/// tanks cross on it. A platoon with an M728 CEV meets an abatis: the blade pushes a lane through.
+#[test]
+fn a_bridge_layer_spans_the_ditch_and_a_cev_blade_clears_the_abatis() {
+    let crossed = |obstacle_kind: &str, vehicle: &str, kit: &str| {
+        let mut sim = setup(3, |sc| {
+            sc.sides[1]
+                .obstacles
+                .push(ObstacleDef { reported: true, ..obstacle(obstacle_kind, &[[0.0, 800.0], [1600.0, 800.0]]) });
+            let mut v = unit("1-4", vehicle, [820.0, 250.0], 0.0, Some("1"));
+            v.kit = Some(kit.into());
+            sc.sides[0].units.push(v);
+        });
+        assert_eq!(sim.perceived(BLUE).platoons[0].obstacle_reaction, ai::picture::ObstacleReaction::Breach);
+        run(&mut sim, 1.0);
+        sim.submit(BLUE, pmove([700.0, 1400.0]));
+        let ev = run(&mut sim, 1500.0);
+        let r = reports(&ev);
+        assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{obstacle_kind}: {r:?}");
+        ys(&sim, 3).iter().filter(|y| **y > 900.0).count()
+    };
+    assert_eq!(crossed("ditch", "m60_avlb", "avlb_b"), 3, "the tanks crossed on the bridge");
+    assert_eq!(crossed("abatis", "m728", "cev_blade_b"), 3, "the tanks went through the cleared lane");
+}

@@ -78,6 +78,10 @@ pub struct Ctx<'a> {
     pub recalled: Vec<PlatoonId>,
     /// Recovered vehicles in repair at the collection point (M8c recovery).
     pub repairs: &'a mut Vec<crate::recovery::Repair>,
+    /// Each side's year (what is in service).
+    pub years: &'a [i32],
+    /// The scenario's seed (keyed draws that need no stream, e.g. beyond-repair).
+    pub seed: u64,
 }
 
 impl<'a> Ctx<'a> {
@@ -192,6 +196,9 @@ pub fn step(platoons: &mut [Platoon], ctx: &mut Ctx) {
             // Orders of dismount platoons: crate::infantry; plans run here like any platoon's.
             crate::plan::step(p, ctx);
             crate::breach::step(p, ctx);
+            if matches!(p.order, PlatoonOrder::Build { .. }) {
+                crate::breach::build_step(p, ctx);
+            }
             continue;
         }
         // Supply trucks and recovery vehicles fight nothing: no plans, no fire distribution, no
@@ -232,6 +239,7 @@ pub fn step(platoons: &mut [Platoon], ctx: &mut Ctx) {
             PlatoonOrder::Contact => contact_step(p, ctx),
             PlatoonOrder::Resupply { .. } => resupply_step(p, ctx),
             PlatoonOrder::Tailgate { .. }
+            | PlatoonOrder::Build { .. }
             | PlatoonOrder::Breach { .. }
             | PlatoonOrder::Deliver { .. }
             | PlatoonOrder::Recover { .. }
@@ -914,8 +922,14 @@ fn recover_step(p: &mut Platoon, ctx: &mut Ctx) {
             RecoveryStep::Unhooking => {
                 if ctx.tick >= job.until {
                     drop_tow(ctx.world, k);
-                    let done_tick = ctx.tick + ticks(ctx.logistics.repair_mobility_s.get());
-                    ctx.repairs.push(Repair { k: t, platoon: ctx.world.platoon[t], done_tick });
+                    let share = ctx.logistics.beyond_repair_share.as_ref().map_or(0.0, |s| s.get());
+                    if crate::recovery::beyond_repair(ctx.seed, t, share) {
+                        let vehicle = ctx.world.callsign[t].clone();
+                        ctx.report(p, PlatoonReport::BeyondRepair { vehicle });
+                    } else {
+                        let done_tick = ctx.tick + ticks(ctx.logistics.repair_mobility_s.get());
+                        ctx.repairs.push(Repair { k: t, platoon: ctx.world.platoon[t], done_tick });
+                    }
                     recovered = recovered.saturating_add(1);
                     job.target = None;
                     job.step = RecoveryStep::Idle;

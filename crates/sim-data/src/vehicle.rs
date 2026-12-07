@@ -63,6 +63,9 @@ pub enum VehicleClass {
     /// Armoured recovery vehicle (M8c): tows immobilised vehicles to the collection point, fights
     /// nothing, does not count as a fighting vehicle for victory.
     Recovery,
+    /// Armoured engineer vehicle (TODO D9): a bridge layer or a combat engineer vehicle, carrying
+    /// its bridge or blade as a kit (`obstacles.ron`) and no weapons modelled.
+    Engineer,
     /// Air defence vehicle (plan AIR-SUPPORT §5): guns or missiles against aircraft.
     AirDefence,
     /// Attack helicopter (plan AIR-SUPPORT §2.1): a side asset, not force for victory.
@@ -130,7 +133,8 @@ impl From<VehicleClass> for TargetClass {
             VehicleClass::Ifv => TargetClass::Ifv,
             VehicleClass::Recon => TargetClass::Recon,
             VehicleClass::Support => TargetClass::Support,
-            VehicleClass::Recovery => TargetClass::Recovery,
+            // Armoured hulls with no weapons, as the recovery vehicles.
+            VehicleClass::Recovery | VehicleClass::Engineer => TargetClass::Recovery,
             // Light armour: rounds are chosen as against an IFV.
             VehicleClass::AirDefence => TargetClass::Ifv,
             VehicleClass::Helicopter | VehicleClass::FixedWing => TargetClass::Aircraft,
@@ -146,6 +150,7 @@ impl VehicleClass {
             VehicleClass::Recon => "RECON",
             VehicleClass::Support => "SUPPORT",
             VehicleClass::Recovery => "RECOVERY",
+            VehicleClass::Engineer => "ENGINEER",
             VehicleClass::AirDefence => "AIR DEFENCE",
             VehicleClass::Helicopter => "HELICOPTER",
             VehicleClass::FixedWing => "AIRCRAFT",

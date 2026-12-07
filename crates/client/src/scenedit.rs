@@ -2065,7 +2065,7 @@ impl ScenarioEditor {
             self.status = "OBSTACLE TOO SHORT".into();
             return;
         }
-        let mines = if self.ob_kind == "minefield" { vec![(self.ob_mine.clone(), self.ob_density)] } else { vec![] };
+        let mines = if mined_kind(&self.ob_kind) { vec![(self.ob_mine.clone(), self.ob_density)] } else { vec![] };
         let side = self.side;
         self.def.sides[side].obstacles.push(ObstacleDef {
             kind: self.ob_kind.clone(),
@@ -2097,7 +2097,7 @@ impl ScenarioEditor {
                     let o = &mut self.def.sides[self.side].obstacles[k];
                     o.kind = kind;
                     o.width_m = None;
-                    o.mines = if o.kind == "minefield" { vec![(mine, density)] } else { vec![] };
+                    o.mines = if mined_kind(&o.kind) { vec![(mine, density)] } else { vec![] };
                 }
             }
             Field::ObMine => {
@@ -2143,7 +2143,7 @@ impl ScenarioEditor {
     fn obstacle_value(&self, f: Field, ds: &DataSet) -> String {
         let sel = self.obstacle_sel().map(|k| &self.def.sides[self.side].obstacles[k]);
         let kind = sel.map_or(self.ob_kind.as_str(), |o| o.kind.as_str());
-        let mined = kind == "minefield";
+        let mined = mined_kind(kind);
         match f {
             Field::ObKind => ds.obstacles.kind(kind).map_or(kind.to_uppercase(), |k| k.name.clone()),
             Field::ObMine if !mined => "-".into(),
@@ -2206,6 +2206,11 @@ impl ScenarioEditor {
             f.circle(cam.to_screen(a), 4.0, style::AMBER);
         }
     }
+}
+
+/// Obstacle kinds laid with mines (the editor gives them a mine type and density).
+fn mined_kind(kind: &str) -> bool {
+    matches!(kind, "minefield" | "scatterable")
 }
 
 #[cfg(test)]
@@ -2312,7 +2317,9 @@ mod tests {
         assert!((ed.def.sides[0].obstacles[0].mines[0].1 - 0.6).abs() < 1e-9);
         ed.act(EdAction::Step(Field::ObWidth, -1), &ds);
         assert_eq!(ed.def.sides[0].obstacles[0].width_m, Some(90.0));
-        ed.act(EdAction::Step(Field::ObKind, 1), &ds);
+        while ed.def.sides[0].obstacles[0].kind != "wire" {
+            ed.act(EdAction::Step(Field::ObKind, 1), &ds);
+        }
         assert!(ed.def.sides[0].obstacles[0].mines.is_empty(), "no longer a minefield");
         // A plough on the first tank (m1a1, 1990).
         ed.sel = Some(Sel::Unit(0, 0));

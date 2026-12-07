@@ -9,7 +9,7 @@
 //! and obscuration are the commander's: other platoons, smoke, fire missions.
 
 use ai::picture::ObstacleReaction;
-use sim_data::VehicleRule;
+use sim_data::{KitKind, VehicleRule};
 
 use crate::command::PlatoonReport;
 use crate::obstacles::{Lane, Passage};
@@ -174,11 +174,62 @@ fn react(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) {
         }
         ObstacleReaction::Breach => {
             if !start_breach(p, ctx, o, at) {
-                report(p, ctx, PlatoonReport::NoBreachAsset);
+                let r = if engineers_aboard(p, ctx, o, at) {
+                    PlatoonReport::Breaching { at: ctx.obstacles.list[o].nearest(at) }
+                } else {
+                    PlatoonReport::NoBreachAsset
+                };
+                report(p, ctx, r);
                 halt_for_lane(p, ctx, o);
             }
         }
     }
+}
+
+/// Engineer squads riding in the platoon's carriers (TODO D8; FM 3-34.2 (2000) ch. 2: the
+/// breach force carries its engineers forward and dismounts them at the obstacle): they get out
+/// and are sent across the obstacle, where their own drill breaches it by hand; the carriers
+/// wait for the lane (`halt_for_lane`) and the engineers stay on it to mark it. True if sent.
+fn engineers_aboard(p: &Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
+    let kind = &ctx.obstacle_model.kinds[ctx.obstacles.list[o].kind];
+    if p.dismount || (kind.hand_breach_s.is_none() && kind.vehicle != VehicleRule::Mined) {
+        return false;
+    }
+    let w = &ctx.world;
+    let Some(dp) = (0..w.len()).find_map(|k| {
+        let s = w.squad[k].as_ref()?;
+        (w.alive(k)
+            && !s.ineffective
+            && ctx.squads[s.def].engineer
+            && s.mounted_in.is_some_and(|c| p.members.contains(&c)))
+        .then_some(w.platoon[k])
+        .flatten()
+    }) else {
+        return false;
+    };
+    // Across the band, square to it, on from the side the platoon is on.
+    let ob = &ctx.obstacles.list[o];
+    let q = ob.nearest(at);
+    let movers = movers(p, ctx);
+    let c = centroid(ctx.world, &movers);
+    let d = dist(q, c).max(1.0);
+    let far = ob.half + 30.0;
+    let to = [q[0] + (q[0] - c[0]) / d * far, q[1] + (q[1] - c[1]) / d * far];
+    ctx.sim_cmds.push((p.side, crate::Command::Dismount { platoon: p.id }));
+    ctx.sim_cmds
+        .push((p.side, crate::Command::SetObstacleReaction { platoon: dp, reaction: ObstacleReaction::Breach }));
+    ctx.sim_cmds.push((
+        p.side,
+        crate::Command::PlatoonMove {
+            platoon: dp,
+            destination: to,
+            via: vec![],
+            formation: None,
+            technique: sim_data::Technique::Traveling,
+            speed_limit_mps: None,
+        },
+    ));
+    true
 }
 
 /// Re-plan round what the side knows, if the detour is within the doctrine's factor of the
@@ -242,10 +293,12 @@ fn start_breach(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
         n = [-n[0], -n[1]];
     }
     let line = breacher.and_then(|k| line_charge(ctx, k));
-    // A charge lands from the near edge of the band on (its stand-off is behind it).
-    let over = match (breacher, line) {
-        (Some(_), None) => model.lane_overrun_m.get(),
-        (Some(_), Some(_)) => 0.0,
+    let timed = breacher.and_then(|k| timed_kit(ctx, k));
+    // A charge lands from the near edge of the band on (its stand-off is behind it); a bridge or
+    // a blade works from the edge.
+    let over = match (breacher, line, timed) {
+        (Some(_), Some(_), _) => 0.0,
+        (Some(_), None, None) => model.lane_overrun_m.get(),
         _ => HAND_OVERRUN_M,
     };
     let reach = ob.half + over;
@@ -274,12 +327,20 @@ fn start_breach(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
 /// The plough or roller tank and the engineer squads able to breach obstacle `o`.
 fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
     let kind = &ctx.obstacle_model.kinds[ctx.obstacles.list[o].kind];
-    let breacher = (!p.dismount && kind.kit_breach)
+    let width = 2.0 * ctx.obstacles.list[o].half;
+    // What each kit can reduce: ploughs, rollers and line charges the kit-breach kinds (mines,
+    // wire); a bridge a gap it spans; a blade ditches, abatis and teeth.
+    let fits = |kd: &sim_data::KitDef| match kd.kind {
+        KitKind::Plough | KitKind::Roller | KitKind::LineCharge => kind.kit_breach,
+        KitKind::Bridge => kind.vehicle == VehicleRule::Gap && kd.span_m.as_ref().is_some_and(|s| width <= s.get()),
+        KitKind::Blade => kind.blade_breach,
+    };
+    let breacher = (!p.dismount)
         .then(|| {
             movers(p, ctx).into_iter().find(|k| {
                 ctx.obstacles.kits.get(k).is_some_and(|s| {
                     let kd = &ctx.obstacle_model.kits[s.kit];
-                    !s.wrecked && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
+                    !s.wrecked && fits(kd) && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
                 })
             })
         })
@@ -292,6 +353,76 @@ fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
     (breacher, engineers)
 }
 
+/// Engineers build an obstacle during the battle (TODO D9; FM 90-7 (1994) ch. 2: obstacles are
+/// emplaced by engineer squads along the line the commander sites; ATP 3-90.8 (2014) ch. 3). Each
+/// squad works its own stretch of the line from the side the platoon came from; work goes on at
+/// the share of squads at their stretch and not suppressed above `breach_suppression_stop`.
+/// Finished, the obstacle is the side's (a minefield with the side's pressure mine at
+/// `hasty_density`); the platoon reports and stands.
+pub fn build_step(p: &mut Platoon, ctx: &mut Ctx) {
+    let PlatoonOrder::Build { kind, a, b, toward, mut done_s, need_s } = p.order.clone() else { return };
+    let model = ctx.obstacle_model;
+    let kd = &model.kinds[kind];
+    let eng = engineers_of(p, ctx);
+    if eng.is_empty() {
+        p.order = PlatoonOrder::None;
+        report(p, ctx, PlatoonReport::BuildStopped);
+        return;
+    }
+    let dt = crate::PLATOON_AI_EVERY as f64 * DT;
+    let len = dist(a, b).max(1.0);
+    let (tx, ty) = ((b[0] - a[0]) / len, (b[1] - a[1]) / len);
+    let mut nrm = [-ty, tx];
+    let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    if nrm[0] * (toward[0] - mid[0]) + nrm[1] * (toward[1] - mid[1]) < 0.0 {
+        nrm = [-nrm[0], -nrm[1]];
+    }
+    let back = kd.width_m.get() / 2.0 + 10.0;
+    let n = eng.len();
+    let stop = model.breach_suppression_stop.get();
+    let mut working = 0usize;
+    for (i, &k) in eng.iter().enumerate() {
+        let t = (i as f64 + 0.5) / n as f64 * len;
+        let spot = [a[0] + tx * t + nrm[0] * back, a[1] + ty * t + nrm[1] * back];
+        let pos = ctx.world.transform[k].pos;
+        if dist(pos, spot) <= AT_HEAD_M {
+            if ctx.world.suppression[k] < stop {
+                working += 1;
+            }
+        } else if idle(ctx, k) {
+            route_to(ctx, k, spot, p.side);
+        }
+    }
+    done_s += dt * working as f64 / n as f64;
+    if done_s < need_s {
+        if let PlatoonOrder::Build { done_s: d, .. } = &mut p.order {
+            *d = done_s;
+        }
+        return;
+    }
+    let mines = if kd.vehicle == VehicleRule::Mined {
+        let year = ctx.years[p.side.0 as usize];
+        let mine = model
+            .mines
+            .iter()
+            .position(|m| m.fuze == sim_data::Fuze::Pressure && m.in_service.contains(year))
+            .or_else(|| model.mines.iter().position(|m| m.in_service.contains(year)));
+        match (mine, model.hasty_density.as_ref()) {
+            (Some(mi), Some(d)) => vec![(mi, d.get())],
+            _ => {
+                p.order = PlatoonOrder::None;
+                report(p, ctx, PlatoonReport::BuildStopped);
+                return;
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    ctx.obstacles.add(p.side, kind, vec![a, b], kd.width_m.get() / 2.0, kd.height_m.get(), mines);
+    p.order = PlatoonOrder::None;
+    report(p, ctx, PlatoonReport::ObstacleBuilt { kind: kd.name.clone(), at: mid });
+}
+
 /// What a line-charge kit on vehicle `k` does (None for a plough or roller).
 #[derive(Debug, Clone, Copy)]
 struct LineCharge {
@@ -299,6 +430,12 @@ struct LineCharge {
     length_m: f64,
     fire_s: f64,
     standoff_m: f64,
+}
+
+/// The work time of a bridge or blade kit on vehicle `k` (None for other kits).
+fn timed_kit(ctx: &Ctx, k: usize) -> Option<f64> {
+    let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits.get(&k)?.kit];
+    matches!(kd.kind, KitKind::Bridge | KitKind::Blade).then(|| kd.work_s.as_ref().map_or(0.0, |w| w.get()))
 }
 
 fn line_charge(ctx: &Ctx, k: usize) -> Option<LineCharge> {
@@ -358,6 +495,45 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
         p.order = PlatoonOrder::new_move(resume.0, resume.1.clone());
     };
     match (breacher, engineers.is_empty()) {
+        // Bridge layer (TODO D9; FM 90-13 (1998) gap crossing, FM 5-34: an AVLB launches its
+        // scissors bridge over the gap in a few minutes) or a combat engineer vehicle's blade
+        // (FM 5-34: the dozer fills a lane through a ditch or pushes felled trees and blocks
+        // aside): at the near edge, `work_s` of work, then the lane is open across the band.
+        (Some(k), _) if timed_kit(ctx, k).is_some() => {
+            let work = timed_kit(ctx, k).expect("checked");
+            if !ctx.world.can_move(k) {
+                return fail(p, ctx);
+            }
+            let pos = ctx.world.transform[k].pos;
+            if dist(pos, entry) > AT_ENTRY_M {
+                if idle(ctx, k) {
+                    route_to(ctx, k, entry, p.side);
+                }
+                return;
+            }
+            ctx.world.halt(k);
+            let li = match lane {
+                Some(li) => li,
+                None => {
+                    let half = model.lane_width_m.get() / 2.0;
+                    let lanes = &mut ctx.obstacles.list[o].lanes;
+                    lanes.push(Lane { a: entry, b: entry, half, residual: 0.0, open: true });
+                    if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
+                        st.armed = Some(ctx.tick);
+                    }
+                    lanes.len() - 1
+                }
+            };
+            lane = Some(li);
+            let armed = ctx.obstacles.kits.get(&k).and_then(|s| s.armed).unwrap_or(ctx.tick);
+            if (ctx.tick - armed) as f64 * DT >= work {
+                if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
+                    st.fired += 1;
+                    st.armed = None;
+                }
+                return done(p, ctx, li);
+            }
+        }
         // Line charge (TODO D9; FM 20-32 (1998) ch. 10, FM 90-13-1 (1991)): from the launch point
         // the charge is fired across the band and clears its length at once; the launcher moves
         // up the cleared lane to fire the next. The lane is not proofed: the mines the blast

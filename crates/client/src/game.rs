@@ -1836,6 +1836,7 @@ impl Game {
         let has = |v: &&sim::view::BatteryView| match self.fire_kind {
             FireKind::He => v.he_rounds > 0,
             FireKind::Smoke => v.smoke_rounds > 0,
+            FireKind::Mines => v.mine_rounds > 0,
         };
         b.iter().filter(has).find(|v| v.status == sim::view::BatteryStatus::Ready).or_else(|| b.first())
     }
@@ -1845,6 +1846,7 @@ impl Game {
         let (kind, volleys, what) = match self.fire_kind {
             FireKind::He => (FireKind::He, 3, "HE"),
             FireKind::Smoke => (FireKind::Smoke, 1, "SMOKE"),
+            FireKind::Mines => (FireKind::Mines, 4, "SCATTERABLE MINES"),
         };
         self.order(Command::CallForFire { battery: id, at, kind, volleys });
         self.radio(format!("TO {cs}: FIRE MISSION, GRID {}, {what}, FIRE FOR EFFECT, OVER.", format::grid(at)));
@@ -4417,6 +4419,7 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: RECOVERY COMPLETE, {recovered} AT UMCP.")
                 }
                 PlatoonReport::Repaired { vehicle } => format!("{vehicle}: REPAIRED AT UMCP, OPERATIONAL."),
+                PlatoonReport::BeyondRepair { vehicle } => format!("{cs}: {vehicle} BEYOND REPAIR, EVACUATING."),
                 PlatoonReport::SetInPosition { hull_down, turret_down, exposed, masked, facing } => {
                     let masked = if *masked > 0 { format!(", {masked} MASKED") } else { String::new() };
                     format!(
@@ -4465,6 +4468,10 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: LANE OPEN AT GRID {}. MOVING THROUGH.", format::grid(*at))
                 }
                 PlatoonReport::BreachFailed => format!("{cs}: BREACH FAILED. HOLDING."),
+                PlatoonReport::ObstacleBuilt { kind, at } => {
+                    format!("{cs}: {kind} COMPLETE, GRID {}.", format::grid(*at))
+                }
+                PlatoonReport::BuildStopped => format!("{cs}: OBSTACLE WORK STOPPED. NO ENGINEERS FIT TO WORK."),
                 PlatoonReport::Bypass { enemy, via } => {
                     format!("{cs}: ENEMY AT GRID {}. BYPASS VIA GRID {}.", format::grid(*enemy), format::grid(*via))
                 }

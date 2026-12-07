@@ -46,6 +46,14 @@ pub struct LogisticsModel {
     /// reloaded.
     #[serde(default)]
     pub truck_reload_s: Option<Stat<f64>>,
+    /// A firepower kill is repaired in this time once the vehicle stands at its recovery
+    /// vehicles (the collection point) (s) (TODO C6). `None` = not repaired.
+    #[serde(default)]
+    pub repair_firepower_s: Option<Stat<f64>>,
+    /// Share of the mobility kills recovered to the collection point that are beyond the
+    /// unit's repair and are evacuated instead (TODO C6). `None` = every one is repaired.
+    #[serde(default)]
+    pub beyond_repair_share: Option<Stat<f64>>,
 }
 
 impl LogisticsModel {

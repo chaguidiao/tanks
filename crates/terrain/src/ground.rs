@@ -16,6 +16,9 @@ pub struct Ground<'a> {
     pub map: &'a BakedMap,
     classes: Vec<ClassInfo>,
     seed: u64,
+    /// Run-time building damage (TODO D4 prototype): per building (`BakedBuilding::id` - 1),
+    /// the share of its height still standing (1 = intact, rubble lower). `None` = the baked map.
+    standing: Option<&'a [f32]>,
 }
 
 impl<'a> Ground<'a> {
@@ -25,7 +28,13 @@ impl<'a> Ground<'a> {
             .iter()
             .map(|l| ClassInfo { micro: l.micro_relief_m.get(), k: l.attenuation_per_m.get() })
             .collect();
-        Self { map, classes, seed: map.manifest.seed }
+        Self { map, classes, seed: map.manifest.seed, standing: None }
+    }
+
+    /// The same ground with run-time building damage applied (TODO D4 prototype).
+    pub fn with_standing(mut self, standing: &'a [f32]) -> Self {
+        self.standing = Some(standing);
+        self
     }
 
     fn class(&self, x: f64, y: f64) -> &ClassInfo {
@@ -48,7 +57,16 @@ impl<'a> Ground<'a> {
     /// Building height above ground at a point (0 if none).
     pub fn building(&self, x: f64, y: f64) -> f64 {
         let (i, j) = self.map.elevation.cell_of(x, y);
-        self.map.building_height_at(i, j) as f64
+        match self.standing {
+            None => self.map.building_height_at(i, j) as f64,
+            Some(s) => match self.map.building_id.get(i, j) {
+                0 => 0.0,
+                id => {
+                    let k = id as usize - 1;
+                    self.map.buildings.get(k).map_or(0.0, |b| b.height_m * s.get(k).copied().unwrap_or(1.0)) as f64
+                }
+            },
+        }
     }
 
     /// (canopy height above ground, attenuation per metre) at a point: the baked canopy and

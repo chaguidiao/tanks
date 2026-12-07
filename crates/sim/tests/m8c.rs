@@ -1105,3 +1105,43 @@ fn emptied_trucks_reload_at_a_supply_point() {
     assert_eq!(point_before.0 - after.0, full_rounds);
     assert!(after.1 < point_before.1 - full_fuel + 1.0);
 }
+
+/// TODO C6 (FM 17-15 (1996): the maintenance team at the UMCP repairs by replacing parts): a tank
+/// whose gun is knocked out is driven back to its recovery vehicle, stands there and is repaired
+/// after the data time, operational again; a tank away from it is not.
+#[test]
+fn a_tank_with_its_gun_knocked_out_is_repaired_at_the_recovery_vehicle() {
+    let (mut sim, _, _, _) = recovery_setup(&[]);
+    {
+        let w = sim.truth_mut();
+        for k in [0, 1] {
+            w.condition[k] = sim::view::Condition::FirepowerKill;
+        }
+        // 1-1 has driven back to the M88 (the collection point); 1-2 stays forward.
+        w.transform[0].pos = [420.0, 320.0];
+    }
+    let repair_s = data().logistics.repair_firepower_s.as_ref().unwrap().get();
+    let mut repaired = Vec::new();
+    for _ in 0..(repair_s as usize + 120) {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { report: PlatoonReport::Repaired { vehicle }, .. } = e {
+                repaired.push(vehicle);
+            }
+        }
+    }
+    assert_eq!(repaired, vec!["1-1".to_owned()]);
+    assert_eq!(sim.truth().condition[0], sim::view::Condition::Operational);
+    assert_eq!(sim.truth().condition[1], sim::view::Condition::FirepowerKill);
+}
+
+/// TODO C6: one in five mobility kills recovered is beyond the unit's repair; the draw is keyed
+/// on the scenario seed and the vehicle, so a replay gets the same answer.
+#[test]
+fn some_recovered_tanks_are_beyond_repair_and_the_draw_replays() {
+    use sim::recovery::beyond_repair;
+    let share = data().logistics.beyond_repair_share.as_ref().unwrap().get();
+    let n = (0..4000).filter(|&k| beyond_repair(7, k, share)).count() as f64 / 4000.0;
+    assert!((n - share).abs() < 0.03, "{n}");
+    assert!((0..100).all(|k| beyond_repair(7, k, share) == beyond_repair(7, k, share)));
+    assert!((0..100).all(|k| !beyond_repair(7, k, 0.0) && beyond_repair(7, k, 1.0)));
+}
