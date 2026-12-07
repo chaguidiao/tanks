@@ -1,0 +1,60 @@
+// I2 content (2026-12-08): a combined-arms attack where the infantry must lead. Red holds the
+// northern hamlet on the uplands with five motor-rifle squads and an RPG-29 team in the houses, a
+// Metis team on the east edge and three BMP-2s behind them. Blue's tank platoon cannot clear the houses
+// alone: the M2s carry the squads to a dismount point short of the hamlet, the squads clear it
+// house by house, and the tanks overwatch and follow (ATP 3-21.8 ch. 7, attack of a built-up
+// area; FM 3-06.11 ch. 4). The Blue AI plan is used only when Blue is not player-controlled.
+(
+    id: "cw-mech-assault",
+    name: "MECHANISED ASSAULT",
+    campaign: Some((order: 19, difficulty: Standard)),
+    date: (1990, 6, 15),
+    start_time_s: 32400, // 09:00
+    map: (id: "uplands", recipe: "wooded-uplands", seed: 7, size_m: 8000.0),
+    seed: 3,
+    briefing: "SITUATION: A RED MOTOR-RIFLE PLATOON HOLDS THE HAMLET 2 KM NORTH: SQUADS WITH RPGS IN THE HOUSES, A MISSILE TEAM ON THE EAST EDGE, THREE BMPS BEHIND THEM.\n\nMISSION: 1ST TANK PLATOON AND 3RD MECHANISED PLATOON SEIZE THE HAMLET WITHIN 45 MINUTES. A SIDE THAT LOSES 90 % OF ITS VEHICLES AND SQUADS LOSES.\n\nNOTES: DISMOUNT (U) 400-600 M SHORT OF THE HOUSES AND LET THE SQUADS CLEAR THEM; THE TANKS OVERWATCH FROM STAND-OFF AND MOVE UP BEHIND THE SQUADS. ARTY 1 (155 MM) CAN SMOKE THE OPEN GROUND THE SQUADS MUST CROSS. MASONRY HOUSES NEED HE OR THE SQUADS TO CLEAR THEM.",
+    objectives: [(name: "HAMLET", centre: (5360.0, 6900.0), radius_m: 250.0)],
+    victory: (time_limit_s: 2700.0, objective: "HAMLET", attacker: 0, destroyed_fraction: 0.9),
+    sides: [
+        (
+            name: "BLUE",
+            doctrine: "western-combined",
+            fire_support: [(callsign: "ARTY 1", battery: "sph155_btry", position: (4200.0, 2500.0))],
+            units: [
+                (callsign: "1-1", vehicle: "m1a1", position: (5000.0, 4800.0), heading_deg: 0.0, platoon: "1"),
+                (callsign: "1-2", vehicle: "m1a1", position: (5060.0, 4800.0), heading_deg: 0.0, platoon: "1"),
+                (callsign: "1-3", vehicle: "m1a1", position: (4940.0, 4800.0), heading_deg: 0.0, platoon: "1"),
+                (callsign: "1-4", vehicle: "m1a1", position: (5120.0, 4800.0), heading_deg: 0.0, platoon: "1"),
+                (callsign: "3-1", vehicle: "m2_bradley", position: (5030.0, 4700.0), heading_deg: 0.0, platoon: "3"),
+                (callsign: "3-2", vehicle: "m2_bradley", position: (5090.0, 4700.0), heading_deg: 0.0, platoon: "3"),
+                (callsign: "3-3", vehicle: "m2_bradley", position: (4970.0, 4700.0), heading_deg: 0.0, platoon: "3"),
+                (callsign: "3-1A", squad: "rifle_squad_b", mounted_in: "3-1", position: (0.0, 0.0), heading_deg: 0.0),
+                (callsign: "3-2A", squad: "rifle_squad_b", mounted_in: "3-2", position: (0.0, 0.0), heading_deg: 0.0),
+                (callsign: "3-3A", squad: "rifle_squad_b", mounted_in: "3-3", position: (0.0, 0.0), heading_deg: 0.0),
+            ],
+            ai: (tasks: [
+                (platoons: ["1", "3"], mission: Attack(axis: [(5200.0, 5600.0), (5300.0, 6300.0)], objective: "HAMLET")),
+            ]),
+        ),
+        (
+            name: "RED",
+            doctrine: "generic-opfor",
+            units: [
+                // Squads placed inside houses occupy them at the start.
+                (callsign: "2-1A", squad: "mr_squad", position: (5377.3, 6793.3), heading_deg: 180.0, platoon: "2-D"),
+                (callsign: "2-1B", squad: "mr_squad", position: (5346.8, 6797.6), heading_deg: 180.0, platoon: "2-D"),
+                (callsign: "2-1C", squad: "mr_squad", position: (5430.4, 6846.3), heading_deg: 180.0, platoon: "2-D"),
+                (callsign: "2-2A", squad: "mr_squad", position: (5389.6, 6896.9), heading_deg: 180.0, platoon: "2-E"),
+                (callsign: "2-2B", squad: "mr_squad", position: (5314.4, 6920.8), heading_deg: 180.0, platoon: "2-E"),
+                (callsign: "RPG-1", squad: "rpg29_team", position: (5350.7, 6832.1), heading_deg: 180.0, platoon: "2-AT"),
+                (callsign: "AT-1", squad: "metis_team", position: (5545.8, 6922.2), heading_deg: 200.0, platoon: "2-AT"),
+                (callsign: "221", vehicle: "bmp2", position: (5300.0, 7050.0), heading_deg: 180.0, platoon: "22"),
+                (callsign: "222", vehicle: "bmp2", position: (5420.0, 7040.0), heading_deg: 180.0, platoon: "22"),
+                (callsign: "223", vehicle: "bmp2", position: (5480.0, 7000.0), heading_deg: 180.0, platoon: "22"),
+            ],
+            ai: (tasks: [
+                (platoons: ["22"], mission: Defend(centre: (5360.0, 6980.0), radius_m: 200.0, facing_deg: 180.0)),
+            ]),
+        ),
+    ],
+)
