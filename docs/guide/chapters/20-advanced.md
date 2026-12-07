@@ -151,7 +151,7 @@ Some scenarios give the enemy a ground **jammer** (AN/TLQ-17A, R-330B, Borisogle
 |---|---|
 | `JAMMED` before the task on the roster | The platoon's net is being jammed (it reported `JAMMING, DIRECTION …` with a rough bearing to the jammer) |
 | `NO ACK` on the code-word strip | The platoon missed the word: send it again |
-| **JAMMED** wait and branch condition | A plan can switch to a fallback leg when the net is jammed ({{ch:The checkpoint menu}}) |
+| **JAMMED** wait and branch condition | A plan can switch to a fallback leg when the net is jammed ({{ch:Checkpoint plans}}) |
 
 **Direction finding.** A scenario can also give a side direction-finding stations (AN/TRQ-32 TEAMMATE from 1988, a Soviet mobile VHF direction finder from 1970). When two of them hear a transmission (a platoon's report, a jammer on the air) their bearings cross into a fix, a contact a few hundred metres from where the emitter really is, drawn as a small red diamond with a cross inside a ring for the error and labelled `DF FIX RADIO` or `DF FIX JAMMER` with its age (nothing has been seen there); the enemy does the same to your platoons, so a talkative platoon gives away its headquarters. A jammer located this way can be silenced with a fire mission on the fix: it is a truck, and once knocked out it stays off the air.
 
@@ -199,7 +199,7 @@ Contingencies that have not fired are listed at the bottom of the selection pane
 
 Right-click with a short press moves the selection. **Hold** the right button for a quarter of a second (a ring fills around the cursor), or right-click an *object*, and a menu opens instead. Its items do the same as the command card buttons, at the point you clicked.
 
-::fig h-ctx-ground-orders | crop=880,200,720,460 | w=75 | The ground menu, with the ORDERS submenu open.
+::fig h-ctx-ground-orders | crop=880,240,720,450 | w=75 | The ground menu, with the ORDERS submenu open.
 
 | Clicked on | Menu items |
 |---|---|
@@ -577,7 +577,9 @@ After a battle (or at any time, <kbd>F8</kbd>), the **after-action review** repl
 
 Questions to ask in the AAR: *Who saw whom first, and from where? Which of my positions never fired? Where did my losses come from: front, flank or artillery?* Most lessons are about the first minute of contact.
 
-A replay file holds the scenario, the seed and your orders. `tanks-headless replay --file replay-….ron` re-runs it and checks that it reproduces exactly.
+The map also shows the **graphics** each side had drawn at the moment you are looking at (phase lines, objectives, TRPs, battle positions); the enemy's carry his side's name.
+
+A replay file holds the scenario, the seed and your orders. `tanks-headless replay --file replay-….ron` re-runs it and checks that it reproduces exactly; `client --aar-replay replay-….ron` re-runs it in a few seconds and opens the review on it, with a line under the heading saying whether the end state matches the recording.
 
 # The editors
 
@@ -600,7 +602,7 @@ The panel on the left has ten pages in two rows of tabs (<kbd>1</kbd>–<kbd>9</
 | **9 CARGO** | The selected supply truck: **CARGO** toggles the type's default fill and a custom one; then fuel, smoke salvos, and the rounds of each type |
 | **0 AI** | The side's **commander AI tasks**: add a task, choose its **mission** (attack along an axis to an objective, defend a battle position with alternates and an optional counter-attack, recon, reserve), the **platoons** that carry it out, **start** time and **release on contact** (with a latest time). On the map <kbd>A</kbd> adds an axis point, <kbd>B</kbd> puts the battle position and <kbd>N</kbd> adds an alternate position, all at the cursor; the radius and facing are rows. The panel warns about a task with no platoon or axis and platoons with no task |
 
-::fig g-scened-wx | crop=0,30,360,340 | w=45 | The TIME / WX page: fog at dawn, with the visibility and light it gives.
+::fig g-scened-wx | crop=0,30,360,535 | w=45 | The TIME / WX page: fog at dawn, with the visibility and light it gives, and the rows for weather changes during the battle (none here).
 
 ::fig g-scened-fires | crop=0,30,1240,860 | w=80 | The FIRES page: the selected battery and its minimum range ring.
 

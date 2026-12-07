@@ -522,8 +522,6 @@ Open the **AFTER-ACTION REVIEW** (<kbd>F8</kbd>). It shows the ground truth: whe
 
 ::fig g-aar | crop=0,0,1600,900 | pins=1@160,44;2@1430,135;3@640,830 | The after-action review: playback controls <span class="pinref">1</span>, statistics <span class="pinref">2</span>, timeline with event marks <span class="pinref">3</span>. <kbd>Space</kbd> plays, <kbd>←</kbd>/<kbd>→</kbd> jump 10 s, drag the timeline, <kbd>Ctrl</kbd>+<kbd>R</kbd> saves a replay file.
 
-The review also shows the **graphics** each side had drawn at that moment (phase lines, objectives, TRPs, battle positions; the enemy's carry his side's name), so you can see how the plan met the ground. A replay file is only the scenario and your orders: the game is deterministic, so `client --aar-replay <file>` plays the battle again in a few seconds and opens the review on it, with a line saying whether it ended exactly as recorded (a replay from another version of the game is refused).
-
 <div class="tip" markdown="1">
 <span class="label">What made this easy</span>
 You defended, hidden, with better sights (thermal imagers) and better guns, against an enemy that drove down a road in column into your field of fire. The other scenarios take each of those advantages away in turn: night, fog, an enemy that attacks across a broad front, an attack of your own across open ground. Part III explains how to cope.
