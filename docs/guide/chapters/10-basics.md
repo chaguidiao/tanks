@@ -398,7 +398,7 @@ The radio reports each bound: `1: SECTION 2 BOUNDING.`
 
 ## Move speed (S)
 
-**MAX** or one of the doctrine's ordered speeds (40, 25, 15 km/h). A speed is a ceiling for every vehicle, so a mixed platoon stays together. MAX is 60 % of the slowest member's cross-country speed. Slower movement raises less dust and keeps the formation tidy; fast movement crosses danger areas sooner.
+**MAX** or one of the doctrine's ordered speeds (40, 25, 15 km/h). An ordered speed is the platoon's pace, so a mixed platoon stays together; a vehicle that has fallen behind its place may go 10 km/h faster to catch up (the march order's catch-up speed). MAX is 60 % of the slowest member's cross-country speed by day. At night (after civil twilight) and in fog under 1 km, MAX means the doctrine's limited-visibility speed: 25 km/h for Western crews with thermal driver's viewers, 15 km/h for Red; the panel shows it (`MAX (NIGHT 25)`). Order a speed (40 km/h) to go faster in the dark, at your own risk of a ragged formation. Slower movement raises less dust and keeps the formation tidy; fast movement crosses danger areas sooner.
 
 ## Weapons control (W)
 

@@ -3439,7 +3439,7 @@ impl Game {
                     "FORM {}   TECH {}   SPEED {}",
                     format_formation(self.shown_formation(pv.id).unwrap_or(pv.formation)),
                     short_technique(self.shown_technique(pv.id).unwrap_or(pv.technique)),
-                    speed_short(self.shown_speed(Addressee::Platoon(pv.id)).unwrap_or(pv.speed_limit))
+                    self.speed_shown(self.shown_speed(Addressee::Platoon(pv.id)).unwrap_or(pv.speed_limit))
                 ),
                 style::TEXT_DIM,
             ));
@@ -4119,6 +4119,21 @@ fn checkpoints(f: &mut Frame, cam: &Camera, pts: &[[f64; 2]], c: Rgba) {
 /// Vehicle or squad type of an own unit.
 fn type_name(u: &OwnUnit) -> String {
     u.squad.as_ref().map_or_else(|| u.vehicle_name.clone(), |s| s.type_name.clone())
+}
+
+impl Game {
+    /// A march speed as shown; MAX under limited visibility names the doctrine's default speed
+    /// the platoon then goes at (TODO G6).
+    fn speed_shown(&self, v: Option<f64>) -> String {
+        let w = &self.picture().weather;
+        let d = self.sim.doctrine(self.side);
+        let lv = d.map_or(f64::INFINITY, |d| sim::platoon_ai::limited_visibility_speed(d, w));
+        let dark = d.and_then(|d| d.limited_visibility.as_ref()).is_some_and(|l| w.light < l.light_below.get());
+        match v {
+            None if lv.is_finite() => format!("MAX ({} {})", if dark { "NIGHT" } else { "FOG" }, format::kmh(lv)),
+            v => speed_short(v),
+        }
+    }
 }
 
 fn speed_short(v: Option<f64>) -> String {

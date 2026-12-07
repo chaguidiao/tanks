@@ -94,6 +94,14 @@ pub struct DoctrinePack {
     /// After a plan branch is taken, the contact drill does not halt the platoon again for this
     /// long (s): the branch is the decision for the contact in hand (FM 6-0; DESIGN.md §14 #41).
     pub branch_grace_s: Stat<f64>,
+    /// How much faster than an ordered march speed a vehicle that has fallen behind its place
+    /// may drive to catch up (m/s; TODO G6). None = not at all.
+    #[serde(default)]
+    pub catch_up_mps: Option<Stat<f64>>,
+    /// March speed when none is ordered under limited visibility (TODO G6). None = formation
+    /// speed day and night.
+    #[serde(default)]
+    pub limited_visibility: Option<LimitedVisibility>,
     /// Radios by preference (`data/combat/comms.ron`): the first in service at the side's year
     /// is the company net (M8e). None listed = single-channel.
     #[serde(default)]
@@ -380,4 +388,14 @@ impl DoctrinePack {
     pub fn formation(&self, f: Formation) -> &FormationDef {
         self.formations.iter().find(|d| d.formation == f).unwrap_or(&self.formations[0])
     }
+}
+
+/// Limited visibility for movement (TODO G6): darker than `light_below` (optical
+/// effectiveness, 1 = daylight) or thinner than `visibility_below_m`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LimitedVisibility {
+    pub light_below: Stat<f64>,
+    pub visibility_below_m: Stat<f64>,
+    /// The default march speed then (m/s).
+    pub speed_mps: Stat<f64>,
 }

@@ -497,6 +497,15 @@ fn section(i: usize, n: usize) -> usize {
     if i < n.div_ceil(2) { 0 } else { 1 }
 }
 
+/// The march speed with none ordered: the doctrine's limited-visibility speed when it is darker
+/// or thicker than its thresholds, else no limit (TODO G6).
+pub fn limited_visibility_speed(d: &DoctrinePack, w: &ai::picture::WeatherView) -> f64 {
+    match &d.limited_visibility {
+        Some(l) if w.light < l.light_below.get() || w.visibility_m < l.visibility_below_m.get() => l.speed_mps.get(),
+        _ => f64::INFINITY,
+    }
+}
+
 fn move_step(p: &mut Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
     let avoid = avoids_built_up(p, ctx);
     let movers: Vec<usize> = p.members.iter().copied().filter(|&k| ctx.world.can_move(k)).collect();
@@ -533,8 +542,11 @@ fn move_step(p: &mut Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
         .filter_map(|&k| ctx.world.vehicle[k])
         .map(|vi| ctx.vehicles[vi].mobility.max_speed_cross_country_mps.get())
         .fold(f64::INFINITY, f64::min);
-    // A march speed caps the virtual leader and every vehicle (catching up included).
-    let cap = p.speed_limit.unwrap_or(f64::INFINITY);
+    // A march speed caps the virtual leader; with none ordered, limited visibility (night, fog)
+    // brings the doctrine's default (TODO G6; FM 17-15 (1996) ch. 2, limited-visibility
+    // movement). A vehicle behind its place may go the doctrine's catch-up speed above it.
+    let cap = p.speed_limit.unwrap_or_else(|| limited_visibility_speed(d, &ctx.pictures[p.side.0 as usize].weather));
+    let catch_up = if cap.is_finite() { cap + d.catch_up_mps.as_ref().map_or(0.0, |c| c.get()) } else { cap };
     let mut v = (slowest * FORMATION_SPEED_FRACTION).min(cap);
     let fdef = d.formation(p.formation).clone();
     let n = p.members.len();
@@ -616,7 +628,7 @@ fn move_step(p: &mut Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
                     .max_speed_road_mps
                     .get()
                     .min(v.max(slowest * 0.5) * 1.6)
-                    .min(cap);
+                    .min(catch_up);
                 ctx.world.set_route(k, r, Some(limit), Some(h), true, SLOT_ARRIVE);
             }
             p.slot_targets[i] = sp;

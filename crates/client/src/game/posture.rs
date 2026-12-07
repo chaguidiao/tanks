@@ -225,7 +225,7 @@ impl Game {
         match v {
             PostureVal::Formation(f) => format_formation(f),
             PostureVal::Technique(t) => format_technique(t).into(),
-            PostureVal::Speed(s) => speed_short(s),
+            PostureVal::Speed(s) => self.speed_shown(s),
             PostureVal::Weapons(w) => weapons_str(w).into(),
             PostureVal::OnContact(r) => reaction_name(r).into(),
             PostureVal::OnAmbush(r) => ambush_name(r).into(),

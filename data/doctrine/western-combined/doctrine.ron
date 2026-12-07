@@ -34,6 +34,13 @@
     battle_formation: line,
     smoke_when_engaged: true,
     break_contact_distance_m: (value: 800.0, source: "estimate", confidence: estimate, notes: "Far enough to be out of the threat's direct-fire arc behind the screen; the drill bounds back to this distance."),
+    // TODO G6: catch-up speed above an ordered march speed, and the march speed when none is ordered at night or in fog.
+    catch_up_mps: (value: 2.78, source: "FM 55-30 (1997) ch. 3: the march order sets a catch-up speed above the march rate so gaps close; estimate", confidence: estimate, notes: "10 km/h over the ordered speed: enough to regain a slot in a minute or two without racing."),
+    limited_visibility: (
+        light_below: (value: 0.15, source: "estimate", confidence: estimate, notes: "Sun 6 degrees below the horizon (end of civil twilight, the usual start of limited visibility) on the light curve of data/combat/detection.ron."),
+        visibility_below_m: (value: 1000.0, source: "estimate", confidence: estimate, notes: "Fog or heavy dust: under a kilometre the driver and commander can no longer read the ground ahead at formation speed."),
+        speed_mps: (value: 6.94, source: "estimate", confidence: estimate, notes: "25 km/h: drivers with a thermal or image-intensifier viewer (AN/VVS-2 on the M1, from 1980) keep formation at reduced speed; FM 17-15 (1996) ch. 2 limited-visibility movement: slower, closer intervals. Estimate."),
+    ),
     branch_grace_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "A branch is the course of action chosen beforehand for this contact (FM 6-0 branch; ATP 3-20.15 actions on contact: choose a course of action, then execute). The platoon still returns fire on the move. Long enough to leave a kill zone at formation speed (about 6 m/s, 300-400 m); the same as the drive-through time of the ambush drill."),
     fire_support: (
         danger_close_m: (value: 250.0, source: "estimate", confidence: estimate, notes: "Beyond the unadjusted fall-of-shot error of a 155 mm mission at long range (about 60 m) with margin; real minimum safe distances for 155 mm HE in the open are of this order (ATP 3-09.42 danger close, 600 m for troops in the open, relaxed for armoured vehicles)."),

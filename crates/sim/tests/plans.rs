@@ -123,7 +123,11 @@ fn legs_apply_their_own_speed_and_formation() {
         }
     }
     let done = done_at.expect("plan completes");
-    assert!(worst_after <= 15.0 * KMH * 1.15, "no member exceeds the limit after CP 1: {worst_after:.2} m/s");
+    // A member behind its place may go the doctrine's catch-up speed (10 km/h) above the limit.
+    assert!(
+        worst_after <= (15.0 + 10.0) * KMH * 1.05,
+        "no member exceeds limit + catch-up after CP 1: {worst_after:.2} m/s"
+    );
     assert!(done < 450.0, "arrives in time: {done}");
     assert!(nearest_member(&sim, [800.0, 2200.0]) < 30.0);
     assert!(sim.perceived(BLUE).platoon(P1).unwrap().plan.is_none(), "finished plan is gone");
@@ -304,7 +308,7 @@ fn a_speed_order_holds_through_pass_through_checkpoints_up_to_the_next_stop() {
         }
     }
     assert!(left, "departed CP 3");
-    assert!(worst <= 10.0 * KMH * 1.15, "leg 4 planned limit applies: {worst:.2} m/s");
+    assert!(worst <= (10.0 + 10.0) * KMH * 1.05, "leg 4 planned limit (+ catch-up) applies: {worst:.2} m/s");
 }
 
 #[test]

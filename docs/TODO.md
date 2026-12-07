@@ -255,7 +255,7 @@ M8g1 (with M8f1): G8 and G9. M8g2: G1–G7 after M8f2.
 - [ ] G3 Single-vehicle plans — §13.1 Plans
 - [x] G4 Nested condition logic; combine conditions from the menu — §13.1 Plans. **Done 2026-12-07** (`wp/client2`): ADD CONDITION and MATCH (ALL / ANY ONE) in the WAIT and IF ON LEG menus. Decision: no nested logic (one level, the data's `ConditionSet`; §14 #TBD-client2-1)
 - [ ] G5 Plan templates/playbook; execution-matrix screen — §13.1 Plans
-- [ ] G6 Separate catch-up speed; night/visibility default speeds — §13.1 Move speed
+- [x] G6 Separate catch-up speed; night/visibility default speeds — §13.1 Move speed. **Done 2026-12-07** (`wp/client2`): doctrine `catch_up_mps` and `limited_visibility`; MAX shows `MAX (NIGHT 25)`; tests `m4.rs`; §14 #TBD-client2-2
 - [ ] G7 Natural-language order entry as a front-end to existing commands (optional) — §9.5
 - Note: `QueueOrder` stays in the sim (AI use, old replays); the client does not issue it.
 

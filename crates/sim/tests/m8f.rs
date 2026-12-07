@@ -64,7 +64,9 @@ fn through_ambush(sim: &mut Sim, after: f64) -> Option<(f64, f64, Vec<Event>)> {
 
 #[test]
 fn ambushed_tanks_back_out_of_the_kill_zone_by_default() {
-    let mut sim = ambush_sim(AmbushReaction::default(), 1);
+    // Seed 2: with the catch-up speed (TODO G6) seed 1's first rocket immobilises the leader,
+    // which then cannot back out at all; seeds 2-8 all back out.
+    let mut sim = ambush_sim(AmbushReaction::default(), 2);
     move_east(&mut sim);
     let (x0, x1, ev) = through_ambush(&mut sim, 30.0).expect("the squad fires on the platoon");
     let w = sim.truth();
