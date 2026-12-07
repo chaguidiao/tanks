@@ -569,6 +569,40 @@ impl Gfx {
     }
 }
 
+/// A cached map layer (TODO N3): what a layer draws, kept in a window-sized render texture and
+/// redrawn only when its key changes (camera, zoom band, map, theme, scale). A still camera then
+/// costs one textured quad instead of thousands of contour segments. Render textures are
+/// framebuffer objects, available on the OpenGL 2.1 build (EXT_framebuffer_object, as raylib
+/// uses there); if one cannot be made the layer is drawn directly every frame.
+#[derive(Default)]
+pub struct Layer {
+    rt: std::cell::Cell<Option<ffi::RenderTexture2D>>,
+    key: std::cell::Cell<Option<u64>>,
+    /// Redraws so far (tests and checks).
+    redraws: std::cell::Cell<u64>,
+}
+
+impl Layer {
+    /// Drop the cached image: the next frame draws the layer again.
+    pub fn invalidate(&self) {
+        self.key.set(None);
+    }
+
+    pub fn redraws(&self) -> u64 {
+        self.redraws.get()
+    }
+}
+
+impl Drop for Layer {
+    fn drop(&mut self) {
+        if let Some(rt) = self.rt.take() {
+            // SAFETY: a render texture loaded by `Frame::cached`; layers are dropped before the
+            // window (the app is declared after `Gfx`).
+            unsafe { ffi::UnloadRenderTexture(rt) };
+        }
+    }
+}
+
 pub struct Frame<'a> {
     d: RaylibDrawHandle<'a>,
     fonts: &'a Fonts,
@@ -586,6 +620,82 @@ impl Frame<'_> {
 
     fn tone(&self, c: Rgba) -> Color {
         Color::from(self.ink.map_or(c, |f| f(c)))
+    }
+
+    /// Draw through `layer`'s cache: `draw` runs only when `key` differs from the cached one
+    /// (or the window size changed); otherwise the cached image is drawn.
+    pub fn cached(&mut self, layer: &Layer, key: u64, draw: impl FnOnce(&mut Frame)) {
+        let key = key ^ (self.ink.map_or(0, |f| f as usize as u64)).rotate_left(17) ^ self.scale.to_bits() as u64;
+        // SAFETY: plain queries and render-texture calls inside the drawing frame; the texture
+        // mode is ended before returning and the frame's scale matrix put back.
+        unsafe {
+            let (w, h) = (ffi::GetRenderWidth(), ffi::GetRenderHeight());
+            let mut rt = layer.rt.take();
+            if rt.is_some_and(|r| r.texture.width != w || r.texture.height != h) {
+                ffi::UnloadRenderTexture(rt.take().expect("some"));
+                layer.key.set(None);
+            }
+            if rt.is_none() {
+                let r = ffi::LoadRenderTexture(w, h);
+                if !ffi::IsRenderTextureValid(r) {
+                    draw(self);
+                    return;
+                }
+                rt = Some(r);
+            }
+            let rt = rt.expect("render texture");
+            if layer.key.get() != Some(key) {
+                // The frame's scale matrix is a pushed transform (see `text`): end it around the
+                // texture mode, which resets the model-view matrix, and push it again inside.
+                let sc = self.scale;
+                if sc != 1.0 {
+                    ffi::rlPopMatrix();
+                }
+                ffi::BeginTextureMode(rt);
+                ffi::ClearBackground(ffi::Color { r: 0, g: 0, b: 0, a: 0 });
+                if sc != 1.0 {
+                    ffi::rlPushMatrix();
+                    ffi::rlScalef(sc, sc, 1.0);
+                }
+                // Colour blended as usual, alpha accumulated: the texture holds premultiplied
+                // colour, composited below without darkening translucent lines.
+                ffi::rlSetBlendFactorsSeparate(
+                    ffi::RL_SRC_ALPHA as i32,
+                    ffi::RL_ONE_MINUS_SRC_ALPHA as i32,
+                    ffi::RL_ONE as i32,
+                    ffi::RL_ONE_MINUS_SRC_ALPHA as i32,
+                    ffi::RL_FUNC_ADD as i32,
+                    ffi::RL_FUNC_ADD as i32,
+                );
+                ffi::BeginBlendMode(ffi::BlendMode::BLEND_CUSTOM_SEPARATE as i32);
+                draw(self);
+                ffi::EndBlendMode();
+                if sc != 1.0 {
+                    ffi::rlPopMatrix();
+                }
+                ffi::EndTextureMode();
+                if sc != 1.0 {
+                    ffi::rlPushMatrix();
+                    ffi::rlScalef(sc, sc, 1.0);
+                }
+                layer.key.set(Some(key));
+                layer.redraws.set(layer.redraws.get() + 1);
+            }
+            // Render textures are stored bottom-up: flip on the way out.
+            let src = ffi::Rectangle { x: 0.0, y: 0.0, width: w as f32, height: -(h as f32) };
+            let dst = ffi::Rectangle { x: 0.0, y: 0.0, width: w as f32 / self.scale, height: h as f32 / self.scale };
+            ffi::BeginBlendMode(ffi::BlendMode::BLEND_ALPHA_PREMULTIPLY as i32);
+            ffi::DrawTexturePro(
+                rt.texture,
+                src,
+                dst,
+                ffi::Vector2 { x: 0.0, y: 0.0 },
+                0.0,
+                ffi::Color { r: 255, g: 255, b: 255, a: 255 },
+            );
+            ffi::EndBlendMode();
+            layer.rt.set(Some(rt));
+        }
     }
 
     pub fn clear(&mut self, c: Rgba) {

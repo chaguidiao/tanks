@@ -498,6 +498,10 @@ fn run() -> Result<(), String> {
             && frame >= o.frames
         {
             app.gfx.screenshot(path);
+            // The contour cache (TODO N3): redraws against frames, for scripted checks.
+            if let Screen::Map(ms) = &app.screen {
+                eprintln!("contour layer: {} redraws in {frame} frames", ms.view.contour_redraws());
+            }
             break;
         }
     }

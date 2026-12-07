@@ -317,7 +317,7 @@ Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §1
 
 ## ENG — Engine, performance, fidelity (pick up when touched)
 - [x] N1 Thermal crossover — §13.1 M2. Already built in M7c (`weather::thermal_factor`, `detection.ron` `thermal_crossover`, test `thermal_contrast_dips_at_crossover`); ticked 2026-10-21
-- [ ] N3 Contour/layer `RenderTexture` caching per zoom band — §13.1 M0
+- [x] N3 Contour/layer `RenderTexture` caching per zoom band — §13.1 M0. **Done 2026-12-07 (wp/client3):** `render::Layer` + `Frame::cached`: the contours and their labels are drawn into a window-sized render texture and redrawn only when the camera, zoom, map, theme or UI scale change (premultiplied alpha, flipped blit); falls back to direct drawing if the render texture cannot be made. Checked on the GL 3.3 and GL 2.1 builds (Mesa, FBO created) at 100 % and 125 % UI scale: identical image, 1 redraw in 30 still frames (`contour layer: n redraws` on stderr after `--screenshot`). Base raster layers were already textures; per-zoom-band tiles were not needed (the key holds the zoom)
 - [ ] N4 Internal component model and spall — §13.1 M3
 - [ ] N5 Raygui-style panels — §13.1 M0.5
 - [x] N8 Trees detonating HEAT prematurely (moved from D5) — TERRAIN.md §5.3 **Done 2026-12-07**: shaped charges (HEAT, rockets, missiles) that hit are set off early by canopy on the line of fire (or above the roof on a top-attack dive) with chance 1 - exp(-0.3 x optical depth) (`damage.ron` `canopy_fuze_share`, estimate with reasoning); rods unaffected
