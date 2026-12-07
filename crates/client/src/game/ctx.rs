@@ -64,6 +64,9 @@ pub enum MenuAct {
     Recover(PlatoonId),
     /// Ask air asset `id` for CAS or an attack by fire on the menu point.
     RequestAirAt(u32),
+    /// Build an obstacle of this kind with the selected engineers (TODO D12); `true` = the line
+    /// starts at the menu point.
+    BuildObstacle(String, bool),
 }
 
 pub(super) fn reaction_name(r: ContactReaction) -> &'static str {
@@ -188,7 +191,7 @@ impl Game {
         if self.picture().fire_support.is_empty() { it.disabled("NO BATTERY") } else { it }
     }
 
-    fn fire_submenu(&self) -> Vec<MenuItem<MenuAct>> {
+    pub(super) fn fire_submenu(&self) -> Vec<MenuItem<MenuAct>> {
         if self.picture().fire_support.is_empty() {
             return vec![MenuItem::new("HE", MenuAct::CallFireAt(FireKind::He)).disabled("NO BATTERY")];
         }
@@ -197,7 +200,13 @@ impl Game {
         let sm = b.is_some_and(|b| b.smoke_rounds > 0);
         let a = MenuItem::new("HE FIRE FOR EFFECT", MenuAct::CallFireAt(FireKind::He));
         let b = MenuItem::new("SMOKE", MenuAct::CallFireAt(FireKind::Smoke));
-        vec![if he { a } else { a.disabled("NO HE ROUNDS") }, if sm { b } else { b.disabled("NO SMOKE ROUNDS") }]
+        // TODO F15: scatterable mines from any battery that holds them.
+        let m = MenuItem::new("SCATTERABLE MINES", MenuAct::CallFireAt(FireKind::Mines));
+        vec![
+            if he { a } else { a.disabled("NO HE ROUNDS") },
+            if sm { b } else { b.disabled("NO SMOKE ROUNDS") },
+            if self.mines_available() { m } else { m.disabled("NO MINE ROUNDS") },
+        ]
     }
 
     pub(super) fn build_menu(&self, target: MenuTarget, world: [f64; 2]) -> (String, Vec<MenuItem<MenuAct>>) {
@@ -244,6 +253,8 @@ impl Game {
                         MenuItem::new("TARGET REFERENCE POINT HERE", MenuAct::Draw(DrawKind::Trp)),
                     ],
                 ));
+                let build = MenuItem::submenu("BUILD OBSTACLE FROM HERE", self.build_items(true));
+                v.push(if self.engineer_platoon().is_some() { build } else { build.disabled("NO ENGINEERS SELECTED") });
                 v.push(MenuItem::new("LOS FROM HERE", MenuAct::LosFrom).key("L"));
                 v.push(MenuItem::new("VIEWSHED HERE", MenuAct::ViewshedHere).key("V"));
                 v.push(MenuItem::submenu(
@@ -381,6 +392,9 @@ impl Game {
                 if let Some(p) = self.sel_platoon {
                     self.send_recover(p, by);
                 }
+            }
+            MenuAct::BuildObstacle(kind, here) => {
+                self.tool = Tool::BuildObstacle { kind, a: here.then_some(at) };
             }
             MenuAct::SelectPlatoon(p) => self.act(GameAction::SelectPlatoon(p), fx),
             MenuAct::SelectUnit(u) => self.act(GameAction::SelectUnit(u), fx),

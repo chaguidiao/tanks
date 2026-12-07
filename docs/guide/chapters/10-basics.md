@@ -430,7 +430,7 @@ The third row holds tools a commander uses besides giving movement orders. Each 
 | Button | Key | Purpose | Chapter |
 |---|---|---|---|
 | **SMOKE RND** | <kbd>N</kbd> | Tank-gun smoke rounds at a point: blind a distant enemy position | {{chn:Smoke}} |
-| **CALL FIRE** | <kbd>Y</kbd> | Artillery fire mission (HE or smoke) on a point. Press <kbd>Y</kbd> again to switch HE/SMOKE | {{chn:Fire support}} |
+| **CALL FIRE** | <kbd>Y</kbd> | Artillery fire mission (HE or smoke) on a point. Press <kbd>Y</kbd> again to switch HE / SMOKE / MINES | {{chn:Fire support}} |
 | **ADJUST** | <kbd>J</kbd> | Correct the last artillery mission onto where it should have landed | {{chn:Fire support}} |
 | **TIMING** | <kbd>K</kbd> | Make the *next* order a contingency: **ON CROSSING** (when an enemy crosses the last phase line drawn) or **+5 MIN** | {{chn:Control measures}} |
 | **GRAPHICS** | <kbd>G</kbd> | Draw a phase line, objective or target reference point | {{chn:Control measures}} |

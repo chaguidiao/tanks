@@ -269,7 +269,7 @@ Some scenarios give you an artillery battery, shown in the **FIRE SUPPORT** box 
 
 ## Calling for fire
 
-1. Press **CALL FIRE** (<kbd>Y</kbd>). Press <kbd>Y</kbd> again to toggle between **HE** (high explosive) and **SMOKE**.
+1. Press **CALL FIRE** (<kbd>Y</kbd>). Press <kbd>Y</kbd> again to step through **HE** (high explosive), **SMOKE** and, when a battery has them, **MINES** (scatterable anti-tank mines).
 2. LMB the target point (or use the context menu: **CALL FOR FIRE** ▸ …).
 
 The mission then runs like a real one:
@@ -281,6 +281,8 @@ The mission then runs like a real one:
 | `ARTY 1: SHOT, OVER.` | The guns have fired; the shells are in the air (8 s plus about 3.6 s per km of range) |
 | `ARTY 1: SPLASH, OVER.` | Five seconds before each volley lands |
 | `ARTY 1: ROUNDS COMPLETE, END OF MISSION.` | Done. An HE mission is three volleys from four guns, 15 s apart; a smoke mission is one volley |
+
+A **MINES** mission (155 mm RAAMS rounds, Western batteries from 1980; the FIRE SUPPORT box shows `MINE` and the rounds left) lays a minefield about 400 m wide and 200 m deep across the line of fire at the aim point. Use it to close a gap in front of an attack or behind an obstacle the enemy has breached. The mines are your own obstacle: your platoons plan round them too.
 
 A mission can be refused: `UNABLE. OUT OF RANGE` / `BELOW MINIMUM RANGE` (155 mm: 2–22 km) / `NO AMMUNITION` / `MISSION IN PROGRESS` / `DISPLACING` / `OUT OF ACTION` (every gun lost).
 
@@ -406,6 +408,8 @@ The platoon holds where it is. The trucks drive to a point about 300 m behind it
 
 Trucks are not armoured. If they come under fire (a shell close by, a shot at them, a truck hit), they stop and withdraw to the point behind the platoon: `SUP: UNDER FIRE, WITHDRAWING.` The resupply is then partial. Enemy gunners take trucks last, after anything that can shoot back, but they do take them, and a truck that burns takes its cargo with it. Bring the trucks forward when the platoon is in cover, not in the middle of a fight.
 
+Emptied trucks go back to reload: select the supply platoon and press **RESUPPLY** (<kbd>R</kbd>), which lists only supply points for trucks (**AT SP 1 (RELOAD)**). They drive there, refuel, take on a full load as far as the point holds it, and report `RESUPPLY COMPLETE.` (about half an hour from empty).
+
 Trucks do not count for victory: they cannot hold an objective, and losing them does not count as losing fighting strength.
 
 ## Recovery
@@ -438,6 +442,8 @@ Routes are planned round the obstacles you know of. A platoon that meets one on 
 - **BYPASS** (the default): it goes round if the way round is no more than about two and a half times the route it had left; otherwise `NO BYPASS. HOLDING SHORT OF OBSTACLE.`
 - **BREACH**: a tank with a **mine plough** or **mine roller** (shown on its status card as `KIT`) drives to a point 100 m short of the obstacle and cuts a 4.5 m **lane** across it to 100 m past it, at about 9 km/h; the rest of the platoon halts and watches. A roller is wrecked after two mines. Then the platoon goes through the lane in column (`LANE OPEN AT GRID ... MOVING THROUGH.`). Platoons with a plough or roller, and platoons of engineers, breach by default. Engineer squads cut a lane by hand: wire in a couple of minutes, abatis in a quarter of an hour, a minefield at about 4 m a minute, and not while they are pinned down.
 - **HALT**: it halts short and waits for orders.
+
+Engineers also **build** obstacles. Select a platoon with engineer squads: the card's **ENG SMOKE** cell becomes **BUILD OBST** (<kbd>E</kbd>). Choose the kind (**WIRE** about 20 minutes per 100 m, **ABATIS** 30, a hasty surface-laid **MINEFIELD** 25), then click one end of the line and the other (or right-click the map: **BUILD OBSTACLE FROM HERE**). The squads walk to their stretches on the side they came from and work; the card shows `BUILDING OBSTACLE 40 %`, work stops while they are pinned down, and the platoon reports `5: WIRE COMPLETE, GRID 0452 0371.` when the band is on the map.
 
 A platoon halted at an obstacle goes on by itself once a lane through it is open, whoever cut it. The plan branch condition **OBSTACLE** lets a plan switch to another route when the platoon meets one.
 
@@ -587,7 +593,7 @@ The panel on the left has ten pages in two rows of tabs (<kbd>1</kbd>–<kbd>9</
 | **2 TIME / WX** | Year, month, day, start time (30 min steps), weather preset (clear, haze, overcast, rain, fog, dust), wind direction and speed (drifts smoke), latitude, moon. Below: visibility, sun elevation and light at the start |
 | **3 FIRES** | The side's batteries: <kbd>B</kbd> places one at the cursor, LMB selects and drags it, <kbd>Del</kbd> removes it; rows pick the battery, its type, its HE and smoke stock and its **RESTOCK LOADS** (basic loads in the trains). The selected battery shows its minimum and maximum range |
 | **4 VICTORY** | On / off, time limit, the objective the attacker must seize (alone on it for 2 minutes), the attacking side, and the share of its vehicles at which a side loses |
-| **5 OBST** | The side's obstacles: <kbd>X</kbd> at one end and <kbd>X</kbd> again at the other places a band, LMB selects and drags it, <kbd>Del</kbd> removes it; rows set the **KIND** (ditch, wire, abatis, dragon's teeth, minefield), the **MINES** type and **DENSITY** of a minefield (mines per metre of front: about 0.5 disrupts, 1.0 turns, over 1.1 blocks) and the **WIDTH** of the band. **Demolitions**: <kbd>D</kbd> puts a charge at the cursor (put it on a bridge: the bridge nearest it is blown); rows set when: **BLOW AT** a time, **BLOW ON WORD** (the doctrine's code words), **ENEMY WITHIN** a distance. It fires at the first trigger met; none set means never |
+| **5 OBST** | The side's obstacles: <kbd>X</kbd> at one end and <kbd>X</kbd> again at the other places a band, LMB selects and drags it, <kbd>Del</kbd> removes it; rows set the **KIND** (ditch, wire, abatis, dragon's teeth, minefield), the **MINES** type and **DENSITY** of a minefield (mines per metre of front: about 0.5 disrupts, 1.0 turns, over 1.1 blocks) the **WIDTH** of the band, and **REPORTED** (**YES**: the other side knows the selected obstacle from the start, as if recce had found it). **Demolitions**: <kbd>D</kbd> puts a charge at the cursor (put it on a bridge: the bridge nearest it is blown); rows set when: **BLOW AT** a time, **BLOW ON WORD** (the doctrine's code words), **ENEMY WITHIN** a distance. It fires at the first trigger met; none set means never |
 | **6 TEXT** | Click a row and type: the **scenario name**, the side's **name**, an **objective** (select it, or click it on the map) and its **name** (the victory condition and AI tasks that name it follow), and the **BRIEFING** (Enter breaks a line, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> keeps it). Enter keeps a one-line field, <kbd>Esc</kbd> drops the edit, a click elsewhere keeps it, <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes |
 | **7 COMMS** | **Jammers**: <kbd>J</kbd> places one at the cursor; rows set its class (by the side's year) and when it is **switched on** (from the start, on first contact, or 5 to 60 minutes in); the selected one shows its radius. **Direction finders**: <kbd>F</kbd> places a listening station (a `DF` callsign; two are needed for a fix); the selected one shows how far it hears. **Radars**: <kbd>K</kbd> places a weapon-locating radar facing the first objective; rows set its **RADAR CLASS** (by the side's year) and **SECTOR CENTRE** (15° steps); the selected one shows its sector out to its range. **FRATRICIDE** and **POSITION LAG**: the scenario's realism options |
 | **8 LOGI** | **Re-arm events**: an off-map LOGPAC at a time. Add or remove an event, then set its time, side, kind (re-arm, refuel, battery rounds), target (all platoons, one platoon, or a battery) and amount |

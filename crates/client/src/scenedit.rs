@@ -150,6 +150,7 @@ impl Page {
                 F::ObMine,
                 F::ObDensity,
                 F::ObWidth,
+                F::ObReported,
                 F::DemSel,
                 F::DemTime,
                 F::DemWord,
@@ -235,6 +236,8 @@ pub enum Field {
     ObDensity,
     /// Band width (a minefield's depth).
     ObWidth,
+    /// The selected obstacle is known to the other side from the start (`ObstacleDef.reported`).
+    ObReported,
     Year,
     Month,
     Day,
@@ -1068,7 +1071,7 @@ impl ScenarioEditor {
                 }
                 unit.kit = list[cycle(&list, &unit.kit, dir)].clone();
             }
-            Field::ObKind | Field::ObMine | Field::ObDensity | Field::ObWidth => {
+            Field::ObKind | Field::ObMine | Field::ObDensity | Field::ObWidth | Field::ObReported => {
                 if !self.step_obstacles(f, dir, ds) {
                     return;
                 }
@@ -1255,6 +1258,7 @@ impl ScenarioEditor {
             Field::ObMine => "MINES",
             Field::ObDensity => "DENSITY",
             Field::ObWidth => "WIDTH",
+            Field::ObReported => "REPORTED",
             Field::Year => "YEAR",
             Field::Month => "MONTH",
             Field::Day => "DAY",
@@ -1349,6 +1353,9 @@ impl ScenarioEditor {
             Field::ObMine => "MINE TYPE OF A MINEFIELD (DATA/COMBAT/OBSTACLES.RON)",
             Field::ObDensity => "MINES PER METRE OF FRONT (FM 20-32: 0.5 DISRUPT, 1.0 TURN, 1.1+ BLOCK)",
             Field::ObWidth => "WIDTH OF THE BAND (A MINEFIELD'S DEPTH); DEFAULT = THE KIND'S",
+            Field::ObReported => {
+                "YES: THE OTHER SIDE KNOWS THE SELECTED OBSTACLE FROM THE START (RECONNAISSANCE OR INTELLIGENCE BEFORE THE BATTLE)"
+            }
             Field::Year => "SCENARIO YEAR: DECIDES WHICH VEHICLES EXIST",
             Field::Month => "SCENARIO MONTH: SUN AND DAY LENGTH",
             Field::Day => "SCENARIO DAY OF THE MONTH",
@@ -1449,7 +1456,9 @@ impl ScenarioEditor {
                 }
                 _ => "-".into(),
             },
-            Field::ObKind | Field::ObMine | Field::ObDensity | Field::ObWidth => self.obstacle_value(f, ds),
+            Field::ObKind | Field::ObMine | Field::ObDensity | Field::ObWidth | Field::ObReported => {
+                self.obstacle_value(f, ds)
+            }
             Field::Ammo | Field::Fuel => match self.sel {
                 Some(Sel::Unit(s, u)) if self.def.sides[s].units[u].squad.is_none() => {
                     let unit = &self.def.sides[s].units[u];
@@ -2135,6 +2144,14 @@ impl ScenarioEditor {
                 let w = (o.width_m.unwrap_or(base) + WIDTH_STEP * f64::from(dir)).clamp(2.0, 500.0);
                 o.width_m = ((w - base).abs() > 1e-6).then_some(w);
             }
+            Field::ObReported => {
+                let Some(k) = sel else {
+                    self.status = "SELECT AN OBSTACLE".into();
+                    return false;
+                };
+                let o = &mut self.def.sides[self.side].obstacles[k];
+                o.reported = !o.reported;
+            }
             _ => return false,
         }
         true
@@ -2161,6 +2178,11 @@ impl ScenarioEditor {
                     let base = ds.obstacles.kind(&o.kind).map_or(0.0, |d| d.width_m.get());
                     format!("{:.0} M{}", o.width_m.unwrap_or(base), if o.width_m.is_none() { " (KIND)" } else { "" })
                 }
+                None => "-".into(),
+            },
+            Field::ObReported => match sel {
+                Some(o) if o.reported => "YES".into(),
+                Some(_) => "NO".into(),
                 None => "-".into(),
             },
             _ => String::new(),
@@ -2321,6 +2343,11 @@ mod tests {
             ed.act(EdAction::Step(Field::ObKind, 1), &ds);
         }
         assert!(ed.def.sides[0].obstacles[0].mines.is_empty(), "no longer a minefield");
+        // TODO D11: REPORTED toggles the obstacle's `reported`.
+        assert_eq!(ed.obstacle_value(Field::ObReported, &ds), "NO");
+        ed.act(EdAction::Step(Field::ObReported, 1), &ds);
+        assert!(ed.def.sides[0].obstacles[0].reported);
+        assert_eq!(ed.obstacle_value(Field::ObReported, &ds), "YES");
         // A plough on the first tank (m1a1, 1990).
         ed.sel = Some(Sel::Unit(0, 0));
         ed.act(EdAction::Step(Field::Kit, 1), &ds);

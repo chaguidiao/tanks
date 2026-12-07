@@ -67,8 +67,9 @@ impl Game {
             Tool::Engage => Some("LMB ENGAGE CONTACT · RMB / ESC CANCEL".to_owned()),
             Tool::SmokeRound => Some("LMB FIRE SMOKE ROUND HERE · RMB / ESC CANCEL".to_owned()),
             Tool::CallFire => Some(format!(
-                "LMB CALL FIRE ({}) HERE · Y HE / SMOKE · RMB / ESC CANCEL",
-                if self.fire_kind == FireKind::He { "HE" } else { "SMOKE" }
+                "LMB CALL FIRE ({}) HERE · Y {} · RMB / ESC CANCEL",
+                super::fire_kind_name(self.fire_kind),
+                self.fire_kind_cycle()
             )),
             Tool::AdjustFire => Some("LMB ADJUST FIRE TO HERE · RMB / ESC CANCEL".to_owned()),
             Tool::RequestAir { ea: None, .. } => Some("LMB AIR TARGET / ENGAGEMENT AREA · RMB / ESC CANCEL".to_owned()),
@@ -89,6 +90,8 @@ impl Game {
                 Some(format!("LMB ADD CP {k} · LMB DRAG CP MOVES IT · RMB CP MENU · ESC STOP ADDING"))
             }
             Tool::PlanPick { pick, .. } => Some(format!("LMB {} · RMB / ESC CANCEL", pick.prompt())),
+            Tool::BuildObstacle { a: None, .. } => Some("LMB ONE END OF THE OBSTACLE · RMB / ESC CANCEL".to_owned()),
+            Tool::BuildObstacle { .. } => Some("LMB OTHER END: BUILD · RMB ONE BACK · ESC CANCEL".to_owned()),
             Tool::None => None,
         };
         if let Some(t) = tool {

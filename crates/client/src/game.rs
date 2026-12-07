@@ -30,6 +30,7 @@ use crate::view::{Camera, Minimap};
 mod air;
 mod codewords;
 mod ctx;
+mod engineer;
 mod feedback;
 mod gfxedit;
 mod matrix;
@@ -111,6 +112,11 @@ pub enum Tool {
         danger: bool,
         ea: Option<[f64; 2]>,
     },
+    /// Engineers build an obstacle of `kind` (TODO D12): a click at each end of the line.
+    BuildObstacle {
+        kind: String,
+        a: Option<[f64; 2]>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,6 +162,8 @@ pub enum Cmd {
     Dismount,
     /// Recover the selected platoon's immobilised vehicles with a recovery platoon (M8c).
     Recover,
+    /// Engineers build an obstacle (TODO D12).
+    BuildObstacle,
     Contingency,
     NextPlatoon,
     PhaseLine,
@@ -361,6 +369,8 @@ pub struct Game {
     resupply_request: bool,
     /// The RECOVER list of recovery platoons, asked for while several exist.
     recover_request: bool,
+    /// BUILD OBST pressed with several kinds to choose from: open the list.
+    build_request: bool,
     /// HALT (true) / RESUME (false) sent but not yet received.
     pending_held: Vec<(Addressee, bool, f64)>,
     /// Plan being edited (sent with SEND; drawn dashed until then).
@@ -449,6 +459,7 @@ impl Game {
             graphics_request: false,
             resupply_request: false,
             recover_request: false,
+            build_request: false,
             pending_held: Vec::new(),
             plan: None,
             plan_on_lines: Vec::new(),
@@ -1048,7 +1059,7 @@ impl Game {
             (Key::Char('f'), C::Formation),
             (Key::Char('w'), C::Weapons),
             (Key::Char('z'), C::Smoke),
-            (Key::Char('e'), C::EngineSmoke),
+            (Key::Char('e'), if self.engineer_platoon().is_some() { C::BuildObstacle } else { C::EngineSmoke }),
             (Key::Char('n'), C::SmokeRound),
             (Key::Char('y'), C::CallFire),
             (Key::Char('j'), C::AdjustFire),
@@ -1202,6 +1213,7 @@ impl Game {
         self.open_graphics_menu(inp);
         self.open_resupply_menu(inp);
         self.open_recover_menu(inp);
+        self.open_build_menu(inp);
         let world = cam.to_world(inp.mouse);
         let swallowed = self.rmb_update(inp, cam, over_ui, &mut fx) || menu_was_open;
         let over_ui = over_ui || swallowed;
@@ -1268,6 +1280,7 @@ impl Game {
                     self.tool = Tool::None;
                 }
                 Tool::RequestAir { .. } => self.air_click(world),
+                Tool::BuildObstacle { kind, a } => self.build_obstacle_click(kind, a, world),
                 Tool::Graphic { kind, mut points } => match kind {
                     DrawKind::PhaseLine => {
                         points.push(world);
@@ -1296,6 +1309,7 @@ impl Game {
                 // press; points already placed stay (CONTROL-UX.md §5.2).
                 Tool::BattlePosition { centre: Some(_) } => self.tool = Tool::BattlePosition { centre: None },
                 Tool::Los { a: Some(_), .. } => self.tool = Tool::Los { a: None, b: None, result: None },
+                Tool::BuildObstacle { kind, a: Some(_) } => self.tool = Tool::BuildObstacle { kind, a: None },
                 Tool::Graphic { kind: DrawKind::PhaseLine, points } if points.len() >= 2 => {
                     self.add_phase_line(points);
                     self.tool = Tool::Graphic { kind: DrawKind::PhaseLine, points: vec![] };
@@ -1313,6 +1327,7 @@ impl Game {
                 | Tool::Graphic { .. }
                 | Tool::MoveGraphic { .. }
                 | Tool::RequestAir { .. }
+                | Tool::BuildObstacle { .. }
                 | Tool::PlanCp
                 | Tool::PlanPick { .. } => {
                     self.tool = Tool::None;
@@ -1467,7 +1482,7 @@ impl Game {
                 if self.picture().fire_support.is_empty() {
                     self.radio("NO FIRE SUPPORT AVAILABLE.".into());
                 } else if self.tool == Tool::CallFire {
-                    self.fire_kind = if self.fire_kind == FireKind::He { FireKind::Smoke } else { FireKind::He };
+                    self.fire_kind = self.next_fire_kind();
                 } else {
                     self.tool = Tool::CallFire;
                 }
@@ -1522,6 +1537,7 @@ impl Game {
                     self.radio(format!("TO {cs}: SMOKE."));
                 }
             }
+            Cmd::BuildObstacle => self.build_obstacle_pressed(),
             Cmd::EngineSmoke => {
                 if let Some(to) = self.addressee()
                     && let Some(on) = self.engine_smoke(to)
@@ -1690,6 +1706,7 @@ impl Game {
         match &self.tool {
             Tool::BattlePosition { centre: Some(_) } => Some(Tool::BattlePosition { centre: None }),
             Tool::Los { a: Some(_), .. } => Some(Tool::Los { a: None, b: None, result: None }),
+            Tool::BuildObstacle { kind, a: Some(_) } => Some(Tool::BuildObstacle { kind: kind.clone(), a: None }),
             Tool::Graphic { kind: DrawKind::Objective, points } if !points.is_empty() => {
                 Some(Tool::Graphic { kind: DrawKind::Objective, points: vec![] })
             }
@@ -1841,13 +1858,29 @@ impl Game {
         b.iter().filter(has).find(|v| v.status == sim::view::BatteryStatus::Ready).or_else(|| b.first())
     }
 
+    /// Any of the side's batteries holds scatterable-mine rounds (TODO F15).
+    pub(crate) fn mines_available(&self) -> bool {
+        self.picture().fire_support.iter().any(|b| b.mine_rounds > 0)
+    }
+
+    /// The kind Y selects next while calling for fire: HE, SMOKE, then MINES when a battery has them.
+    fn next_fire_kind(&self) -> FireKind {
+        match self.fire_kind {
+            FireKind::He => FireKind::Smoke,
+            FireKind::Smoke if self.mines_available() => FireKind::Mines,
+            _ => FireKind::He,
+        }
+    }
+
+    /// The kinds Y cycles through, for the prompts.
+    pub(crate) fn fire_kind_cycle(&self) -> &'static str {
+        if self.mines_available() { "HE / SMOKE / MINES" } else { "HE / SMOKE" }
+    }
+
     fn call_for_fire(&mut self, at: [f64; 2]) {
         let Some((id, cs)) = self.fire_battery().map(|b| (b.id, b.callsign.clone())) else { return };
-        let (kind, volleys, what) = match self.fire_kind {
-            FireKind::He => (FireKind::He, 3, "HE"),
-            FireKind::Smoke => (FireKind::Smoke, 1, "SMOKE"),
-            FireKind::Mines => (FireKind::Mines, 4, "SCATTERABLE MINES"),
-        };
+        let kind = self.fire_kind;
+        let (volleys, what) = (fire_volleys(kind), fire_kind_name(kind));
         self.order(Command::CallForFire { battery: id, at, kind, volleys });
         self.radio(format!("TO {cs}: FIRE MISSION, GRID {}, {what}, FIRE FOR EFFECT, OVER.", format::grid(at)));
     }
@@ -1924,16 +1957,19 @@ impl Game {
     pub(crate) fn resupply_sources(&self, p: PlatoonId) -> Vec<(ResupplySource, String, bool)> {
         let pic = self.picture();
         let mut out = Vec::new();
-        if self.is_truck_platoon(p) {
-            return out;
-        }
+        // Supply trucks reload (and refuel) at a supply point only (TODO C8).
+        let trucks = self.is_truck_platoon(p);
         if let Some(at) = self.platoon_centre(p) {
             let d = |q: [f64; 2]| (q[0] - at[0]).powi(2) + (q[1] - at[1]).powi(2);
             let mut points: Vec<&sim::view::SupplyPointView> = pic.supply_points.iter().collect();
             points.sort_by(|a, b| d(a.pos).total_cmp(&d(b.pos)));
             for sp in points {
-                out.push((ResupplySource::Point(sp.id), format!("AT {} (SERVICE STATION)", sp.callsign), true));
+                let how = if trucks { "RELOAD" } else { "SERVICE STATION" };
+                out.push((ResupplySource::Point(sp.id), format!("AT {} ({how})", sp.callsign), true));
             }
+        }
+        if trucks {
+            return out;
         }
         for pv in pic.platoons.iter().filter(|pv| self.is_truck_platoon(pv.id)) {
             let loaded = pv.members.iter().filter_map(|m| pic.unit(*m)).any(|u| {
@@ -2036,7 +2072,8 @@ impl Game {
             ResupplySource::Point(id) => {
                 let sp = self.picture().supply_points.iter().find(|s| s.id == id).map(|s| s.callsign.clone());
                 self.order(Command::Resupply { platoon: p, point: id });
-                self.radio(format!("TO {cs}: RESUPPLY AT {}.", sp.unwrap_or_default()));
+                let what = if self.is_truck_platoon(p) { "RELOAD" } else { "RESUPPLY" };
+                self.radio(format!("TO {cs}: {what} AT {}.", sp.unwrap_or_default()));
             }
             ResupplySource::Trucks(t) => {
                 let tcs = self.platoon_cs(t);
@@ -2528,13 +2565,13 @@ impl Game {
             }
         }
         for b in &pic.fire_support {
-            if let sim::view::BatteryStatus::Mission { at, smoke, .. } = b.status {
+            if let sim::view::BatteryStatus::Mission { at, kind, .. } = b.status {
                 let p = cam.to_screen(at);
                 f.circle_lines(p, 8.0, style::AMBER);
                 f.line([p[0] - 12.0, p[1]], [p[0] + 12.0, p[1]], 1.0, style::AMBER);
                 f.line([p[0], p[1] - 12.0], [p[0], p[1] + 12.0], 1.0, style::AMBER);
                 f.text(
-                    &format!("{} {}", b.callsign, if smoke { "SMK" } else { "HE" }),
+                    &format!("{} {}", b.callsign, fire_kind_short(kind)),
                     p[0] + 12.0,
                     p[1] - 14.0,
                     style::FONT_S,
@@ -2787,6 +2824,7 @@ impl Game {
                 f.circle_lines(mouse, 12.0, style::TEXT);
                 f.circle_lines(mouse, 4.0, style::TEXT);
             }
+            Tool::BuildObstacle { .. } => self.draw_build_tool(f, cam, mouse),
             Tool::RequestAir { ea, .. } => {
                 if let Some(c) = ea {
                     let (q, r) = (cam.to_screen(*c), (air::EA_RADIUS_M / cam.mpp) as f32);
@@ -2889,8 +2927,9 @@ impl Game {
             Tool::Move => "MOVE: CLICK DESTINATION   (RIGHT CLICK / ESC CANCEL)".into(),
             Tool::Engage => "ENGAGE: CLICK A CONTACT   (RIGHT CLICK / ESC CANCEL)".into(),
             Tool::CallFire => format!(
-                "CALL FOR FIRE ({}): CLICK THE TARGET   Y HE/SMOKE   (RIGHT CLICK / ESC CANCEL)",
-                if self.fire_kind == FireKind::He { "HE" } else { "SMOKE" }
+                "CALL FOR FIRE ({}): CLICK THE TARGET   Y {}   (RIGHT CLICK / ESC CANCEL)",
+                fire_kind_name(self.fire_kind),
+                self.fire_kind_cycle()
             ),
             Tool::AdjustFire => {
                 "ADJUST FIRE: CLICK WHERE THE LAST ROUNDS SHOULD HAVE LANDED   (RIGHT CLICK / ESC CANCEL)".into()
@@ -2913,6 +2952,7 @@ impl Game {
             Tool::PlanPick { pick, .. } => format!("PLAN: {}   (RIGHT CLICK / ESC CANCEL)", pick.prompt()),
             Tool::MoveGraphic { .. } => "MOVE GRAPHIC: CLICK ITS NEW POSITION   (RIGHT CLICK / ESC CANCEL)".into(),
             Tool::RequestAir { .. } => self.air_prompt(),
+            Tool::BuildObstacle { .. } => self.build_prompt(),
         }
     }
 
@@ -3298,7 +3338,18 @@ impl Game {
                     .tip("DISMOUNT THE CARRIERS' SQUADS (CARRIERS HALT FOR THE RAMP DRILL, SQUADS TAKE UP SECURITY), OR MOUNT THEM AGAIN (SQUADS WALK BACK AND BOARD)")
                 }
             }),
-            (14, {
+            (14, if self.engineer_platoon().is_some() {
+                let building = self
+                    .sel_platoon
+                    .and_then(|p| self.picture().platoon(p))
+                    .filter(|pv| pv.task.starts_with("BUILDING"))
+                    .map(|pv| pv.task.trim_start_matches("BUILDING OBSTACLE").trim().to_owned());
+                b("BUILD OBST", Cmd::BuildObstacle)
+                    .key("E")
+                    .value(building.unwrap_or_default())
+                    .active(matches!(self.tool, Tool::BuildObstacle { .. }))
+                    .tip("ENGINEERS BUILD AN OBSTACLE: CHOOSE THE KIND, THEN CLICK EACH END OF THE LINE; THE SQUADS WORK FROM THEIR SIDE AND REPORT WHEN IT IS DONE")
+            } else {
                 let state = self.addressee().and_then(|to| self.engine_smoke(to));
                 b("ENG SMOKE", Cmd::EngineSmoke)
                     .key("E")
@@ -3324,6 +3375,7 @@ impl Game {
                 let (label, n) = match (self.fire_kind, self.fire_battery()) {
                     (FireKind::He, Some(b)) => ("HE", b.he_rounds),
                     (FireKind::Smoke, Some(b)) => ("SMOKE", b.smoke_rounds),
+                    (FireKind::Mines, Some(b)) => ("MINES", b.mine_rounds),
                     _ => ("", 0),
                 };
                 b("CALL FIRE", Cmd::CallFire)
@@ -3331,7 +3383,7 @@ impl Game {
                     .value(if label.is_empty() { String::new() } else { format!("{label} {n}") })
                     .enabled(self.fire_battery().is_some_and(|_| n > 0))
                     .active(self.tool == Tool::CallFire)
-                    .tip("CALL FOR FIRE ON A POINT: ARTILLERY BATTERY, FDC DELAY, THEN SHOT / SPLASH / ROUNDS COMPLETE (Y AGAIN: HE / SMOKE)")
+                    .tip("CALL FOR FIRE ON A POINT: ARTILLERY BATTERY, FDC DELAY, THEN SHOT / SPLASH / ROUNDS COMPLETE (Y AGAIN: HE / SMOKE / MINES)")
             }),
             (
                 18,
@@ -3381,6 +3433,11 @@ impl Game {
                     })
                     .enabled(open > 0)
                     .tip(match sp {
+                        Some(sp) if self.sel_platoon.is_some_and(|p| self.is_truck_platoon(p)) => format!(
+                            "RELOAD THE TRUCKS AT A SUPPLY POINT: THEY DRIVE THERE, REFUEL, TAKE ON A FULL LOAD AS FAR AS THE POINT HOLDS IT AND HOLD ({}: {})",
+                            sp.callsign,
+                            stock_text(sp)
+                        ),
                         _ if trucks => "RESUPPLY AT A SUPPLY POINT (SERVICE STATION: THE PLATOON DRIVES THERE) OR BY THE SUPPLY TRUCKS (TAILGATE: THE TRUCKS COME TO THE PLATOON, WHICH HOLDS IN ITS POSITIONS)".into(),
                         Some(sp) => format!(
                             "SERVICE-STATION RESUPPLY AT THE NEAREST SUPPLY POINT: THE PLATOON DRIVES THERE, IS SERVED A FEW VEHICLES AT A TIME, REPORTS AND HOLDS ({}: {})",
@@ -3861,15 +3918,16 @@ impl Game {
             out.push((format!("{}  {}", b.callsign, b.name), style::TEXT));
             let status = match b.status {
                 BatteryStatus::Ready => "READY".to_owned(),
-                BatteryStatus::Mission { volleys_left, impact_in_s, smoke, .. } => {
+                BatteryStatus::Mission { volleys_left, impact_in_s, kind, .. } => {
                     let eta = impact_in_s.map_or(String::new(), |s| format!(", IMPACT {:.0} S", s));
-                    format!("MISSION {} {volleys_left} TO FIRE{eta}", if smoke { "SMOKE" } else { "HE" })
+                    format!("MISSION {} {volleys_left} TO FIRE{eta}", fire_kind_name(kind))
                 }
                 BatteryStatus::Displacing { ready_in_s } => {
                     format!("DISPLACING, {:.0} MIN", (ready_in_s / 60.0).ceil())
                 }
             };
-            out.push((format!("HE {}  SMK {}", b.he_rounds, b.smoke_rounds), style::TEXT_DIM));
+            let mines = if b.mine_rounds > 0 { format!("  MINE {}", b.mine_rounds) } else { String::new() };
+            out.push((format!("HE {}  SMK {}{mines}", b.he_rounds, b.smoke_rounds), style::TEXT_DIM));
             out.push((status, style::TEXT_DIM));
             if let Some(s) = b.restock_in_s {
                 out.push((
@@ -4080,6 +4138,34 @@ const AUTO_PAUSE_QUIET_S: f64 = 60.0;
 
 /// The y for a map label at (x, y) clear of those already placed: at most a few rows down, so a
 /// big stack stays near its symbols rather than walking off down the map.
+/// A fire mission's kind in radio and status text.
+pub(crate) fn fire_kind_name(k: FireKind) -> &'static str {
+    match k {
+        FireKind::He => "HE",
+        FireKind::Smoke => "SMOKE",
+        FireKind::Mines => "SCATTERABLE MINES",
+    }
+}
+
+/// A fire mission's kind on map labels and plan rows.
+pub(crate) fn fire_kind_short(k: FireKind) -> &'static str {
+    match k {
+        FireKind::He => "HE",
+        FireKind::Smoke => "SMK",
+        FireKind::Mines => "MINES",
+    }
+}
+
+/// Fire-for-effect volleys a call for fire asks for: HE three, smoke one, a scatterable minefield
+/// four (FM 20-32 (1998) ch. 7: a planned minefield of a battery's rounds, laid in one mission).
+pub(crate) fn fire_volleys(k: FireKind) -> u32 {
+    match k {
+        FireKind::He => 3,
+        FireKind::Smoke => 1,
+        FireKind::Mines => 4,
+    }
+}
+
 fn free_label_y(taken: &mut Vec<P2>, x: f32, y: f32) -> f32 {
     const ROW: f32 = 11.0;
     let clash = |y: f32| taken.iter().any(|t| (t[0] - x).abs() < 60.0 && (t[1] - y).abs() < ROW);
