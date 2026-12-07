@@ -1,0 +1,512 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test fixture for tanks-headless import (invented features; not OpenStreetMap data). -->
+<osm version="0.6" generator="tanks import fixture">
+  <node id="1" lat="50.6761686" lon="6.3362366"/>
+  <node id="2" lat="50.6764647" lon="6.3390511"/>
+  <node id="3" lat="50.6766519" lon="6.3418717"/>
+  <node id="4" lat="50.6766725" lon="6.3447017"/>
+  <node id="5" lat="50.6765471" lon="6.3475400"/>
+  <node id="6" lat="50.6763650" lon="6.3503814"/>
+  <node id="7" lat="50.6762422" lon="6.3532195"/>
+  <node id="8" lat="50.6762665" lon="6.3560494"/>
+  <node id="9" lat="50.6764569" lon="6.3588698"/>
+  <node id="10" lat="50.6767538" lon="6.3616844"/>
+  <node id="11" lat="50.6770479" lon="6.3644991"/>
+  <node id="12" lat="50.6768758" lon="6.3673399"/>
+  <node id="13" lat="50.6772467" lon="6.3701504"/>
+  <node id="14" lat="50.6771181" lon="6.3729888"/>
+  <node id="15" lat="50.6769355" lon="6.3758302"/>
+  <node id="16" lat="50.6768147" lon="6.3786682"/>
+  <node id="17" lat="50.6768426" lon="6.3814978"/>
+  <node id="18" lat="50.6770358" lon="6.3843183"/>
+  <node id="19" lat="50.6773335" lon="6.3871329"/>
+  <node id="20" lat="50.6776254" lon="6.3899480"/>
+  <node id="21" lat="50.6778041" lon="6.3927693"/>
+  <node id="22" lat="50.6778153" lon="6.3955999"/>
+  <node id="23" lat="50.6776835" lon="6.3984385"/>
+  <node id="24" lat="50.6562137" lon="6.3684959"/>
+  <node id="25" lat="50.6581048" lon="6.3685937"/>
+  <node id="26" lat="50.6599948" lon="6.3686417"/>
+  <node id="27" lat="50.6618828" lon="6.3686024"/>
+  <node id="28" lat="50.6637685" lon="6.3684595"/>
+  <node id="29" lat="50.6656521" lon="6.3682221"/>
+  <node id="30" lat="50.6675343" lon="6.3679227"/>
+  <node id="31" lat="50.6694161" lon="6.3676085"/>
+  <node id="32" lat="50.6712987" lon="6.3673307"/>
+  <node id="33" lat="50.6731831" lon="6.3671315"/>
+  <node id="34" lat="50.6750699" lon="6.3670338"/>
+  <node id="35" lat="50.6769588" lon="6.3670357"/>
+  <node id="36" lat="50.6788494" lon="6.3671108"/>
+  <node id="37" lat="50.6807407" lon="6.3672149"/>
+  <node id="38" lat="50.6826315" lon="6.3672967"/>
+  <node id="39" lat="50.6845207" lon="6.3673103"/>
+  <node id="40" lat="50.6864077" lon="6.3672264"/>
+  <node id="41" lat="50.6882924" lon="6.3670398"/>
+  <node id="42" lat="50.6901753" lon="6.3667702"/>
+  <node id="43" lat="50.6920571" lon="6.3664578"/>
+  <node id="44" lat="50.6939391" lon="6.3661532"/>
+  <node id="45" lat="50.6795708" lon="6.3671891"/>
+  <node id="46" lat="50.6782712" lon="6.3693853"/>
+  <node id="47" lat="50.6769556" lon="6.3708745"/>
+  <node id="48" lat="50.6775538" lon="6.3814582"/>
+  <node id="49" lat="50.6745121" lon="6.3821938"/>
+  <node id="50" lat="50.6707553" lon="6.3818367">
+    <tag k="ford" v="yes"/>
+  </node>
+  <node id="51" lat="50.6673029" lon="6.3816042"/>
+  <node id="52" lat="50.6628016" lon="6.3814302"/>
+  <node id="53" lat="50.6916662" lon="6.3452708"/>
+  <node id="54" lat="50.6922441" lon="6.3509025"/>
+  <node id="55" lat="50.6698055" lon="6.3380124"/>
+  <node id="56" lat="50.6699449" lon="6.3394199"/>
+  <node id="57" lat="50.6700843" lon="6.3408274"/>
+  <node id="58" lat="50.6702194" lon="6.3422352"/>
+  <node id="59" lat="50.6703461" lon="6.3436434"/>
+  <node id="60" lat="50.6704606" lon="6.3450524"/>
+  <node id="61" lat="50.6705597" lon="6.3464622"/>
+  <node id="62" lat="50.6706407" lon="6.3478731"/>
+  <node id="63" lat="50.6707017" lon="6.3492850"/>
+  <node id="64" lat="50.6707415" lon="6.3506982"/>
+  <node id="65" lat="50.6707597" lon="6.3521126"/>
+  <node id="66" lat="50.6707571" lon="6.3535282"/>
+  <node id="67" lat="50.6707349" lon="6.3549449"/>
+  <node id="68" lat="50.6706952" lon="6.3563625"/>
+  <node id="69" lat="50.6706411" lon="6.3577810"/>
+  <node id="70" lat="50.6705759" lon="6.3592001"/>
+  <node id="71" lat="50.6705034" lon="6.3606195"/>
+  <node id="72" lat="50.6704279" lon="6.3620392"/>
+  <node id="73" lat="50.6703536" lon="6.3634588"/>
+  <node id="74" lat="50.6702848" lon="6.3648780"/>
+  <node id="75" lat="50.6702255" lon="6.3662968"/>
+  <node id="76" lat="50.6701794" lon="6.3677147"/>
+  <node id="77" lat="50.6701494" lon="6.3691318"/>
+  <node id="78" lat="50.6701382" lon="6.3705478"/>
+  <node id="79" lat="50.6701474" lon="6.3719627"/>
+  <node id="80" lat="50.6701780" lon="6.3733764"/>
+  <node id="81" lat="50.6702299" lon="6.3747889"/>
+  <node id="82" lat="50.6703025" lon="6.3762003"/>
+  <node id="83" lat="50.6703940" lon="6.3776106"/>
+  <node id="84" lat="50.6705021" lon="6.3790200"/>
+  <node id="85" lat="50.6706237" lon="6.3804286"/>
+  <node id="86" lat="50.6707553" lon="6.3818367"/>
+  <node id="87" lat="50.6708929" lon="6.3832445"/>
+  <node id="88" lat="50.6710323" lon="6.3846521"/>
+  <node id="89" lat="50.6711691" lon="6.3860600"/>
+  <node id="90" lat="50.6712992" lon="6.3874682"/>
+  <node id="91" lat="50.6714187" lon="6.3888770"/>
+  <node id="92" lat="50.6715241" lon="6.3902865"/>
+  <node id="93" lat="50.6716123" lon="6.3916971"/>
+  <node id="94" lat="50.6716813" lon="6.3931087"/>
+  <node id="95" lat="50.6717294" lon="6.3945215"/>
+  <node id="96" lat="50.6717561" lon="6.3959354"/>
+  <node id="97" lat="50.6717615" lon="6.3973506"/>
+  <node id="98" lat="50.6647094" lon="6.3862773"/>
+  <node id="99" lat="50.6649548" lon="6.3861667"/>
+  <node id="100" lat="50.6651585" lon="6.3858793"/>
+  <node id="101" lat="50.6652894" lon="6.3854588"/>
+  <node id="102" lat="50.6653277" lon="6.3849693"/>
+  <node id="103" lat="50.6652675" lon="6.3844852"/>
+  <node id="104" lat="50.6651181" lon="6.3840802"/>
+  <node id="105" lat="50.6649020" lon="6.3838162"/>
+  <node id="106" lat="50.6646523" lon="6.3837331"/>
+  <node id="107" lat="50.6644070" lon="6.3838437"/>
+  <node id="108" lat="50.6642033" lon="6.3841311"/>
+  <node id="109" lat="50.6640724" lon="6.3845516"/>
+  <node id="110" lat="50.6640341" lon="6.3850412"/>
+  <node id="111" lat="50.6640942" lon="6.3855252"/>
+  <node id="112" lat="50.6642437" lon="6.3859301"/>
+  <node id="113" lat="50.6644597" lon="6.3861942"/>
+  <node id="114" lat="50.6592617" lon="6.3442692"/>
+  <node id="115" lat="50.6596472" lon="6.3612285"/>
+  <node id="116" lat="50.6668340" lon="6.3608254"/>
+  <node id="117" lat="50.6664484" lon="6.3438635"/>
+  <node id="118" lat="50.6852797" lon="6.3810279"/>
+  <node id="119" lat="50.6855335" lon="6.3923407"/>
+  <node id="120" lat="50.6918220" lon="6.3919918"/>
+  <node id="121" lat="50.6915682" lon="6.3806776"/>
+  <node id="122" lat="50.6805968" lon="6.3727945"/>
+  <node id="123" lat="50.6810416" lon="6.3925898"/>
+  <node id="124" lat="50.6846351" lon="6.3923905"/>
+  <node id="125" lat="50.6841903" lon="6.3725937"/>
+  <node id="126" lat="50.6682135" lon="6.3621634"/>
+  <node id="127" lat="50.6685328" lon="6.3762990"/>
+  <node id="128" lat="50.6725754" lon="6.3760735"/>
+  <node id="129" lat="50.6722561" lon="6.3619367"/>
+  <node id="130" lat="50.6749991" lon="6.3639061"/>
+  <node id="131" lat="50.6751748" lon="6.3716818"/>
+  <node id="132" lat="50.6789479" lon="6.3714709"/>
+  <node id="133" lat="50.6787722" lon="6.3636946"/>
+  <node id="134" lat="50.6805968" lon="6.3727945"/>
+  <node id="135" lat="50.6841903" lon="6.3725937"/>
+  <node id="136" lat="50.6860987" lon="6.3377979"/>
+  <node id="137" lat="50.6878585" lon="6.3957516"/>
+  <node id="138" lat="50.6773456" lon="6.3650487"/>
+  <node id="139" lat="50.6773520" lon="6.3653314"/>
+  <node id="140" lat="50.6774778" lon="6.3653244"/>
+  <node id="141" lat="50.6774714" lon="6.3650416"/>
+  <node id="142" lat="50.6773616" lon="6.3657556"/>
+  <node id="143" lat="50.6773680" lon="6.3660383"/>
+  <node id="144" lat="50.6774938" lon="6.3660313"/>
+  <node id="145" lat="50.6774874" lon="6.3657485"/>
+  <node id="146" lat="50.6774225" lon="6.3664600"/>
+  <node id="147" lat="50.6774289" lon="6.3667427"/>
+  <node id="148" lat="50.6775547" lon="6.3667357"/>
+  <node id="149" lat="50.6775483" lon="6.3664529"/>
+  <node id="150" lat="50.6774577" lon="6.3680152"/>
+  <node id="151" lat="50.6774641" lon="6.3682979"/>
+  <node id="152" lat="50.6775898" lon="6.3682909"/>
+  <node id="153" lat="50.6775835" lon="6.3680081"/>
+  <node id="154" lat="50.6774287" lon="6.3687246"/>
+  <node id="155" lat="50.6774351" lon="6.3690074"/>
+  <node id="156" lat="50.6775609" lon="6.3690003"/>
+  <node id="157" lat="50.6775545" lon="6.3687176"/>
+  <node id="158" lat="50.6773998" lon="6.3694340"/>
+  <node id="159" lat="50.6774062" lon="6.3697168"/>
+  <node id="160" lat="50.6775319" lon="6.3697098"/>
+  <node id="161" lat="50.6775256" lon="6.3694270"/>
+  <node id="162" lat="50.6762259" lon="6.3652529"/>
+  <node id="163" lat="50.6762323" lon="6.3655357"/>
+  <node id="164" lat="50.6763581" lon="6.3655287"/>
+  <node id="165" lat="50.6763517" lon="6.3652459"/>
+  <node id="166" lat="50.6762002" lon="6.3661037"/>
+  <node id="167" lat="50.6762066" lon="6.3663865"/>
+  <node id="168" lat="50.6763323" lon="6.3663795"/>
+  <node id="169" lat="50.6763259" lon="6.3660967"/>
+  <node id="170" lat="50.6762481" lon="6.3682244"/>
+  <node id="171" lat="50.6762545" lon="6.3685072"/>
+  <node id="172" lat="50.6763803" lon="6.3685002"/>
+  <node id="173" lat="50.6763739" lon="6.3682174"/>
+  <node id="174" lat="50.6763571" lon="6.3690677"/>
+  <node id="175" lat="50.6763635" lon="6.3693504"/>
+  <node id="176" lat="50.6764893" lon="6.3693434"/>
+  <node id="177" lat="50.6764829" lon="6.3690607"/>
+  <node id="178" lat="50.6779967" lon="6.3679850"/>
+  <node id="179" lat="50.6780031" lon="6.3682678"/>
+  <node id="180" lat="50.6781289" lon="6.3682607"/>
+  <node id="181" lat="50.6781225" lon="6.3679780"/>
+  <node id="182" lat="50.6780546" lon="6.3665661"/>
+  <node id="183" lat="50.6780610" lon="6.3668489"/>
+  <node id="184" lat="50.6781867" lon="6.3668419"/>
+  <node id="185" lat="50.6781803" lon="6.3665591"/>
+  <node id="186" lat="50.6755328" lon="6.3664242"/>
+  <node id="187" lat="50.6755392" lon="6.3667070"/>
+  <node id="188" lat="50.6756650" lon="6.3666999"/>
+  <node id="189" lat="50.6756586" lon="6.3664172"/>
+  <node id="190" lat="50.6755743" lon="6.3682621"/>
+  <node id="191" lat="50.6755807" lon="6.3685449"/>
+  <node id="192" lat="50.6757065" lon="6.3685379"/>
+  <node id="193" lat="50.6757001" lon="6.3682551"/>
+  <way id="1001">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <nd ref="5"/>
+    <nd ref="6"/>
+    <nd ref="7"/>
+    <nd ref="8"/>
+    <nd ref="9"/>
+    <nd ref="10"/>
+    <nd ref="11"/>
+    <nd ref="12"/>
+    <nd ref="13"/>
+    <nd ref="14"/>
+    <nd ref="15"/>
+    <nd ref="16"/>
+    <nd ref="17"/>
+    <nd ref="18"/>
+    <nd ref="19"/>
+    <nd ref="20"/>
+    <nd ref="21"/>
+    <nd ref="22"/>
+    <nd ref="23"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="name" v="Hauptstrasse"/>
+  </way>
+  <way id="1002">
+    <nd ref="24"/>
+    <nd ref="25"/>
+    <nd ref="26"/>
+    <nd ref="27"/>
+    <nd ref="28"/>
+    <nd ref="29"/>
+    <nd ref="30"/>
+    <nd ref="31"/>
+    <nd ref="32"/>
+    <nd ref="33"/>
+    <nd ref="34"/>
+    <nd ref="35"/>
+    <nd ref="36"/>
+    <nd ref="37"/>
+    <nd ref="38"/>
+    <nd ref="39"/>
+    <nd ref="40"/>
+    <nd ref="41"/>
+    <nd ref="42"/>
+    <nd ref="43"/>
+    <nd ref="44"/>
+    <tag k="highway" v="tertiary"/>
+  </way>
+  <way id="1003">
+    <nd ref="45"/>
+    <nd ref="46"/>
+    <nd ref="47"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="1004">
+    <nd ref="48"/>
+    <nd ref="49"/>
+    <nd ref="50"/>
+    <nd ref="51"/>
+    <nd ref="52"/>
+    <tag k="highway" v="track"/>
+    <tag k="tracktype" v="grade2"/>
+  </way>
+  <way id="1005">
+    <nd ref="53"/>
+    <nd ref="54"/>
+    <tag k="highway" v="secondary"/>
+    <tag k="tunnel" v="yes"/>
+  </way>
+  <way id="1006">
+    <nd ref="55"/>
+    <nd ref="56"/>
+    <nd ref="57"/>
+    <nd ref="58"/>
+    <nd ref="59"/>
+    <nd ref="60"/>
+    <nd ref="61"/>
+    <nd ref="62"/>
+    <nd ref="63"/>
+    <nd ref="64"/>
+    <nd ref="65"/>
+    <nd ref="66"/>
+    <nd ref="67"/>
+    <nd ref="68"/>
+    <nd ref="69"/>
+    <nd ref="70"/>
+    <nd ref="71"/>
+    <nd ref="72"/>
+    <nd ref="73"/>
+    <nd ref="74"/>
+    <nd ref="75"/>
+    <nd ref="76"/>
+    <nd ref="77"/>
+    <nd ref="78"/>
+    <nd ref="79"/>
+    <nd ref="80"/>
+    <nd ref="81"/>
+    <nd ref="82"/>
+    <nd ref="83"/>
+    <nd ref="84"/>
+    <nd ref="85"/>
+    <nd ref="86"/>
+    <nd ref="87"/>
+    <nd ref="88"/>
+    <nd ref="89"/>
+    <nd ref="90"/>
+    <nd ref="91"/>
+    <nd ref="92"/>
+    <nd ref="93"/>
+    <nd ref="94"/>
+    <nd ref="95"/>
+    <nd ref="96"/>
+    <nd ref="97"/>
+    <tag k="waterway" v="stream"/>
+    <tag k="name" v="Kallbach"/>
+  </way>
+  <way id="1007">
+    <nd ref="98"/>
+    <nd ref="99"/>
+    <nd ref="100"/>
+    <nd ref="101"/>
+    <nd ref="102"/>
+    <nd ref="103"/>
+    <nd ref="104"/>
+    <nd ref="105"/>
+    <nd ref="106"/>
+    <nd ref="107"/>
+    <nd ref="108"/>
+    <nd ref="109"/>
+    <nd ref="110"/>
+    <nd ref="111"/>
+    <nd ref="112"/>
+    <nd ref="113"/>
+    <nd ref="98"/>
+    <tag k="natural" v="water"/>
+  </way>
+  <way id="1008">
+    <nd ref="114"/>
+    <nd ref="115"/>
+    <nd ref="116"/>
+    <nd ref="117"/>
+    <nd ref="114"/>
+    <tag k="landuse" v="forest"/>
+    <tag k="leaf_type" v="mixed"/>
+  </way>
+  <way id="1009">
+    <nd ref="118"/>
+    <nd ref="119"/>
+    <nd ref="120"/>
+  </way>
+  <way id="1010">
+    <nd ref="120"/>
+    <nd ref="121"/>
+    <nd ref="118"/>
+  </way>
+  <way id="1011">
+    <nd ref="122"/>
+    <nd ref="123"/>
+    <nd ref="124"/>
+    <nd ref="125"/>
+    <nd ref="122"/>
+    <tag k="landuse" v="farmland"/>
+  </way>
+  <way id="1012">
+    <nd ref="126"/>
+    <nd ref="127"/>
+    <nd ref="128"/>
+    <nd ref="129"/>
+    <nd ref="126"/>
+    <tag k="landuse" v="meadow"/>
+  </way>
+  <way id="1013">
+    <nd ref="130"/>
+    <nd ref="131"/>
+    <nd ref="132"/>
+    <nd ref="133"/>
+    <nd ref="130"/>
+    <tag k="landuse" v="residential"/>
+  </way>
+  <way id="1014">
+    <nd ref="134"/>
+    <nd ref="135"/>
+    <tag k="barrier" v="hedge"/>
+  </way>
+  <way id="1015">
+    <nd ref="136"/>
+    <nd ref="137"/>
+    <tag k="railway" v="rail"/>
+  </way>
+  <way id="1016">
+    <nd ref="138"/>
+    <nd ref="139"/>
+    <nd ref="140"/>
+    <nd ref="141"/>
+    <nd ref="138"/>
+    <tag k="building" v="church"/>
+  </way>
+  <way id="1017">
+    <nd ref="142"/>
+    <nd ref="143"/>
+    <nd ref="144"/>
+    <nd ref="145"/>
+    <nd ref="142"/>
+    <tag k="building" v="house"/>
+    <tag k="building:levels" v="2"/>
+  </way>
+  <way id="1018">
+    <nd ref="146"/>
+    <nd ref="147"/>
+    <nd ref="148"/>
+    <nd ref="149"/>
+    <nd ref="146"/>
+    <tag k="building" v="house"/>
+    <tag k="height" v="9.5"/>
+  </way>
+  <way id="1019">
+    <nd ref="150"/>
+    <nd ref="151"/>
+    <nd ref="152"/>
+    <nd ref="153"/>
+    <nd ref="150"/>
+    <tag k="building" v="barn"/>
+  </way>
+  <way id="1020">
+    <nd ref="154"/>
+    <nd ref="155"/>
+    <nd ref="156"/>
+    <nd ref="157"/>
+    <nd ref="154"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1021">
+    <nd ref="158"/>
+    <nd ref="159"/>
+    <nd ref="160"/>
+    <nd ref="161"/>
+    <nd ref="158"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1022">
+    <nd ref="162"/>
+    <nd ref="163"/>
+    <nd ref="164"/>
+    <nd ref="165"/>
+    <nd ref="162"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1023">
+    <nd ref="166"/>
+    <nd ref="167"/>
+    <nd ref="168"/>
+    <nd ref="169"/>
+    <nd ref="166"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1024">
+    <nd ref="170"/>
+    <nd ref="171"/>
+    <nd ref="172"/>
+    <nd ref="173"/>
+    <nd ref="170"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1025">
+    <nd ref="174"/>
+    <nd ref="175"/>
+    <nd ref="176"/>
+    <nd ref="177"/>
+    <nd ref="174"/>
+    <tag k="building" v="barn"/>
+  </way>
+  <way id="1026">
+    <nd ref="178"/>
+    <nd ref="179"/>
+    <nd ref="180"/>
+    <nd ref="181"/>
+    <nd ref="178"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1027">
+    <nd ref="182"/>
+    <nd ref="183"/>
+    <nd ref="184"/>
+    <nd ref="185"/>
+    <nd ref="182"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1028">
+    <nd ref="186"/>
+    <nd ref="187"/>
+    <nd ref="188"/>
+    <nd ref="189"/>
+    <nd ref="186"/>
+    <tag k="building" v="house"/>
+  </way>
+  <way id="1029">
+    <nd ref="190"/>
+    <nd ref="191"/>
+    <nd ref="192"/>
+    <nd ref="193"/>
+    <nd ref="190"/>
+    <tag k="building" v="house"/>
+  </way>
+  <relation id="5000">
+    <member type="way" ref="1009" role="outer"/>
+    <member type="way" ref="1010" role="outer"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="natural" v="wood"/>
+    <tag k="leaf_type" v="needleleaved"/>
+  </relation>
+</osm>

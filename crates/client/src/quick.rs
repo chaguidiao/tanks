@@ -270,7 +270,13 @@ pub struct QuickSetup {
 
 impl QuickSetup {
     pub fn new(data_dir: PathBuf, ds: Arc<DataSet>, saved: Option<BattleParams>, configs: Vec<VehicleConfig>) -> Self {
-        let maps = DataSet::scenario_maps(&data_dir);
+        let mut maps = DataSet::scenario_maps(&data_dir);
+        // Imported real-world maps on this machine (TERRAIN.md §7).
+        for m in terragen::workflow::imported_maps(&data_dir) {
+            if !maps.iter().any(|s| s.id == m.id) {
+                maps.push(m);
+            }
+        }
         let mut p = saved.unwrap_or_else(BattleParams::example);
         if !maps.iter().any(|m| m.id == p.map.id)
             && let Some(m) = maps.first()
@@ -415,7 +421,9 @@ impl QuickSetup {
     fn tip(f: Field) -> &'static str {
         match f {
             Field::Mission => "ATTACK, DEFEND, MEETING ENGAGEMENT OR RECON IN FORCE AGAINST A SCREEN THAT FALLS BACK",
-            Field::Map => "BUILT-IN MAPS; ONE NOT YET ON DISK IS GENERATED FROM ITS RECIPE FIRST",
+            Field::Map => {
+                "BUILT-IN MAPS (ONE NOT YET ON DISK IS GENERATED FROM ITS RECIPE FIRST) AND MAPS IMPORTED ON THIS MACHINE"
+            }
             Field::Year => "THE DATE DECIDES WHAT EXISTS: VEHICLES, ROUNDS, SIGHTS, ERA",
             Field::Time => "DAWN AND DUSK FROM THE SUN AT 50 N; NIGHT MAKES THERMAL SIGHTS DECISIVE",
             Field::Seed => "PLACEMENT AND DICE: THE SAME SETUP AND SEED GIVE THE SAME BATTLE",
@@ -559,6 +567,7 @@ impl QuickSetup {
         let auto = p.enemy.auto.as_ref();
         match f {
             Field::Mission => p.mission.label().into(),
+            Field::Map if p.map.recipe.is_empty() => format!("{} (IMPORTED)", p.map.id.to_uppercase()),
             Field::Map => format!("{} ({})", p.map.id.to_uppercase(), p.map.recipe.to_uppercase().replace('-', " ")),
             Field::Year => p.year.to_string(),
             Field::Month => ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
@@ -982,7 +991,7 @@ impl QuickSetup {
             40.0,
             50.0,
             "QUICK BATTLE",
-            "SET UP A BATTLE ON A BUILT-IN MAP; THE GENERATOR PLACES BOTH SIDES",
+            "SET UP A BATTLE ON A BUILT-IN OR IMPORTED MAP; THE GENERATOR PLACES BOTH SIDES",
         );
         let (a, b) = self.fields();
         for ((x, w), groups) in [(col_a(), a), (col_b(), b)] {

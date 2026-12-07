@@ -113,10 +113,15 @@ impl AuthoringPackage {
         self.features.save(&dir.join("features"))
     }
 
-    pub fn load(dir: &Path) -> Result<Self> {
+    /// Only the manifest (`map.toml`), without the rasters.
+    pub fn load_manifest(dir: &Path) -> Result<MapManifest> {
         let mp = dir.join("map.toml");
         let text = std::fs::read_to_string(&mp).map_err(|e| TerrainError::io(&mp, e))?;
-        let manifest: MapManifest = toml::from_str(&text).map_err(|e| TerrainError::io(&mp, e))?;
+        toml::from_str(&text).map_err(|e| TerrainError::io(&mp, e))
+    }
+
+    pub fn load(dir: &Path) -> Result<Self> {
+        let manifest = Self::load_manifest(dir)?;
         let recipe_ron = std::fs::read_to_string(dir.join("recipe.ron")).ok();
         let rd = dir.join("rasters");
         let optional = |name: &str| -> Result<Option<Grid<u8>>> {

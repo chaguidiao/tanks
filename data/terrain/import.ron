@@ -1,0 +1,21 @@
+// Real-world import tables (TERRAIN.md §7, `tanks-headless import`).
+//
+// worldcover: ESA WorldCover 10 m (2021, v200) class code -> our land-cover class
+// (data/terrain/landcover.ron). Codes from the WorldCover Product User Manual v2.0
+// (Zanaga et al. 2022, table 1). Codes not listed leave the cell as the OSM areas paint it
+// (grassland by default): 80 permanent water needs an OSM lake for its level and bed, 70 snow
+// and ice is not a class of ours. Tree cover has no leaf type in WorldCover, so it reads as
+// deciduous; OSM forests with leaf_type=needleleaved paint over it.
+(
+    worldcover: [
+        (10, "deciduous_forest"), // tree cover
+        (20, "scrub"),            // shrubland
+        (30, "grassland"),        // grassland
+        (40, "cropland"),         // cropland
+        (50, "village"),          // built-up
+        (60, "grassland"),        // bare / sparse vegetation
+        (90, "marsh"),            // herbaceous wetland
+        (95, "marsh"),            // mangroves
+        (100, "grassland"),       // moss and lichen
+    ],
+)

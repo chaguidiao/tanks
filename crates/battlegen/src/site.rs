@@ -16,6 +16,10 @@ const ROAD_COVER: [u8; 2] = [9, 10];
 pub const EDGE_M: f64 = 450.0;
 /// Planning speed below which a cell is not a place to stand (0.1 m/s units: 2 m/s).
 pub const MIN_SPEED: u8 = 20;
+/// Shortest distance from the objective to either zone on a small map (m): beyond the reach
+/// of the infantry anti-tank weapons and most first-round tank fire, so the battle still opens
+/// with an approach.
+pub const MIN_STAND_OFF_M: f64 = 1200.0;
 
 #[derive(Debug, Clone)]
 pub struct Site {
@@ -155,44 +159,61 @@ pub fn choose(
     let first_dir = (rng.next_u64() % 8) as usize;
     let mut pf = Pathfinder::new();
     let cell = map.elevation.cell;
+    let try_axis = |obj: Vec2, u: Vec2, d: f64, pf: &mut Pathfinder| -> Option<Site> {
+        let pz = add(obj, u, -d);
+        let ez = add(obj, u, d);
+        if !zone_ok(map, player_speed, pz) || !zone_ok(map, enemy_speed, ez) {
+            return None;
+        }
+        let player_route = if player_moves { Some(pf.find(player_speed, cell, pz, obj)?) } else { None };
+        let enemy_route = if enemy_moves { Some(pf.find(enemy_speed, cell, ez, obj)?) } else { None };
+        Some(Site {
+            objective: obj,
+            radius_m: 300.0,
+            toward_enemy: u,
+            player_zone: pz,
+            enemy_zone: ez,
+            player_route,
+            enemy_route,
+        })
+    };
+    let dir = |k: usize| {
+        let a = ((first_dir + k) % 8) as f64 * std::f64::consts::TAU / 8.0;
+        [a.sin(), a.cos()]
+    };
     for shrink in [1.0, 0.85, 0.7] {
         let d = stand_off * shrink;
         for &(_, obj) in cands.iter().take(6) {
             for k in 0..8 {
-                let a = ((first_dir + k) % 8) as f64 * std::f64::consts::TAU / 8.0;
-                let u = [a.sin(), a.cos()];
-                let pz = add(obj, u, -d);
-                let ez = add(obj, u, d);
-                if !zone_ok(map, player_speed, pz) || !zone_ok(map, enemy_speed, ez) {
-                    continue;
+                if let Some(site) = try_axis(obj, dir(k), d, &mut pf) {
+                    return Ok(site);
                 }
-                let route = |speed: &Grid<u8>, from: Vec2, pf: &mut Pathfinder| pf.find(speed, cell, from, obj);
-                let player_route = if player_moves {
-                    match route(player_speed, pz, &mut pf) {
-                        Some(r) => Some(r),
-                        None => continue,
-                    }
+            }
+        }
+    }
+    // A small map (an imported 4 km square) has no room for the full stand-off: every
+    // candidate and direction at the longest stand-off that keeps both zones inside the map,
+    // never under MIN_STAND_OFF_M. Maps that found a site above never get here.
+    let (w, h) = (map.elevation.width_m(), map.elevation.height_m());
+    for &(_, obj) in &cands {
+        for k in 0..8 {
+            let u = dir(k);
+            let room = |p: f64, du: f64, len: f64| {
+                if du.abs() < 1e-9 {
+                    f64::INFINITY
                 } else {
-                    None
-                };
-                let enemy_route = if enemy_moves {
-                    match route(enemy_speed, ez, &mut pf) {
-                        Some(r) => Some(r),
-                        None => continue,
-                    }
-                } else {
-                    None
-                };
-                let radius_m = 300.0;
-                return Ok(Site {
-                    objective: obj,
-                    radius_m,
-                    toward_enemy: u,
-                    player_zone: pz,
-                    enemy_zone: ez,
-                    player_route,
-                    enemy_route,
-                });
+                    let lo = (p - EDGE_M) / du.abs();
+                    let hi = (len - EDGE_M - p) / du.abs();
+                    lo.min(hi)
+                }
+            };
+            let fit = room(obj[0], u[0], w).min(room(obj[1], u[1], h)) - 10.0;
+            let d = (stand_off * 0.7).min(fit);
+            if d < MIN_STAND_OFF_M {
+                continue;
+            }
+            if let Some(site) = try_axis(obj, u, d, &mut pf) {
+                return Ok(site);
             }
         }
     }

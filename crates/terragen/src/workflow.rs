@@ -13,6 +13,24 @@ pub fn map_dir(data: &Path, id: &str) -> PathBuf {
     data.join("maps").join(id)
 }
 
+/// Maps imported from real-world data (`tanks-headless import`, TERRAIN.md §7) on disk: every
+/// `data/maps/<id>/` with an `import.toml` sidecar, by id. Quick battle offers them next to the
+/// maps the scenarios use.
+pub fn imported_maps(data: &Path) -> Vec<MapRef> {
+    let Ok(rd) = std::fs::read_dir(data.join("maps")) else { return Vec::new() };
+    let mut out: Vec<MapRef> = rd
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|d| d.join("import.toml").exists())
+        .filter_map(|d| {
+            let man = AuthoringPackage::load_manifest(&d).ok()?;
+            Some(MapRef { id: man.id.clone(), recipe: String::new(), seed: man.seed, size_m: man.width_m() })
+        })
+        .collect();
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out
+}
+
 pub fn load_recipe(data: &Path, preset: &str) -> Result<(Recipe, String)> {
     let p = data.join("recipes").join(format!("{preset}.ron"));
     let text = std::fs::read_to_string(&p).map_err(|e| TerrainError::io(&p, e))?;

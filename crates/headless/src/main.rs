@@ -15,6 +15,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
   render  --map <id> --layer <tint|shade|slope|traffic|landcover> [--class <vehicle>] [--downsample <n>] --out <png>
   info    --map <id>                                                   print map statistics
   import  --dem <tif|dir>[,..] [--osm <file.osm>] --bbox <e0,n0,e1,n1> [--zone <utm>] [--cell <m>] --id <map-id>
+          [--landcover <tif|dir>[,..]] [--canopy <tif|dir>[,..]] [--dsm <tif|dir>[,..]]
                                                                        real-world import (TODO H1): DEM tiles + OSM → authoring
                                                                        package, then bake and validate
   validate --map <id> [--class <vehicle>]                              generator stage 7 checks (exit 1 on a failed check)
@@ -113,30 +114,35 @@ fn run(cmd: &str, a: Args) -> Result<(), String> {
                 .collect::<Result<_, _>>()
                 .map_err(|_| "bad --bbox")?;
             let bbox: [f64; 4] = bbox.try_into().map_err(|_| "--bbox needs e0,n0,e1,n1")?;
-            let mut dem = Vec::new();
-            for p in a.req("--dem")?.split(',') {
-                let p = PathBuf::from(p);
-                if p.is_dir() {
-                    let mut tifs: Vec<PathBuf> = std::fs::read_dir(&p)
-                        .map_err(|e| e.to_string())?
-                        .filter_map(|e| e.ok().map(|e| e.path()))
-                        .filter(|q| q.extension().is_some_and(|x| x == "tif" || x == "tiff"))
-                        .collect();
-                    tifs.sort();
-                    dem.extend(tifs);
-                } else {
-                    dem.push(p);
+            let tifs = |list: &str| -> Result<Vec<PathBuf>, String> {
+                let mut out = Vec::new();
+                for p in list.split(',') {
+                    let p = PathBuf::from(p);
+                    if p.is_dir() {
+                        let mut tifs: Vec<PathBuf> = std::fs::read_dir(&p)
+                            .map_err(|e| e.to_string())?
+                            .filter_map(|e| e.ok().map(|e| e.path()))
+                            .filter(|q| q.extension().is_some_and(|x| x == "tif" || x == "tiff"))
+                            .collect();
+                        tifs.sort();
+                        out.extend(tifs);
+                    } else {
+                        out.push(p);
+                    }
                 }
-            }
-            let spec = terragen::import::ImportSpec {
-                id: id.to_owned(),
-                name: id.to_owned(),
-                bbox,
-                zone: a.get("--zone").unwrap_or("32").parse().map_err(|_| "bad --zone")?,
-                cell_m: a.get("--cell").unwrap_or("4").parse().map_err(|_| "bad --cell")?,
-                dem,
-                osm: a.get("--osm").map(PathBuf::from),
+                Ok(out)
             };
+            let opt_tifs = |k: &str| a.get(k).map(tifs).unwrap_or(Ok(Vec::new()));
+            let mut spec = terragen::import::ImportSpec::new(id, bbox, tifs(a.req("--dem")?)?);
+            spec.zone = a.get("--zone").unwrap_or("32").parse().map_err(|_| "bad --zone")?;
+            spec.cell_m = a.get("--cell").unwrap_or("4").parse().map_err(|_| "bad --cell")?;
+            spec.osm = a.get("--osm").map(PathBuf::from);
+            spec.landcover = opt_tifs("--landcover")?;
+            spec.canopy = opt_tifs("--canopy")?;
+            spec.dsm = opt_tifs("--dsm")?;
+            if !spec.landcover.is_empty() {
+                spec.class_map = terragen::import::ImportTables::load(&data)?.worldcover;
+            }
             let t = Instant::now();
             let (pkg, report) = terragen::import::import(&spec, &ds.terrain)?;
             for l in &report {
@@ -471,7 +477,8 @@ fn battle(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> 
         None => BattleParams::example(),
     };
     if let Some(id) = a.get("--map") {
-        p.map = match DataSet::scenario_maps(data).into_iter().find(|m| m.id == id) {
+        p.map = match DataSet::scenario_maps(data).into_iter().chain(workflow::imported_maps(data)).find(|m| m.id == id)
+        {
             Some(m) => m,
             // A map on disk that no scenario uses yet (an imported one, TODO H1).
             None => {

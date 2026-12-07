@@ -8,8 +8,12 @@
 //! the mean of the DEM pixels in each map cell. OSM ways become features (roads, rivers, lakes,
 //! forests, buildings, railways, fords) and land-cover polygons; soil and moisture come from the
 //! terrain (stage 5 rules). Bridges come from the baker (roads over water, class by road class).
-//! Not read: OSM relations other than multipolygon outer rings, `width` on roads, canopy height
-//! sources, land-cover rasters (WorldCover, CORINE).
+//! DEM pixels coarser than a map cell (e.g. 30 m Copernicus GLO-30) are interpolated bilinearly.
+//! Optional rasters: land-cover classes (ESA WorldCover codes, mapped by
+//! `data/terrain/import.ron`) under the OSM areas, and canopy height (a canopy-height product
+//! such as ETH Global Canopy Height, or a surface model minus the DEM) for forest stands and
+//! vegetated cells. Rasters may be projected (the DEM's UTM zone) or geographic (WGS 84).
+//! Not read: OSM relations other than multipolygon outer rings, `width` on roads.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -35,6 +39,48 @@ pub struct ImportSpec {
     pub cell_m: f64,
     pub dem: Vec<PathBuf>,
     pub osm: Option<PathBuf>,
+    /// Land-cover class tiles (source codes, e.g. ESA WorldCover), projected or geographic.
+    pub landcover: Vec<PathBuf>,
+    /// Source class code → our land-cover class name (`data/terrain/import.ron`).
+    pub class_map: Vec<(u8, String)>,
+    /// Canopy-height tiles (m above ground), projected or geographic.
+    pub canopy: Vec<PathBuf>,
+    /// Surface-model tiles (DSM) in the DEM's CRS: canopy height = DSM − DEM.
+    pub dsm: Vec<PathBuf>,
+}
+
+impl ImportSpec {
+    /// A DEM-only import of `bbox` (4 m cells, zone 32); fill the other fields as needed.
+    pub fn new(id: &str, bbox: [f64; 4], dem: Vec<PathBuf>) -> ImportSpec {
+        ImportSpec {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            bbox,
+            zone: 32,
+            cell_m: 4.0,
+            dem,
+            osm: None,
+            landcover: Vec::new(),
+            class_map: Vec::new(),
+            canopy: Vec::new(),
+            dsm: Vec::new(),
+        }
+    }
+}
+
+/// The land-cover class table of `data/terrain/import.ron`.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct ImportTables {
+    /// ESA WorldCover 2021 v200 class code → land-cover class name.
+    pub worldcover: Vec<(u8, String)>,
+}
+
+impl ImportTables {
+    pub fn load(data_dir: &Path) -> Result<ImportTables, String> {
+        let p = data_dir.join("terrain/import.ron");
+        let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        ron::from_str(&text).map_err(|e| format!("{}: {e}", p.display()))
+    }
 }
 
 // --- projection ---------------------------------------------------------------------------
@@ -398,34 +444,8 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
     let h = libm::round((n1 - n0) / cell) as usize;
     let mut report = Vec::new();
 
-    // Elevation: mean of the DEM pixels in each cell.
-    let mut sum = vec![0.0f64; w * h];
-    let mut cnt = vec![0u32; w * h];
-    for path in &spec.dem {
-        let (g, geo, nodata) = geotiff::read_f32_georef(path).map_err(|e| e.to_string())?;
-        for pj in 0..g.h {
-            let n = geo.north - (g.h - pj) as f64 * geo.pixel_y + geo.pixel_y / 2.0;
-            if n < n0 || n >= n1 {
-                continue;
-            }
-            let j = ((n - n0) / cell) as usize;
-            for pi in 0..g.w {
-                let e = geo.west + (pi as f64 + 0.5) * geo.pixel_x;
-                if e < e0 || e >= e1 {
-                    continue;
-                }
-                let v = g.data[pj * g.w + pi];
-                if !v.is_finite() || nodata.is_some_and(|nd| (v - nd).abs() < 1e-3) {
-                    continue;
-                }
-                let i = ((e - e0) / cell) as usize;
-                if i < w && j < h {
-                    sum[j * w + i] += v as f64;
-                    cnt[j * w + i] += 1;
-                }
-            }
-        }
-    }
+    // Elevation: mean of the DEM pixels in each cell (bilinear where pixels are coarser).
+    let (sum, cnt) = dem_cells(&spec.dem, spec, w, h)?;
     let mut z: Vec<f32> =
         sum.iter().zip(&cnt).map(|(&s, &c)| if c > 0 { (s / c as f64) as f32 } else { f32::NAN }).collect();
     let holes = z.iter().filter(|v| v.is_nan()).count();
@@ -450,6 +470,33 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
     let mut pkg = AuthoringPackage::new_flat(manifest, 0.0);
     let grass = td.landcover_id("grassland").ok_or("land-cover class 'grassland' missing")?;
     let mut landcover = Grid::new(w, h, grass);
+    // Land-cover raster under the OSM areas.
+    if !spec.landcover.is_empty() {
+        let mut ids = [None; 256];
+        for (code, name) in &spec.class_map {
+            ids[*code as usize] =
+                Some(td.landcover_id(name).ok_or_else(|| format!("unknown land-cover class {name}"))?);
+        }
+        let tiles = load_tiles(&spec.landcover)?;
+        let v = sample_cells(&tiles, spec, w, h, false);
+        let (mut set, mut unmapped) = (0usize, 0usize);
+        for (k, x) in v.iter().enumerate() {
+            if !x.is_finite() {
+                continue;
+            }
+            match ids[x.clamp(0.0, 255.0) as usize] {
+                Some(id) => {
+                    landcover.data[k] = id;
+                    set += 1;
+                }
+                None => unmapped += 1,
+            }
+        }
+        report.push(format!(
+            "land cover: {:.0} % of cells from the raster, {unmapped} cells of unmapped classes",
+            100.0 * set as f64 / (w * h) as f64
+        ));
+    }
     let mut elevation = hf.z.clone();
 
     if let Some(osm_path) = &spec.osm {
@@ -476,7 +523,11 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
                 }
             }
             out.push(cur);
-            out.into_iter().filter(|r| r.len() >= 2 && r.iter().any(inside)).collect()
+            out.into_iter()
+                .filter(|r| {
+                    r.len() >= 2 && (r.iter().any(inside) || r.windows(2).any(|s| crosses_box(s[0], s[1], wm, hm)))
+                })
+                .collect()
         };
         let way_pts = |wy: &OsmWay| -> Vec<Vec2> { wy.nodes.iter().filter_map(local).collect() };
         let ways_by_id: BTreeMap<i64, &OsmWay> = osm.ways.iter().map(|w| (w.id, w)).collect();
@@ -521,10 +572,17 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
             if ring.first() == ring.last() {
                 ring.pop();
             }
+            // Areas end at the map edge (a forest can reach kilometres beyond it).
+            ring = clip_ring(&ring, wm, hm);
+            if ring.len() < 3 {
+                continue;
+            }
             match a {
-                Area::Forest(kind) => {
-                    f.forests.push(Forest { id: id(), ring, props: ForestProps { kind, height_m: 20.0 } })
-                }
+                Area::Forest(kind) => f.forests.push(Forest {
+                    id: id(),
+                    ring,
+                    props: ForestProps { kind, height_m: DEFAULT_FOREST_HEIGHT_M },
+                }),
                 Area::Water => lake_rings.push(ring),
                 Area::Cover(..) => {}
             }
@@ -639,6 +697,53 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
         pkg.features = f;
     }
 
+    // Canopy height: stands get the median of their cells, vegetated cells their own height.
+    let canopy_m = if !spec.canopy.is_empty() {
+        Some(sample_cells(&load_tiles(&spec.canopy)?, spec, w, h, true))
+    } else if !spec.dsm.is_empty() {
+        let (s, c) = dem_cells(&spec.dsm, spec, w, h)?;
+        Some(
+            s.iter()
+                .zip(&c)
+                .zip(&hf.z.data)
+                .map(|((&s, &c), &z)| if c > 0 { (s / c as f64) as f32 - z } else { f32::NAN })
+                .collect(),
+        )
+    } else {
+        None
+    };
+    if let Some(cm) = canopy_m {
+        let mut veg = vec![false; w * h];
+        for (k, &id) in landcover.data.iter().enumerate() {
+            let c = td.landcover(id);
+            veg[k] = c.is_forest || c.name == "scrub" || c.name == "hedgerow";
+        }
+        for fo in pkg.features.forests.iter_mut() {
+            let mut hs: Vec<f32> = Vec::new();
+            raster::fill_polygon(&fo.ring, cell, w, h, |i, j| {
+                veg[j * w + i] = true;
+                let v = cm[j * w + i];
+                if v.is_finite() && v >= MIN_CANOPY_M {
+                    hs.push(v);
+                }
+            });
+            if !hs.is_empty() {
+                hs.sort_by(f32::total_cmp);
+                fo.props.height_m = (hs[hs.len() / 2] * 2.0).round() / 2.0;
+            }
+        }
+        let mut g = Grid::new(w, h, 0u8);
+        let mut n = 0usize;
+        for k in 0..w * h {
+            if veg[k] && cm[k].is_finite() && cm[k] >= MIN_CANOPY_M {
+                g.data[k] = terrain::bake::canopy_steps(cm[k] as f64).max(1);
+                n += 1;
+            }
+        }
+        report.push(format!("canopy: {n} vegetated cells with a measured height"));
+        pkg.canopy_height = Some(g);
+    }
+
     // Soil and moisture from the terrain (stage 5 rules; land cover from OSM is kept).
     let flow = crate::hydro::Flow::compute(&hf);
     let params = crate::recipe::CoverParams {
@@ -657,12 +762,222 @@ pub fn import(spec: &ImportSpec, td: &TerrainData) -> Result<(AuthoringPackage, 
     Ok((pkg, report))
 }
 
+/// Forest stand height when no canopy source is given (m; estimate for mature central European
+/// stands, as the generator's default).
+const DEFAULT_FOREST_HEIGHT_M: f32 = 20.0;
+/// Canopy heights below this are ground (m): crops, grass and the noise of DSM − DTM.
+const MIN_CANOPY_M: f32 = 2.0;
+
+/// One georeferenced source tile.
+struct Tile {
+    g: Grid<f32>,
+    geo: geotiff::GeoRef,
+    nodata: Option<f32>,
+    geographic: bool,
+}
+
+impl Tile {
+    fn valid(&self, v: f32) -> bool {
+        v.is_finite() && self.nodata.is_none_or(|nd| (v - nd).abs() >= 1e-3)
+    }
+
+    /// Value at a point in the tile's model space (projected metres, or lon/lat degrees):
+    /// the nearest pixel, or bilinear between pixel centres (no-data corners dropped).
+    fn at(&self, x: f64, y: f64, bilinear: bool) -> Option<f32> {
+        let fx = (x - self.geo.west) / self.geo.pixel_x;
+        let fy = (self.geo.north - y) / self.geo.pixel_y; // rows from the top
+        let (w, h) = (self.g.w as f64, self.g.h as f64);
+        if !(fx >= 0.0 && fy >= 0.0 && fx < w && fy < h) {
+            return None;
+        }
+        let px = |i: usize, r: usize| self.g.data[(self.g.h - 1 - r) * self.g.w + i];
+        if !bilinear {
+            let v = px(fx as usize, fy as usize);
+            return self.valid(v).then_some(v);
+        }
+        let (cx, cy) = ((fx - 0.5).clamp(0.0, w - 1.0), (fy - 0.5).clamp(0.0, h - 1.0));
+        let (i0, r0) = (cx as usize, cy as usize);
+        let (i1, r1) = ((i0 + 1).min(self.g.w - 1), (r0 + 1).min(self.g.h - 1));
+        let (tx, ty) = (cx - i0 as f64, cy - r0 as f64);
+        let (mut s, mut ws) = (0.0f64, 0.0f64);
+        for (i, r, wt) in
+            [(i0, r0, (1.0 - tx) * (1.0 - ty)), (i1, r0, tx * (1.0 - ty)), (i0, r1, (1.0 - tx) * ty), (i1, r1, tx * ty)]
+        {
+            let v = px(i, r);
+            if self.valid(v) && wt > 0.0 {
+                s += v as f64 * wt;
+                ws += wt;
+            }
+        }
+        (ws > 1e-9).then(|| (s / ws) as f32)
+    }
+}
+
+fn load_tiles(paths: &[PathBuf]) -> Result<Vec<Tile>, String> {
+    paths
+        .iter()
+        .map(|p| {
+            let (g, geo, nodata, geographic) = geotiff::read_any_georef(p).map_err(|e| e.to_string())?;
+            Ok(Tile { g, geo, nodata, geographic })
+        })
+        .collect()
+}
+
+/// Every map cell centre in UTM (E, N) and, if any tile is geographic, in (lon, lat): exact on
+/// a 16-cell lattice and bilinear between (the projection is smooth to millimetres there).
+fn cell_positions(spec: &ImportSpec, w: usize, h: usize, geographic: bool) -> (Vec<Vec2>, Vec<Vec2>) {
+    let [e0, n0, ..] = spec.bbox;
+    let c = spec.cell_m;
+    let utm: Vec<Vec2> =
+        (0..w * h).map(|k| [e0 + ((k % w) as f64 + 0.5) * c, n0 + ((k / w) as f64 + 0.5) * c]).collect();
+    if !geographic {
+        return (utm, Vec::new());
+    }
+    const STEP: usize = 16;
+    let (lw, lh) = (w.div_ceil(STEP) + 1, h.div_ceil(STEP) + 1);
+    let lattice: Vec<Vec2> = (0..lw * lh)
+        .map(|k| {
+            let (a, b) = ((k % lw) * STEP, (k / lw) * STEP);
+            let ll = utm_inverse(e0 + (a as f64 + 0.5) * c, n0 + (b as f64 + 0.5) * c, spec.zone);
+            [ll[1], ll[0]]
+        })
+        .collect();
+    let ll = (0..w * h)
+        .map(|k| {
+            let (i, j) = (k % w, k / w);
+            let (a, b) = (i / STEP, j / STEP);
+            let (tx, ty) = ((i % STEP) as f64 / STEP as f64, (j % STEP) as f64 / STEP as f64);
+            let q = |a: usize, b: usize| lattice[b * lw + a];
+            let (p00, p10, p01, p11) = (q(a, b), q(a + 1, b), q(a, b + 1), q(a + 1, b + 1));
+            let f =
+                |d: usize| (p00[d] * (1.0 - tx) + p10[d] * tx) * (1.0 - ty) + (p01[d] * (1.0 - tx) + p11[d] * tx) * ty;
+            [f(0), f(1)]
+        })
+        .collect();
+    (utm, ll)
+}
+
+/// The tiles' value at each map cell centre, NaN where no tile has data (the first tile that
+/// does wins).
+fn sample_cells(tiles: &[Tile], spec: &ImportSpec, w: usize, h: usize, bilinear: bool) -> Vec<f32> {
+    let (utm, ll) = cell_positions(spec, w, h, tiles.iter().any(|t| t.geographic));
+    (0..w * h)
+        .map(|k| {
+            tiles
+                .iter()
+                .find_map(|t| {
+                    let p = if t.geographic { ll[k] } else { utm[k] };
+                    t.at(p[0], p[1], bilinear)
+                })
+                .unwrap_or(f32::NAN)
+        })
+        .collect()
+}
+
+/// Sum and count of elevation samples per cell: the mean of the pixels in a cell for tiles at
+/// least as fine as the cells, one bilinear sample at the cell centre for coarser tiles.
+fn dem_cells(paths: &[PathBuf], spec: &ImportSpec, w: usize, h: usize) -> Result<(Vec<f64>, Vec<u32>), String> {
+    let [e0, n0, e1, n1] = spec.bbox;
+    let cell = spec.cell_m;
+    let mut sum = vec![0.0f64; w * h];
+    let mut cnt = vec![0u32; w * h];
+    for path in paths {
+        let (g, geo, nodata) = geotiff::read_f32_georef(path).map_err(|e| e.to_string())?;
+        if geo.pixel_x > cell * 1.01 || geo.pixel_y > cell * 1.01 {
+            let t = Tile { g, geo, nodata, geographic: false };
+            for k in 0..w * h {
+                let (e, n) = (e0 + ((k % w) as f64 + 0.5) * cell, n0 + ((k / w) as f64 + 0.5) * cell);
+                if let Some(v) = t.at(e, n, true) {
+                    sum[k] += v as f64;
+                    cnt[k] += 1;
+                }
+            }
+            continue;
+        }
+        for pj in 0..g.h {
+            let n = geo.north - (g.h - pj) as f64 * geo.pixel_y + geo.pixel_y / 2.0;
+            if n < n0 || n >= n1 {
+                continue;
+            }
+            let j = ((n - n0) / cell) as usize;
+            for pi in 0..g.w {
+                let e = geo.west + (pi as f64 + 0.5) * geo.pixel_x;
+                if e < e0 || e >= e1 {
+                    continue;
+                }
+                let v = g.data[pj * g.w + pi];
+                if !v.is_finite() || nodata.is_some_and(|nd| (v - nd).abs() < 1e-3) {
+                    continue;
+                }
+                let i = ((e - e0) / cell) as usize;
+                if i < w && j < h {
+                    sum[j * w + i] += v as f64;
+                    cnt[j * w + i] += 1;
+                }
+            }
+        }
+    }
+    Ok((sum, cnt))
+}
+
 fn min(v: &[f32]) -> f32 {
     v.iter().copied().fold(f32::INFINITY, f32::min)
 }
 
 fn max(v: &[f32]) -> f32 {
     v.iter().copied().fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// Clip a ring to the box [0, wm] × [0, hm] (Sutherland–Hodgman, one edge at a time).
+fn clip_ring(ring: &[Vec2], wm: f64, hm: f64) -> Vec<Vec2> {
+    let mut out = ring.to_vec();
+    // (axis, limit, keep below the limit)
+    for (ax, lim, below) in [(0usize, 0.0, false), (0, wm, true), (1, 0.0, false), (1, hm, true)] {
+        let inside = |p: &Vec2| if below { p[ax] <= lim } else { p[ax] >= lim };
+        let input = std::mem::take(&mut out);
+        let n = input.len();
+        for k in 0..n {
+            let (a, b) = (input[(k + n - 1) % n], input[k]);
+            let cut = |a: Vec2, b: Vec2| {
+                let t = (lim - a[ax]) / (b[ax] - a[ax]);
+                [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+            };
+            match (inside(&a), inside(&b)) {
+                (true, true) => out.push(b),
+                (true, false) => out.push(cut(a, b)),
+                (false, true) => {
+                    out.push(cut(a, b));
+                    out.push(b);
+                }
+                (false, false) => {}
+            }
+        }
+        if out.is_empty() {
+            break;
+        }
+    }
+    out
+}
+
+/// Does the segment a–b pass through the box [0, wm] × [0, hm] (Liang–Barsky clipping)?
+fn crosses_box(a: Vec2, b: Vec2, wm: f64, hm: f64) -> bool {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (p, q) in [(-dx, a[0]), (dx, wm - a[0]), (-dy, a[1]), (dy, hm - a[1])] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                t0 = t0.max(t);
+            } else {
+                t1 = t1.min(t);
+            }
+        }
+    }
+    t0 <= t1
 }
 
 /// A ring with no vertex in the map can still cover it (a forest round the whole box).
@@ -731,6 +1046,13 @@ pub fn write_sidecar(dir: &Path, spec: &ImportSpec) -> std::io::Result<()> {
         ne[1],
         dem.join(", ")
     );
+    for (key, paths) in [("landcover", &spec.landcover), ("canopy", &spec.canopy), ("dsm", &spec.dsm)] {
+        if !paths.is_empty() {
+            let names: Vec<String> =
+                paths.iter().map(|p| format!("\"{}\"", p.file_name().unwrap_or_default().to_string_lossy())).collect();
+            s += &format!("{key} = [{}]\n", names.join(", "));
+        }
+    }
     if let Some(o) = &spec.osm {
         s += &format!(
             "osm = \"{}\"\nosm_licence = \"ODbL 1.0; (c) OpenStreetMap contributors\"\n",
@@ -777,6 +1099,14 @@ mod tests {
         assert_eq!(o.ways[0].nodes, vec![1, 2]);
         assert_eq!(o.ways[0].tags["name"], "A & B");
         assert_eq!(o.relations[0].ways, vec![(10, "outer".to_string())]);
+    }
+
+    #[test]
+    fn rings_clip_to_the_map() {
+        let r = clip_ring(&[[-100.0, -100.0], [50.0, -100.0], [50.0, 50.0], [-100.0, 50.0]], 1000.0, 1000.0);
+        assert_eq!(r.len(), 4);
+        assert!(r.iter().all(|p| p[0] >= 0.0 && p[1] >= 0.0 && p[0] <= 50.0 && p[1] <= 50.0), "{r:?}");
+        assert!(clip_ring(&[[-10.0, -10.0], [-5.0, -10.0], [-5.0, -5.0]], 100.0, 100.0).is_empty());
     }
 
     #[test]

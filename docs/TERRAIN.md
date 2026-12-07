@@ -276,14 +276,35 @@ Applied on top of the baked map without re-baking: soil moisture (rain → mud),
 
 | Layer | Source | Notes |
 |---|---|---|
-| Elevation | National 1 m lidar (DE, FI, NL, DK, US 3DEP), Copernicus GLO-30, EU-DEM | Resample to 4 m; at 30 m sources, micro-relief and procedural detail add realism |
-| Land cover | ESA WorldCover (10 m), CORINE (EU) | Map classes to ours via a lookup table |
-| Canopy height | ETH Global Canopy Height (10 m) or national lidar DSM − DTM | |
-| Roads, rail, water, buildings, forests | OpenStreetMap (PBF) | `highway=*`, `waterway=*`, `natural=water`, `landuse=forest`, `natural=wood`, `building=*` (+ `height` / `building:levels`) |
-| River depth/width | OSM `width` where present; otherwise hydraulic geometry from flow accumulation | |
-| Bridges | OSM `bridge=yes` + estimated MLC from road class | |
+| Elevation | National 1 m lidar (DE, FI, NL, DK, US 3DEP), Copernicus GLO-30, EU-DEM | Pixels finer than a cell are averaged; coarser ones (30 m) are interpolated bilinearly, and micro-relief adds the small detail at bake |
+| Land cover | ESA WorldCover (10 m) | Class codes mapped to ours by `data/terrain/import.ron`; OSM areas paint over it |
+| Canopy height | ETH Global Canopy Height (10 m), or national lidar DSM − DTM | Sets each OSM forest's stand height (median of its cells) and the `canopy_height` layer on vegetated cells only (roofs in a DSM are not trees) |
+| Roads, rail, water, buildings, forests | OpenStreetMap (XML from the API or Overpass) | `highway=*`, `waterway=river/stream/canal`, `natural=water`, `landuse=forest`, `natural=wood` (`leaf_type`), `building=*` (+ `height` / `building:levels`), `railway=rail`, `power=line/minor_line`, hedges and tree rows, `ford=*` nodes, multipolygon outer rings |
+| River depth/width | OSM `width` where present; otherwise a width and depth by waterway type (estimates) | |
+| Bridges | Found by the baker where roads cross water, class by road class | |
 
-Pipeline: `headless import --dem … --osm … --bbox … → maps/<id>/` (authoring package) → open in the editor → fix up → bake. GDAL is an **optional** build feature so normal builds don't need it.
+**Command** (no GDAL; GeoTIFF via the `tiff` crate with LZW and deflate, OSM XML by a small reader, UTM projection in `terragen::import`):
+
+```
+tanks-headless import --dem <tif|dir>[,..] [--osm <file.osm>] --bbox <e0,n0,e1,n1> [--zone <utm>] [--cell <m>] --id <map-id>
+                      [--landcover <tif|dir>[,..]] [--canopy <tif|dir>[,..]] [--dsm <tif|dir>[,..]]
+```
+
+`--bbox` is in the DEM's UTM zone (northern hemisphere, metres); the map frame is x = E − e0, y = N − n0. The DEM and DSM must be in that zone; land-cover and canopy rasters may be in it or in WGS 84 longitude/latitude (as WorldCover and the global canopy product ship). The command writes the authoring package to `data/maps/<id>/` with a sidecar `import.toml` (CRS, bounding box in UTM and WGS 84, source file names, the OSM licence line), bakes it, prints the map statistics and runs the stage 7 checks. The editor opens the result like any map; fix-ups are ordinary edits, then bake. Soil and moisture come from the terrain (stage 5 rules). Lakes get a bed 2 m below the lowest shore point (0.5 m in the shore cells), because a lidar DTM shows the water surface.
+
+**Worked example** (Vossenack/Kall, Eifel, 4 × 4 km): NRW DGM1 tiles `dgm1_32_312..315_5615..5618_1_nw_2022.tif` (16 × 1 km, ~45 MB, dl-de/zero-2.0) and optionally DOM1 tiles of the same names (`dom1_…`) for `--dsm`, both from `opengeodata.nrw.de/produkte/geobasis/hm/`; OSM from an Overpass mirror (`way(bbox); relation(bbox)[type=multipolygon]; node(bbox)[ford]; (._;>;); out body;` over 50.650–50.700 N, 6.330–6.405 E: ~6 MB). Keep downloads in `out/` (never committed); `data/maps/` is gitignored, so an imported map lives only on the machine that imported it.
+
+```
+tanks-headless import --dem out/import/vossenack/dem --dsm out/import/vossenack/dsm \
+    --osm out/import/vossenack/area.osm --bbox 312000,5615000,316000,5619000 --id vossenack
+tanks-headless battle --map vossenack --mission attack --seeds 1-4 --summary
+```
+
+**Small maps in quick battle:** the generator's stand-off (3.5 km) does not fit a 4 km map; when no site fits at the full or shortened stand-off it tries every candidate objective and direction at the longest stand-off that keeps both zones 450 m inside the map, never under 1.2 km (`battlegen::site::MIN_STAND_OFF_M`). Maps that already found a site never reach this step, so the built-in maps generate as before.
+
+**Licences:** OSM data is ODbL 1.0 ("© OpenStreetMap contributors"); an imported map that is shared must carry that attribution (the sidecar records it). DEM terms vary by source (NRW: dl-de/zero-2.0, no conditions; Copernicus: free with attribution). No downloaded data is in the repository; the end-to-end tests use a synthetic fixture (`crates/terragen/tests/fixtures/import/`, invented terrain and features, ~35 KB).
+
+**Not read:** OSM relations other than multipolygon outer rings (inner rings, i.e. clearings, are not cut out), `width` on roads, CORINE, southern-hemisphere UTM. GDAL is not needed and not used.
 
 ---
 

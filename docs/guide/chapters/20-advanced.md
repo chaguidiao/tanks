@@ -655,11 +655,15 @@ Phase lines, TRPs and contingencies are not part of a scenario: you draw them in
 
 Scenarios on the map use the saved version the next time they start. Maps are stored as GeoTIFF and GeoJSON, so they can also be edited in QGIS.
 
+## Real places
+
+`tanks-headless import` makes a map of a real place from an elevation model (GeoTIFF tiles, such as a national 1 m lidar terrain model or the 30 m Copernicus one) and an OpenStreetMap extract: roads, streams, lakes, forests with their leaf type, buildings with their height or storeys, railways, hedges, power lines and fords. A land-cover raster (ESA WorldCover) fills what OpenStreetMap leaves blank, and a canopy-height raster or a surface model gives each forest its measured height. The result is an ordinary map: open it in the terrain editor to fix things up, and it appears in the quick-battle **MAP** row as **IMPORTED**. On a map of four kilometres the generator closes the start positions to between 1.2 and 2.5 km from the objective. `docs/TERRAIN.md` §7 has the command, a worked example and the licences (OpenStreetMap data needs its attribution when you share the map).
+
 # For tinkerers
 
 - **Data files.** Vehicles, rounds, doctrine, weather, smoke, artillery, terrain and scenarios are plain-text RON files under `data/`. Every number has a `source` and a `confidence`. Vehicles carry their real designations; each sheet names the exact variant modelled.
 - **Doctrine packs** (`data/doctrine/<pack>/doctrine.ron`) set formations, spacing, bound length, report and order delays, engagement range, drills, code words and march speeds. A scenario assigns a pack to each side.
-- **`tanks-headless`** generates and bakes maps (`gen`, `bake`), renders map images (`render`), runs scenarios with both sides computer-controlled (`run --scenario … --seed n --summary` prints one CSV line with the winner and losses), runs gunnery duels (`duel`), and verifies replays (`replay`).
+- **`tanks-headless`** generates, imports and bakes maps (`gen`, `import`, `bake`), renders map images (`render`), runs scenarios with both sides computer-controlled (`run --scenario … --seed n --summary` prints one CSV line with the winner and losses), runs gunnery duels (`duel`), and verifies replays (`replay`).
 
 # Quick battles and the workshop
 
@@ -674,7 +678,7 @@ Every row works like the scenario editor's: click or <kbd>→</kbd>/<kbd>=</kbd>
 | Row | Meaning |
 |---|---|
 | **MISSION** | **ATTACK** a defended objective, **DEFEND** one, a **MEETING ENGAGEMENT** where both sides advance on it, or **RECON IN FORCE** against a thin screen that falls back |
-| **MAP**, **SEED** | A built-in map, and the number that drives where the objective and the axis fall and every random roll of the battle. The same setup and seed give the same battle |
+| **MAP**, **SEED** | A built-in map (or one imported from real-world data on this computer, marked **IMPORTED**), and the number that drives where the objective and the axis fall and every random roll of the battle. The same setup and seed give the same battle |
 | **YEAR**, **MONTH**, **TIME OF DAY**, **WEATHER** | The year decides what exists: vehicles, rounds, sights, reactive armour. Dawn and dusk follow the sun for the month |
 | **TECH YEAR** | Lets one side live in another year, the honest way to ask for an anachronism (a 1995 tank in a 1985 battle) |
 | **PLATOON 1–4** | Platoon type (tank, mechanised with squads, scouts) and vehicle. **AUTO** is the side's standard vehicle for the year; you may pick any vehicle of the class in service that year, including the other side's, or a configuration from the workshop |

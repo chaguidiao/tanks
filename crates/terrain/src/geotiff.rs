@@ -107,6 +107,61 @@ pub fn read_f32_georef(path: &Path) -> Result<(Grid<f32>, GeoRef, Option<f32>)> 
     Ok((g, geo, nodata))
 }
 
+/// Any single-band georeferenced raster as float32 (uint8, int16, uint16, float32 or float64
+/// samples), with its placement, no-data value and whether its model space is geographic
+/// (GeoKeyDirectory GTModelTypeGeoKey = 2: x = longitude, y = latitude in degrees, as ESA
+/// WorldCover and global canopy-height tiles ship) rather than projected. For import sources
+/// (TERRAIN.md §7) such as land-cover classes and canopy heights.
+pub fn read_any_georef(path: &Path) -> Result<(Grid<f32>, GeoRef, Option<f32>, bool)> {
+    let mut d = open(path)?;
+    let err = |e: tiff::TiffError| TerrainError::io(path, e);
+    let (w, h) = d.dimensions().map_err(err)?;
+    let scale = d.get_tag_f64_vec(Tag::ModelPixelScaleTag).map_err(err)?;
+    let tie = d.get_tag_f64_vec(Tag::ModelTiepointTag).map_err(err)?;
+    if scale.len() < 2 || tie.len() < 6 {
+        return Err(TerrainError::io(path, "missing ModelPixelScale/ModelTiepoint"));
+    }
+    let (px, py) = (scale[0], scale[1]);
+    let geo = GeoRef { west: tie[3] - tie[0] * px, north: tie[4] + tie[1] * py, pixel_x: px, pixel_y: py };
+    // GeoKeyDirectory: header of 4 shorts, then keys of 4 shorts (id, location, count, value).
+    let geographic = d
+        .get_tag_u16_vec(Tag::Unknown(34735))
+        .ok()
+        .is_some_and(|k| k.as_chunks::<4>().0.iter().skip(1).any(|e| e[0] == 1024 && e[1] == 0 && e[3] == 2));
+    let nodata = d
+        .get_tag_ascii_string(Tag::Unknown(42113))
+        .ok()
+        .and_then(|s| s.trim_matches(char::from(0)).trim().parse::<f32>().ok());
+    let v: Vec<f32> = match d.read_image().map_err(err)? {
+        DecodingResult::U8(v) => v.into_iter().map(f32::from).collect(),
+        DecodingResult::U16(v) => v.into_iter().map(f32::from).collect(),
+        DecodingResult::I16(v) => v.into_iter().map(f32::from).collect(),
+        DecodingResult::F32(v) => v,
+        DecodingResult::F64(v) => v.into_iter().map(|x| x as f32).collect(),
+        _ => return Err(TerrainError::io(path, "unsupported sample type")),
+    };
+    Ok((unflip(w as usize, h as usize, v), geo, nodata, geographic))
+}
+
+/// Write a uint8 raster placed at `geo`; `geographic` marks degrees of longitude and latitude
+/// (GTModelTypeGeoKey 2, WGS 84) instead of a projected CRS. For import fixtures.
+pub fn write_u8_georef(path: &Path, g: &Grid<u8>, geo: GeoRef, geographic: bool) -> Result<()> {
+    let f = File::create(path).map_err(|e| TerrainError::io(path, e))?;
+    let err = |e: tiff::TiffError| TerrainError::io(path, e);
+    let mut enc = TiffEncoder::new(BufWriter::new(f))
+        .map_err(err)?
+        .with_compression(Compression::Deflate(DeflateLevel::Balanced));
+    let mut img = enc.new_image::<colortype::Gray8>(g.w as u32, g.h as u32).map_err(err)?;
+    img.encoder().write_tag(Tag::ModelPixelScaleTag, &[geo.pixel_x, geo.pixel_y, 0.0][..]).map_err(err)?;
+    img.encoder().write_tag(Tag::ModelTiepointTag, &[0.0, 0.0, 0.0, geo.west, geo.north, 0.0][..]).map_err(err)?;
+    if geographic {
+        // Version 1.1.0, one key: GTModelTypeGeoKey = ModelTypeGeographic; GeographicType 4326.
+        let keys: [u16; 12] = [1, 1, 0, 2, 1024, 0, 1, 2, 2048, 0, 1, 4326];
+        img.encoder().write_tag(Tag::Unknown(34735), &keys[..]).map_err(err)?;
+    }
+    img.write_data(&flip_rows(g)).map_err(err)
+}
+
 /// Write a float32 raster placed at `geo` (LZW is not written; deflate). For import fixtures.
 pub fn write_f32_georef(path: &Path, g: &Grid<f32>, geo: GeoRef, nodata: Option<f32>) -> Result<()> {
     let f = File::create(path).map_err(|e| TerrainError::io(path, e))?;
