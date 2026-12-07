@@ -174,11 +174,62 @@ fn react(p: &mut Platoon, ctx: &mut Ctx, o: usize, at: Vec2) {
         }
         ObstacleReaction::Breach => {
             if !start_breach(p, ctx, o, at) {
-                report(p, ctx, PlatoonReport::NoBreachAsset);
+                let r = if engineers_aboard(p, ctx, o, at) {
+                    PlatoonReport::Breaching { at: ctx.obstacles.list[o].nearest(at) }
+                } else {
+                    PlatoonReport::NoBreachAsset
+                };
+                report(p, ctx, r);
                 halt_for_lane(p, ctx, o);
             }
         }
     }
+}
+
+/// Engineer squads riding in the platoon's carriers (TODO D8; FM 3-34.2 (2000) ch. 2: the
+/// breach force carries its engineers forward and dismounts them at the obstacle): they get out
+/// and are sent across the obstacle, where their own drill breaches it by hand; the carriers
+/// wait for the lane (`halt_for_lane`) and the engineers stay on it to mark it. True if sent.
+fn engineers_aboard(p: &Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
+    let kind = &ctx.obstacle_model.kinds[ctx.obstacles.list[o].kind];
+    if p.dismount || (kind.hand_breach_s.is_none() && kind.vehicle != VehicleRule::Mined) {
+        return false;
+    }
+    let w = &ctx.world;
+    let Some(dp) = (0..w.len()).find_map(|k| {
+        let s = w.squad[k].as_ref()?;
+        (w.alive(k)
+            && !s.ineffective
+            && ctx.squads[s.def].engineer
+            && s.mounted_in.is_some_and(|c| p.members.contains(&c)))
+        .then_some(w.platoon[k])
+        .flatten()
+    }) else {
+        return false;
+    };
+    // Across the band, square to it, on from the side the platoon is on.
+    let ob = &ctx.obstacles.list[o];
+    let q = ob.nearest(at);
+    let movers = movers(p, ctx);
+    let c = centroid(ctx.world, &movers);
+    let d = dist(q, c).max(1.0);
+    let far = ob.half + 30.0;
+    let to = [q[0] + (q[0] - c[0]) / d * far, q[1] + (q[1] - c[1]) / d * far];
+    ctx.sim_cmds.push((p.side, crate::Command::Dismount { platoon: p.id }));
+    ctx.sim_cmds
+        .push((p.side, crate::Command::SetObstacleReaction { platoon: dp, reaction: ObstacleReaction::Breach }));
+    ctx.sim_cmds.push((
+        p.side,
+        crate::Command::PlatoonMove {
+            platoon: dp,
+            destination: to,
+            via: vec![],
+            formation: None,
+            technique: sim_data::Technique::Traveling,
+            speed_limit_mps: None,
+        },
+    ));
+    true
 }
 
 /// Re-plan round what the side knows, if the detour is within the doctrine's factor of the

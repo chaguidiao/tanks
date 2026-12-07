@@ -531,3 +531,63 @@ fn engineers_build_wire_and_a_hasty_minefield_in_battle() {
     let ds = data();
     assert_eq!(ds.obstacles.mines[field.mines[0].0].fuze, sim_data::Fuze::Pressure);
 }
+
+/// TODO D8 (FM 3-34.2 (2000) ch. 2): a Bradley platoon carrying two engineer squads meets an
+/// abatis across its route; carrying engineers it is a breach force (ON OBSTACLE: BREACH by
+/// default), so with no plough the engineers dismount, cut a
+/// lane through the felled trees by hand, and the carriers go on through it.
+#[test]
+fn engineers_riding_in_the_carriers_get_out_and_cut_a_lane_through_the_abatis() {
+    let ds = data();
+    let m = map(&ds, 400, 600, "cropland", |_, _| 0.0);
+    let mut blue: Vec<_> = (0..2)
+        .map(|i| unit(&format!("1-{}", i + 1), "m2_bradley", [700.0 + i as f64 * 40.0, 300.0], 0.0, Some("1")))
+        .collect();
+    for i in 0..2 {
+        blue.push(squad(
+            &format!("E-{}", i + 1),
+            "engineer_squad_b",
+            [700.0 + i as f64 * 40.0, 300.0],
+            Some("1-D"),
+            Some(&format!("1-{}", i + 1)),
+        ));
+    }
+    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.sides[1].obstacles.push(ObstacleDef { reported: true, ..obstacle("abatis", &[[0.0, 800.0], [1600.0, 800.0]]) });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(BLUE, false);
+    sim.set_ai_enabled(RED, false);
+    let carriers = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "1").unwrap();
+    assert_eq!(
+        carriers.obstacle_reaction,
+        ai::picture::ObstacleReaction::Breach,
+        "carrying engineers: the breach force"
+    );
+    let carriers = carriers.id;
+    run(&mut sim, 1.0);
+    sim.submit(
+        BLUE,
+        Command::PlatoonMove {
+            platoon: carriers,
+            destination: [700.0, 1400.0],
+            via: vec![],
+            formation: Some(Formation::Column),
+            technique: Technique::Traveling,
+            speed_limit_mps: None,
+        },
+    );
+    let ev = run(&mut sim, 2400.0);
+    let r: Vec<_> = ev
+        .iter()
+        .filter_map(|e| match e {
+            Event::PlatoonReport { side: BLUE, report, .. } => Some(report.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::Dismounted)), "{r:?}");
+    assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{r:?}");
+    assert!(!r.iter().any(|x| matches!(x, sim::PlatoonReport::NoBreachAsset)), "{r:?}");
+    let ys: Vec<f64> = (0..2).map(|k| sim.truth().transform[k].pos[1]).collect();
+    assert!(ys.iter().all(|y| *y > 1200.0), "the carriers are through: {ys:?} {r:?}");
+}

@@ -776,10 +776,13 @@ impl Sim {
         // reaction to an obstacle is to breach it (ATP 3-90.4 deliberate breach; every other
         // platoon bypasses by default).
         for p in platoons.iter_mut() {
-            let engineers = p
-                .members
-                .iter()
-                .any(|&k| world.squad[k].as_ref().is_some_and(|s| squads.get(s.def).is_some_and(|d| d.engineer)));
+            // Engineers in the platoon, or riding in its carriers (TODO D8).
+            let engineers = (0..world.len()).any(|k| {
+                world.squad[k].as_ref().is_some_and(|s| {
+                    squads.get(s.def).is_some_and(|d| d.engineer)
+                        && (p.members.contains(&k) || s.mounted_in.is_some_and(|c| p.members.contains(&c)))
+                })
+            });
             if engineers || p.members.iter().any(|k| obstacle_field.kits.contains_key(k)) {
                 p.obstacle_reaction = ai::picture::ObstacleReaction::Breach;
             }
@@ -3511,7 +3514,7 @@ impl Sim {
 /// Behaviour version of the simulation. A replay records it and is only played back by a build
 /// with the same version: bump it whenever a change makes an old command log play out
 /// differently (plan M8B-INFANTRY §8, DESIGN.md §14 #29). Replays from before versioning read as 0.
-pub const SIM_VERSION: u32 = 12;
+pub const SIM_VERSION: u32 = 13;
 
 /// A recorded game: scenario id plus the external command log. Re-simulating it reproduces the
 /// game exactly (determinism), which is what the after-action review and replays rely on.
