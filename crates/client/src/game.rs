@@ -355,6 +355,8 @@ pub struct Game {
     pub order_mode: OrderMode,
     pub recorder: Recorder,
     pub aar: Option<AarView>,
+    /// Opened from a replay file (TODO J6): whether the re-simulation reproduced its end state.
+    pub replayed: Option<bool>,
     counts: [u32; 3],
     /// Formation / weapons changes sent but not yet in the picture (orders wait for the next
     /// step, or for the radio): the card shows and cycles from these. (target, value, sent at)
@@ -450,6 +452,7 @@ impl Game {
             order_mode: OrderMode::Now,
             recorder: Recorder::default(),
             aar: None,
+            replayed: None,
             counts: [0; 3],
             pending_formation: Vec::new(),
             pending_weapons: Vec::new(),
@@ -2170,7 +2173,32 @@ impl Game {
 
     pub fn open_aar(&mut self) {
         self.paused = true;
-        self.aar = Some(AarView::new(&self.recorder));
+        let mut v = AarView::new(&self.recorder);
+        v.source = self.replayed.map(|same| {
+            if same {
+                "REPLAY RE-SIMULATED: END STATE MATCHES THE RECORDING".to_owned()
+            } else {
+                "REPLAY RE-SIMULATED: END STATE DIFFERS FROM THE RECORDING (OTHER BUILD OR DATA)".to_owned()
+            }
+        });
+        self.aar = Some(v);
+    }
+
+    /// A finished battle from its replay (TODO J6): the scenario re-simulated with the recorded
+    /// orders, recorded for the AAR as if played, and the AAR open on its last moment.
+    pub fn from_replay(
+        replay: &sim::Replay,
+        scenario: ScenarioDef,
+        ds: Arc<DataSet>,
+        map: Arc<BakedMap>,
+    ) -> Result<Self, String> {
+        let mut g = Self::new(scenario, ds, map)?;
+        let (rec, same) = Recorder::replay(replay, &mut g.sim);
+        g.recorder = rec;
+        g.replayed = Some(same);
+        g.planning = false;
+        g.open_aar();
+        Ok(g)
     }
 
     fn add_graphic(&mut self, label: String, kind: SimGraphic) {

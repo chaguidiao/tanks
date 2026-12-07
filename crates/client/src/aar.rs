@@ -1,6 +1,11 @@
 //! After-action review (DESIGN.md §10.3): ground truth is allowed here. Truth snapshots are
 //! recorded once per second during play; shots and reports come from events. The AAR shows a
-//! timeline scrubber, every unit of every side, shot lines, and per-side statistics.
+//! timeline scrubber, every unit of every side, shot lines, the control measures each side had
+//! drawn, and per-side statistics.
+//!
+//! The game is deterministic, so a saved replay (scenario + command log) records the same review
+//! again by re-simulation (`Recorder::replay`, TODO J6): `--aar-replay <file>` opens it without
+//! having played the battle in this session, and checks the final state hash on the way.
 
 use std::collections::BTreeMap;
 
@@ -80,6 +85,11 @@ pub struct Recorder {
     pub friendly_fire: Vec<FriendlyFire>,
     /// Code words sent: (time, side, name).
     pub code_words: Vec<(f64, SideId, String)>,
+    /// Each side's control measures (phase lines, objectives, TRPs, battle positions) from their
+    /// picture, recorded when they change: (time, side, graphics).
+    pub graphics: Vec<(f64, SideId, Vec<sim::view::Graphic>)>,
+    /// Side names (labels on the other sides' graphics).
+    pub side_names: Vec<String>,
     /// Side of the shooter whose direct-fire round just destroyed a vehicle (`ShotResult`, which
     /// the sim emits immediately before the victim's `Hit`); consumed by that `Hit`.
     direct_killer: Option<usize>,
@@ -96,6 +106,21 @@ pub fn kill_credit(shooter: Option<usize>, victim: usize, n_sides: usize) -> Opt
 }
 
 impl Recorder {
+    /// Record a battle again from its replay by re-simulating it on `sim`, a fresh `Sim` of the
+    /// replay's scenario (TODO J6). Also says whether the final state hash matches the replay's:
+    /// a mismatch means the build or the data no longer reproduce that battle.
+    pub fn replay(replay: &sim::Replay, sim: &mut Sim) -> (Self, bool) {
+        let mut rec = Self::default();
+        replay.play(sim, |s, ev| rec.observe(s, ev));
+        let same = sim.tick() == replay.final_tick && sim.state_hash() == replay.final_hash;
+        (rec, same)
+    }
+
+    /// The graphics side `side` had at time `t`.
+    pub fn graphics_at(&self, side: SideId, t: f64) -> &[sim::view::Graphic] {
+        self.graphics.iter().rev().find(|g| g.1 == side && g.0 <= t).map_or(&[], |g| g.2.as_slice())
+    }
+
     pub fn observe(&mut self, sim: &Sim, events: &[Event]) {
         let w = sim.truth();
         let n_sides = sim.side_names().len();
@@ -185,6 +210,15 @@ impl Recorder {
                 for k in 0..w.len() {
                     self.callsigns.insert(w.id[k], w.callsign[k].clone());
                 }
+                self.side_names = sim.side_names().to_vec();
+            }
+            for si in 0..n_sides {
+                let side = SideId(si as u8);
+                let now = &sim.perceived(side).graphics;
+                let last = self.graphics.iter().rev().find(|g| g.1 == side).map(|g| &g.2);
+                if last.map_or(!now.is_empty(), |l| l != now) {
+                    self.graphics.push((t, side, now.clone()));
+                }
             }
             self.frames.push(Frame1s {
                 t,
@@ -209,11 +243,14 @@ pub struct AarView {
     pub index: usize,
     pub playing: bool,
     acc: f32,
+    /// Where the review comes from when it is not this session's play: a re-simulated replay
+    /// and whether it reproduced the recorded end state.
+    pub source: Option<String>,
 }
 
 impl AarView {
     pub fn new(rec: &Recorder) -> Self {
-        Self { index: rec.frames.len().saturating_sub(1), playing: false, acc: 0.0 }
+        Self { index: rec.frames.len().saturating_sub(1), playing: false, acc: 0.0, source: None }
     }
 
     fn bar(screen: P2) -> (f32, f32, f32) {
@@ -259,6 +296,17 @@ impl AarView {
 
     pub fn draw_world(&self, f: &mut Frame, cam: &Camera, rec: &Recorder) {
         let Some(fr) = rec.frames.get(self.index) else { return };
+        // Control measures as each side had them then; the other sides' carry their side's name.
+        for (si, name) in rec.side_names.iter().enumerate() {
+            for g in rec.graphics_at(SideId(si as u8), fr.t) {
+                if si == 0 {
+                    symbols::graphic(f, cam, g, false);
+                } else {
+                    let g = sim::view::Graphic { label: format!("{name} {}", g.label), ..g.clone() };
+                    symbols::graphic(f, cam, &g, false);
+                }
+            }
+        }
         for s in rec.shots.iter().filter(|s| s.t <= fr.t && fr.t - s.t < 6.0) {
             let a = (255.0 * (1.0 - (fr.t - s.t) / 6.0)) as u8;
             let c = if s.side.0 == 0 { Rgba(150, 210, 240, a) } else { Rgba(240, 140, 120, a) };
@@ -360,6 +408,9 @@ impl AarView {
             if self.playing { "PLAYING X10" } else { "" }
         );
         f.text(&head, 10.0, crate::hud::TOP_H + 8.0, style::FONT_L - 6, style::AMBER);
+        if let Some(src) = &self.source {
+            f.text(src, 10.0, crate::hud::TOP_H + 30.0, style::FONT, style::TEXT);
+        }
         // Statistics panel.
         let (px, py, pw) = (screen[0] - 330.0, crate::hud::TOP_H + 36.0, 320.0);
         let mut lines: Vec<(String, Rgba)> = Vec::new();

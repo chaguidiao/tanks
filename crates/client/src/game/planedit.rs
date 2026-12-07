@@ -2626,6 +2626,31 @@ mod tests {
     }
 
     #[test]
+    fn a_replay_re_simulates_into_the_same_review() {
+        // TODO J6: the AAR rebuilt from the replay alone matches the one recorded in play,
+        // graphics included, and the end state matches the recording.
+        let mut g = game();
+        let (a, _) = platoons(&g);
+        select(&mut g, Some(a));
+        g.add_phase_line(vec![[500.0, 900.0], [1200.0, 900.0]]);
+        g.issue_move(Vec::new(), [800.0, 1200.0]);
+        g.advance_ticks(20 * 90);
+        let replay = sim::Replay::record(&g.sim);
+        let (ds, map) = (g.sim.data().clone(), g.sim.map().clone());
+        let r = Game::from_replay(&replay, g.scenario.clone(), ds, map).unwrap();
+        assert_eq!(r.replayed, Some(true));
+        assert!(r.aar.as_ref().is_some_and(|v| v.source.is_some()));
+        let (live, again) = (&g.recorder, &r.recorder);
+        assert_eq!(live.frames.len(), again.frames.len());
+        let last = |rec: &crate::aar::Recorder| {
+            rec.frames.last().unwrap().units.iter().map(|u| (u.id, u.pos)).collect::<Vec<_>>()
+        };
+        assert_eq!(last(live), last(again));
+        let pls = |rec: &crate::aar::Recorder| rec.graphics_at(sim::view::SideId(0), 90.0).len();
+        assert_eq!((pls(live), pls(again)), (1, 1), "the phase line is in both reviews");
+    }
+
+    #[test]
     fn the_roster_warns_at_the_resupply_thresholds() {
         // TODO C1: the doctrine's thresholds (western-combined: ammo 60 %, fuel 50 %).
         let low = UnitDef { ammo_fraction: Some(0.3), fuel_fraction: Some(0.4), ..unit("2-1", 900.0, "2") };
