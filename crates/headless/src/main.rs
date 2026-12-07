@@ -390,9 +390,43 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
     let mut end = None;
     // Men lost by cause (small arms, HE, with the carrier): calibration notes §1.3 V4.
     let mut men_lost = [0u32; 3];
+    // Courses of action the commanders chose (TODO F1), printed as they change.
+    let mut coas: Vec<Vec<Option<&'static str>>> = Vec::new();
     for _ in 0..ticks {
         if sim.ended() {
             break;
+        }
+        // --plans: every platoon's plan step and position once a minute (debugging the AI).
+        if a.0.iter().any(|x| x == "--plans") && sim.tick() % (60 * sim::TICK_HZ as u64) == 0 {
+            for s in 0..sim.side_names().len() {
+                let pic = sim.perceived(SideId(s as u8));
+                for v in &pic.platoons {
+                    let alive: Vec<_> = v
+                        .members
+                        .iter()
+                        .filter_map(|m| pic.unit(*m))
+                        .filter(|u| u.condition != sim::view::Condition::Destroyed)
+                        .collect();
+                    let Some(u) = alive.first() else { continue };
+                    let plan = v.plan.as_ref().map(|p| (p.cursor_id, p.waiting.is_some()));
+                    println!(
+                        "t={:7.1}s  PLAN {} {} n={} at ({:.0},{:.0}) task {} plan {plan:?} done {:?}",
+                        sim.time_s(),
+                        s,
+                        v.callsign,
+                        alive.len(),
+                        u.pos[0],
+                        u.pos[1],
+                        v.task,
+                        v.plan_done
+                    );
+                }
+            }
+        }
+        let now: Vec<_> = (0..sim.side_names().len()).map(|s| sim.commander_coas(SideId(s as u8))).collect();
+        if !summary && now != coas {
+            println!("t={:7.1}s  COURSES OF ACTION {now:?}", sim.time_s());
+            coas = now;
         }
         for e in sim.step() {
             if let Event::ScenarioEnd { winner, reason } = &e {
@@ -408,6 +442,13 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
                 );
             if show {
                 println!("t={:7.1}s  {e:?}", sim.time_s());
+            }
+        }
+    }
+    if a.0.iter().any(|x| x == "--plans") {
+        for c in sim.command_log() {
+            if let Command::SetPlan { platoon, plan, start } = &c.cmd {
+                println!("tick {} {:?} SETPLAN {platoon:?} start {start} steps {}", c.tick, c.side, plan.steps.len());
             }
         }
     }
@@ -553,6 +594,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         obstacles: vec![],
                         demolitions: vec![],
                         jammers: vec![],
+                        radars: Vec::new(),
                     },
                     SideDef {
                         name: "B".into(),
@@ -577,6 +619,7 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                         obstacles: vec![],
                         demolitions: vec![],
                         jammers: vec![],
+                        radars: Vec::new(),
                     },
                 ],
                 objectives: vec![],
@@ -737,6 +780,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],
+        radars: Vec::new(),
     };
     // The observer is a vehicle, or a squad (its eyes, binoculars and night devices).
     let observer_squad = ds.squad(&observer).is_some();
@@ -926,6 +970,7 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],
+        radars: Vec::new(),
     };
     let mut csv = String::from(
         "posture,range_m,weapons,guns,trials,p_engaged,mean_first_volley_s,rounds,casualties,rounds_per_casualty,casualties_per_gun_min,shooter_casualties,exchange_ratio\n",

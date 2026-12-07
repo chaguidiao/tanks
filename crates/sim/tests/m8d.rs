@@ -12,7 +12,14 @@ const RED: SideId = SideId(1);
 const P1: PlatoonId = PlatoonId(1);
 
 fn obstacle(kind: &str, points: &[[f64; 2]]) -> ObstacleDef {
-    ObstacleDef { kind: kind.into(), points: points.to_vec(), width_m: None, height_m: None, mines: vec![] }
+    ObstacleDef {
+        kind: kind.into(),
+        points: points.to_vec(),
+        width_m: None,
+        height_m: None,
+        mines: vec![],
+        reported: false,
+    }
 }
 
 fn minefield(points: &[[f64; 2]], density: f64) -> ObstacleDef {

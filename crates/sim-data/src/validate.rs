@@ -79,6 +79,15 @@ pub fn scenario_problems(def: &ScenarioDef, ds: &DataSet) -> Vec<String> {
                 _ => {}
             }
         }
+        for r in &s.radars {
+            match ds.fires.radar(&r.radar) {
+                Some(d) if !d.in_service.contains(year) => {
+                    out.push(format!("{} {} NOT IN SERVICE {year}", r.callsign, d.name.to_uppercase()))
+                }
+                None => out.push(format!("{}: UNKNOWN RADAR", r.callsign)),
+                _ => {}
+            }
+        }
     }
     if let Some(v) = &def.victory {
         if let Some(o) = &v.objective

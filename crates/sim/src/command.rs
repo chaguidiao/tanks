@@ -342,6 +342,11 @@ pub enum Event {
         unit: EntityId,
         obstacle: u32,
     },
+    /// A side's weapon-locating radar located an enemy battery at `at` (TODO F13).
+    BatteryLocated {
+        side: SideId,
+        at: Vec2,
+    },
     /// A side blew a bridge it had prepared for demolition (M8d).
     BridgeBlown {
         side: SideId,
@@ -480,6 +485,8 @@ pub enum DenyReason {
     NoMission,
     /// The battery is moving to a new position (C3).
     Displacing,
+    /// Every gun of the battery has been destroyed (TODO F13).
+    OutOfAction,
 }
 
 /// What took a squad's men out (AAR and the infantry validation harness).
@@ -521,6 +528,10 @@ pub enum FireReport {
         ready_in_s: f64,
     },
     InPosition,
+    /// Counter-battery fire destroyed a gun (TODO F13); `left` still in action.
+    GunLost {
+        left: u32,
+    },
 }
 
 /// Structured platoon reports; the client renders them as radio text.
@@ -582,6 +593,11 @@ pub enum PlatoonReport {
     },
     /// The breach stopped short (breacher lost or the kit wrecked): halted.
     BreachFailed,
+    /// Reconnaissance (TODO E7; FM 3-98 ch. 4): enemy at `enemy`, bypass via `via`.
+    Bypass {
+        enemy: Vec2,
+        via: Vec2,
+    },
     /// Break-contact drill: screening and withdrawing away from `threat`.
     /// `threat`: the nearest contact in the picture; None when falling back with none seen.
     BreakingContact {

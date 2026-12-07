@@ -279,6 +279,21 @@ pub struct SideDef {
     /// M8E-RECON-COMMS §3; E9).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jammers: Vec<JammerAssign>,
+    /// Weapon-locating radars of the side (M8f2, TODO F13): they locate enemy batteries as they
+    /// fire, for counter-battery fire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub radars: Vec<RadarAssign>,
+}
+
+/// A weapon-locating radar given to a side (class in `data/combat/fires.ron`), with the centre of
+/// its search sector.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RadarAssign {
+    pub radar: String,
+    pub callsign: String,
+    pub position: [f64; 2],
+    /// Centre of the search sector (compass deg).
+    pub facing_deg: f64,
 }
 
 /// A jammer or direction-finding station given to a side (E9): class (`data/combat/comms.ron`),
@@ -331,6 +346,10 @@ pub struct ObstacleDef {
     /// Minefields: (mine type id, linear density in mines per metre of front; FM 20-32 ch. 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mines: Vec<(String, f64)>,
+    /// Known to the other sides from the start: reported by reconnaissance or intelligence
+    /// before the battle (TODO D10; FM 3-34.2 (2000) ch. 2, obstacle intelligence).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reported: bool,
 }
 
 /// A supply point placed for a side: a scenario item with a stock, not an entity

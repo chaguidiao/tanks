@@ -147,6 +147,12 @@ pub struct Sim {
     comms: comms::Comms,
     /// Some station takes bearings (E9).
     has_df: bool,
+    /// Weapon-locating radars of every side (TODO F13).
+    radars: Vec<fires::Radar>,
+    /// Radar locations being processed: (locating side, position, tick it reaches the side).
+    locating: Vec<(SideId, Vec2, u64)>,
+    /// Per side: enemy battery positions located, kept `LOCATION_KEEP_S` (TODO F13).
+    located: Vec<Vec<ai::picture::LocatedBatteryView>>,
     /// Per building id: other buildings within the clutter radius (B26).
     clutter: Vec<u16>,
     /// Per (fixing side, emitter key): the first tick it may fix that emitter again (E9).
@@ -289,6 +295,9 @@ pub const COMMANDER_EVERY: u64 = 100;
 const SMOKE_VIEW_M: f64 = 3000.0;
 /// Shell bursts stay in the pictures and the react-to-indirect-fire drill this long (s).
 const IMPACT_KEEP_S: f64 = 30.0;
+/// How long a radar location of an enemy battery stays in the picture (s; TODO F13): a battery
+/// that fired has usually moved within ten minutes (ATP 3-09.50 ch. 2 survivability moves).
+const LOCATION_KEEP_S: f64 = 600.0;
 /// Bursts in a side's picture when within this distance of one of its vehicles (m).
 pub const IMPACT_VIEW_M: f64 = 1500.0;
 
@@ -583,6 +592,27 @@ impl Sim {
                 }
             }
         }
+        let mut radars = Vec::new();
+        for (si, side) in scenario.sides.iter().enumerate() {
+            for a in &side.radars {
+                let di = data
+                    .fires
+                    .radars
+                    .iter()
+                    .position(|r| r.id == a.radar)
+                    .ok_or_else(|| format!("{}: unknown radar '{}'", a.callsign, a.radar))?;
+                let d = &data.fires.radars[di];
+                if !d.in_service.contains(years[si]) {
+                    return Err(format!("{}: {} is not in service in {}", a.callsign, d.name, years[si]));
+                }
+                radars.push(fires::Radar {
+                    side: SideId(si as u8),
+                    def: di,
+                    pos: a.position,
+                    facing: a.facing_deg.to_radians(),
+                });
+            }
+        }
         let mut supply = Vec::new();
         for (si, side) in scenario.sides.iter().enumerate() {
             for d in &side.supply_points {
@@ -724,6 +754,9 @@ impl Sim {
             repairs: Vec::new(),
             impacts: Vec::new(),
             has_df,
+            radars,
+            locating: Vec::new(),
+            located: vec![Vec::new(); n_sides],
             clutter,
             comms,
             df_next: std::collections::BTreeMap::new(),
@@ -827,6 +860,11 @@ impl Sim {
     /// The side's commander AI is running.
     pub fn ai_on(&self, side: SideId) -> bool {
         self.ai_enabled.get(side.0 as usize).copied().unwrap_or(false)
+    }
+
+    /// Course of action per task (TODO F1), for display/debugging (AI side only).
+    pub fn commander_coas(&self, side: SideId) -> Vec<Option<&'static str>> {
+        self.commanders.get(side.0 as usize).and_then(|c| c.as_ref()).map_or(Vec::new(), |c| c.courses_of_action())
     }
 
     /// Commander phase per task, for display/debugging (AI side only).
@@ -1001,7 +1039,8 @@ impl Sim {
                     continue;
                 }
                 let Some(cmdr) = self.commanders[si].as_mut() else { continue };
-                let orders = cmdr.step(&self.pictures[si], &self.sides[si].doctrine, &self.scenario.objectives);
+                let g = Ground::new(&self.map, &self.data.terrain);
+                let orders = cmdr.step(&self.pictures[si], &self.sides[si].doctrine, &self.scenario.objectives, &g);
                 let side = SideId(si as u8);
                 for o in orders {
                     let cmd = match o {
@@ -1026,9 +1065,17 @@ impl Sim {
                         }
                         ai::commander::Order::Halt { platoon } => Command::Halt { to: Addressee::Platoon(platoon) },
                         ai::commander::Order::Dismount { platoon } => Command::Dismount { platoon },
-                        ai::commander::Order::Plan { platoon, plan } => {
-                            let start = plan.steps.first().map_or(1, |s| s.id);
+                        ai::commander::Order::Plan { platoon, plan, start } => {
                             Command::SetPlan { platoon, plan, start }
+                        }
+                        ai::commander::Order::CodeWord { word } => Command::CodeWord { word },
+                        ai::commander::Order::ReportBypass { platoon, enemy, via } => {
+                            events.push(Event::PlatoonReport {
+                                side,
+                                platoon,
+                                report: PlatoonReport::Bypass { enemy, via },
+                            });
+                            continue;
                         }
                         ai::commander::Order::Resupply { platoon, point } => Command::Resupply { platoon, point },
                         ai::commander::Order::Tailgate { platoon, trucks } => Command::Tailgate { platoon, trucks },
@@ -1485,6 +1532,7 @@ impl Sim {
         // 7a. Fire support: volleys, rounds in flight, bursts; suppression decays.
         {
             let ineffective = self.ineffective_fractions();
+            let (mut volleys, mut he_bursts) = (Vec::new(), Vec::new());
             let mut fctx = fires::Ctx {
                 model: &self.data.fires,
                 world: &mut self.world,
@@ -1498,10 +1546,13 @@ impl Sim {
                 ineffective: &ineffective,
                 map: &self.map,
                 td: &self.data.terrain,
+                volleys: &mut volleys,
+                he_bursts: &mut he_bursts,
             };
             for (side, pos) in fires::step(&mut self.batteries, &mut fctx) {
                 self.sides[side.0 as usize].mark_destroyed(pos);
             }
+            self.counter_battery(tick, &volleys, &he_bursts, &mut events);
             let decay = self.data.fires.suppression.decay_per_s.get() * DT;
             for s in self.world.suppression.iter_mut() {
                 *s = (*s - decay).max(0.0);
@@ -1705,6 +1756,47 @@ impl Sim {
 
     /// Bursts that landed this tick near a jammer (E9): it is a truck, so the support class's HE
     /// effects decide whether it is knocked out; a knocked-out jammer goes off the air for good.
+    /// Weapon-locating radars and counter-battery damage (TODO F13): each volley fired inside an
+    /// enemy radar's coverage may be located; the location reaches the radar's side after its
+    /// processing time (FM 3-09.12 (2002) ch. 5). HE bursts on a battery position destroy guns.
+    fn counter_battery(
+        &mut self,
+        tick: u64,
+        volleys: &[(SideId, Vec2)],
+        bursts: &[(SideId, Vec2)],
+        events: &mut Vec<Event>,
+    ) {
+        if !self.radars.is_empty() {
+            for &(side, from) in volleys {
+                let found =
+                    fires::locate(&self.radars, &self.data.fires, &self.years, side, from, tick, &mut self.rngs.fires);
+                self.locating.extend(found);
+            }
+            let mut i = 0;
+            while i < self.locating.len() {
+                let (side, at, ready) = self.locating[i];
+                if ready <= tick {
+                    self.locating.remove(i);
+                    self.located[side.0 as usize]
+                        .push(ai::picture::LocatedBatteryView { pos: at, time_s: tick as f64 * DT });
+                    events.push(Event::BatteryLocated { side, at });
+                } else {
+                    i += 1;
+                }
+            }
+            for l in self.located.iter_mut() {
+                l.retain(|v| tick as f64 * DT - v.time_s <= LOCATION_KEEP_S);
+            }
+        }
+        if !bursts.is_empty() {
+            let lost = fires::battery_damage(&mut self.batteries, bursts, &self.data.fires, &mut self.rngs.fires);
+            for (side, i, left) in lost {
+                let at = self.batteries[i as usize].pos;
+                events.push(Event::FireSupport { side, battery: i, at, report: FireReport::GunLost { left } });
+            }
+        }
+    }
+
     fn silence_jammers(&mut self, tick: u64, events: &mut Vec<Event>) {
         let Some(ce) = self.data.fires.class_effect(sim_data::VehicleClass::Support) else { return };
         let eff = &self.data.fires.effects;
@@ -2736,6 +2828,7 @@ impl Sim {
             dst.clone_from(&src.picture);
             dst.weather = weather.clone();
             dst.impacts = fires::impact_views(&self.impacts, dst.side.0 as usize, self.tick, IMPACT_KEEP_S);
+            dst.located_batteries.clone_from(&self.located[dst.side.0 as usize]);
             dst.fire_support = self
                 .batteries
                 .iter()
@@ -2768,6 +2861,10 @@ impl Sim {
                         points: o.points.clone(),
                         width_m: o.half * 2.0,
                         own: o.side == dst.side,
+                        blocks: !matches!(kd.vehicle, sim_data::VehicleRule::Slow(_)),
+                        breachable: kd.kit_breach
+                            || kd.hand_breach_s.is_some()
+                            || kd.vehicle == sim_data::VehicleRule::Mined,
                         lanes: o
                             .lanes
                             .iter()
@@ -2891,6 +2988,18 @@ impl Sim {
         }
         for s in &self.sides {
             h.u64(s.triggers.iter().filter(|t| t.fired).count() as u64);
+        }
+        // Radar locations (TODO F13): only with radars, so other hashes stay.
+        if !self.radars.is_empty() {
+            for &(side, at, ready) in &self.locating {
+                h.u8(side.0);
+                h.f64(at[0]);
+                h.f64(at[1]);
+                h.u64(ready);
+            }
+            for l in &self.located {
+                h.u64(l.len() as u64);
+            }
         }
         self.smoke.hash_into(&mut h);
         for p in &self.platoons {

@@ -650,6 +650,11 @@ pub struct ObstacleView {
     pub width_m: f64,
     /// Built by this side.
     pub own: bool,
+    /// Closes the ground to vehicles until a lane is opened (wire, ditch, teeth, minefield; not
+    /// an obstacle that only slows them) (TODO D10).
+    pub blocks: bool,
+    /// A plough, roller or engineers can open a lane in it (not a blown bridge).
+    pub breachable: bool,
     pub lanes: Vec<LaneView>,
 }
 
@@ -717,6 +722,16 @@ pub struct PerceivedWorld {
     pub obstacles: Vec<ObstacleView>,
     pub impacts: Vec<ImpactView>,
     pub code_words: Vec<CodeWordView>,
+    /// Enemy batteries located by the side's weapon-locating radars (TODO F13).
+    pub located_batteries: Vec<LocatedBatteryView>,
+}
+
+/// An enemy battery position from a radar location (TODO F13).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LocatedBatteryView {
+    pub pos: Vec2,
+    /// When the location reached the side (s).
+    pub time_s: f64,
 }
 
 impl PerceivedWorld {
@@ -738,6 +753,7 @@ impl PerceivedWorld {
             obstacles: Vec::new(),
             impacts: Vec::new(),
             code_words: Vec::new(),
+            located_batteries: Vec::new(),
         }
     }
 

@@ -201,3 +201,77 @@ fn a_slab_block_takes_at_most_four_squads() {
     let inside = (0..w.len()).filter(|&k| w.squad[k].as_ref().is_some_and(|q| q.in_building == Some(slab.id))).count();
     assert_eq!(inside, 4, "the slab holds four squads, not the 36 its floor area would");
 }
+
+/// TODO B37, F12: Red's commander attack on the town with its BMPs and tanks, unopposed (Blue
+/// keeps one tank far away and holds fire). The squads get a block-by-block clearing plan across
+/// the town, the tanks a column plan from intersection to intersection behind them; the squads
+/// clear past the first bound and the tanks never get ahead of them; after consolidation the
+/// squads remount.
+#[test]
+fn red_clears_the_town_block_by_block_with_tanks_behind_the_squads() {
+    use ai::scheme::{CLEAR_STEP, TOWN_STEP};
+    let (dir, ds) = data();
+    let m = map(&dir, &ds);
+    let mut sc: ScenarioDef = DataSet::load_scenario(&dir, "m8h-town").expect("scenario");
+    sc.sides[0].units = vec![unit("1-1", "m1a1", [300.0, 300.0], 0.0, "1")];
+    sc.sides[0].ai = None;
+    sc.victory = None;
+    // One tank platoon and both BMP platoons, from 2 km north of the town.
+    sc.sides[1].units.retain(|u| !u.callsign.starts_with("25") && !u.callsign.starts_with("22"));
+    for u in &mut sc.sides[1].units {
+        u.position[1] -= 1800.0;
+    }
+    if let Some(ai) = sc.sides[1].ai.as_mut() {
+        ai.tasks[0].platoons = vec!["21".into(), "23".into(), "24".into()];
+        ai.tasks[0].start_s = 0.0;
+        ai.tasks[0].mission = sim_data::Mission::Attack { axis: vec![], objective: "TOWN".into() };
+    }
+    let mut sim = Sim::new(&sc, ds, m).expect("sim");
+    let red = SideId(1);
+    let p = platoon(&sim, "1");
+    sim.submit_immediate(
+        BLUE,
+        Command::WeaponsControl { to: Addressee::Platoon(p), status: sim::view::WeaponsStatus::Hold },
+    );
+    let (mut cleared_one, mut town_tanks, mut remounted) = (false, false, false);
+    let mut tanks_ahead = 0;
+    for _ in 0..200 {
+        run(&mut sim, 30.0);
+        let pic = sim.perceived(red);
+        let squads: Vec<_> = pic.platoons.iter().filter(|v| v.callsign.ends_with("-D")).collect();
+        let tank = pic.platoons.iter().find(|v| v.callsign == "21").expect("tank platoon");
+        for v in &squads {
+            if let Some(pl) = &v.plan {
+                assert!(pl.plan.steps.len() >= 3, "several clearing bounds");
+                cleared_one |= pl.passed.contains(&CLEAR_STEP);
+            }
+        }
+        if let Some(pl) = &tank.plan
+            && pl.plan.index_of(TOWN_STEP).is_some()
+        {
+            town_tanks = true;
+            // The tanks are never past a bound the squads have not reached.
+            let tank_bound = pl.cursor_id.saturating_sub(TOWN_STEP + 1);
+            let squad_bound =
+                squads.iter().filter_map(|v| v.plan.as_ref().map(|q| q.cursor_id.saturating_sub(CLEAR_STEP))).max();
+            if pl.cursor_id > TOWN_STEP + 1 && squad_bound.is_some_and(|b| tank_bound > b) {
+                tanks_ahead += 1;
+            }
+        }
+        remounted |= pic
+            .own
+            .iter()
+            .filter(|u| u.callsign.starts_with("23") || u.callsign.starts_with("24"))
+            .filter_map(|u| u.squad.as_ref())
+            .any(|s| s.posture == sim::view::SquadPosture::Mounted)
+            && cleared_one
+            && sim.commander_phases(red)[0] == ai::commander::Phase::Consolidate;
+        if remounted {
+            break;
+        }
+    }
+    assert!(town_tanks, "the tanks have a town plan behind the squads");
+    assert!(cleared_one, "the squads cleared their first bound");
+    assert_eq!(tanks_ahead, 0, "the tanks stayed behind the squads");
+    assert!(remounted, "after consolidation the squads remounted");
+}

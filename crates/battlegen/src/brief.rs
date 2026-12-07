@@ -111,6 +111,12 @@ pub fn briefing(
     if !def.sides[1].obstacles.is_empty() {
         support.push("EXPECT OBSTACLES ON THE APPROACH.".into());
     }
+    if !def.sides[0].demolitions.is_empty() {
+        support.push("BRIDGES ON THE ENEMY APPROACH ARE PREPARED FOR DEMOLITION: BLOWN WHEN HE CLOSES ON THEM.".into());
+    }
+    if !def.sides[1].demolitions.is_empty() {
+        support.push("EXPECT BRIDGES ON THE APPROACH TO BE BLOWN.".into());
+    }
     let (h, m) = (def.start_time_s / 3600, def.start_time_s / 60 % 60);
     let w = &def.weather;
     let conditions = format!(

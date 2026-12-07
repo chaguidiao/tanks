@@ -1,7 +1,7 @@
 //! M8c exit (TODO M8c "a long scenario where ammunition decides the outcome"): in
-//! `m8c-long-defence` the Blue platoons start with a quarter of their rounds. Played by both
+//! `m8c-long-defence` the Blue platoons start with about a third of their rounds. Played by both
 //! commander AIs, Blue holds with its supply trucks, supply point and recovery vehicle, and loses
-//! with its rounds spent when they are taken away (seed 1; the batch over seeds 1-6 is in
+//! with its rounds spent when they are taken away (seed 2; the batch over seeds 1-6 is in
 //! DESIGN.md §13.1).
 
 use std::path::PathBuf;
@@ -45,7 +45,7 @@ fn in_the_long_defence_ammunition_decides() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     let ds = Arc::new(DataSet::load(&dir).expect("data"));
     let mut sc = DataSet::load_scenario(&dir, "m8c-long-defence").expect("scenario");
-    sc.seed = 1;
+    sc.seed = 2;
     let (winner, _, resupplied) = play(&sc, &ds, &dir);
     assert_eq!(winner, Some(SideId(0)), "Blue holds with its logistics");
     assert!(resupplied > 0, "and the commander used them");

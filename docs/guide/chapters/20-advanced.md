@@ -270,7 +270,7 @@ The mission then runs like a real one:
 | `ARTY 1: SPLASH, OVER.` | Five seconds before each volley lands |
 | `ARTY 1: ROUNDS COMPLETE, END OF MISSION.` | Done. An HE mission is three volleys from four guns, 15 s apart; a smoke mission is one volley |
 
-A mission can be refused: `UNABLE. OUT OF RANGE` / `BELOW MINIMUM RANGE` (155 mm: 2–22 km) / `NO AMMUNITION` / `MISSION IN PROGRESS` / `DISPLACING`.
+A mission can be refused: `UNABLE. OUT OF RANGE` / `BELOW MINIMUM RANGE` (155 mm: 2–22 km) / `NO AMMUNITION` / `MISSION IN PROGRESS` / `DISPLACING` / `OUT OF ACTION` (every gun lost).
 
 ::fig x-fire-impact | crop=700,240,500,200 | w=70 | The mission marker (`ARTY 1 HE`) with the first burst rings next to it, 1.2 km from your tanks.
 
@@ -289,6 +289,8 @@ To correct it, watch where the bursts land, then press **ADJUST** (<kbd>J</kbd>)
 A battery's rounds run out. When its HE drops below a quarter of what it started with, its ammunition vehicles drive back to the trains (`ARTY 1: AMMUNITION LOW. RESUPPLY IN 25 MINUTES.`) and return with a full load (`RESUPPLIED. 54 HE, 4 SMOKE.`); the guns keep firing what is left meanwhile. The trains hold two loads, then that is it. The FIRE SUPPORT box shows `RESUPPLY IN … MIN, … LEFT` while they are away.
 
 After three missions from one position (the 152 mm battery: four) a battery moves to avoid counter-battery fire: `DISPLACING. READY IN 5 MINUTES.` It refuses calls until `IN POSITION, READY TO FIRE.` Plan your fires around it: spend missions on what matters, and don't call the third one just before the attack.
+
+**Counter-battery.** A side may have a weapon-locating radar (AN/TPQ-36 and AN/TPQ-37 from the early 1980s, the Soviet ARK-1 from 1977 and Zoopark-1 from 1989). It watches a sector of about 60–90 degrees and locates a battery that fires inside it and inside its range (the AN/TPQ-36 about 14 km, the ARK-1 about 9 km): `RADAR: HOSTILE BATTERY LOCATED, GRID 312 455.` Call a mission on that grid. HE landing in a battery position destroys guns (`UNDER COUNTER-BATTERY FIRE. ONE GUN LOST, 3 IN ACTION.`), and a battery with none left is `OUT OF ACTION`. The commander AI fires on a located battery itself unless an enemy is close to its own forces. A battery's survivability move takes it several hundred metres from where it fired, so a location older than a few minutes is likely empty.
 
 ## What artillery does
 
@@ -413,6 +415,16 @@ A tank behind a gentle crest can choose how much of itself to show:
 When a platoon occupies a battle position, each tank reports what it found. On the selection panel and status card the task reads **HULL-DOWN** (hull hidden, sight sees most of the threat area), **TURRET-DOWN** (hull hidden, sight sees less than half of it), **EXPOSED** (hull visible, sight sees the threat area) or **MASKED** (hull visible and the view is blocked). Plenty of EXPOSED or MASKED means the battle position is on poor ground: move it.
 
 **Gun depression** matters on reverse slopes: Western tanks can lower their guns about 9–10° below horizontal, Soviet-lineage designs only 4–6°. A position that works for an M1 may not work for a T-72.
+
+# How the enemy fights
+
+The enemy (and your own side under **AUTO**) is run by a commander AI that sees only what its side has reported, never the real positions. It works like a company commander with a short list of drills:
+
+- **Choosing a course of action.** Before an attack it compares a **frontal** attack along its axis, an **envelopment** round the left or right flank, and a **bypass** of enemy positions it already knows on the way. Each is scored on how much of the final approach your positions (or the objective, if it knows nothing yet) can see, how long the route takes, whether it hits a flank, and its strength against what it has seen of yours. In defence it compares holding the **forward slope** it was given, falling back to a **reverse slope** behind the crest (when it is outnumbered or its forward slope is under artillery fire), and splitting its platoons **in depth**. The weights are in the doctrine pack (`coa`), with sources.
+- **Re-planning.** While it is still marching, it re-scores every 30 s. A new contact on the route, losses or a better covered approach can make it switch, at most twice per task.
+- **Plans, like yours.** Its orders are checkpoint plans: march legs in column, an assault position where the platoons wait abreast, then the assault onto the objective and a battle position there. With three or more platoons, one stays back in **support by fire**, about 1.8 km short of the objective, while the others assault. The assault starts on a code word (**COBRA**) once every platoon is in position, after a timeout, or as soon as it is fired upon. Carriers wait at the dismount point until the code word **TIGER** brings them up to consolidate. In the AAR and in replays its plans and code words read like yours.
+- **Reconnaissance.** Its scouts stop at the first contact and watch it; they call the side's artillery onto what they see and report a way round it (`ENEMY AT GRID .., BYPASS VIA GRID ..`), which the main body can take as its bypass.
+- **Towns.** Against a built-up objective its squads clear it block by block, a bound of about 250 m at a time, taking the buildings at each bound line before going on; its tanks follow in column one bound behind, a section overwatching each street junction, and never pass the infantry. Once the town is held and quiet, the squads remount. Tanks without infantry still keep out of built-up ground.
 
 # How the simulation works
 

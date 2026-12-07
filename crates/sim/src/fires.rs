@@ -68,6 +68,10 @@ pub struct Battery {
     missions_here: u32,
     /// Tick at which a survivability move ends and the battery can fire again.
     displaced_until: Option<u64>,
+    /// Guns destroyed by counter-battery fire (TODO F13).
+    pub lost: u32,
+    /// Survivability moves made (the side of the next one alternates).
+    moves: u32,
 }
 
 impl Battery {
@@ -89,6 +93,8 @@ impl Battery {
             restock_tick: None,
             missions_here: 0,
             displaced_until: None,
+            lost: 0,
+            moves: 0,
         }
     }
 
@@ -122,6 +128,16 @@ impl Battery {
         h.u64(self.restock_tick.unwrap_or(0));
         h.u32(self.missions_here);
         h.u64(self.displaced_until.unwrap_or(0));
+        if self.lost > 0 || self.moves > 0 {
+            h.u32(self.lost);
+            h.f64(self.pos[0]);
+            h.f64(self.pos[1]);
+        }
+    }
+
+    /// Guns still in action.
+    pub fn tubes(&self, d: &BatteryDef) -> u32 {
+        d.tubes.saturating_sub(self.lost)
     }
 
     pub fn view(&self, id: u32, d: &BatteryDef, tick: u64) -> BatteryView {
@@ -155,7 +171,7 @@ impl Battery {
             callsign: self.callsign.clone(),
             name: d.name.clone(),
             pos: self.pos,
-            tubes: d.tubes,
+            tubes: self.tubes(d),
             he_rounds: self.he,
             smoke_rounds: self.smoke,
             min_range_m: d.min_range_m.get(),
@@ -208,6 +224,9 @@ impl Battery {
         if self.displaced_until.is_some() {
             return Err(DenyReason::Displacing);
         }
+        if self.tubes(d) == 0 {
+            return Err(DenyReason::OutOfAction);
+        }
         if r > d.max_range_m.get() {
             return Err(DenyReason::OutOfRange);
         }
@@ -254,6 +273,10 @@ pub struct Ctx<'a> {
     pub ineffective: &'a [f64],
     pub map: &'a terrain::BakedMap,
     pub td: &'a sim_data::TerrainData,
+    /// Out: (firing side, battery position) of each volley fired, for weapon-locating radars,
+    /// and (firing side, point) of each HE burst, for counter-battery damage (TODO F13).
+    pub volleys: &'a mut Vec<(SideId, Vec2)>,
+    pub he_bursts: &'a mut Vec<(SideId, Vec2)>,
 }
 
 /// One tick of every battery. Returns (shooter side, position) of vehicles destroyed by bursts.
@@ -268,7 +291,7 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
             && ctx.tick >= m.next_volley_tick
         {
             let stock = if m.kind == FireKind::He { &mut b.he } else { &mut b.smoke };
-            let n = (*stock).min(d.tubes);
+            let n = (*stock).min(d.tubes.saturating_sub(b.lost));
             if n == 0 {
                 ctx.events.push(Event::FireSupport {
                     side: b.side,
@@ -280,6 +303,7 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
                 continue;
             }
             *stock -= n;
+            ctx.volleys.push((b.side, b.pos));
             let r = dist(b.pos, m.at);
             let (ux, uy) = ((m.at[0] - b.pos[0]) / r.max(1.0), (m.at[1] - b.pos[1]) / r.max(1.0));
             let tof = Battery::tof(d, r);
@@ -346,7 +370,10 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
             ctx.impacts.push(Impact { tick, pos: f.at, smoke: f.kind == FireKind::Smoke, seen: None });
             match f.kind {
                 FireKind::Smoke => ctx.smoke.add(b.smoke_kind, f.at),
-                FireKind::He => destroyed.extend(burst(ctx, b.side, id, f.at)),
+                FireKind::He => {
+                    ctx.he_bursts.push((b.side, f.at));
+                    destroyed.extend(burst(ctx, b.side, id, f.at))
+                }
             }
             if f.last {
                 ctx.events.push(Event::FireSupport {
@@ -396,6 +423,18 @@ fn sustain(b: &mut Battery, d: &BatteryDef, id: u32, ctx: &mut Ctx) {
     {
         b.missions_here = 0;
         b.displaced_until = Some(tick + (m.displace_s.get() / DT).ceil() as u64);
+        // The move takes the battery to a new position, square to its last line of fire and to
+        // alternate sides, out of the area an enemy radar has located (ATP 3-09.50 ch. 2).
+        if let Some(step) = &m.move_m
+            && let Some((aim, _)) = b.last_aim
+        {
+            let r = dist(b.pos, aim).max(1.0);
+            let side = if b.moves.is_multiple_of(2) { 1.0 } else { -1.0 };
+            let (px, py) = (-(aim[1] - b.pos[1]) / r * side, (aim[0] - b.pos[0]) / r * side);
+            // Not kept on the map: batteries often stand off it, behind the friendly edge.
+            b.pos = [b.pos[0] + px * step.get(), b.pos[1] + py * step.get()];
+            b.moves += 1;
+        }
         ctx.events.push(report(b, FireReport::Displacing { ready_in_s: m.displace_s.get() }));
     }
 }
@@ -487,4 +526,72 @@ pub fn impact_views(impacts: &[Impact], side: usize, tick: u64, window_s: f64) -
         .filter(|i| (tick - i.tick) as f64 * DT <= window_s && i.seen.is_some_and(|m| m & (1 << side) != 0))
         .map(|i| ImpactView { pos: i.pos, time_s: i.tick as f64 * DT, smoke: i.smoke })
         .collect()
+}
+
+/// Counter-battery damage (TODO F13): each HE burst within `radius_m` of an enemy battery's
+/// position destroys one of its guns with chance `tube_kill_p`. Returns (owner side, battery
+/// index, guns left) for each gun lost.
+pub fn battery_damage(
+    batteries: &mut [Battery],
+    bursts: &[(SideId, Vec2)],
+    model: &FireSupportModel,
+    rng: &mut ChaCha8Rng,
+) -> Vec<(SideId, u32, u32)> {
+    let Some(bd) = &model.battery_damage else { return Vec::new() };
+    let mut out = Vec::new();
+    for &(side, at) in bursts {
+        for (i, b) in batteries.iter_mut().enumerate() {
+            let tubes = b.tubes(&model.batteries[b.def]);
+            if b.side == side || tubes == 0 || dist(b.pos, at) > bd.radius_m.get() {
+                continue;
+            }
+            if uniform(rng) < bd.tube_kill_p.get() {
+                b.lost += 1;
+                out.push((b.side, i as u32, tubes - 1));
+            }
+        }
+    }
+    out
+}
+
+/// Weapon-locating radar of a side (TODO F13).
+#[derive(Debug, Clone)]
+pub struct Radar {
+    pub side: SideId,
+    pub def: usize,
+    pub pos: Vec2,
+    /// Centre of the sector (compass rad).
+    pub facing: f64,
+}
+
+/// Radars that see a volley fired from `from`: in service, the battery inside range and sector;
+/// each locates it with its chance. Returns (radar side, located position, ready tick).
+pub fn locate(
+    radars: &[Radar],
+    model: &FireSupportModel,
+    years: &[i32],
+    side: SideId,
+    from: Vec2,
+    tick: u64,
+    rng: &mut ChaCha8Rng,
+) -> Vec<(SideId, Vec2, u64)> {
+    let mut out = Vec::new();
+    for r in radars.iter().filter(|r| r.side != side) {
+        let d = &model.radars[r.def];
+        if !d.in_service.contains(years[r.side.0 as usize]) {
+            continue;
+        }
+        let range = dist(r.pos, from);
+        let off = ai::drive::wrap(ai::drive::bearing(r.pos, from) - r.facing).abs();
+        if range > d.max_range_m.get() || off > d.sector_deg.get().to_radians() / 2.0 {
+            continue;
+        }
+        if uniform(rng) >= d.locate_p.get() {
+            continue;
+        }
+        let sigma = d.error_m_per_km.get() * range / 1000.0;
+        let at = [from[0] + gauss(rng) * sigma, from[1] + gauss(rng) * sigma];
+        out.push((r.side, at, tick + (d.process_s.get() / DT).ceil() as u64));
+    }
+    out
 }

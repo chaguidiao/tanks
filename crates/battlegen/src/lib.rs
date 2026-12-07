@@ -13,8 +13,8 @@ pub mod site;
 use rand_chacha::ChaCha8Rng;
 use rand_chacha::rand_core::SeedableRng;
 use sim_data::{
-    AiPlan, AiTask, BatteryAssign, BattleMission, BattleParams, BattlePosition, DataSet, DayTime, Mission,
-    ObjectiveDef, ObstacleDef, Orbat, PlatoonRole, ScenarioDef, SideDef, SupplyPointDef, UnitDef, VictoryDef,
+    AiPlan, AiTask, BatteryAssign, BattleMission, BattleParams, BattlePosition, DataSet, DayTime, DemolitionDef,
+    Mission, ObjectiveDef, ObstacleDef, Orbat, PlatoonRole, ScenarioDef, SideDef, SupplyPointDef, UnitDef, VictoryDef,
     WeatherDef,
 };
 use terrain::bake::BakedMap;
@@ -46,6 +46,14 @@ const BATTERY_BACK_M: f64 = 2500.0;
 /// coverage of the defending force).
 const MINEFIELD_OUT_M: f64 = 1100.0;
 const MINEFIELD_HALF_M: f64 = 300.0;
+/// Bridges on the attacker's route this far from the objective are prepared for demolition as
+/// reserve targets: blown when the enemy closes on them (TODO D10; FM 3-34.214 (2007) ch. 4,
+/// reserve demolitions; FM 3-90 (2023) ch. 6, obstacles turn or fix the enemy where the defence
+/// can kill him).
+const DEMOLITION_FROM_M: f64 = 400.0;
+const DEMOLITION_TO_M: f64 = 3500.0;
+/// The bridge is blown when an enemy the defender has seen comes this close (m).
+const DEMOLITION_TRIGGER_M: f64 = 600.0;
 /// Mines per metre of front (the M8d exit scenario's pressure-fuzed share; FM 20-32 ch. 2).
 const MINEFIELD_DENSITY: f64 = 0.5;
 
@@ -319,7 +327,28 @@ fn minefield(
         width_m: None,
         height_m: None,
         mines: vec![(mine.id.clone(), MINEFIELD_DENSITY)],
+        reported: false,
     })
+}
+
+/// Reserve demolitions on the bridges the attacker's route crosses inside the defence's depth.
+fn reserve_demolitions(map: &BakedMap, obj: Vec2, route: Option<&[Vec2]>) -> Vec<DemolitionDef> {
+    let Some(route) = route else { return Vec::new() };
+    let on_route = |c: Vec2| {
+        route.windows(2).any(|w| {
+            let (a, b) = (w[0], w[1]);
+            let ab = [b[0] - a[0], b[1] - a[1]];
+            let l2 = (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-9);
+            let t = (((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1]) / l2).clamp(0.0, 1.0);
+            dist(c, [a[0] + t * ab[0], a[1] + t * ab[1]]) < 40.0
+        })
+    };
+    map.bridges
+        .iter()
+        .map(|b| [b.centre[0] as f64, b.centre[1] as f64])
+        .filter(|c| (DEMOLITION_FROM_M..=DEMOLITION_TO_M).contains(&dist(*c, obj)) && on_route(*c))
+        .map(|c| DemolitionDef { at: pt(c), at_s: None, code_word: None, enemy_within_m: Some(DEMOLITION_TRIGGER_M) })
+        .collect()
 }
 
 /// Generate the scenario. Configured vehicles come from `p.configs`; the result passes
@@ -416,6 +445,16 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
         neg,
         site.player_route.as_deref(),
     );
+    let p_demo = if p.player.obstacles && p.mission == BattleMission::Defend {
+        reserve_demolitions(map, obj, site.enemy_route.as_deref())
+    } else {
+        Vec::new()
+    };
+    let e_demo = if p.enemy.obstacles && matches!(p.mission, BattleMission::Attack | BattleMission::ReconInForce) {
+        reserve_demolitions(map, obj, site.player_route.as_deref())
+    } else {
+        Vec::new()
+    };
     let supply = if p.assists.full_resupply {
         let at = snap(map, ps, add(p_anchor, p_face, -500.0), &taken, 30.0).unwrap_or(p_anchor);
         vec![SupplyPointDef {
@@ -452,8 +491,9 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 fire_support: p_fire,
                 supply_points: supply,
                 obstacles: p_obst,
-                demolitions: Vec::new(),
+                demolitions: p_demo,
                 jammers: Vec::new(),
+                radars: Vec::new(),
             },
             SideDef {
                 name: enemy_name,
@@ -464,8 +504,9 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 fire_support: e_fire,
                 supply_points: Vec::new(),
                 obstacles: e_obst,
-                demolitions: Vec::new(),
+                demolitions: e_demo,
                 jammers: Vec::new(),
+                radars: Vec::new(),
             },
         ],
         objectives: vec![ObjectiveDef { name: objective.clone(), centre: pt(obj), radius_m: site.radius_m }],
