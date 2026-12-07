@@ -1768,6 +1768,7 @@ impl Game {
         let has = |v: &&sim::view::BatteryView| match self.fire_kind {
             FireKind::He => v.he_rounds > 0,
             FireKind::Smoke => v.smoke_rounds > 0,
+            FireKind::Mines => v.mine_rounds > 0,
         };
         b.iter().filter(has).find(|v| v.status == sim::view::BatteryStatus::Ready).or_else(|| b.first())
     }
@@ -1777,6 +1778,7 @@ impl Game {
         let (kind, volleys, what) = match self.fire_kind {
             FireKind::He => (FireKind::He, 3, "HE"),
             FireKind::Smoke => (FireKind::Smoke, 1, "SMOKE"),
+            FireKind::Mines => (FireKind::Mines, 4, "SCATTERABLE MINES"),
         };
         self.order(Command::CallForFire { battery: id, at, kind, volleys });
         self.radio(format!("TO {cs}: FIRE MISSION, GRID {}, {what}, FIRE FOR EFFECT, OVER.", format::grid(at)));

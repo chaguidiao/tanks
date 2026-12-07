@@ -440,3 +440,40 @@ fn an_enemy_close_to_a_prepared_bridge_sets_it_off() {
     assert!(ev.iter().any(|e| matches!(e, Event::BridgeBlown { side: RED, .. })), "blown");
     assert_eq!(sim.perceived(RED).obstacles.iter().filter(|o| o.kind == "blown_bridge").count(), 1);
 }
+
+/// TODO D9 (FM 20-32 (1998) ch. 7): a 155 mm battery fires scatterable mines (RAAMS) across a
+/// tank's path; the field is on the firing side's map at once, the tank's side learns of it only
+/// when it sees the surface-laid mines close up, and then goes round it.
+#[test]
+fn artillery_lays_a_scatterable_minefield_across_the_tanks_path() {
+    let mut sim = setup(1, |sc| {
+        sc.sides[1].fire_support = vec![sim_data::BatteryAssign {
+            callsign: "ARTY 2".into(),
+            battery: "sph155_btry".into(),
+            position: [800.0, 2380.0 + 8000.0],
+            he_rounds: None,
+            smoke_rounds: None,
+            resupplies: None,
+        }];
+    });
+    let red = SideId(1);
+    assert_eq!(sim.perceived(red).fire_support[0].mine_rounds, 24);
+    sim.submit_immediate(
+        red,
+        Command::CallForFire { battery: 0, at: [700.0, 1300.0], kind: sim::FireKind::Mines, volleys: 4 },
+    );
+    run(&mut sim, 300.0);
+    let laid: Vec<_> =
+        sim.perceived(red).obstacles.iter().filter(|o| o.own && o.kind == "scatterable").cloned().collect();
+    assert_eq!(laid.len(), 1, "{:?}", sim.perceived(red).obstacles);
+    assert_eq!(sim.perceived(red).fire_support[0].mine_rounds, 8, "4 volleys of 4 guns");
+    assert!(sim.perceived(BLUE).obstacles.is_empty(), "Blue has not seen it yet");
+    sim.submit(BLUE, pmove([700.0, 2000.0]));
+    let ev = run(&mut sim, 600.0);
+    let met = sim.perceived(BLUE).obstacles.iter().any(|o| o.kind == "scatterable");
+    let r = reports(&ev);
+    assert!(met && r.iter().any(|x| matches!(x, sim::PlatoonReport::Obstacle { .. })), "{r:?}");
+    // A 400 m field is not worth a breach: the tank went round it, unharmed.
+    assert_eq!(sim.truth().condition[0], sim::view::Condition::Operational);
+    assert!(sim.truth().transform[0].pos[1] > 1900.0, "{:?}", sim.truth().transform[0].pos);
+}

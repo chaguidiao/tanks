@@ -45,6 +45,25 @@ pub struct BatteryDef {
     /// Survivability moves (M8c C3); absent = the battery never displaces.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub displace: Option<BatteryDisplace>,
+    /// Scatterable anti-tank mines (TODO D9); absent = the battery fires none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mines: Option<ScatterableMines>,
+}
+
+/// Artillery-delivered anti-tank mines (TODO D9; FM 20-32 (1998) ch. 7, scatterable mines): a
+/// mission lays a minefield across the line of fire, centred on the aim point.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScatterableMines {
+    pub name: String,
+    pub in_service: ServiceDates,
+    /// Mine type (`obstacles.ron` mines).
+    pub mine: String,
+    /// Rounds held by the battery.
+    pub rounds: u32,
+    pub mines_per_round: Stat<f64>,
+    /// Front (along the line laid) and depth of the field one mission lays (m).
+    pub front_m: Stat<f64>,
+    pub depth_m: Stat<f64>,
 }
 
 /// The battery's ammunition vehicles fetch rounds from the trains when the stock runs low

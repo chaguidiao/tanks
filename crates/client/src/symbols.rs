@@ -402,7 +402,7 @@ pub fn obstacle(f: &mut Frame, cam: &Camera, o: &sim::view::ObstacleView, c: Rgb
             let s = (i as f64 + 0.5) * every;
             marks.push(([w[0][0] + tx * s, w[0][1] + ty * s], n));
         }
-        if o.kind == "minefield" {
+        if matches!(o.kind.as_str(), "minefield" | "scatterable") {
             let edge = |sgn: f64| {
                 [
                     cam.to_screen([w[0][0] + n[0] * half * sgn, w[0][1] + n[1] * half * sgn]),
@@ -419,7 +419,7 @@ pub fn obstacle(f: &mut Frame, cam: &Camera, o: &sim::view::ObstacleView, c: Rgb
             }
         }
     }
-    if o.kind != "minefield" {
+    if !matches!(o.kind.as_str(), "minefield" | "scatterable") {
         for w in pts.windows(2) {
             f.line(w[0], w[1], 1.5, c);
         }
@@ -472,6 +472,7 @@ pub fn obstacle(f: &mut Frame, cam: &Camera, o: &sim::view::ObstacleView, c: Rgb
     let name = match o.kind.as_str() {
         "ditch" => "AT DITCH",
         "minefield" => "MINES",
+        "scatterable" => "MINES (SCATTERED)",
         "teeth" => "TEETH",
         _ => o.name.as_str(),
     };

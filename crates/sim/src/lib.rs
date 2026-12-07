@@ -614,6 +614,13 @@ impl Sim {
                     .ok_or_else(|| format!("{}: unknown smoke kind '{}'", d.id, d.smoke_kind))?;
                 let mut b = fires::Battery::new(SideId(si as u8), a.callsign.clone(), di, d, a.position, sk);
                 b.set_stock(a.he_rounds.unwrap_or(d.he_rounds), a.smoke_rounds.unwrap_or(d.smoke_rounds));
+                // Scatterable mines in service at the side's date (TODO D9).
+                if let Some(m) = d.mines.as_ref().filter(|m| m.in_service.contains(years[si])) {
+                    if data.obstacles.mine(&m.mine).is_none() {
+                        return Err(format!("{}: unknown mine '{}'", d.id, m.mine));
+                    }
+                    b.set_mines(m.rounds);
+                }
                 if let Some(n) = a.resupplies {
                     b.loads_left = n;
                 }
@@ -995,6 +1002,27 @@ impl Sim {
     /// Ammo-table index of each loadout entry of entity `k`'s vehicle type (empty for squads).
     pub fn loadout(&self, k: usize) -> &[usize] {
         self.world.vehicle[k].map_or(&[], |vi| &self.loadouts[vi])
+    }
+
+    /// Scatterable minefields laid this tick become obstacles of the firing side (TODO D9;
+    /// FM 20-32 (1998) ch. 7): a band across the line of fire, `front_m` long and `depth_m`
+    /// deep, with the mines that landed spread along its front.
+    fn lay_minefields(&mut self, fields: &[fires::Minefield]) {
+        let model = &self.data.obstacles;
+        let Some(kind) = model.kind_index("scatterable") else { return };
+        for f in fields {
+            let Some(m) = self.data.fires.batteries[f.def].mines.as_ref() else { continue };
+            let Some(mi) = model.mine_index(&m.mine) else { continue };
+            let front = m.front_m.get();
+            let (dx, dy) = (f.at[0] - f.from[0], f.at[1] - f.from[1]);
+            let r = (dx * dx + dy * dy).sqrt().max(1.0);
+            let across = [-dy / r * front / 2.0, dx / r * front / 2.0];
+            let points = vec![[f.at[0] - across[0], f.at[1] - across[1]], [f.at[0] + across[0], f.at[1] + across[1]]];
+            let density = f.rounds as f64 * m.mines_per_round.get() / front.max(1.0);
+            if density > 0.0 {
+                self.obstacles.add(f.side, kind, points, m.depth_m.get() / 2.0, 0.0, vec![(mi, density)]);
+            }
+        }
     }
 
     /// Ground truth of the obstacles, lanes and kits (AAR, tests; not for AI or player UI).
@@ -1638,7 +1666,7 @@ impl Sim {
         // 7a. Fire support: volleys, rounds in flight, bursts; suppression decays.
         {
             let ineffective = self.ineffective_fractions();
-            let (mut volleys, mut he_bursts) = (Vec::new(), Vec::new());
+            let (mut volleys, mut he_bursts, mut minefields) = (Vec::new(), Vec::new(), Vec::new());
             let corridors = if self.air.assets.is_empty() {
                 Vec::new()
             } else {
@@ -1660,6 +1688,7 @@ impl Sim {
                 volleys: &mut volleys,
                 he_bursts: &mut he_bursts,
                 corridors: &corridors,
+                minefields: &mut minefields,
             };
             for (side, pos) in fires::step(&mut self.batteries, &mut fctx) {
                 self.sides[side.0 as usize].mark_destroyed(pos);
@@ -1674,6 +1703,7 @@ impl Sim {
                 }
             }
             self.counter_battery(tick, &volleys, &he_bursts, &mut events);
+            self.lay_minefields(&minefields);
             let decay = self.data.fires.suppression.decay_per_s.get() * DT;
             for s in self.world.suppression.iter_mut() {
                 *s = (*s - decay).max(0.0);

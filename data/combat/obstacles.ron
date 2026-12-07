@@ -44,6 +44,12 @@
             height_m: (value: 0.0, source: "buried", confidence: high),
             detect_range_m: (value: 50.0, source: "estimate", confidence: estimate, notes: "Buried mines: disturbed soil and marker fences only close up; a strike reveals the field at once."),
             hand_breach_s: None, kit_breach: true),
+        (id: "scatterable", name: "SCATTERABLE MINES", vehicle: mined,
+            foot_factor: (value: 1.0, source: "plan M8D §0: anti-personnel mines are out of scope", confidence: medium),
+            width_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are laid as areas some hundreds of metres across; the battery's data sets the size", confidence: low),
+            height_m: (value: 0.0, source: "surface-laid", confidence: high),
+            detect_range_m: (value: 150.0, source: "estimate", confidence: estimate, notes: "TODO D9: scattered mines lie on the surface and are seen far sooner than buried ones (50 m), but are small and dull-coloured."),
+            hand_breach_s: None, kit_breach: true),
     ],
     mines: [
         (id: "at_pressure", name: "AT MINE, PRESSURE (TM-62 / M15)", fuze: pressure, in_service: (from: 1953),
@@ -56,6 +62,10 @@
                 notes: "Tilt rod or magnetic: fires anywhere under the hull, so about the hull width, less where the charge misses the belly."),
             destroy_share: (value: 0.5, source: "estimate", confidence: estimate, notes: "FM 20-32 ch. 3: full-width mines are made to give a catastrophic kill through the belly, but not when the track runs straight over the mine."),
             immobilise_share: (value: 0.4, source: "estimate", confidence: estimate)),
+        (id: "at_scatterable", name: "AT MINE, SCATTERABLE (M73 RAAMS)", fuze: full_width, in_service: (from: 1980),
+            effective_width_m: (value: 2.0, source: "as at_full_width: a magnetic fuze fires under the whole hull (FM 20-32 (1998) ch. 7)", confidence: low),
+            destroy_share: (value: 0.3, source: "estimate", confidence: estimate, notes: "A small self-forging-fragment mine (about 1.7 kg): it holes the belly but carries a fraction of a TM-72's charge."),
+            immobilise_share: (value: 0.6, source: "estimate", confidence: estimate)),
     ],
     kits: [
         (id: "plough_b", name: "MINE PLOUGH", kind: plough, in_service: (from: 1985),

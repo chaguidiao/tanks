@@ -27,6 +27,17 @@
                 after_missions: 3,
                 displace_s: (value: 300, source: "estimate: ATP 3-09.50 ch. 2 survivability moves; the M109A6 emplaces and lays itself in under a minute, the rest is march order and a move of a few hundred metres", confidence: estimate),
                 move_m: (value: 800, source: "estimate: ATP 3-09.50 ch. 2, a battery moves out of the area an enemy radar has located (hundreds of metres to a few kilometres); the self-locating M109A6 can go further, but stays inside its position area", confidence: estimate),
+            ),
+            // TODO D9: RAAMS scatterable anti-tank mines (FM 20-32 (1998) ch. 7). No Red row: the
+            // Soviet remote-mining shells and rockets are left to a later data pass.
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
             )),
         (id: "sph152_btry", name: "152 MM SP BATTERY", mirrors: "2S3 Akatsiya battery (6 guns)",
             in_service: (from: 1971),
