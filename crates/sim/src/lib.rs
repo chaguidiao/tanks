@@ -2144,6 +2144,33 @@ impl Sim {
             let g = Ground::new(&self.map, &self.data.terrain);
             self.air.air_defence(&mut ctx, &g);
         }
+        self.air_marks(tick, events);
+    }
+
+    /// Smoke marks for CAS (plan AIR-SUPPORT §3.3, decision #10; JP 3-09.3 marks): a request
+    /// with a SMOKE mark asks the side's first battery with smoke rounds for one marking round
+    /// per pass, called so that it fires before the pass's coordination corridor opens (the
+    /// FDC delay and the corridor lead ahead of the pass) and lands as the flight runs in.
+    fn air_marks(&mut self, tick: u64, events: &mut Vec<Event>) {
+        let lead = self.data.air.corridor_lead_s.get();
+        for i in 0..self.air.assets.len() {
+            let Some((target, due)) = self.air.assets[i].mark_wanted() else { continue };
+            let side = self.air.assets[i].side;
+            let Some(bi) = self.batteries.iter().position(|b| b.side == side && b.smoke > 0) else { continue };
+            let d = &self.data.fires.batteries[self.batteries[bi].def];
+            let call_at = due.saturating_sub(
+                ((d.fdc_delay_s.get() + lead + self.data.air.mark_margin_s.get()) * TICK_HZ as f64) as u64,
+            );
+            if tick < call_at {
+                continue;
+            }
+            self.air.assets[i].marked_pass = Some(due);
+            let report = match self.batteries[bi].call(d, target, FireKind::Smoke, 1, tick) {
+                Ok(eta_s) => FireReport::Accepted { eta_s },
+                Err(why) => FireReport::Denied(why),
+            };
+            events.push(Event::FireSupport { side, battery: bi as u32, at: target, report });
+        }
     }
 
     fn with_air_ctx(&mut self, tick: u64, events: &mut Vec<Event>, f: impl FnOnce(&mut air::Air, &mut air::Ctx)) {

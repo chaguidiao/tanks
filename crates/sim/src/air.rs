@@ -228,6 +228,22 @@ pub struct Asset {
     pub check_fire_sent: Vec<u32>,
     /// ON STATION reported for the present task.
     pub on_station_sent: bool,
+    /// Tick of the pass a smoke marking round was last called for (plan §3.3).
+    pub marked_pass: Option<u64>,
+}
+
+impl Asset {
+    /// A pass that wants a smoke marking round: its target and the tick the pass starts (the
+    /// flight's arrival, or its next pass on station).
+    pub fn mark_wanted(&self) -> Option<(Vec2, u64)> {
+        let Some(AirRequest::Cas { target, mark: AirMark::Smoke, .. }) = self.task else { return None };
+        let due = match self.state {
+            AssetState::EnRoute { at } if self.fixed_wing => at,
+            AssetState::OnStation { .. } if self.fixed_wing && self.passes_left > 0 => self.next_pass?,
+            _ => return None,
+        };
+        (self.marked_pass != Some(due)).then_some((target, due))
+    }
 }
 
 /// An air defence missile in flight.
@@ -462,6 +478,7 @@ impl Air {
                     gun_full: stock,
                     check_fire_sent: Vec::new(),
                     on_station_sent: false,
+                    marked_pass: None,
                 });
             }
         }
@@ -488,6 +505,7 @@ impl Air {
             h.u64(a.next_pass.unwrap_or(u64::MAX));
             h.u32(a.lost);
             h.u32(a.damaged);
+            h.u64(a.marked_pass.unwrap_or(u64::MAX));
         }
         for m in &self.missiles {
             h.u64(m.target as u64);

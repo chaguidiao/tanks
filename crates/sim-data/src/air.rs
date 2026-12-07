@@ -364,6 +364,8 @@ pub struct AirModel {
     pub acquire_radius_m: Stat<f64>,
     /// An own smoke cloud within this distance of the target marks it (m).
     pub mark_radius_m: Stat<f64>,
+    /// A smoke marking round is fired this long before the pass's coordination corridor opens (s).
+    pub mark_margin_s: Stat<f64>,
     /// Time to pass a brief to aircraft already on station (s).
     pub brief_s: Stat<f64>,
     /// Interval between the aircraft of a pair on the run (s).

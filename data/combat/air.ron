@@ -31,6 +31,8 @@
     acquire_radius_m: (value: 400.0, source: "estimate", confidence: estimate,
         notes: "JP 3-09.3: aircrew attack the target described by the controller; one further off is not the briefed target."),
     mark_radius_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "JP 3-09.3 marks: a mark is useful when the target is described from it."),
+    mark_margin_s: (value: 15.0, source: "estimate", confidence: estimate,
+        notes: "JP 3-09.3: the mark is timed to the attack; here it is fired just before the corridor's check fire begins, so it is on the ground as the flight runs in."),
     brief_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Passing the CAS brief to a flight already on station."),
     trail_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "The second aircraft follows the leader in trail."),
     reattack_s: (value: 150.0, source: "estimate", confidence: estimate,
