@@ -162,10 +162,30 @@ pub fn built_up(map: &terrain::bake::BakedMap, obj: &ObjectiveDef, u: &sim_data:
         >= u.min_buildings
 }
 
-/// Clearing bound points across the objective along `dir`, from the near edge to the far edge,
-/// each on the street nearest the bound line (a point inside a block may have no foot route).
-pub fn clearing_bounds(map: &terrain::bake::BakedMap, obj: &ObjectiveDef, dir: f64, bound_m: f64) -> Vec<Vec2> {
-    let r = obj.radius_m * 0.85;
+/// Lateral offsets of the objective's clearing sectors across the direction of attack (m), the
+/// centre sector first, then outwards (FM 3-06.11 (2002) ch. 4: the objective is divided into
+/// sectors and each is cleared; TODO I11). One sector, down the centre, without a sector width.
+pub fn sector_offsets(obj: &ObjectiveDef, u: &sim_data::UrbanDoctrine) -> Vec<f64> {
+    let Some(w) = u.sector_width_m.as_ref().map(|w| w.get()).filter(|w| *w > 0.0) else { return vec![0.0] };
+    let span = 2.0 * obj.radius_m * 0.85;
+    let n = (span / w).round().max(1.0) as usize;
+    let mut out: Vec<f64> = (0..n).map(|k| (k as f64 - (n as f64 - 1.0) / 2.0) * w).collect();
+    out.sort_by(|a, b| a.abs().total_cmp(&b.abs()).then(a.total_cmp(b)));
+    out
+}
+
+/// Clearing bound points across the objective along `dir`, `lateral` m to the right of its centre
+/// line, from the near edge to the far edge, each on the street nearest the bound line (a point
+/// inside a block may have no foot route).
+pub fn clearing_bounds(
+    map: &terrain::bake::BakedMap,
+    obj: &ObjectiveDef,
+    dir: f64,
+    bound_m: f64,
+    lateral: f64,
+) -> Vec<Vec2> {
+    let r0 = obj.radius_m * 0.85;
+    let r = libm::sqrt((r0 * r0 - lateral * lateral).max(0.0)).max(bound_m / 2.0);
     let n = ((2.0 * r) / bound_m).ceil().max(1.0) as usize;
     let street: Vec<Vec2> = map
         .features
@@ -176,7 +196,7 @@ pub fn clearing_bounds(map: &terrain::bake::BakedMap, obj: &ObjectiveDef, dir: f
         .collect();
     (0..=n)
         .map(|k| {
-            let b = slot_position(obj.centre, dir, (0.0, -r + 2.0 * r * k as f64 / n as f64));
+            let b = slot_position(obj.centre, dir, (lateral, -r + 2.0 * r * k as f64 / n as f64));
             street
                 .iter()
                 .copied()
@@ -188,14 +208,14 @@ pub fn clearing_bounds(map: &terrain::bake::BakedMap, obj: &ObjectiveDef, dir: f
 }
 
 /// The squads' plan (FM 3-06.11 (2002) ch. 4: clear by blocks; ATP 3-06 (2022)): at each bound
-/// line take the buildings covering the direction of attack, hold while they are searched, then
-/// bound on.
-pub fn clearing_plan(bounds: &[Vec2], dir: f64, u: &sim_data::UrbanDoctrine) -> Plan {
+/// line take the buildings covering the direction of clearing, hold while they are searched, then
+/// bound on. Step ids from `first`.
+pub fn clearing_plan(bounds: &[Vec2], dir: f64, u: &sim_data::UrbanDoctrine, first: u16) -> Plan {
     let steps = bounds
         .iter()
         .enumerate()
         .map(|(k, &at)| {
-            let mut s = PlanStep::new(CLEAR_STEP + k as u16, at);
+            let mut s = PlanStep::new(first + k as u16, at);
             s.actions = vec![StepAction::OccupyBuildings { radius_m: u.clear_bound_m.get() * 0.75, facing: dir }];
             s.wait = Some(ConditionSet {
                 all: false,
@@ -234,14 +254,19 @@ pub fn intersections(map: &terrain::bake::BakedMap, centre: Vec2, radius: f64) -
 /// intersection to intersection one bound behind the squads. Each step holds until the squads
 /// have reached the bound two ahead (`PlatoonAt`), so the tanks never pass the infantry; a
 /// timeout lets them go on if the squads are lost. The tanks face down the street they cover.
-/// Replaces the objective step of an assault plan.
+/// Replaces the objective step of an assault plan. `first` is the squads' first bound step id;
+/// `edge` the lateral offset of the overwatch outside the near edge, none for a sector taken up
+/// from inside the objective (TODO I11).
+#[allow(clippy::too_many_arguments)]
 pub fn town_legs(
     plan: &mut Plan,
     bounds: &[Vec2],
     junctions: &[Vec2],
     squads: crate::picture::PlatoonId,
+    first: u16,
     obj: &ObjectiveDef,
     dir: f64,
+    edge: Option<f64>,
     u: &sim_data::UrbanDoctrine,
 ) {
     plan.steps.retain(|s| s.id != OBJ_STEP);
@@ -258,15 +283,17 @@ pub fn town_legs(
     let hold = |step: usize| ConditionSet {
         all: false,
         conditions: vec![
-            TriggerCondition::PlatoonAt { platoon: squads, step: CLEAR_STEP + step.min(n - 1) as u16 },
+            TriggerCondition::PlatoonAt { platoon: squads, step: first + step.min(n - 1) as u16 },
             TriggerCondition::Elapsed { s: timeout },
         ],
     };
-    let mut edge = PlanStep::new(TOWN_STEP, slot_position(obj.centre, dir, (0.0, -(obj.radius_m + 150.0))));
-    edge.leg = LegSettings { formation: Some(sim_data::Formation::Line), ..LegSettings::default() };
-    edge.actions = vec![StepAction::OccupyBp { radius_m: 150.0, facing: dir, kind: PositionKind::HullDown }];
-    edge.wait = Some(hold(1));
-    plan.steps.push(edge);
+    if let Some(lateral) = edge {
+        let mut e = PlanStep::new(TOWN_STEP, slot_position(obj.centre, dir, (lateral, -(obj.radius_m + 150.0))));
+        e.leg = LegSettings { formation: Some(sim_data::Formation::Line), ..LegSettings::default() };
+        e.actions = vec![StepAction::OccupyBp { radius_m: 150.0, facing: dir, kind: PositionKind::HullDown }];
+        e.wait = Some(hold(1));
+        plan.steps.push(e);
+    }
     for (k, &b) in bounds.iter().enumerate() {
         let at = junctions
             .iter()
@@ -395,4 +422,30 @@ pub fn breach_legs(plan: &mut Plan, lane: &BreachLane, breacher: bool, lateral: 
     }
     plan.steps.insert(i, far);
     plan.steps.insert(i, near);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stat(v: f64) -> sim_data::Stat<f64> {
+        sim_data::Stat { value: v, source: "test".into(), confidence: sim_data::Confidence::Estimate, notes: None }
+    }
+
+    /// A 650 m objective in 400 m sectors (FM 3-06.11 ch. 4): three sectors, centre first.
+    #[test]
+    fn objective_is_cut_into_sectors_centre_first() {
+        let mut u = sim_data::UrbanDoctrine {
+            min_buildings: 12,
+            clear_bound_m: stat(250.0),
+            clear_hold_s: stat(30.0),
+            intersection_snap_m: stat(120.0),
+            remount_quiet_s: stat(180.0),
+            sector_width_m: Some(stat(400.0)),
+        };
+        let obj = ObjectiveDef { name: "TOWN".into(), centre: [0.0, 0.0], radius_m: 650.0 };
+        assert_eq!(sector_offsets(&obj, &u), vec![0.0, -400.0, 400.0]);
+        u.sector_width_m = None;
+        assert_eq!(sector_offsets(&obj, &u), vec![0.0]);
+    }
 }

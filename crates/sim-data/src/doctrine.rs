@@ -168,6 +168,12 @@ pub struct UrbanDoctrine {
     pub intersection_snap_m: Stat<f64>,
     /// The squads remount once the objective has been quiet this long after consolidation (s).
     pub remount_quiet_s: Stat<f64>,
+    /// Width of one clearing sector across the direction of attack (m; TODO I11). The objective
+    /// is divided into sectors of about this width; each squad platoon clears one, then the next
+    /// still open, and the attack consolidates once every sector is cleared. None: one lane
+    /// down the centre.
+    #[serde(default)]
+    pub sector_width_m: Option<Stat<f64>>,
 }
 
 /// Course-of-action choice (TODO F1; DESIGN.md §9.1): the commander scores templated courses of
