@@ -51,7 +51,7 @@ The whole plan is one radio order. Everything it says to do later happens withou
 | | Row | Contents |
 |---|---|---|
 | <span class="pinref">1</span> | **LEG TO CP** | Settings for the leg *arriving* at this CP: **SPEED**, **FORMATION**, **TECHNIQUE**, **WEAPONS**, **ON CONTACT**, **ON AMBUSH** (rockets or missiles from close range: **REVERSE OUT** by default, **DRIVE THROUGH**, or **HALT AND FIGHT**), **BUILT-UP** (tanks without dismounts **AVOID** villages and towns by default; **ENTER** drives through), **NO EFFECT** (rounds hit without effect: **SHIFT FIRE** to another target by default, or **STAY ON** it), **ON OBSTACLE** (**BYPASS**, **BREACH** or **HALT**, see {{ch:Obstacles and breaching}}). **KEEP** = don't change. The card's **ON CONTACT** list holds ON AMBUSH, BUILT-UP, NO EFFECT and ON OBSTACLE too, for the platoon now. The settings take effect as the lead section passes the previous CP |
-| <span class="pinref">2</span> | **AT CP** | Actions, in order, on arrival: **FACE…** (a bearing), **OCCUPY BP** (hull-down or turret-down, facing a direction; the plan holds until the BP is reported set), **SMOKE SCREEN**, **ENGINE SMOKE ON/OFF**, **FIRE SMOKE AT…** (tank smoke rounds), **CALL FOR FIRE AT** (HE or smoke), **REPORT**; for a platoon of carriers **DISMOUNT** and **MOUNT** (the plan holds until the squads are out or aboard); for a dismount platoon only **OCCUPY BUILDING** (the house at or next to the CP), **OCCUPY BUILDINGS FACING…** (one squad to each house within 200 m that sees the direction you click), **CALL FOR FIRE AT** and **REPORT** |
+| <span class="pinref">2</span> | **AT CP** | Actions, in order, on arrival: **FACE…** (a bearing), **OCCUPY BP** (hull-down or turret-down, facing a direction; the plan holds until the BP is reported set), **SMOKE SCREEN**, **ENGINE SMOKE ON/OFF**, **FIRE SMOKE AT…** (tank smoke rounds), **CALL FOR FIRE AT** (HE or smoke), **REQUEST AIR** (an air asset on a clicked target), **REPORT**; for a platoon of carriers **DISMOUNT** and **MOUNT** (the plan holds until the squads are out or aboard); for a dismount platoon only **OCCUPY BUILDING** (the house at or next to the CP), **OCCUPY BUILDINGS FACING…** (one squad to each house within 200 m that sees the direction you click), **CALL FOR FIRE AT** and **REPORT** |
 | <span class="pinref">3</span> | **WAIT** | Hold at the CP until a condition is met (next table). A CP with no actions and no wait is a pass-through: the formation flows through it |
 | <span class="pinref">4</span> | **ON RELEASE** | Actions to run when the wait ends, before the next leg: the classic "on HAMMER: smoke, fire, go" |
 | <span class="pinref">5</span> | **IF ON LEG** | A **branch**: if a condition happens while on the leg to this CP or while waiting here, continue at another CP instead. A branch is carried out at once, even in the middle of a contact or ambush drill, and the platoon does not halt for contact again for a minute while it leaves (it still returns fire). It waits only for a dismount or mount in progress, so no squad is left behind |
@@ -195,9 +195,9 @@ Right-click with a short press moves the selection. **Hold** the right button fo
 
 | Clicked on | Menu items |
 |---|---|
-| Ground | **MOVE HERE** (with the current speed), **MOVE HERE AT** ▸ speed, **ADD CP**, **BATTLE POSITION HERE**, **SMOKE ROUNDS HERE**, **CALL FOR FIRE** ▸ HE / smoke, **DRAW** ▸ phase line / objective / TRP, **LOS FROM HERE**, **VIEWSHED HERE**, **NEXT ORDER** ▸ timing, **ORDERS** ▸ halt, posture lists, smoke, reverse, ammunition, break contact |
+| Ground | **MOVE HERE** (with the current speed), **MOVE HERE AT** ▸ speed, **ADD CP**, **BATTLE POSITION HERE**, **SMOKE ROUNDS HERE**, **CALL FOR FIRE** ▸ HE / smoke, **REQUEST AIR** ▸ asset, **DRAW** ▸ phase line / objective / TRP, **LOS FROM HERE**, **VIEWSHED HERE**, **NEXT ORDER** ▸ timing, **ORDERS** ▸ halt, posture lists, smoke, reverse, ammunition, break contact |
 | Own vehicle | **SELECT PLATOON**, **SELECT VEHICLE**, **DATA SHEET**, **EDIT PLAN**, **CLEAR PLAN**, **ORDERS** ▸ |
-| Contact | **ENGAGE**, **CALL FOR FIRE ON**, **SMOKE ROUNDS ON**, **LOS TO** |
+| Contact | **ENGAGE**, **CALL FOR FIRE ON**, **REQUEST AIR ON**, **SMOKE ROUNDS ON**, **LOS TO** |
 | Graphic | **MOVE TO**, **CALL FOR FIRE ON**, **LOS FROM HERE**, **MOVE GRAPHIC**, **RADIUS** ±100 M, **TURN 45°**, **DELETE** |
 | Plan checkpoint / leg | The checkpoint menu ({{ch:Checkpoint plans}}) / **INSERT CP HERE** and the leg settings |
 
@@ -300,6 +300,58 @@ Artillery **smoke** lays a large white-phosphorus screen (about 45 m across per 
 
 The enemy's commander uses artillery the same way. Expect fire on positions it has reported.
 
+# Air support and air defence
+
+Some scenarios, and quick battles with **AIR SUPPORT** set, give a side attack aircraft or attack helicopters on call. They are crewed aircraft only: a pair of close air support jets (A-10A or A-10C; Su-25 for Red) or a team of two attack helicopters (AH-1F, AH-64A or AH-64D; Mi-24V, Ka-50 or Ka-52 for Red), by date. They are not platoons: you ask for them over the radio, and their crews fly and find the target themselves.
+
+## The AIR SUPPORT box
+
+Under the FIRE SUPPORT box each asset has two lines and three buttons, for example `HOG  2 × A-10A` and `ON CALL · 2 SORTIES · ANTI-ARMOUR`:
+
+| State | Meaning |
+|---|---|
+| `ON CALL` | Can be tasked; the response time starts with your request |
+| `EN ROUTE, ON STATION IN 3 MIN` | Tasked and on its way |
+| `ON STATION, 18 MIN PLAYTIME` | Over the battle; jets fly passes, helicopters hold their battle position |
+| `RETURNING` / `REARMING, 20 MIN` | Sortie over; it is on call again after the turnaround if sorties are left |
+| `NO SORTIES LEFT` / `LOST` | Done for this battle |
+
+**REQUEST** (<kbd>Shift</kbd>+<kbd>Y</kbd>), **ABORT** (<kbd>Shift</kbd>+<kbd>X</kbd>) and **RTB** (<kbd>Shift</kbd>+<kbd>R</kbd>, return to base) act on that asset. The context menu has **REQUEST AIR** on the ground and **REQUEST AIR ON** on a contact, one line per asset. A checkpoint plan can request air on arrival: **AT CP** ▸ **REQUEST AIR** ▸ asset, then click the target.
+
+## Close air support (jets)
+
+1. **REQUEST** (or <kbd>Shift</kbd>+<kbd>Y</kbd>; <kbd>Tab</kbd> steps to the next asset).
+2. Set the **MARK** with <kbd>[</kbd>: **NONE** (the crew is talked onto the target), **SMOKE** (your battery fires one white-phosphorus marking round just before each pass, if it has smoke rounds and is free) or **LASER** (a ground laser designator spots the target, from 1982; only then does an A-10C drop laser-guided bombs).
+3. **DANGER CLOSE** with <kbd>]</kbd>: the request is refused if any of your units is inside the weapons' risk-estimate distance from the target (425 m for 500 lb bombs) unless you accept it.
+4. LMB the target.
+
+`TO HOG: IMMEDIATE CAS, GRID 044 014, MARK SMOKE, OVER.` → `HOG: COPY. ON STATION IN 4 MINUTES.` The flight runs in low from the initial point, parallel to your front where it can and away from known air defence: `HOG1: IN, HEADING 2800.` Each aircraft pops up, searches round the briefed point and releases only on a target it sees within about 400 m of it: `HOG1: TALLY.` If it sees nothing it makes a dry pass (`NO TALLY, RE-ATTACKING.`), and if one of your units is inside the risk distance at release it holds (`ABORTING, FRIENDLIES.`). After each pass `HOG1: OFF, 3 PASSES REMAINING.`; the flight re-attacks a few minutes later from another direction, and goes home when its stores, passes or playtime are used up (`WINCHESTER`, `BINGO`).
+
+The crew picks the store by target: the gun or Maverick against armour, bombs and rockets against infantry and soft targets. Bombs burst like heavy artillery and hurt friend and foe alike.
+
+**Check fire.** While a pass is on, an amber corridor (`ACA HOG CHECK FIRE`) runs from the initial point through the target to the egress. Your battery holds any mission whose line of fire crosses it (`CHECK FIRE, AIRCRAFT ON THE GUN-TARGET LINE. HOLDING.`) and fires it after the aircraft are out.
+
+**ABORT** before the release point means no release on that pass; the flight stays on station for your next request.
+
+## Attack helicopters
+
+1. **REQUEST** the team, LMB the **engagement area** (EA, a 500 m circle where you want the enemy killed).
+2. LMB a **battle position**, or press <kbd>Enter</kbd> and the team picks its own: firing positions masked from the EA at a low hover, from which a short climb gives a view of it, a few hundred metres apart and clear of power lines.
+
+`SABRE: ON STATION, IN POSITION.` The map shows `EA SABRE`, the battle position `BP SABRE` and each firing position (`FP`). Each helicopter hides at a masked hover, rises to see over the crest, fires a missile or two (guiding it to impact if it is wire- or radio-guided), drops back down and shifts to another firing position. It is exposed only while it is up. The team goes home when it runs out of missiles or fuel and comes back after rearming if it has sorties left.
+
+## Being attacked from the air, and air defence
+
+A helicopter that shows itself is a target like any vehicle: tank guns, autocannon and machine guns engage it within range. Jets are left to the air defence: ZSU-23-4 and Tunguska guns, Strela-10 and Tunguska missiles, M163 VADS, and Stinger or Igla teams (Strela-3 before 1983). Their radars or crews pick up aircraft over their minimum height; their fire damages an aircraft (it breaks off and goes home) or shoots it down: `HOG: HOG2 SHOT DOWN.` Flares spoil some infrared missiles. Hostile aircraft appear with an air frame (an arch for your own, a pointed arch for the enemy) and a jet or rotor (bow tie) icon with an **A** for attack.
+
+A platoon attacked from the air reports it (`AIR ATTACK, …`) and runs the **react to air attack** drill: by default it **DISPERSES** off the line of the attack, opens its intervals and returns fire, then goes on. Set **ON CONTACT** ▸ **ON AIR ATTACK** to **CONTINUE** to keep going instead, per leg in a plan as well; **AIR ATTACK** is also a plan branch condition.
+
+The commander AI asks for its aircraft too: CAS on fresh contacts on the objective it attacks (marked with smoke if its battery has any), attack helicopters on the enemy closing on the position it defends. It never accepts danger close.
+
+## Power lines
+
+Some maps (the generated *river valley*) have overhead power lines: a thin line with pylon dots, and close in `WIRES 20M`. They do not stop sight or movement on the ground. Helicopters climb over the wires to cross a line, which exposes them for a moment, and never hover next to one.
+
 # Smoke
 
 Smoke blocks sight, and sight decides everything. The game models four sources:
@@ -378,6 +430,10 @@ Routes are planned round the obstacles you know of. A platoon that meets one on 
 A platoon halted at an obstacle goes on by itself once a lane through it is open, whoever cut it. The plan branch condition **OBSTACLE** lets a plan switch to another route when the platoon meets one.
 
 Obstacles are meant to be **covered by fire**: the defender watches them, and a breach under fire is costly. Do it as the manuals say: suppress the defenders (overwatch, artillery), obscure the breach with smoke, then reduce the obstacle and push through.
+
+The computer's commanders do the same. An attacking commander that knows of an obstacle across its approach (seen, met, or **reported** in the briefing: recce has found it, and it is on the map from the start) and has a platoon with a plough, a roller or engineers plans a **deliberate breach**: the breach platoon goes for the point of breach with ON OBSTACLE: BREACH, the others wait hull-down about 500 m short of the obstacle and overwatch, smoke is called beyond the point of breach as the breach platoon closes, and its fire missions go first on the enemy covering the breach; the others follow through the lane once it is open (or after 15 minutes). A defending commander picks the position that watches its own obstacles, and calls fire first on any enemy held at them.
+
+In a quick battle with **SUPPORT** set for the defender, the minefield is laid on the attacker's route where the defence on the objective can see it, and bridges on that route are prepared for demolition, blown when the enemy comes within 600 m. A bridge is never prepared if blowing it would leave the attacker no way onto the objective (a ford or another bridge must remain).
 
 **Bridges** carry a load class (MLC, shown when zoomed in on a bridge that has its own). A tank heavier than the class does not plan over it. A defender may have a bridge prepared for demolition: it is blown at a set time, on a code word, or when the enemy comes close, and the drill then plans round to another crossing.
 
@@ -603,7 +659,7 @@ Every row works like the scenario editor's: click or <kbd>→</kbd>/<kbd>=</kbd>
 | **PLATOON 1–4** | Platoon type (tank, mechanised with squads, scouts) and vehicle. **AUTO** is the side's standard vehicle for the year; you may pick any vehicle of the class in service that year, including the other side's, or a configuration from the workshop |
 | **STRENGTH**, **MIX** | The enemy's size against yours. **DOCTRINAL** uses the planning ratio for the mission (an attacker wants 3:1 against a prepared defence, FM 3-90-1); **WEAK**, **STRONG** and **EVEN** move it. The mix is tanks, mechanised or combined arms (with a recon element ahead when the enemy attacks) |
 | **TANKS**, **MECHANISED** | The enemy's vehicle for those platoons, **AUTO** or your choice |
-| **SUPPORT** | Artillery for either side, and a minefield in front of whichever side defends |
+| **SUPPORT** | Artillery for either side, and for whichever side defends a minefield on the attacker's route and bridges on it prepared for demolition (see Obstacles and breaching) |
 | **ASSISTS** | **FAST REPORTS** (your reports and orders take the doctrine's shortest delay), **FULL RESUPPLY** (an unlimited supply point behind your start), **SHORT BATTLE** (20 minutes, the forces closer). Assists never show you anything your crews have not reported, and every briefing and result lists them |
 
 **L** or the small box at the left of a row locks it; **RANDOMISE** (<kbd>R</kbd>) rolls every unlocked row. The preview generates the battle in the background as you change rows: the objective, your start (blue) and an arrow for the enemy's direction, with the briefing below. The enemy's positions are for you to find out. **START** (<kbd>Enter</kbd>) opens the game in the planning phase, as a scenario does. **SAVE SCENARIO** writes the generated battle to the scenario list (as `<ID>-CUSTOM`), where the scenario editor can change it.

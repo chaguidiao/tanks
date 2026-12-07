@@ -233,6 +233,16 @@ fn river_valley_has_lakes_hedgerows_and_a_railway_and_validates() {
     let f = &pkg.features;
     assert!(!f.lakes.is_empty() && f.lakes.len() <= 7, "lakes {}", f.lakes.len());
     assert_eq!(f.railways.len(), 1);
+    // AS7: two power lines on straight spans no longer than the recipe's span, inside the map.
+    assert_eq!(f.power_lines.len(), 2);
+    for l in &f.power_lines {
+        assert!(l.points.len() > 10);
+        for s in l.points.windows(2) {
+            let d = (s[1][0] - s[0][0]).hypot(s[1][1] - s[0][1]);
+            assert!(d <= 350.0 + 1e-6 && d > 1.0, "span {d}");
+        }
+        assert!(l.points.iter().all(|p| (0.0..=8000.0).contains(&p[0]) && (0.0..=8000.0).contains(&p[1])));
+    }
     let hedge = ds.terrain.landcover_id("hedgerow").unwrap();
     let share = pkg.landcover.data.iter().filter(|&&c| c == hedge).count() as f64 / pkg.landcover.data.len() as f64;
     assert!((0.005..0.08).contains(&share), "hedgerow share {share}");
@@ -257,7 +267,7 @@ fn v1_recipes_validate() {
     let classes = workflow::mobility_classes(&ds);
     for (preset, seed) in [("rolling-farmland", 42), ("wooded-uplands", 7)] {
         let (recipe, text) = workflow::load_recipe(&data, preset).unwrap();
-        assert!(recipe.stamps.is_none() && recipe.lakes.is_none() && recipe.rail.is_none());
+        assert!(recipe.stamps.is_none() && recipe.lakes.is_none() && recipe.rail.is_none() && recipe.power.is_none());
         assert_eq!(recipe.cover.hedgerow_share, 0.0);
         let p = GenParams { id: "v", name: "v", seed, size_m: 8000.0, cell_m: 4.0 };
         let pkg = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});

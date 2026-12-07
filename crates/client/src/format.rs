@@ -48,6 +48,11 @@ pub fn distance(m: f64) -> String {
     if m >= 1000.0 { format!("{:.1} KM", m / 1000.0) } else { format!("{:.0} M", m) }
 }
 
+/// An age in seconds as `45S` or `12 MIN`.
+pub fn age(s: f64) -> String {
+    if s < 120.0 { format!("{s:.0}S") } else { format!("{:.0} MIN", s / 60.0) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,10 +72,7 @@ mod tests {
         assert_eq!(parse_grid("BREAKING CONTACT, THREAT GRID 100 200."), Some([10050.0, 20050.0]));
         assert_eq!(parse_grid("GRID 04 005"), None);
         assert_eq!(parse_grid("SET IN BP."), None);
+        assert_eq!(age(45.2), "45S");
+        assert_eq!(age(720.0), "12 MIN");
     }
-}
-
-/// An age in seconds as `45S` or `12 MIN`.
-pub fn age(s: f64) -> String {
-    if s < 120.0 { format!("{s:.0}S") } else { format!("{:.0} MIN", s / 60.0) }
 }

@@ -364,6 +364,8 @@ pub struct AirModel {
     pub acquire_radius_m: Stat<f64>,
     /// An own smoke cloud within this distance of the target marks it (m).
     pub mark_radius_m: Stat<f64>,
+    /// A smoke marking round is fired this long before the pass's coordination corridor opens (s).
+    pub mark_margin_s: Stat<f64>,
     /// Time to pass a brief to aircraft already on station (s).
     pub brief_s: Stat<f64>,
     /// Interval between the aircraft of a pair on the run (s).
@@ -381,12 +383,31 @@ pub struct AirModel {
     pub unmasked_max_s: Stat<f64>,
     pub shots_per_position: u32,
     pub position_spacing_m: Stat<f64>,
-    /// Helicopters climb this far above wires to cross a power line (m).
+    /// Helicopters climb this far above wires to cross a power line (m), looking this far ahead
+    /// (s at their speed) for wires; firing positions keep this clear of power lines (m) (AS7).
     pub wire_clearance_m: Stat<f64>,
+    pub wire_lookahead_s: Stat<f64>,
+    pub wire_standoff_m: Stat<f64>,
     /// React to air attack: a release within this of a platoon member, or a helicopter firing at
     /// it, is an air attack on the platoon (m); distance a platoon disperses off the attack line.
     pub air_attack_radius_m: Stat<f64>,
     pub disperse_m: Stat<f64>,
+    /// Ground laser target designator with the side's terminal controller (the JTAC chain is
+    /// abstracted into the request, decision #4): a LASER mark cues the aircrew and lets them drop
+    /// laser-guided bombs. None = no laser marks.
+    #[serde(default)]
+    pub laser_designator: Option<LaserDesignatorDef>,
+}
+
+/// A ground laser target designator (plan AIR-SUPPORT §3.3).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LaserDesignatorDef {
+    pub name: String,
+    pub in_service: ServiceDates,
+    pub source: String,
+    pub confidence: crate::Confidence,
+    #[serde(default)]
+    pub notes: Option<String>,
 }
 
 /// Commander AI use of air support (plan §8; `DoctrinePack::air_support`).
@@ -450,7 +471,7 @@ mod tests {
     #[test]
     fn aircraft_load_with_dated_loads_and_resolve_to_targets() {
         let ds = ds();
-        for id in ["a10a", "su25", "ah1f", "ah64a", "ah64d", "mi24v", "ka50", "ka52"] {
+        for id in ["a10a", "a10c", "su25", "ah1f", "ah64a", "ah64d", "mi24v", "ka50", "ka52"] {
             let a = ds.aircraft(id).unwrap_or_else(|| panic!("{id}"));
             let year = a.in_service.from;
             let load = a.load_for(None, year).unwrap_or_else(|| panic!("{id}: a load in {year}"));

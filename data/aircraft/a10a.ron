@@ -1,10 +1,11 @@
-// Close air support aircraft mirroring the A-10A Thunderbolt II (operational October 1977).
+// Close air support aircraft mirroring the A-10A Thunderbolt II (operational October 1977; converted to the A-10C
+// between 2005 and 2011, so out of service after 2011).
 // Wikipedia, Fairchild Republic A-10 and GAU-8 Avenger (read December 2026). Plan AIR-SUPPORT §3.
 (
     id: "a10a",
     name: "A-10A",
     mirrors: "A-10A Thunderbolt II",
-    in_service: (from: 1977),
+    in_service: (from: 1977, to: 2011),
     kind: fixed_wing,
     length_m: (value: 16.3, source: "Wikipedia, A-10", confidence: low),
     span_m: (value: 17.5, source: "Wikipedia, A-10", confidence: low),

@@ -101,6 +101,9 @@ pub struct MineDef {
 pub enum KitKind {
     Plough,
     Roller,
+    /// A rocket-projected line charge (TODO D9; MICLIC class): fired from short of the obstacle,
+    /// it clears a lane of `lane_length_m` at once; more charges extend it.
+    LineCharge,
 }
 
 /// A mine plough or roller fitted to a tank (`UnitDef::kit`).
@@ -120,6 +123,16 @@ pub struct KitDef {
     /// Strikes a roller takes before it is wrecked (None for a plough).
     #[serde(default)]
     pub strikes: Option<Stat<f64>>,
+    /// Line charge: charges carried, length of lane one charge clears (m), time to set up and
+    /// fire once at the launch point (s), and how far short of the lane it is fired from (m).
+    #[serde(default)]
+    pub charges: Option<Stat<f64>>,
+    #[serde(default)]
+    pub lane_length_m: Option<Stat<f64>>,
+    #[serde(default)]
+    pub fire_s: Option<Stat<f64>>,
+    #[serde(default)]
+    pub standoff_m: Option<Stat<f64>>,
 }
 
 impl ObstacleModel {
@@ -155,6 +168,11 @@ impl ObstacleModel {
             }
         }
         for k in &self.kits {
+            if k.kind == KitKind::LineCharge
+                && (k.charges.is_none() || k.lane_length_m.is_none() || k.fire_s.is_none() || k.standoff_m.is_none())
+            {
+                return Err(format!("kit {}: a line charge needs charges, lane_length_m, fire_s and standoff_m", k.id));
+            }
             for v in [k.clear_pressure.get(), k.clear_full_width.get()] {
                 if !(0.0..=1.0).contains(&v) {
                     return Err(format!("kit {}: clearance shares must be in 0..1", k.id));

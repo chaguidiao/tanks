@@ -18,6 +18,7 @@ use sim_data::{
     WeatherDef,
 };
 use terrain::bake::BakedMap;
+use terrain::path::Pathfinder;
 use terrain::{Grid, Vec2};
 
 pub use forces::{PlatoonSpec, base_id};
@@ -48,6 +49,10 @@ const RADAR_BACK_M: f64 = 1500.0;
 /// coverage of the defending force).
 const MINEFIELD_OUT_M: f64 = 1100.0;
 const MINEFIELD_HALF_M: f64 = 300.0;
+/// Distances tried for the minefield, nearest the preferred first (m), and the observer's eye
+/// on the objective (a tank commander, m).
+const MINEFIELD_OUT_CHOICES_M: [f64; 5] = [MINEFIELD_OUT_M, 900.0, 1300.0, 700.0, 1500.0];
+const MINEFIELD_EYE_M: f64 = 2.4;
 /// Bridges on the attacker's route this far from the objective are prepared for demolition as
 /// reserve targets: blown when the enemy closes on them (TODO D10; FM 3-34.214 (2007) ch. 4,
 /// reserve demolitions; FM 3-90 (2023) ch. 6, obstacles turn or fix the enemy where the defence
@@ -406,8 +411,10 @@ fn air_defence_unit(
 }
 
 /// A minefield across the attacker's route `MINEFIELD_OUT_M` out from the objective.
+#[allow(clippy::too_many_arguments)]
 fn minefield(
     ds: &DataSet,
+    map: &BakedMap,
     orbat: &Orbat,
     year: i32,
     obj: Vec2,
@@ -416,13 +423,22 @@ fn minefield(
 ) -> Option<ObstacleDef> {
     let mine = orbat.mines.iter().filter_map(|m| ds.obstacles.mine(m)).find(|m| m.in_service.contains(year))?;
     // Where the attacker's route passes the minefield's distance, else on the axis.
-    let centre = route
-        .and_then(|r| {
-            r.iter().copied().min_by(|a, b| {
-                (dist(*a, obj) - MINEFIELD_OUT_M).abs().total_cmp(&(dist(*b, obj) - MINEFIELD_OUT_M).abs())
+    let at = |out_m: f64| {
+        route
+            .and_then(|r| {
+                r.iter().copied().min_by(|a, b| (dist(*a, obj) - out_m).abs().total_cmp(&(dist(*b, obj) - out_m).abs()))
             })
-        })
-        .unwrap_or_else(|| add(obj, toward, MINEFIELD_OUT_M));
+            .unwrap_or_else(|| add(obj, toward, out_m))
+    };
+    // Sited where the defence on the objective watches it (FM 90-7 (1994) ch. 1: an obstacle is
+    // covered by observed fire); the first distance from which the band's centre is seen.
+    let g = terrain::ground::Ground::new(map, &ds.terrain);
+    let seen = |c: Vec2| {
+        let s = terrain::los::sight(&g, obj, MINEFIELD_EYE_M, c, &[1.0]);
+        s.any() && s.transmittance > 0.2
+    };
+    let centre =
+        MINEFIELD_OUT_CHOICES_M.iter().map(|&d| at(d)).find(|c| seen(*c)).unwrap_or_else(|| at(MINEFIELD_OUT_M));
     let across = [toward[1], -toward[0]];
     Some(ObstacleDef {
         kind: "minefield".into(),
@@ -435,7 +451,17 @@ fn minefield(
 }
 
 /// Reserve demolitions on the bridges the attacker's route crosses inside the defence's depth.
-fn reserve_demolitions(map: &BakedMap, obj: Vec2, route: Option<&[Vec2]>) -> Vec<DemolitionDef> {
+/// A bridge is prepared only while the attacker keeps a way to the objective with every
+/// prepared bridge blown (a ford or another bridge): the obstacle turns or delays him, it never
+/// closes the battle (FM 3-90 (2023) ch. 6: obstacles shape the enemy into the engagement area;
+/// FM 3-34.214 (2007) ch. 4, reserve demolitions on the routes the defence must deny last).
+fn reserve_demolitions(
+    map: &BakedMap,
+    speed: &Grid<u8>,
+    obj: Vec2,
+    start: Vec2,
+    route: Option<&[Vec2]>,
+) -> Vec<DemolitionDef> {
     let Some(route) = route else { return Vec::new() };
     let on_route = |c: Vec2| {
         route.windows(2).any(|w| {
@@ -446,12 +472,34 @@ fn reserve_demolitions(map: &BakedMap, obj: Vec2, route: Option<&[Vec2]>) -> Vec
             dist(c, [a[0] + t * ab[0], a[1] + t * ab[1]]) < 40.0
         })
     };
-    map.bridges
-        .iter()
-        .map(|b| [b.centre[0] as f64, b.centre[1] as f64])
-        .filter(|c| (DEMOLITION_FROM_M..=DEMOLITION_TO_M).contains(&dist(*c, obj)) && on_route(*c))
-        .map(|c| DemolitionDef { at: pt(c), at_s: None, code_word: None, enemy_within_m: Some(DEMOLITION_TRIGGER_M) })
-        .collect()
+    let mut blown = speed.clone();
+    let mut pf = Pathfinder::new();
+    let cell = map.elevation.cell;
+    let mut out = Vec::new();
+    for b in &map.bridges {
+        let c = [b.centre[0] as f64, b.centre[1] as f64];
+        if !(DEMOLITION_FROM_M..=DEMOLITION_TO_M).contains(&dist(c, obj)) || !on_route(c) {
+            continue;
+        }
+        let keep: Vec<(u32, u8)> = b.cells.iter().map(|&i| (i, blown.data[i as usize])).collect();
+        for &(i, _) in &keep {
+            blown.data[i as usize] = 0;
+        }
+        if pf.find(&blown, cell, start, obj).is_some() {
+            out.push(DemolitionDef {
+                at: pt(c),
+                at_s: None,
+                code_word: None,
+                enemy_within_m: Some(DEMOLITION_TRIGGER_M),
+            });
+        } else {
+            // The only crossing left: not prepared.
+            for (i, v) in keep {
+                blown.data[i as usize] = v;
+            }
+        }
+    }
+    out
 }
 
 /// Generate the scenario. Configured vehicles come from `p.configs`; the result passes
@@ -535,7 +583,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let defender_obstacles =
         |f: &sim_data::ForceParams, o: &Orbat, year: i32, defends: bool, toward: Vec2, route: Option<&[Vec2]>| {
             (f.obstacles && defends)
-                .then(|| minefield(ds, o, year, obj, toward, route))
+                .then(|| minefield(ds, map, o, year, obj, toward, route))
                 .flatten()
                 .into_iter()
                 .collect::<Vec<_>>()
@@ -551,12 +599,12 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
         site.player_route.as_deref(),
     );
     let p_demo = if p.player.obstacles && p.mission == BattleMission::Defend {
-        reserve_demolitions(map, obj, site.enemy_route.as_deref())
+        reserve_demolitions(map, es, obj, site.enemy_zone, site.enemy_route.as_deref())
     } else {
         Vec::new()
     };
     let e_demo = if p.enemy.obstacles && matches!(p.mission, BattleMission::Attack | BattleMission::ReconInForce) {
-        reserve_demolitions(map, obj, site.player_route.as_deref())
+        reserve_demolitions(map, ps, obj, site.player_zone, site.player_route.as_deref())
     } else {
         Vec::new()
     };

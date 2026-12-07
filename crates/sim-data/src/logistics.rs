@@ -41,6 +41,11 @@ pub struct LogisticsModel {
     pub hitch_m: Stat<f64>,
     /// Repair of a mobility kill at the collection point (s).
     pub repair_mobility_s: Stat<f64>,
+    /// A supply truck sent to a supply point is reloaded from empty to a full load of its type
+    /// in this time (s), as far as the point holds it (TODO C5). `None` = trucks are not
+    /// reloaded.
+    #[serde(default)]
+    pub truck_reload_s: Option<Stat<f64>>,
 }
 
 impl LogisticsModel {

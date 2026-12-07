@@ -67,7 +67,14 @@ impl ScenarioEditor {
             .map(|k| self.def.sides[self.side].jammers[k].class.clone())
             .filter(|c| ds.comms.jammer(c).is_some_and(wanted));
         let class = selected
-            .or_else(|| ds.comms.jammers.iter().filter(|j| wanted(j)).find(|j| j.in_service.contains(year)).map(|j| j.id.clone()))
+            .or_else(|| {
+                ds.comms
+                    .jammers
+                    .iter()
+                    .filter(|j| wanted(j))
+                    .find(|j| j.in_service.contains(year))
+                    .map(|j| j.id.clone())
+            })
             .or_else(|| ds.comms.jammers.iter().find(|j| wanted(j)).map(|j| j.id.clone()))
             .or_else(|| ds.comms.jammers.first().map(|j| j.id.clone()));
         let Some(class) = class else {
@@ -317,7 +324,15 @@ impl ScenarioEditor {
                     f.line(p, edge(r.facing_deg - half), 1.0, style::TEXT_DIM);
                     f.line(p, edge(r.facing_deg + half), 1.0, style::TEXT_DIM);
                 }
-                f.line(p, [p[0] + 40.0 * r.facing_deg.to_radians().sin() as f32, p[1] - 40.0 * r.facing_deg.to_radians().cos() as f32], 1.5, c);
+                f.line(
+                    p,
+                    [
+                        p[0] + 40.0 * r.facing_deg.to_radians().sin() as f32,
+                        p[1] - 40.0 * r.facing_deg.to_radians().cos() as f32,
+                    ],
+                    1.5,
+                    c,
+                );
             }
         }
     }

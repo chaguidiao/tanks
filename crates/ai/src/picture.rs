@@ -495,6 +495,9 @@ pub enum AirMark {
     None,
     /// Own smoke near the target (a WP round from a battery, or existing smoke).
     Smoke,
+    /// A ground laser spot on the target (JP 3-09.3 marks): cues the aircrew and allows
+    /// laser-guided bombs. Needs the side's laser designator in service.
+    Laser,
 }
 
 /// A request to an air asset (plan AIR-SUPPORT §3.1, §4.1).

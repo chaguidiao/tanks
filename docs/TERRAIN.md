@@ -247,7 +247,7 @@ At tank scale, buildings matter as **LOS blockers, mobility obstacles and ambush
 ### 5.7 Obstacles and man-made features
 - Anti-tank ditches, berms, walls, dragon's teeth, minefields (scenario layer), craters (dynamic).
 - Each has mobility rules (step height, gap width vs. vehicle trench-crossing ability) and LOS height.
-- Power lines and pylons: display only (relevant for aviation later).
+- Power lines and pylons (`features/power_lines.geojson`: a pylon at each point, `wire_height_m` (lowest wire, sag included) and `pylon_height_m`): no effect on ground sight or movement; drawn on the map (a thin line with pylon dots, the wire height close in). Helicopters climb above the wires to cross a line and keep firing positions clear of it (AIR AS7). The generator adds lines only on recipes with a `power` block (`river-valley`); the OSM importer reads `power=line` / `minor_line`. Maps without lines keep their bake (the file is optional and hashed only when present).
 
 ### 5.8 Weather, season and time of day (runtime modifiers)
 Applied on top of the baked map without re-baking: soil moisture (rain → mud), leaf-on/off, snow cover (mobility, thermal contrast, tracks visible), fog/rain visibility, light level and thermal crossover.

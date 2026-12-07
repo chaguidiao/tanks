@@ -246,6 +246,15 @@ impl AuthoringPackage {
             }
             h.u8(r.props.tracks);
         }
+        for r in &f.power_lines {
+            h.u32(r.id);
+            for p in &r.points {
+                h.f64(p[0]);
+                h.f64(p[1]);
+            }
+            h.f32(r.props.wire_height_m);
+            h.f32(r.props.pylon_height_m);
+        }
         h.finish()
     }
 }

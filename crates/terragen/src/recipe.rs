@@ -19,6 +19,23 @@ pub struct Recipe {
     /// A railway across the map (TODO H2); none when absent.
     #[serde(default)]
     pub rail: Option<RailParams>,
+    /// Overhead power lines across the map (TODO AS7); none when absent.
+    #[serde(default)]
+    pub power: Option<PowerParams>,
+}
+
+/// Power lines (`terragen::power`; TERRAIN.md §5.7): lines between opposite map edges.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PowerParams {
+    /// Number of lines.
+    pub lines: u32,
+    /// Longest span between pylons (m).
+    pub span_m: f64,
+    /// Lowest wire height above ground, sag included (m).
+    pub wire_height_m: f64,
+    pub pylon_height_m: f64,
+    /// A line leaves its routed path by at most this before an angle pylon (m).
+    pub straight_tolerance_m: f64,
 }
 
 /// Stage 4 stamps (`terragen::stamps`): counts per km² and a size scale.

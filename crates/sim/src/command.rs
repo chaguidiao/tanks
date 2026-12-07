@@ -514,6 +514,8 @@ pub enum AirDeny {
     DangerClose,
     /// The request does not fit the asset (CAS to helicopters or attack by fire to jets).
     WrongTask,
+    /// A laser mark asked for and no laser designator in service.
+    NoLaser,
 }
 
 /// Air net traffic, in brevity terms (ATP 1-02.1; plan AIR-SUPPORT §9).

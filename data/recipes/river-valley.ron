@@ -1,5 +1,6 @@
 // A broad farmed river valley (TODO H2): hedged fields, ponds and lakes in closed hollows,
-// low swells and gullies for hull-down ground, a quarry or two, and a main railway line.
+// low swells and gullies for hull-down ground, a quarry or two, a main railway line and two
+// overhead power lines.
 // Exercises every generator stage; the v1 scenario maps (rolling-farmland, wooded-uplands,
 // market-town) do not use the H2 stages, so their maps and balance are unchanged.
 (
@@ -14,4 +15,8 @@
     stamps: Some((swells_per_km2: 1.5, basins_per_km2: 0.15, gullies_per_km2: 0.6, quarries_per_km2: 0.03, scale: 1.0)),
     lakes: Some((min_area_m2: 20000.0, max_area_m2: 250000.0, min_depth_m: 1.5, per_10km2: 1.0)),
     rail: Some((tracks: 2)),
+    // Two overhead lines (AIR AS7): 110 kV class, pylons some 30 m high on spans up to 350 m,
+    // wires sagging to about 20 m (open-source descriptions of European 110 kV lattice lines;
+    // estimate).
+    power: Some((lines: 2, span_m: 350.0, wire_height_m: 20.0, pylon_height_m: 30.0, straight_tolerance_m: 120.0)),
 )

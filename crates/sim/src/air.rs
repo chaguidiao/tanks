@@ -228,6 +228,22 @@ pub struct Asset {
     pub check_fire_sent: Vec<u32>,
     /// ON STATION reported for the present task.
     pub on_station_sent: bool,
+    /// Tick of the pass a smoke marking round was last called for (plan §3.3).
+    pub marked_pass: Option<u64>,
+}
+
+impl Asset {
+    /// A pass that wants a smoke marking round: its target and the tick the pass starts (the
+    /// flight's arrival, or its next pass on station).
+    pub fn mark_wanted(&self) -> Option<(Vec2, u64)> {
+        let Some(AirRequest::Cas { target, mark: AirMark::Smoke, .. }) = self.task else { return None };
+        let due = match self.state {
+            AssetState::EnRoute { at } if self.fixed_wing => at,
+            AssetState::OnStation { .. } if self.fixed_wing && self.passes_left > 0 => self.next_pass?,
+            _ => return None,
+        };
+        (self.marked_pass != Some(due)).then_some((target, due))
+    }
 }
 
 /// An air defence missile in flight.
@@ -462,6 +478,7 @@ impl Air {
                     gun_full: stock,
                     check_fire_sent: Vec::new(),
                     on_station_sent: false,
+                    marked_pass: None,
                 });
             }
         }
@@ -488,6 +505,7 @@ impl Air {
             h.u64(a.next_pass.unwrap_or(u64::MAX));
             h.u32(a.lost);
             h.u32(a.damaged);
+            h.u64(a.marked_pass.unwrap_or(u64::MAX));
         }
         for m in &self.missiles {
             h.u64(m.target as u64);
@@ -537,6 +555,9 @@ impl Air {
         }
         if Self::fit(ctx.world, a).is_empty() {
             return deny(ctx, a, AirDeny::Spent);
+        }
+        if matches!(req, AirRequest::Cas { mark: AirMark::Laser, .. }) && !laser_in_service(ctx, side) {
+            return deny(ctx, a, AirDeny::NoLaser);
         }
         // Danger close (ATP 3-09.32 risk-estimate distance at 0.1 % PI; JP 3-09.3): refused
         // unless the commander accepts it.
@@ -752,7 +773,8 @@ impl Air {
         if tick < np || !matches!(a.state, AssetState::OnStation { .. }) || a.passes_left == 0 {
             return;
         }
-        let Some(AirRequest::Cas { target, heading_deg, .. }) = a.task.clone() else { return };
+        let Some(AirRequest::Cas { target, heading_deg, mark, .. }) = a.task.clone() else { return };
+        let lased = mark == AirMark::Laser;
         let ad = &ctx.data.aircraft[a.aircraft];
         let model = &ctx.data.air;
         let fit = Self::fit(ctx.world, a);
@@ -798,7 +820,7 @@ impl Air {
         a.check_fire_sent.clear();
         for (n, &k) in fit.iter().enumerate() {
             let Some(s) = ctx.world.air[k].as_mut() else { continue };
-            let Some(store) = pick_store(ctx.ammo, &s.stores, infantry) else { continue };
+            let Some(store) = pick_store(ctx.ammo, &s.stores, infantry, lased) else { continue };
             s.active = false;
             // Start position: the IP, the leader first and the wingman `trail` seconds behind.
             let back = ip_m + n as f64 * trail * ad.flight.attack_mps.get();
@@ -1178,7 +1200,15 @@ impl Air {
         let g = Ground::new(ctx.map, &ctx.data.terrain);
         let (canopy, _) =
             g.canopy(pos[0].clamp(0.0, ctx.map.manifest.width_m()), pos[1].clamp(0.0, ctx.map.manifest.height_m()));
-        let wire = wire_height(ctx.map, t.pos, pos).map_or(0.0, |h| h + model.wire_clearance_m.get());
+        // Look ahead far enough to be over the wires before reaching them.
+        let ahead = if speed > 0.0 && d > 1.0 {
+            let reach = (d.min(speed * model.wire_lookahead_s.get())).max(1.0);
+            let u = unit(bearing(t.pos, goal));
+            [t.pos[0] + u[0] * reach, t.pos[1] + u[1] * reach]
+        } else {
+            pos
+        };
+        let wire = wire_height(ctx.map, t.pos, ahead).map_or(0.0, |h| h + model.wire_clearance_m.get());
         let alt_goal = if speed > 0.0 { alt_goal + canopy } else { alt_goal }.max(wire);
         let climb = fl.climb_mps.get().max((unmask_h - masked_h) / model.unmask_s.get().max(1.0)) * DT;
         let alt = s.alt + (alt_goal - s.alt).clamp(-climb, climb);
@@ -1450,7 +1480,9 @@ impl Air {
         let mut out = Vec::new();
         for a in self.assets.iter().filter(|a| a.fixed_wing) {
             let Some(AirRequest::Cas { target, mark, .. }) = &a.task else { continue };
-            let marked = *mark == AirMark::Smoke && smoke.iter().any(|c| dist(*c, *target) <= mark_radius);
+            // A laser spot is on the target itself (checked at the request); smoke must be near it.
+            let marked = *mark == AirMark::Laser
+                || (*mark == AirMark::Smoke && smoke.iter().any(|c| dist(*c, *target) <= mark_radius));
             for &k in &a.members {
                 if world.air[k].as_ref().is_some_and(|s| s.active) {
                     out.push((k, *target, marked));
@@ -1658,25 +1690,35 @@ pub fn apply_aircraft_hit(
     }
 }
 
+/// Whether the side's terminal controller has a laser designator in its equipment year.
+fn laser_in_service(ctx: &Ctx, side: SideId) -> bool {
+    let year = ctx.years.get(side.0 as usize).copied().unwrap_or(0);
+    ctx.data.air.laser_designator.as_ref().is_some_and(|l| l.in_service.contains(year))
+}
+
 /// The store a jet uses for its pass: against armour gun or missile first, against infantry
-/// bombs and rockets first (plan §3.4); laser-guided stores need a laser mark (not modelled, so
-/// never chosen).
-fn pick_store(ammo: &[AmmoDef], stores: &[(usize, u32)], infantry: bool) -> Option<usize> {
-    let rank = |m: DeliveryMode| match (m, infantry) {
-        (DeliveryMode::Missile, false) => 0,
-        (DeliveryMode::Gun, false) => 1,
-        (DeliveryMode::Rockets, false) => 2,
-        (DeliveryMode::Bomb, false) => 3,
-        (DeliveryMode::Bomb, true) => 0,
-        (DeliveryMode::Rockets, true) => 1,
-        (DeliveryMode::Gun, true) => 2,
-        (DeliveryMode::Missile, true) => 3,
+/// bombs and rockets first (plan §3.4); on a laser mark a laser-guided bomb before anything else;
+/// laser-guided stores are never used without one.
+fn pick_store(ammo: &[AmmoDef], stores: &[(usize, u32)], infantry: bool, lased: bool) -> Option<usize> {
+    let rank = |m: DeliveryMode, laser: bool| match (m, infantry) {
+        _ if laser => 0,
+        (DeliveryMode::Missile, false) => 1,
+        (DeliveryMode::Gun, false) => 2,
+        (DeliveryMode::Rockets, false) => 3,
+        (DeliveryMode::Bomb, false) => 4,
+        (DeliveryMode::Bomb, true) => 1,
+        (DeliveryMode::Rockets, true) => 2,
+        (DeliveryMode::Gun, true) => 3,
+        (DeliveryMode::Missile, true) => 4,
     };
     stores
         .iter()
         .enumerate()
-        .filter(|(_, (i, n))| *n > 0 && ammo[*i].delivery.as_ref().is_some_and(|d| !d.laser))
-        .min_by_key(|(si, (i, _))| (rank(ammo[*i].delivery.as_ref().expect("filtered").mode), *si))
+        .filter(|(_, (i, n))| *n > 0 && ammo[*i].delivery.as_ref().is_some_and(|d| lased || !d.laser))
+        .min_by_key(|(si, (i, _))| {
+            let d = ammo[*i].delivery.as_ref().expect("filtered");
+            (rank(d.mode, d.laser), *si)
+        })
         .map(|(si, _)| si)
 }
 
@@ -1727,7 +1769,7 @@ fn firing_positions(ctx: &Ctx, a: &Asset, centre: Vec2, radius: f64, bp: Option<
     }
     let scored: Vec<(Vec2, f64)> = cand
         .into_iter()
-        .filter(|&p| inside(p))
+        .filter(|&p| inside(p) && wire_distance(ctx.map, p) >= model.wire_standoff_m.get())
         .map(|p| {
             let masked = sight(&g, p, masked_h + sight_h, centre, &[1.0, 2.5]).fraction();
             let up = sight(&g, p, unmask_h + sight_h, centre, &[1.0, 2.5]).fraction();
@@ -1753,9 +1795,24 @@ fn firing_positions(ctx: &Ctx, a: &Asset, centre: Vec2, radius: f64, bp: Option<
     out
 }
 
-/// Highest power line wire crossed between two points (m above ground), if any (AS7).
-fn wire_height(_map: &terrain::BakedMap, _a: Vec2, _b: Vec2) -> Option<f64> {
-    None
+/// Highest power line wire crossed between two points (m above ground), if any (AS7; plan §7:
+/// helicopters cross wires only above them, never under).
+pub fn wire_height(map: &terrain::BakedMap, a: Vec2, b: Vec2) -> Option<f64> {
+    map.features
+        .power_lines
+        .iter()
+        .filter(|l| l.points.windows(2).any(|s| segment_distance(a, b, s[0], s[1]) < 0.5))
+        .map(|l| l.props.wire_height_m as f64)
+        .reduce(f64::max)
+}
+
+/// Distance from a point to the nearest power line (m); infinite on a map without lines.
+fn wire_distance(map: &terrain::BakedMap, p: Vec2) -> f64 {
+    map.features
+        .power_lines
+        .iter()
+        .flat_map(|l| l.points.windows(2).map(|s| dist_to_segment(p, s[0], s[1])))
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// Segments `a`–`b` and `c`–`d` cross.
@@ -1822,11 +1879,16 @@ mod tests {
     #[test]
     fn stores_are_chosen_by_target() {
         let ds = DataSet::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")).unwrap();
-        let ammo: Vec<AmmoDef> =
-            ["api_30_gau8", "agm65b", "bomb_mk82"].iter().map(|id| ds.ammo(id).unwrap().clone()).collect();
-        let stores = vec![(0, 1174), (1, 4), (2, 6)];
-        assert_eq!(pick_store(&ammo, &stores, false), Some(1));
-        assert_eq!(pick_store(&ammo, &stores, true), Some(2));
-        assert_eq!(pick_store(&ammo, &[(0, 1174), (1, 0), (2, 0)], false), Some(0));
+        let ammo: Vec<AmmoDef> = ["api_30_gau8", "agm65b", "bomb_mk82", "bomb_gbu12"]
+            .iter()
+            .map(|id| ds.ammo(id).unwrap().clone())
+            .collect();
+        let stores = vec![(0, 1174), (1, 4), (2, 6), (3, 2)];
+        assert_eq!(pick_store(&ammo, &stores, false, false), Some(1));
+        assert_eq!(pick_store(&ammo, &stores, true, false), Some(2));
+        assert_eq!(pick_store(&ammo, &[(0, 1174), (1, 0), (2, 0), (3, 2)], false, false), Some(0));
+        // Laser-guided bombs only on a laser mark, then first.
+        assert_eq!(pick_store(&ammo, &stores, false, true), Some(3));
+        assert_eq!(pick_store(&ammo, &[(3, 2)], false, false), None);
     }
 }

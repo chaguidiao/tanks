@@ -24,6 +24,8 @@ pub struct UnitSnap {
     pub squad: Option<((u8, u8), bool)>,
     /// A supply truck (M8c).
     pub supply: bool,
+    /// An aircraft: (helicopter, over the battle) (plan AIR-SUPPORT §9).
+    pub air: Option<(bool, bool)>,
 }
 
 #[derive(Debug, Clone)]
@@ -195,6 +197,7 @@ impl Recorder {
                         condition: w.condition[k],
                         squad: w.squad[k].as_ref().map(|s| ((s.strength, s.men), s.mounted_in.is_some())),
                         supply: w.cargo[k].is_some(),
+                        air: w.air[k].as_ref().map(|s| (!s.fixed_wing, s.active)),
                     })
                     .collect(),
             });
@@ -282,7 +285,12 @@ impl AarView {
         for u in &fr.units {
             let p = cam.to_screen(u.pos);
             match (u.side.0 == 0, u.squad) {
-                (_, Some((_, true))) => continue, // riding in its carrier
+                (_, Some((_, true))) => continue,             // riding in its carrier
+                _ if u.air.is_some_and(|a| !a.1) => continue, // off the map
+                (friendly, _) if u.air.is_some() => {
+                    let heli = u.air.is_some_and(|a| a.0);
+                    symbols::aircraft(f, p, if friendly { style::FRIENDLY } else { style::HOSTILE }, friendly, heli)
+                }
                 (true, Some(_)) => symbols::friendly_infantry(f, p, style::FRIENDLY, symbols::SQUAD_SCALE),
                 (false, Some(_)) => symbols::hostile_infantry(f, p, style::HOSTILE, symbols::SQUAD_SCALE),
                 (true, None) if u.supply => symbols::friendly_supply(f, p, style::FRIENDLY),

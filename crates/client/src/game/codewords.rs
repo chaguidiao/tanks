@@ -172,6 +172,9 @@ impl Game {
         if let Some(f) = self.fire_panel(roster_rows) {
             y = f.y + f.h + 4.0;
         }
+        if let Some(a) = self.air_panel(roster_rows) {
+            y = a.y + a.h + 4.0;
+        }
         Some(Rect::new(4.0, y, ROSTER_W + 4.0, 26.0 + n * ROW_H))
     }
 

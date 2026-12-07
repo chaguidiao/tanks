@@ -254,6 +254,36 @@ fn bridges_on_the_attackers_route_are_prepared_for_demolition() {
                         found += 1;
                     }
                 }
+                // Every prepared bridge blown, the attacker still has a way onto the objective
+                // (a ford or another bridge): the demolitions never cut his only crossing.
+                for (k, side) in s.sides.iter().enumerate() {
+                    if side.demolitions.is_empty() {
+                        continue;
+                    }
+                    let att = &s.sides[1 - k];
+                    let lead = att.units.iter().find(|u| u.squad.is_none()).expect("an attacking vehicle");
+                    let mut speed = (*baked.mobility(&lead.vehicle).unwrap().speed).clone();
+                    for d in &side.demolitions {
+                        let b = baked
+                            .bridges
+                            .iter()
+                            .find(|b| {
+                                ((b.centre[0] as f64 - d.at[0]).powi(2) + (b.centre[1] as f64 - d.at[1]).powi(2)).sqrt()
+                                    < 1.0
+                            })
+                            .unwrap();
+                        for &i in &b.cells {
+                            speed.data[i as usize] = 0;
+                        }
+                    }
+                    let route = terrain::path::Pathfinder::new().find(
+                        &speed,
+                        baked.elevation.cell,
+                        lead.position,
+                        s.objectives[0].centre,
+                    );
+                    assert!(route.is_some(), "{} {mission:?} {seed}: demolitions cut the attacker off", m.id);
+                }
                 if s.sides.iter().any(|x| !x.demolitions.is_empty()) {
                     let map = Arc::new(baked.clone());
                     sim::Sim::new(&s, ds.clone(), map).expect("the battle starts with its demolitions");
@@ -266,8 +296,8 @@ fn bridges_on_the_attackers_route_are_prepared_for_demolition() {
 
 #[test]
 fn radars_are_offered_by_year_and_start_in_the_sim() {
-    // TODO F14: a side with `radar` gets the pack's first radar in service at its year, facing
-    // the enemy; none before any is fielded.
+    // F14: a side with `radar` gets the pack's first radar in service at its year, facing
+    // the enemy; none when the option is off.
     let ds = Arc::new(DataSet::load(&root()).unwrap());
     let (m, baked) = maps(&ds).into_iter().next().unwrap();
     let mut p = params(&m, BattleMission::Attack, 3, 1987, Mix::Combined);
@@ -279,7 +309,62 @@ fn radars_are_offered_by_year_and_start_in_the_sim() {
     assert!(s.sides[0].radars[0].radar.starts_with("tpq"));
     assert_eq!(s.sides[1].radars[0].radar, "ark1", "Zoopark-1 is from 1989");
     sim::Sim::new(&s, ds.clone(), Arc::new(baked.clone())).expect("starts with its radars");
-    p.year = 1975;
+    p.year = 2015;
     let s = battlegen::generate(&p, &ds, &baked).unwrap();
-    assert!(s.sides.iter().all(|x| x.radars.is_empty()), "no radar fielded in 1975");
+    assert_eq!(s.sides[1].radars[0].radar, "zoopark1", "Zoopark-1 preferred once in service");
+    // Off by default: no radar.
+    let p = params(&m, BattleMission::Attack, 3, 1987, Mix::Combined);
+    let s = battlegen::generate(&p, &ds, &baked).unwrap();
+    assert!(s.sides.iter().all(|x| x.radars.is_empty()), "no radar unless asked for");
+}
+
+/// Quick-battle air (plan AIR-SUPPORT §8, AS6): with AIR SUPPORT on for both sides each side
+/// gets the first helicopter and jet in service from its order of battle and the side facing
+/// air its organic air defence; the year decides the types; the battle validates and runs the
+/// same twice.
+#[test]
+fn quick_battle_air_follows_the_year_and_brings_air_defence() {
+    let ds = Arc::new(DataSet::load(&root()).unwrap());
+    let (m, baked) = maps(&ds).into_iter().next().unwrap();
+    let map = Arc::new(baked);
+    let types = |year: i32| {
+        let mut p = params(&m, BattleMission::Attack, 5, year, Mix::Combined);
+        p.player.air = true;
+        p.enemy.air = true;
+        let s = battlegen::generate(&p, &ds, &map).unwrap();
+        check(&s, &ds, &map);
+        let air: Vec<Vec<String>> =
+            s.sides.iter().map(|sd| sd.air_support.iter().map(|a| a.aircraft.clone()).collect()).collect();
+        let ad = s
+            .sides
+            .iter()
+            .map(|sd| {
+                sd.units
+                    .iter()
+                    .filter(|u| {
+                        ds.vehicle(&u.vehicle).is_some_and(|v| v.air_defence.is_some())
+                            || u.squad.as_ref().and_then(|q| ds.squad(q)).is_some_and(|q| !q.anti_air.is_empty())
+                    })
+                    .count()
+            })
+            .collect::<Vec<_>>();
+        (s, air, ad)
+    };
+    let (s, air, ad) = types(1987);
+    assert_eq!(air[0], ["ah64a", "a10a"], "{air:?}");
+    assert_eq!(air[1], ["mi24v", "su25"], "{air:?}");
+    assert!(ad.iter().all(|&n| n >= 1), "both sides face air: {ad:?}");
+    let (_, air, _) = types(2015);
+    assert_eq!(air[0], ["ah64d", "a10c"], "{air:?}");
+    // Off by default: no aircraft and no added air defence.
+    let p = params(&m, BattleMission::Attack, 5, 1987, Mix::Combined);
+    assert!(battlegen::generate(&p, &ds, &map).unwrap().sides.iter().all(|sd| sd.air_support.is_empty()));
+    let run = || {
+        let mut sim = sim::Sim::new(&s, ds.clone(), map.clone()).unwrap();
+        for _ in 0..(300 * sim::TICK_HZ) {
+            sim.step();
+        }
+        sim.state_hash()
+    };
+    assert_eq!(run(), run());
 }

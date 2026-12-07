@@ -15,6 +15,7 @@ pub mod hydro;
 pub mod import;
 pub mod lakes;
 pub mod landform;
+pub mod power;
 pub mod rail;
 pub mod recipe;
 pub mod rivers;
@@ -173,6 +174,11 @@ pub fn generate(
             rail::clear_buildings(&mut features.buildings, &r);
             features.railways.push(r);
         }
+    }
+    if let Some(pp) = &recipe.power {
+        progress("power lines");
+        let first = features.next_id();
+        features.power_lines = power::route(&hf, &landcover, pp, td, stage_seed(p.seed, 14), first);
     }
     let first = features.next_id();
     features.fords = rivers::place_fords(&hf, &features.rivers, &features.roads, &cover.soil, td, first);

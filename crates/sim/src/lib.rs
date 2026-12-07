@@ -684,6 +684,22 @@ impl Sim {
             }
         }
         for (k, assign) in &trucks {
+            // A full load of the truck's type, shared over the rounds the side's vehicles carry
+            // (plan M8C-TAILGATE-TRUCKS §3): what it starts with unless the scenario says, and
+            // what a reload at a supply point brings it back to (TODO C5).
+            let full = {
+                let side = world.side[*k];
+                let mut carried = vec![0u32; ammo.len()];
+                for j in (0..world.len()).filter(|&j| world.side[j] == side) {
+                    if let (Some(vi), Some(gs)) = (world.vehicle[j], world.gun[j].as_ref()) {
+                        for (li, &n) in gs.stock.iter().enumerate() {
+                            carried[loadouts[vi][li]] += n;
+                        }
+                    }
+                }
+                let cargo = vehicles[world.vehicle[*k].expect("a truck is a vehicle")].cargo.as_ref();
+                logistics::default_cargo(cargo.expect("support vehicles have cargo"), &carried, &ammo)
+            };
             let stock = match assign {
                 Some(a) => {
                     let mut rounds = vec![0; ammo.len()];
@@ -702,24 +718,19 @@ impl Sim {
                     }
                     logistics::Stock { unlimited: false, fuel_l: a.fuel_l, rounds, smoke_salvos: a.smoke_salvos }
                 }
-                None => {
-                    let side = world.side[*k];
-                    let mut carried = vec![0u32; ammo.len()];
-                    for j in (0..world.len()).filter(|&j| world.side[j] == side) {
-                        if let (Some(vi), Some(gs)) = (world.vehicle[j], world.gun[j].as_ref()) {
-                            for (li, &n) in gs.stock.iter().enumerate() {
-                                carried[loadouts[vi][li]] += n;
-                            }
-                        }
-                    }
-                    let cargo = vehicles[world.vehicle[*k].expect("a truck is a vehicle")].cargo.as_ref();
-                    logistics::default_cargo(cargo.expect("support vehicles have cargo"), &carried, &ammo)
-                }
+                None => full.clone(),
             };
             world.cargo[*k] = Some(stock);
+            world.cargo_load[*k] = Some(full);
         }
         // Every stock indexes the final ammo table.
-        for st in world.cargo.iter_mut().flatten().chain(supply.iter_mut().map(|s| &mut s.stock)) {
+        for st in world
+            .cargo
+            .iter_mut()
+            .flatten()
+            .chain(world.cargo_load.iter_mut().flatten())
+            .chain(supply.iter_mut().map(|s| &mut s.stock))
+        {
             st.rounds.resize(ammo.len(), 0);
         }
         let logpacs = logpacs(scenario, &platoons, &batteries)?;
@@ -743,7 +754,13 @@ impl Sim {
         // unit, so scenarios without them keep their entity ids.
         let air =
             air::Air::new(scenario, &data, &mut world, &mut vehicles, &mut loadouts, &mut ammo, &squads, &map, &years)?;
-        for st in world.cargo.iter_mut().flatten().chain(supply.iter_mut().map(|s| &mut s.stock)) {
+        for st in world
+            .cargo
+            .iter_mut()
+            .flatten()
+            .chain(world.cargo_load.iter_mut().flatten())
+            .chain(supply.iter_mut().map(|s| &mut s.stock))
+        {
             st.rounds.resize(ammo.len(), 0);
         }
         let code_words: Vec<Vec<String>> = sides.iter().map(|s| s.doctrine.code_words.clone()).collect();
@@ -970,7 +987,6 @@ impl Sim {
         &self.pictures[side.0 as usize]
     }
 
-    /// Ground truth. Only for AAR, tests and the client's `debug-truth` feature.
     /// The sim's ammunition table (truth-side: tests and tools index world stocks with it).
     pub fn ammo_table(&self) -> &[AmmoDef] {
         &self.ammo
@@ -981,6 +997,12 @@ impl Sim {
         self.world.vehicle[k].map_or(&[], |vi| &self.loadouts[vi])
     }
 
+    /// Ground truth of the obstacles, lanes and kits (AAR, tests; not for AI or player UI).
+    pub fn truth_obstacles(&self) -> &obstacles::ObstacleField {
+        &self.obstacles
+    }
+
+    /// Ground truth. Only for AAR, tests and the client's `debug-truth` feature.
     pub fn truth(&self) -> &World {
         &self.world
     }
@@ -2143,6 +2165,33 @@ impl Sim {
         if tick.is_multiple_of(sensors::SENSOR_EVERY) {
             let g = Ground::new(&self.map, &self.data.terrain);
             self.air.air_defence(&mut ctx, &g);
+        }
+        self.air_marks(tick, events);
+    }
+
+    /// Smoke marks for CAS (plan AIR-SUPPORT §3.3, decision #10; JP 3-09.3 marks): a request
+    /// with a SMOKE mark asks the side's first battery with smoke rounds for one marking round
+    /// per pass, called so that it fires before the pass's coordination corridor opens (the
+    /// FDC delay and the corridor lead ahead of the pass) and lands as the flight runs in.
+    fn air_marks(&mut self, tick: u64, events: &mut Vec<Event>) {
+        let lead = self.data.air.corridor_lead_s.get();
+        for i in 0..self.air.assets.len() {
+            let Some((target, due)) = self.air.assets[i].mark_wanted() else { continue };
+            let side = self.air.assets[i].side;
+            let Some(bi) = self.batteries.iter().position(|b| b.side == side && b.smoke > 0) else { continue };
+            let d = &self.data.fires.batteries[self.batteries[bi].def];
+            let call_at = due.saturating_sub(
+                ((d.fdc_delay_s.get() + lead + self.data.air.mark_margin_s.get()) * TICK_HZ as f64) as u64,
+            );
+            if tick < call_at {
+                continue;
+            }
+            self.air.assets[i].marked_pass = Some(due);
+            let report = match self.batteries[bi].call(d, target, FireKind::Smoke, 1, tick) {
+                Ok(eta_s) => FireReport::Accepted { eta_s },
+                Err(why) => FireReport::Denied(why),
+            };
+            events.push(Event::FireSupport { side, battery: bi as u32, at: target, report });
         }
     }
 
@@ -3389,7 +3438,7 @@ impl Sim {
 /// Behaviour version of the simulation. A replay records it and is only played back by a build
 /// with the same version: bump it whenever a change makes an old command log play out
 /// differently (plan M8B-INFANTRY §8, DESIGN.md §14 #29). Replays from before versioning read as 0.
-pub const SIM_VERSION: u32 = 11;
+pub const SIM_VERSION: u32 = 12;
 
 /// A recorded game: scenario id plus the external command log. Re-simulating it reproduces the
 /// game exactly (determinism), which is what the after-action review and replays rely on.

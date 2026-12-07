@@ -453,6 +453,13 @@ fn air_model_sheet(ds: &DataSet) -> Sheet {
         stat("TRAIL INTERVAL", &a.trail_s, secs),
         stat("CORRIDOR HALF WIDTH", &a.corridor_half_width_m, |x| format!("{x:.0} M")),
         stat("CORRIDOR LEAD TIME", &a.corridor_lead_s, secs),
+        stat("SMOKE MARK FIRED BEFORE CHECK FIRE", &a.mark_margin_s, secs),
+        fact(
+            "GROUND LASER DESIGNATOR",
+            a.laser_designator.as_ref().map_or("NONE".into(), |l| {
+                format!("{} {} ({:?}: {})", l.name, years(&l.in_service), l.confidence, l.source).to_uppercase()
+            }),
+        ),
         section("ATTACK HELICOPTERS"),
         stat("UNMASK", &a.unmask_s, secs),
         stat("LONGEST UNMASKED", &a.unmasked_max_s, secs),
@@ -460,6 +467,8 @@ fn air_model_sheet(ds: &DataSet) -> Sheet {
         stat("FIRING POSITION SPACING", &a.position_spacing_m, |x| format!("{x:.0} M")),
         stat("BATTLE POSITION CLEAR OF ARTILLERY", &a.bp_clear_radius_m, |x| format!("{x:.0} M")),
         stat("CLIMB OVER WIRES", &a.wire_clearance_m, m),
+        stat("LOOK AHEAD FOR WIRES", &a.wire_lookahead_s, secs),
+        stat("FIRING POSITION CLEAR OF WIRES", &a.wire_standoff_m, |x| format!("{x:.0} M")),
         section("REACT TO AIR ATTACK"),
         stat("ATTACK ON THE PLATOON WITHIN", &a.air_attack_radius_m, |x| format!("{x:.0} M")),
         stat("DISPERSE", &a.disperse_m, |x| format!("{x:.0} M OFF THE ATTACK LINE")),
@@ -1334,7 +1343,11 @@ fn radars_sheet(ds: &DataSet) -> Sheet {
             stat("DESTROYS A GUN", &b.tube_kill_p, pct),
         ]);
     }
-    Sheet { title: "RADARS".into(), sub: "WEAPON-LOCATING RADARS: ENEMY BATTERIES FOUND FROM THEIR SHELLS".into(), lines }
+    Sheet {
+        title: "RADARS".into(),
+        sub: "WEAPON-LOCATING RADARS: ENEMY BATTERIES FOUND FROM THEIR SHELLS".into(),
+        lines,
+    }
 }
 
 fn combat_sheet(ds: &DataSet, k: usize) -> Option<Sheet> {
