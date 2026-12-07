@@ -539,3 +539,48 @@ fn the_defending_commander_waits_for_the_trigger() {
     let ev = run(&mut sim, 60.0);
     assert_eq!(accepted(&ev, BLUE), 0, "{:?}", air_reports(&ev));
 }
+
+/// AS7 power lines (plan §7): a helicopter crossing a line climbs over the wires, never under
+/// them, and its firing positions keep clear of the line.
+#[test]
+fn helicopters_climb_over_power_lines() {
+    let ds = data();
+    let wire = 20.0f32;
+    let map = map_with(&ds, 1000, 1000, "grassland", |p| {
+        p.features.power_lines.push(terrain::features::PowerLine {
+            id: 900,
+            points: vec![[0.0, 1000.0], [2000.0, 1000.0], [4000.0, 1000.0]],
+            props: terrain::features::PowerLineProps { wire_height_m: wire, pylon_height_m: 30.0 },
+        });
+    });
+    assert_eq!(sim::air::wire_height(&map, [2000.0, 900.0], [2000.0, 1100.0]), Some(wire as f64));
+    assert_eq!(sim::air::wire_height(&map, [2000.0, 900.0], [2000.0, 990.0]), None);
+    let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [400.0, 400.0], 0.0, Some("1"))], vec![]);
+    sc.date = (1990, 6, 1);
+    sc.sides[0].air_support = vec![assign("SABRE", "ah64a", [2000.0, -2000.0])];
+    let mut sim = Sim::new(&sc, ds, map).unwrap();
+    let req = AirRequest::AttackByFire { centre: [2000.0, 3000.0], radius_m: 500.0, bp: Some([2000.0, 1050.0]) };
+    sim.submit_immediate(BLUE, Command::RequestAir { asset: 0, request: req });
+    let mut crossed = 0;
+    let mut prev: Vec<Option<[f64; 2]>> = vec![None; sim.truth().len()];
+    for _ in 0..(400 * sim::TICK_HZ) {
+        sim.step();
+        let w = sim.truth();
+        prev.resize(w.len(), None);
+        for (k, last) in prev.iter_mut().enumerate() {
+            let Some(s) = w.air[k].as_ref().filter(|s| s.active) else { continue };
+            let p = w.transform[k].pos;
+            if let Some(q) = *last
+                && (q[1] - 1000.0).signum() != (p[1] - 1000.0).signum()
+            {
+                crossed += 1;
+                assert!(s.alt >= wire as f64, "under the wires at {:.1} m", s.alt);
+            }
+            *last = Some(p);
+        }
+    }
+    assert!(crossed >= 2, "both helicopters crossed the line: {crossed}");
+    let pos = &sim.perceived(BLUE).air[0].positions;
+    assert!(!pos.is_empty());
+    assert!(pos.iter().all(|p| (p[1] - 1000.0).abs() >= 60.0), "firing positions clear of the wires: {pos:?}");
+}

@@ -392,6 +392,23 @@ fn draw_features(f: &mut Frame, cam: &Camera, baked: &BakedMap) {
             }
         }
     }
+    // Power lines (AS7, TERRAIN.md §5.7): a thin line with a pylon dot at each pylon and, close
+    // in, the wire height (helicopters climb over it).
+    for l in &baked.features.power_lines {
+        polyline(f, cam, &l.points, 1.0, style::map().track);
+        if cam.mpp < 8.0 {
+            for &p in &l.points {
+                let q = cam.to_screen(p);
+                f.rect(q[0] - 2.0, q[1] - 2.0, 4.0, 4.0, style::map().track);
+            }
+        }
+        if cam.mpp < 3.0
+            && let Some(w) = l.points.windows(2).nth(l.points.len() / 2)
+        {
+            let m = cam.to_screen([(w[0][0] + w[1][0]) / 2.0, (w[0][1] + w[1][1]) / 2.0]);
+            f.text(&format!("WIRES {:.0}M", l.props.wire_height_m), m[0] + 4.0, m[1] + 2.0, 10, style::map().track);
+        }
+    }
     draw_fords(f, cam, baked);
 }
 

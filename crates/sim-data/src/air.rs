@@ -381,8 +381,11 @@ pub struct AirModel {
     pub unmasked_max_s: Stat<f64>,
     pub shots_per_position: u32,
     pub position_spacing_m: Stat<f64>,
-    /// Helicopters climb this far above wires to cross a power line (m).
+    /// Helicopters climb this far above wires to cross a power line (m), looking this far ahead
+    /// (s at their speed) for wires; firing positions keep this clear of power lines (m) (AS7).
     pub wire_clearance_m: Stat<f64>,
+    pub wire_lookahead_s: Stat<f64>,
+    pub wire_standoff_m: Stat<f64>,
     /// React to air attack: a release within this of a platoon member, or a helicopter firing at
     /// it, is an air attack on the platoon (m); distance a platoon disperses off the attack line.
     pub air_attack_radius_m: Stat<f64>,
