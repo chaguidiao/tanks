@@ -324,7 +324,7 @@ fn river_setup(edit: impl FnOnce(&mut ScenarioDef)) -> Sim {
             p.features.roads.push(Road {
                 id,
                 points: vec![[x, 0.0], [x, 2400.0]],
-                props: RoadProps { class: RoadClass::Secondary, width_m: 6.0 },
+                props: RoadProps { class: RoadClass::Main, width_m: 6.0 },
             });
         }
     });

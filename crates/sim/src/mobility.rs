@@ -13,7 +13,7 @@
 
 use sim_data::{TerrainData, VehicleDef};
 use terrain::BakedMap;
-use terrain::mobility::{MobilityClass, terrain_cap};
+use terrain::mobility::MobilityClass;
 
 use crate::obstacles::{ObstacleField, Passage, Strike, mine_rates, roll_strike};
 use crate::world::World;
@@ -67,7 +67,7 @@ pub(crate) fn step(
         let t = &mut world.transform[k];
 
         let (i, j) = hf.cell_of(t.pos[0], t.pos[1]);
-        let mut cap = terrain_cap(&class, td, map.landcover.get(i, j), map.water_depth.get(i, j));
+        let mut cap = map.cap_at(&class, td, i, j);
         let soil = td.soil(map.soil.get(i, j));
         // Weather changes the going: wet soil grips less and resists more (Wong ch. 2). Tyres
         // have their own coefficients (N12): a truck bogs where the resistance beats its grip.

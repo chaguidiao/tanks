@@ -111,3 +111,129 @@ fn chaikin(p: &[[f64; 2]]) -> Vec<[f64; 2]> {
     out.push(*p.last().unwrap());
     out
 }
+
+/// Fords (TODO D7, TERRAIN.md §5.2): crossing points on shallow reaches with gentle banks, away
+/// from the road bridges and from each other. The depth is the deepest channel depth near the
+/// point, so the baker's clamp leaves the carved water as it was; the bottom follows the soil and
+/// the reach's gradient (steep reaches keep a gravel bed).
+pub fn place_fords(
+    hf: &Heightfield,
+    rivers: &[River],
+    roads: &[terrain::features::Road],
+    soil: &terrain::Grid<u8>,
+    td: &sim_data::TerrainData,
+    first_id: u32,
+) -> Vec<terrain::features::Ford> {
+    use terrain::features::{Ford, FordBottom, FordProps};
+    use terrain::raster::seg_dist;
+    const MAX_DEPTH: f32 = 1.0;
+    const SPACING: f64 = 1500.0;
+    const FROM_BRIDGE: f64 = 400.0;
+    const FROM_SOURCE: f64 = 500.0;
+    let size = hf.z.w as f64 * hf.cell;
+    let soil_name = |p: [f64; 2]| {
+        let (i, j) = hf.cell_of(p[0], p[1]);
+        td.soil(soil.get(i, j)).name.as_str()
+    };
+    let crossings: Vec<[f64; 2]> = roads
+        .iter()
+        .flat_map(|r| r.points.windows(2))
+        .flat_map(|s| {
+            rivers
+                .iter()
+                .flat_map(move |rv| rv.points.windows(2))
+                .filter_map(move |t| segment_cross(s[0], s[1], t[0], t[1]))
+        })
+        .collect();
+    let mut out: Vec<Ford> = Vec::new();
+    for r in rivers {
+        let n = r.points.len();
+        let mut from_start = 0.0;
+        for k in 1..n.saturating_sub(1) {
+            from_start += dist(r.points[k - 1], r.points[k]);
+            let p = r.points[k];
+            // Not at the head of a stream, where vehicles drive round it.
+            if from_start < FROM_SOURCE {
+                continue;
+            }
+            let (d, wd) = (r.props.depth_m[k], r.props.width_m[k]);
+            if d > MAX_DEPTH || wd > 15.0 {
+                continue;
+            }
+            if p[0] < 100.0 || p[1] < 100.0 || p[0] > size - 100.0 || p[1] > size - 100.0 {
+                continue;
+            }
+            if crossings.iter().any(|c| dist(*c, p) < FROM_BRIDGE) || out.iter().any(|f| dist(f.at, p) < SPACING) {
+                continue;
+            }
+            // Not at a confluence: no other river within 60 m.
+            if rivers.iter().any(|o| o.id != r.id && o.points.windows(2).any(|s| seg_dist(p, s[0], s[1]) < 60.0)) {
+                continue;
+            }
+            // Gentle banks: the ground either side, beyond the bank, within 12 % of the bed's level.
+            let (a, b) = (r.points[k - 1], r.points[k + 1]);
+            let len = dist(a, b).max(1e-6);
+            let nrm = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+            let off = wd as f64 / 2.0 + 10.0;
+            let z0 = hf.height(p[0], p[1]);
+            let gentle = [-1.0, 1.0].iter().all(|&sgn| {
+                let q = [p[0] + nrm[0] * off * sgn, p[1] + nrm[1] * off * sgn];
+                (hf.height(q[0], q[1]) - z0).abs() / off < 0.12
+            });
+            if !gentle {
+                continue;
+            }
+            // Deepest channel depth within 60 m along the river (the baker's clamp is then a no-op).
+            let mut s = 0.0;
+            let mut depth = d;
+            for j in (0..k).rev() {
+                s += dist(r.points[j], r.points[j + 1]);
+                if s > 60.0 {
+                    break;
+                }
+                depth = depth.max(r.props.depth_m[j]);
+            }
+            s = 0.0;
+            for j in k + 1..n {
+                s += dist(r.points[j - 1], r.points[j]);
+                if s > 60.0 {
+                    break;
+                }
+                depth = depth.max(r.props.depth_m[j]);
+            }
+            if depth > MAX_DEPTH {
+                continue;
+            }
+            let gradient = (hf.height(a[0], a[1]) - hf.height(b[0], b[1])).abs() / len;
+            let bottom = match soil_name(p) {
+                "gravel" => FordBottom::Gravel,
+                _ if gradient > 0.004 => FordBottom::Gravel,
+                "sand" => FordBottom::Sand,
+                _ => FordBottom::Mud,
+            };
+            out.push(Ford {
+                id: first_id + out.len() as u32,
+                at: p,
+                props: FordProps { depth_m: (depth * 10.0).ceil() / 10.0, bottom },
+            });
+        }
+    }
+    out
+}
+
+fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    libm::hypot(a[0] - b[0], a[1] - b[1])
+}
+
+/// Intersection point of segments a-b and c-d, if they cross.
+pub(crate) fn segment_cross(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<[f64; 2]> {
+    let r = [b[0] - a[0], b[1] - a[1]];
+    let s = [d[0] - c[0], d[1] - c[1]];
+    let den = r[0] * s[1] - r[1] * s[0];
+    if den.abs() < 1e-12 {
+        return None;
+    }
+    let t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den;
+    let u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+    ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then(|| [a[0] + t * r[0], a[1] + t * r[1]])
+}

@@ -154,6 +154,7 @@ impl DataSet {
             buildings: load_ron(&root.join("terrain/buildings.ron"))?,
             foot: load_ron(&root.join("terrain/foot.ron"))?,
             bridges: load_ron(&root.join("terrain/bridges.ron"))?,
+            seasons: load_ron(&root.join("terrain/seasons.ron"))?,
         };
         terrain.validate().map_err(|message| DataError { path: root.join("terrain"), message })?;
         let ds = Self {

@@ -80,8 +80,8 @@ enum EditOp {
         after: Vec<f32>,
     },
     Features {
-        before: Features,
-        after: Features,
+        before: Box<Features>,
+        after: Box<Features>,
     },
     /// A settlement fill: features and land cover.
     Settle {
@@ -274,7 +274,7 @@ impl Editor {
                 paste(&mut self.pkg.edit_height.data, w, *rect, if undo { before } else { after });
             }
             EditOp::Features { before, after } => {
-                self.pkg.features = if undo { before.clone() } else { after.clone() };
+                self.pkg.features = if undo { (**before).clone() } else { (**after).clone() };
             }
             EditOp::Settle { before, after } => {
                 let (f, c) = if undo { before.as_ref() } else { after.as_ref() };
@@ -362,6 +362,12 @@ impl Editor {
                 best = Some((d, kind, k));
             }
         };
+        // A ford sits on a river line: within half the tolerance of its point it wins (first
+        // considered, so a tie with its river goes to the ford).
+        for (k, o) in f.fords.iter().enumerate() {
+            let d = (o.at[0] - at[0]).hypot(o.at[1] - at[1]);
+            consider(if d <= tol / 2.0 { 0.0 } else { d }, 5, k);
+        }
         for (k, r) in f.rivers.iter().enumerate() {
             consider(polyline_dist(&r.points, at, false), 0, k);
         }
@@ -401,13 +407,17 @@ impl Editor {
                 f.bridges.remove(k);
                 "BRIDGE"
             }
+            5 => {
+                f.fords.remove(k);
+                "FORD"
+            }
             _ => {
                 f.forests.remove(k);
                 "FOREST"
             }
         };
         let after = self.pkg.features.clone();
-        self.push(EditOp::Features { before, after });
+        self.push(EditOp::Features { before: Box::new(before), after: Box::new(after) });
         self.status = format!("{what} DELETED");
         true
     }
@@ -490,7 +500,7 @@ impl Editor {
             _ => return false,
         }
         let after = self.pkg.features.clone();
-        self.push(EditOp::Features { before, after });
+        self.push(EditOp::Features { before: Box::new(before), after: Box::new(after) });
         self.status = format!("{} ADDED", self.tool.label());
         true
     }
@@ -715,9 +725,22 @@ impl<T: Send + 'static> BakeQueue<T> {
     }
 }
 
-/// Re-bake helper used by the app (kept here so the editor owns its package).
+/// Re-bake helper used by the app (kept here so the editor owns its package): a full bake.
 pub fn rebake(pkg: &AuthoringPackage, td: &TerrainData, classes: &[terrain::mobility::MobilityClass]) -> BakedMap {
     terrain::bake(pkg, td, classes)
+}
+
+/// Incremental re-bake (TODO H4): reuses the tiles of the map on screen whose inputs did not
+/// change. `previewed` are the cells live brush previews wrote into that map since its bake.
+pub fn rebake_from(
+    shown: &BakedMap,
+    previewed: &[CellRect],
+    pkg: &AuthoringPackage,
+    td: &TerrainData,
+    classes: &[terrain::mobility::MobilityClass],
+) -> BakedMap {
+    let touched: Vec<[usize; 4]> = previewed.iter().map(|r| [r.i0, r.j0, r.i1, r.j1]).collect();
+    terrain::rebake(Some(shown), pkg, td, classes, &touched, &mut terrain::bake::BakeTimes::default())
 }
 
 #[cfg(test)]
@@ -863,6 +886,26 @@ mod tests {
         i.pressed.push(Key::Delete);
         ed.update(&i, &cam, &mut baked, false);
         assert!(ed.pkg.features.bridges.is_empty());
+    }
+
+    #[test]
+    fn delete_removes_a_ford_before_its_river() {
+        let (mut ed, mut baked, cam, _ds) = setup();
+        ed.pkg.features.rivers.push(terrain::features::River {
+            id: 90,
+            points: vec![[0.0, 200.0], [400.0, 200.0]],
+            props: terrain::features::RiverProps { width_m: vec![10.0, 10.0], depth_m: vec![0.8, 0.8] },
+        });
+        ed.pkg.features.fords.push(terrain::features::Ford {
+            id: 91,
+            at: [200.0, 200.0],
+            props: terrain::features::FordProps { depth_m: 0.8, bottom: terrain::features::FordBottom::Sand },
+        });
+        let mut i = input([201.0, 200.0]);
+        i.pressed.push(Key::Delete);
+        assert!(ed.update(&i, &cam, &mut baked, false).rebake);
+        assert!(ed.pkg.features.fords.is_empty());
+        assert_eq!(ed.pkg.features.rivers.len(), 1);
     }
 
     #[test]

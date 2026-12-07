@@ -359,6 +359,87 @@ fn draw_features(f: &mut Frame, cam: &Camera, baked: &BakedMap) {
             }
         }
     }
+    // Lakes (H2): the shore in the water colour (the fill is the base layer's water).
+    for l in &baked.features.lakes {
+        let mut ring = l.ring.clone();
+        if let Some(&p) = ring.first() {
+            ring.push(p);
+        }
+        polyline(f, cam, &ring, 1.5, style::map().water);
+    }
+    // Railways (H2): a line with cross ticks every 60 m (as on a topographic sheet).
+    for r in &baked.features.railways {
+        polyline(f, cam, &r.points, 2.0, style::map().track);
+        if cam.mpp < 8.0 {
+            let mut carry = 0.0;
+            for s in r.points.windows(2) {
+                let (dx, dy) = (s[1][0] - s[0][0], s[1][1] - s[0][1]);
+                let len = dx.hypot(dy);
+                if len < 1e-6 {
+                    continue;
+                }
+                let (ux, uy) = (dx / len, dy / len);
+                let tick = 4.0 * cam.mpp;
+                let mut t = carry;
+                while t < len {
+                    let p = [s[0][0] + ux * t, s[0][1] + uy * t];
+                    let a = cam.to_screen([p[0] - uy * tick, p[1] + ux * tick]);
+                    let b = cam.to_screen([p[0] + uy * tick, p[1] - ux * tick]);
+                    f.line(a, b, 1.5, style::map().track);
+                    t += 60.0;
+                }
+                carry = t - len;
+            }
+        }
+    }
+    draw_fords(f, cam, baked);
+}
+
+/// Fords (TODO D7, TERRAIN.md §5.2): two short bars across the river in the culture colour, as on
+/// a topographic sheet, and from 3 m per pixel a label with the depth and bottom
+/// (`FORD 0.6M GRAVEL`). Colours come from the map theme, so both themes read.
+fn draw_fords(f: &mut Frame, cam: &Camera, baked: &BakedMap) {
+    let v = cam.view();
+    for fd in &baked.features.fords {
+        let p = fd.at;
+        if p[0] < v[0] - 50.0 || p[0] > v[2] + 50.0 || p[1] < v[1] - 50.0 || p[1] > v[3] + 50.0 {
+            continue;
+        }
+        // Direction of the nearest river segment (flow direction); bars cross it.
+        let mut best = (f64::INFINITY, [1.0, 0.0], 8.0);
+        for r in &baked.features.rivers {
+            for (k, s) in r.points.windows(2).enumerate() {
+                let d = terrain::raster::seg_dist(p, s[0], s[1]);
+                if d < best.0 {
+                    let (dx, dy) = (s[1][0] - s[0][0], s[1][1] - s[0][1]);
+                    let l = dx.hypot(dy).max(1e-6);
+                    let wd = r.props.width_m.get(k).copied().unwrap_or(8.0) as f64;
+                    best = (d, [dx / l, dy / l], wd);
+                }
+            }
+        }
+        let (dir, wd) = (best.1, best.2);
+        let nrm = [-dir[1], dir[0]];
+        // Bars reach 8 px beyond each bank and stand 6 px apart, so they read at any zoom.
+        let half = wd / 2.0 + 8.0 * cam.mpp;
+        let sp = 3.0 * cam.mpp;
+        let c = style::map().track;
+        for sgn in [-1.0, 1.0] {
+            let q = [p[0] + dir[0] * sp * sgn, p[1] + dir[1] * sp * sgn];
+            let a = cam.to_screen([q[0] - nrm[0] * half, q[1] - nrm[1] * half]);
+            let b = cam.to_screen([q[0] + nrm[0] * half, q[1] + nrm[1] * half]);
+            f.line(a, b, 2.0, c);
+        }
+        if cam.mpp < 3.0 {
+            // Beside the bar end on the right, clear of the river line.
+            let e = [p[0] + nrm[0] * half, p[1] + nrm[1] * half];
+            let w = [p[0] - nrm[0] * half, p[1] - nrm[1] * half];
+            let (se, sw) = (cam.to_screen(e), cam.to_screen(w));
+            let s = if se[0] >= sw[0] { se } else { sw };
+            let label = format!("FORD {:.1}M {}", fd.props.depth_m, fd.props.bottom.label());
+            f.text(&label, s[0] + 4.0, s[1] - 6.0, style::FONT_S, style::map().grid_label);
+        }
+    }
 }
 
 fn draw_grid(f: &mut Frame, cam: &Camera, w_m: f64, h_m: f64) {

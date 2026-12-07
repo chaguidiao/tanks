@@ -100,7 +100,7 @@ fn villages_get_building_footprints_that_block_movement() {
     let b = &pkg.features.buildings[0];
     let c = [b.ring.iter().map(|p| p[0]).sum::<f64>() / 4.0, b.ring.iter().map(|p| p[1]).sum::<f64>() / 4.0];
     let (i, j) = baked.elevation.cell_of(c[0], c[1]);
-    assert!(baked.building_height.get(i, j) > 4.0);
+    assert!(baked.building_height_at(i, j) > 4.0);
     assert_eq!(baked.mobility[0].speed.get(i, j), 0, "buildings are no-go");
 }
 
@@ -190,5 +190,79 @@ fn scenarios_sharing_a_map_agree_with_each_other_and_with_the_packager() {
     for (id, (first, m)) in &maps {
         let line = format!("gen --recipe {} --seed {} --id {id}", m.recipe, m.seed);
         assert!(script.contains(&line), "tools/package.sh does not generate '{id}' as {first} expects: {line}");
+    }
+}
+
+/// D7: the generator marks fords on shallow reaches with gentle banks, away from road crossings,
+/// and the baked water there is no deeper than the marked depth.
+#[test]
+fn generated_fords_are_shallow_and_marked_at_their_depth() {
+    let data = data_dir();
+    let ds = DataSet::load(&data).unwrap();
+    let (recipe, text) = workflow::load_recipe(&data, "rolling-farmland").unwrap();
+    let p = GenParams { id: "f", name: "f", seed: 42, size_m: 8000.0, cell_m: 4.0 };
+    let pkg = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+    let fords = &pkg.features.fords;
+    assert!(!fords.is_empty(), "the demo map has fords");
+    let b = bake(&pkg, &ds.terrain, &[]);
+    for f in fords {
+        assert!(f.props.depth_m <= 1.0, "{f:?}");
+        let (i, j) = b.elevation.cell_of(f.at[0], f.at[1]);
+        let d = b.water_depth.get(i, j);
+        assert!(d > 0.0 && d <= f.props.depth_m + 1e-3, "water {d} at {f:?}");
+        for r in &pkg.features.roads {
+            let near = r.points.iter().any(|q| (q[0] - f.at[0]).hypot(q[1] - f.at[1]) < 100.0);
+            assert!(!near, "a ford is not on a road: {f:?}");
+        }
+    }
+    let ids: std::collections::BTreeSet<u32> = fords.iter().map(|f| f.id).collect();
+    assert_eq!(ids.len(), fords.len(), "unique ids");
+}
+
+/// H2: the `river-valley` recipe runs every stage (stamps, lakes, hedgerows, rail); the result is
+/// deterministic and passes the stage 7 checks.
+#[test]
+fn river_valley_has_lakes_hedgerows_and_a_railway_and_validates() {
+    let data = data_dir();
+    let ds = DataSet::load(&data).unwrap();
+    let (recipe, text) = workflow::load_recipe(&data, "river-valley").unwrap();
+    let p = GenParams { id: "v", name: "v", seed: 42, size_m: 8000.0, cell_m: 4.0 };
+    let pkg = terragen::generate(&recipe, Some(text.clone()), &p, &ds.terrain, |_| {});
+    let again = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+    assert_eq!(pkg.input_hash(), again.input_hash(), "deterministic");
+    let f = &pkg.features;
+    assert!(!f.lakes.is_empty() && f.lakes.len() <= 7, "lakes {}", f.lakes.len());
+    assert_eq!(f.railways.len(), 1);
+    let hedge = ds.terrain.landcover_id("hedgerow").unwrap();
+    let share = pkg.landcover.data.iter().filter(|&&c| c == hedge).count() as f64 / pkg.landcover.data.len() as f64;
+    assert!((0.005..0.08).contains(&share), "hedgerow share {share}");
+    let classes = workflow::mobility_classes(&ds);
+    let b = bake(&pkg, &ds.terrain, &classes);
+    let report = terragen::validate::check(&pkg, &b, None);
+    assert!(report.ok(), "{:#?}", report.failed().collect::<Vec<_>>());
+    // Lakes hold water; no building stands in one.
+    let water = ds.terrain.landcover_id("water").unwrap();
+    assert!(b.landcover.data.iter().filter(|&&c| c == water).count() > 1000);
+    for bd in &f.buildings {
+        let (i, j) = b.elevation.cell_of(bd.ring[0][0], bd.ring[0][1]);
+        assert!(b.water_depth.get(i, j) < 0.3, "building {} in water", bd.id);
+    }
+}
+
+/// H2: the v1 recipes do not use the H2 stages, so they keep their maps; they pass the checks.
+#[test]
+fn v1_recipes_validate() {
+    let data = data_dir();
+    let ds = DataSet::load(&data).unwrap();
+    let classes = workflow::mobility_classes(&ds);
+    for (preset, seed) in [("rolling-farmland", 42), ("wooded-uplands", 7)] {
+        let (recipe, text) = workflow::load_recipe(&data, preset).unwrap();
+        assert!(recipe.stamps.is_none() && recipe.lakes.is_none() && recipe.rail.is_none());
+        assert_eq!(recipe.cover.hedgerow_share, 0.0);
+        let p = GenParams { id: "v", name: "v", seed, size_m: 8000.0, cell_m: 4.0 };
+        let pkg = terragen::generate(&recipe, Some(text), &p, &ds.terrain, |_| {});
+        let b = bake(&pkg, &ds.terrain, &classes);
+        let report = terragen::validate::check(&pkg, &b, None);
+        assert!(report.ok(), "{preset}: {:#?}", report.failed().collect::<Vec<_>>());
     }
 }

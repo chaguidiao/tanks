@@ -88,9 +88,22 @@ fn case_segments(case: u8, centre_inside: bool) -> &'static [(u8, u8)] {
 }
 
 pub fn extract(hf: &Heightfield, spec: &ContourSpec) -> Vec<ContourLine> {
-    let z = &hf.z;
-    let (w, h) = (z.w, z.h);
+    let (w, h) = (hf.z.w, hf.z.h);
     if w < 2 || h < 2 {
+        return Vec::new();
+    }
+    extract_window(hf, spec, [0, 0, w - 1, h - 1])
+}
+
+/// Contours over the marching-squares cells `i0..i1` × `j0..j1` (a cell spans nodes i..=i+1).
+/// Neighbouring windows share their border nodes, so their lines meet end to end (the tiled
+/// bake, TERRAIN.md §2.1).
+pub fn extract_window(hf: &Heightfield, spec: &ContourSpec, window: [usize; 4]) -> Vec<ContourLine> {
+    let z = &hf.z;
+    let w = z.w;
+    let [i0, j0, i1, j1] = window;
+    let (i1, j1) = (i1.min(w.saturating_sub(1)), j1.min(z.h.saturating_sub(1)));
+    if i0 >= i1 || j0 >= j1 {
         return Vec::new();
     }
     let iv = spec.interval;
@@ -103,8 +116,8 @@ pub fn extract(hf: &Heightfield, spec: &ContourSpec) -> Vec<ContourLine> {
         }
     };
     let mut by_level: BTreeMap<i64, Vec<(u64, u64)>> = BTreeMap::new();
-    for j in 0..h - 1 {
-        for i in 0..w - 1 {
+    for j in j0..j1 {
+        for i in i0..i1 {
             let c = [z.get(i, j), z.get(i + 1, j), z.get(i + 1, j + 1), z.get(i, j + 1)];
             let lo = c.iter().copied().fold(f32::INFINITY, f32::min) as f64;
             let hi = c.iter().copied().fold(f32::NEG_INFINITY, f32::max) as f64;

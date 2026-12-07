@@ -7,7 +7,7 @@ use std::sync::Arc;
 use sim::mobility::power_limited_speed;
 use sim::{Command, EntityId, Event, SideId, Sim};
 use sim_data::{DataSet, MapRef, ScenarioDef, SideDef, UnitDef};
-use terrain::features::{River, RiverProps, Road, RoadClass, RoadProps};
+use terrain::features::{Bridge, BridgeProps, River, RiverProps, Road, RoadClass, RoadProps};
 use terrain::mobility::MobilityClass;
 use terrain::{AuthoringPackage, BakedMap, MapManifest, bake};
 
@@ -175,6 +175,12 @@ fn river_map(ds: &DataSet) -> Arc<BakedMap> {
         id: 2,
         points: vec![[900.0, 0.0], [900.0, 1200.0]],
         props: RoadProps { class: RoadClass::Track, width_m: 4.0 },
+    });
+    // A track bridge is class 30 unless authored (TODO D9); this one carries a tank.
+    pkg.features.bridges.push(Bridge {
+        id: 3,
+        points: vec![[900.0, 580.0], [900.0, 620.0]],
+        props: BridgeProps { mlc: 80.0 },
     });
     baked(&pkg, ds)
 }

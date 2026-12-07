@@ -115,6 +115,8 @@ pub struct MapScreen {
     pub mode: Mode,
     /// Fit the map to the free area on the first frame, when the window size is known.
     pub fit_pending: bool,
+    /// Cells live brush previews wrote into `map` since its bake (incremental re-bake).
+    previewed: Vec<terrain::shade::CellRect>,
 }
 
 fn traffic_class(def: &sim_data::ScenarioDef) -> String {
@@ -128,7 +130,7 @@ impl MapScreen {
         view.grid = settings.grid;
         let mut cam = Camera { centre: [0.0, 0.0], mpp: 1.0, screen: [1600.0, 900.0] };
         cam.fit(map.manifest.width_m(), map.manifest.height_m());
-        Self { map_id, map, view, cam, mode, fit_pending: false }
+        Self { map_id, map, view, cam, mode, fit_pending: false, previewed: Vec::new() }
     }
 
     pub fn game(map: Arc<BakedMap>, def: sim_data::ScenarioDef, ctx: &Ctx) -> Result<Self, String> {
@@ -209,7 +211,7 @@ impl MapScreen {
     pub fn play_test(self, ctx: &Ctx) -> Self {
         let Self { map_id, map, view, cam, mode, .. } = self;
         let Mode::Scenario { mut editor } = mode else {
-            return Self { map_id, map, view, cam, mode, fit_pending: false };
+            return Self { map_id, map, view, cam, mode, fit_pending: false, previewed: Vec::new() };
         };
         let mut def = editor.def.clone();
         ctx.settings.apply_realism(&mut def);
@@ -223,7 +225,7 @@ impl MapScreen {
                 Mode::Scenario { editor }
             }
         };
-        Self { map_id, map, view, cam, mode, fit_pending: false }
+        Self { map_id, map, view, cam, mode, fit_pending: false, previewed: Vec::new() }
     }
 
     /// Play test → scenario editor.
@@ -234,7 +236,7 @@ impl MapScreen {
             m => m,
         };
         view.overlay = None;
-        Self { map_id, map, view, cam, mode, fit_pending: false }
+        Self { map_id, map, view, cam, mode, fit_pending: false, previewed: Vec::new() }
     }
 
     /// Esc would cancel something on this screen rather than open the menu.
@@ -493,6 +495,7 @@ impl MapScreen {
                 });
                 match r {
                     Ok(b) => {
+                        self.previewed.clear();
                         self.map = Arc::new(b);
                         self.view.invalidate(&self.map);
                         ed.unsaved = false;
@@ -519,10 +522,13 @@ impl MapScreen {
     fn poll_bake(&mut self, gfx: &mut Gfx, ds: &Arc<DataSet>) {
         let Mode::Terrain { editor: ed, bake } = &mut self.mode else { return };
         let (base, class) = (self.view.base, &self.view.traffic_class);
+        let (shown, previewed) = (&self.map, &self.previewed);
         let ev = bake.poll(|| {
             let (pkg, ds, class) = (ed.pkg.clone(), ds.clone(), class.clone());
+            let (shown, previewed) = (shown.clone(), previewed.clone());
             move || {
-                let map = editor::rebake(&pkg, &ds.terrain, &workflow::mobility_classes(&ds));
+                let classes = workflow::mobility_classes(&ds);
+                let map = editor::rebake_from(&shown, &previewed, &pkg, &ds.terrain, &classes);
                 let img = build_layer(base, &class, &map, &ds.terrain);
                 Baked { map, base, img }
             }
@@ -533,6 +539,7 @@ impl MapScreen {
             BakeEvent::Failed => ed.status = "BAKE FAILED".into(),
             BakeEvent::Done(b) => {
                 ed.status = "BAKED".into();
+                self.previewed.clear();
                 self.map = Arc::new(b.map);
                 self.view.replace_map(gfx, &self.map, b.base, &b.img);
             }
@@ -672,6 +679,7 @@ impl MapScreen {
                     fx.rebake |= editor.settle(&ctx.ds.terrain);
                 }
                 if let Some(r) = fx.preview {
+                    self.previewed.push(r);
                     self.view.refresh_rect(gfx, &self.map, &ctx.ds.terrain, r);
                     bake.touch();
                 }

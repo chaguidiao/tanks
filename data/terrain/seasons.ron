@@ -1,0 +1,45 @@
+// Seasons (TODO H5; TERRAIN.md §5.2, §5.8). The scenario date picks the month; the scenario's
+// weather may name a climate and override ice or water level (a cold spell, a flood).
+//
+// Water level: the baked depth is a mean-flow depth. At a station, depth grows with discharge as
+// d ∝ Q^0.40 (Leopold & Maddock 1953, USGS PP 252, mean at-a-station exponent f = 0.40), so the
+// monthly factor is the month's Pardé coefficient (monthly mean flow / annual mean flow) to the
+// power 0.4.
+//
+// Ice: Gold's formula (Gold, L. W. 1971, "Use of ice covers for transportation", Canadian
+// Geotechnical Journal 8(2)): a floating ice sheet of thickness h (cm) carries P = A·h² (kg);
+// A ≈ 3.5 is the conservative value used for planning (US Army CRREL and FM 31-71 tables for
+// vehicles on ice follow the same square law). An M1A1 (57 t) needs about 1.3 m of ice, a T-72
+// (42 t) 1.1 m, a BMP-2 (14 t) 0.6 m, one soldier 6 cm.
+(
+    default_climate: "central-europe",
+    ice_a_kg_per_cm2: (value: 3.5, source: "Gold 1971, Canadian Geotechnical Journal 8(2): P = A h²; conservative A", confidence: medium,
+        notes: "Gold gives A between about 3.5 and 7 kg/cm² for sound fresh-water ice; planning uses the low end."),
+    foot_load_kg: (value: 120.0, source: "estimate", confidence: estimate,
+        notes: "A loaded soldier crossing in open file (spaced out), so ice carries one man at a time."),
+    ice_speed_factor: (value: 0.5, source: "estimate", confidence: estimate,
+        notes: "Slippery surface, snow on the ice and caution over unknown thickness halve the cross-country speed."),
+    climates: [
+        (
+            id: "central-europe",
+            // Pardé coefficients J..D of a pluvial-nival German upland river (Weser type):
+            // 1.40 1.45 1.45 1.20 0.90 0.75 0.65 0.60 0.60 0.70 0.90 1.20, each to the power 0.4.
+            water_level: (1.14, 1.16, 1.16, 1.08, 0.96, 0.89, 0.84, 0.82, 0.82, 0.87, 0.96, 1.08),
+            // Small rivers and streams freeze over only in cold spells (mean January temperature
+            // about 0 °C): a few centimetres in an average December to February.
+            ice_cm: (2.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0),
+            source: "Pardé regime coefficients of a pluvial-nival upland river (Weser type), Leopold & Maddock 1953 at-a-station depth exponent; ice from DWD climate normals (mean January about 0 °C); estimate",
+            confidence: estimate,
+            notes: Some("Ice too thin to carry anyone in an average winter; a cold spell (weather ice_cm) can freeze streams hard enough for infantry, rarely for vehicles."),
+        ),
+        (
+            id: "continental",
+            // Snowmelt (nival) regime with a long frozen winter: low winter flow under ice, spring flood.
+            water_level: (0.78, 0.76, 0.84, 1.38, 1.44, 1.14, 0.96, 0.92, 0.92, 0.96, 0.92, 0.84),
+            ice_cm: (45.0, 60.0, 55.0, 15.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0, 30.0),
+            source: "Nival regime Pardé coefficients (eastern European plain rivers) to the power 0.4; ice from typical winter ice growth with about 1,000 freezing degree-days (Stefan's law, h ≈ 2.7 √FDD cm, CRREL); estimate",
+            confidence: estimate,
+            notes: Some("Rivers freeze hard enough for infantry and light vehicles in mid-winter, for tanks only in very cold winters (weather ice_cm)."),
+        ),
+    ],
+)

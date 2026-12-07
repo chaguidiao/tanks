@@ -92,6 +92,8 @@ pub fn generate(
         id(td, "marsh"),
     );
     let fs = p.field_size_m;
+    let hedge_share = p.hedgerow_share;
+    let hedge = if hedge_share > 0.0 { id(td, "hedgerow") } else { grass };
     let landcover = crate::par_grid(w, h, |i, j| {
         let k = j * w + i;
         let (x, y) = ((i as f64 + 0.5) * cell, (j as f64 + 0.5) * cell);
@@ -112,6 +114,7 @@ pub fn generate(
         // Field parcel: nearest jittered site on an fs-spaced lattice.
         let (gx, gy) = (libm::floor(x / fs) as i64, libm::floor(y / fs) as i64);
         let mut best = (f64::INFINITY, 0i64, 0i64);
+        let mut second = (f64::INFINITY, 0i64, 0i64);
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let (cx, cy) = (gx + dx, gy + dy);
@@ -119,7 +122,22 @@ pub fn generate(
                 let py = (cy as f64 + 0.15 + 0.7 * noise::hash01(cx, cy, seed ^ 52)) * fs * 0.8;
                 let d = (x - px).powi(2) + (y - py * 1.25).powi(2);
                 if d < best.0 {
+                    second = best;
                     best = (d, cx, cy);
+                } else if d < second.0 {
+                    second = (d, cx, cy);
+                }
+            }
+        }
+        // Hedgerow (H2): on the boundary between two parcels (the bisector, one cell wide),
+        // for a recipe share of boundaries picked per pair of parcels.
+        if hedge_share > 0.0 {
+            let gap = libm::sqrt(second.0) - libm::sqrt(best.0);
+            if gap < cell * 1.4 {
+                let (a, b) = ((best.1, best.2).min((second.1, second.2)), (best.1, best.2).max((second.1, second.2)));
+                let pair = a.0.wrapping_mul(73_856_093) ^ a.1.wrapping_mul(19_349_663) ^ b.0.wrapping_mul(83_492_791);
+                if noise::hash01(pair, b.1, seed ^ 54) < hedge_share {
+                    return hedge;
                 }
             }
         }

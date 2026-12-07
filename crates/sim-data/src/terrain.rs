@@ -119,10 +119,71 @@ pub struct FootMobilityDef {
 /// Bridges (M8d, TERRAIN.md §5.2; `data/terrain/bridges.ron`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BridgeData {
-    /// Military load class of a road bridge with no authored class (generated maps).
+    /// Military load class of a road bridge with no authored class whose road class has no
+    /// entry in `mlc_by_road_class`.
     pub default_mlc: Stat<f64>,
+    /// Class of an unauthored bridge by the class of the road over it (TODO D9): `main`,
+    /// `secondary`, `track`, `street`, `rail`.
+    #[serde(default)]
+    pub mlc_by_road_class: Vec<RoadClassMlc>,
     /// Short tons per kilogram: a tracked vehicle's class is about its weight in short tons.
     pub mlc_per_kg: Stat<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoadClassMlc {
+    pub road_class: String,
+    pub mlc: Stat<f64>,
+}
+
+impl BridgeData {
+    /// Class of an unauthored bridge carrying a road of this class.
+    pub fn mlc_for(&self, road_class: &str) -> f64 {
+        self.mlc_by_road_class
+            .iter()
+            .find(|r| r.road_class == road_class)
+            .map_or(self.default_mlc.get(), |r| r.mlc.get())
+    }
+}
+
+/// Seasons (TODO H5, `data/terrain/seasons.ron`): water level and ice by month, per climate,
+/// and who may cross ice.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SeasonData {
+    /// Climate used when a scenario names none.
+    pub default_climate: String,
+    pub climates: Vec<ClimateDef>,
+    /// Gold's formula P = A·h² (P kg, h cm): the load ice of thickness h carries.
+    pub ice_a_kg_per_cm2: Stat<f64>,
+    /// Load of one soldier on the ice (spaced out), for the foot class.
+    pub foot_load_kg: Stat<f64>,
+    /// Cross-country speed factor on ice (vehicles and foot).
+    pub ice_speed_factor: Stat<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClimateDef {
+    pub id: String,
+    /// Water-depth factor per month (January first), 1 = the depth the map was made with.
+    pub water_level: [f64; 12],
+    /// Ice thickness on rivers and lakes per month (cm).
+    pub ice_cm: [f64; 12],
+    pub source: String,
+    pub confidence: crate::Confidence,
+    #[serde(default)]
+    pub notes: Option<String>,
+}
+
+impl SeasonData {
+    pub fn climate(&self, id: Option<&str>) -> Option<&ClimateDef> {
+        let id = id.unwrap_or(&self.default_climate);
+        self.climates.iter().find(|c| c.id == id)
+    }
+
+    /// Ice (cm) that carries a load (kg): h = sqrt(P / A).
+    pub fn ice_needed_cm(&self, load_kg: f64) -> f64 {
+        (load_kg.max(0.0) / self.ice_a_kg_per_cm2.get()).sqrt()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -132,6 +193,7 @@ pub struct TerrainData {
     pub buildings: Vec<BuildingTypeDef>,
     pub foot: FootMobilityDef,
     pub bridges: BridgeData,
+    pub seasons: SeasonData,
 }
 
 impl TerrainData {

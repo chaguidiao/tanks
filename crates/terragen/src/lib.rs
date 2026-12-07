@@ -4,19 +4,25 @@
 //! Every stage is deterministic and seeded from its own stream (`stage_seed`). Randomness is
 //! hash-based (position-keyed), so per-pixel work can run on threads without changing results.
 //!
-//! Implemented: 1 landform, 2 flow routing + stream-power/thermal erosion, 3 rivers,
-//! 5 moisture/soil/land cover with field parcels, 6 villages + road network + building
-//! footprints, 6c one market town with streets and blocks (when the recipe asks for it).
-//! Not yet: lakes, stage 4 landform stamps, hedgerows, rail, stage 7 validation.
+//! Implemented: 1 landform, 2 flow routing + stream-power/thermal erosion, 3 rivers, lakes and
+//! fords, 4 landform stamps (swells, basins, gullies, quarries), 5 moisture/soil/land cover with
+//! field parcels and hedgerows, 6 villages + road network + building footprints + a railway,
+//! 6c one market town with streets and blocks, 7 validation (`validate`). Stamps, lakes,
+//! hedgerows and rail run only when the recipe asks for them.
 
 pub mod cover;
 pub mod hydro;
+pub mod import;
+pub mod lakes;
 pub mod landform;
+pub mod rail;
 pub mod recipe;
 pub mod rivers;
 pub mod roads;
 pub mod settle;
+pub mod stamps;
 pub mod town;
+pub mod validate;
 pub mod workflow;
 
 use sim_data::TerrainData;
@@ -78,15 +84,30 @@ pub fn generate(
     progress("landform");
     let mut hf = landform::generate(&recipe.landform, stage_seed(p.seed, 1), n, p.cell_m);
     progress("erosion");
+    if let Some(sp) = &recipe.stamps {
+        stamps::apply_before_erosion(&mut hf, sp, stage_seed(p.seed, 12));
+    }
     hydro::erode(&mut hf, &recipe.erosion);
+    if let Some(sp) = &recipe.stamps {
+        progress("stamps");
+        stamps::apply(&mut hf, sp, stage_seed(p.seed, 12));
+    }
     progress("hydrology");
     let flow = hydro::Flow::compute(&hf);
     progress("rivers");
     let mut features = terrain::Features { rivers: rivers::extract(&hf, &flow, &recipe.rivers), ..Default::default() };
+    if let Some(lp) = &recipe.lakes {
+        let first = features.next_id();
+        features.lakes = lakes::extract(&hf, &flow, lp, first);
+    }
     progress("cover");
     let cover = cover::generate(&hf, &flow, &features.rivers, &recipe.cover, td, stage_seed(p.seed, 5));
     progress("roads");
     let mut landcover = cover.landcover;
+    if !features.lakes.is_empty() {
+        let water = td.landcover_id("water").expect("landcover class 'water'");
+        lakes::stamp(&mut landcover, &hf, &features.lakes, water);
+    }
     let town = recipe.roads.town.as_ref().map(|tp| {
         let c = town::place(&hf, &landcover, &features.rivers, tp, td, stage_seed(p.seed, 9));
         town::layout(c, tp, &hf, &landcover, &features.rivers, td, stage_seed(p.seed, 10))
@@ -135,6 +156,26 @@ pub fn generate(
             first,
         ));
     }
+    if !features.lakes.is_empty() {
+        // No buildings in a lake.
+        let water = td.landcover_id("water").expect("landcover class 'water'");
+        features.buildings.retain(|b| {
+            b.ring.iter().all(|q| {
+                let (i, j) = hf.cell_of(q[0], q[1]);
+                landcover.get(i, j) != water
+            })
+        });
+    }
+    if let Some(rp) = &recipe.rail {
+        progress("rail");
+        let id = features.next_id();
+        if let Some(r) = rail::route(&hf, &landcover, &features.rivers, rp, td, stage_seed(p.seed, 13), id) {
+            rail::clear_buildings(&mut features.buildings, &r);
+            features.railways.push(r);
+        }
+    }
+    let first = features.next_id();
+    features.fords = rivers::place_fords(&hf, &features.rivers, &features.roads, &cover.soil, td, first);
     let mut pkg = AuthoringPackage::new_flat(manifest, 0.0);
     pkg.recipe_ron = recipe_ron;
     pkg.elevation_base = hf.z;

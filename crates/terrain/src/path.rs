@@ -9,15 +9,19 @@ use std::collections::BinaryHeap;
 use crate::mobility::SPEED_QUANTUM;
 use crate::{Grid, Vec2};
 
-/// Reusable search buffers (avoids re-allocating ~9 bytes per cell per query).
+/// Reusable search buffers, 9 bytes per cell (TODO H6: 144 MB on a 16 km map): cost so far,
+/// a per-query stamp (generation × 2, +1 once closed) and the step taken into the cell.
 #[derive(Debug, Default, Clone)]
 pub struct Pathfinder {
     g: Vec<u32>,
-    parent: Vec<u32>,
+    /// Index into `STEPS` of the step that reached the cell; `START` at the start.
+    parent: Vec<u8>,
     stamp: Vec<u32>,
-    closed: Vec<u32>,
     generation: u32,
 }
+
+const STEPS: [(i64, i64); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+const START: u8 = 8;
 
 const SQRT2: f64 = std::f64::consts::SQRT_2;
 /// Speed (m/s) assumed when leaving a no-go start cell (e.g. a tank already bogged in a ditch).
@@ -33,13 +37,11 @@ impl Pathfinder {
             self.g = vec![0; n];
             self.parent = vec![0; n];
             self.stamp = vec![0; n];
-            self.closed = vec![0; n];
             self.generation = 0;
         }
-        self.generation = self.generation.wrapping_add(1);
-        if self.generation == 0 {
+        self.generation += 1;
+        if self.generation >= u32::MAX / 2 {
             self.stamp.iter_mut().for_each(|s| *s = 0);
-            self.closed.iter_mut().for_each(|s| *s = 0);
             self.generation = 1;
         }
     }
@@ -93,7 +95,8 @@ impl Pathfinder {
         }
         let n = w * h;
         self.prepare(n);
-        let cur_gen = self.generation;
+        let open = self.generation * 2;
+        let closed = open + 1;
         let vmax = speed.data.iter().copied().max().unwrap_or(1).max(1) as f64 * SPEED_QUANTUM;
         // Heuristic: octile distance at top speed, in ms (admissible: floor).
         let heur = |i: usize, j: usize| -> u32 {
@@ -115,16 +118,16 @@ impl Pathfinder {
         let mut heap = BinaryHeap::new();
         let mut seq: u64 = 0;
         self.g[si] = 0;
-        self.stamp[si] = cur_gen;
-        self.parent[si] = si as u32;
+        self.stamp[si] = open;
+        self.parent[si] = START;
         heap.push((Reverse(heur(s.0, s.1)), Reverse(seq), si as u32));
         let mut found = false;
         while let Some((_, _, cur)) = heap.pop() {
             let cur = cur as usize;
-            if self.closed[cur] == cur_gen {
+            if self.stamp[cur] == closed {
                 continue;
             }
-            self.closed[cur] = cur_gen;
+            self.stamp[cur] = closed;
             if cur == gi {
                 found = true;
                 break;
@@ -132,7 +135,7 @@ impl Pathfinder {
             let (ci, cj) = (cur % w, cur / w);
             let gc = self.g[cur];
             let iv_c = inv_v(ci, cj);
-            for (dx, dy) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+            for (step, &(dx, dy)) in STEPS.iter().enumerate() {
                 let (ni, nj) = (ci as i64 + dx, cj as i64 + dy);
                 if !speed.in_bounds(ni, nj) {
                     continue;
@@ -150,10 +153,13 @@ impl Pathfinder {
                 let cost = libm::round(d * 0.5 * (iv_c + iv_n) * 1000.0) as u32;
                 let ng = gc.saturating_add(cost.max(1));
                 let ni_ = nj * w + ni;
-                if self.stamp[ni_] != cur_gen || ng < self.g[ni_] {
-                    self.stamp[ni_] = cur_gen;
+                let seen = self.stamp[ni_] == open || self.stamp[ni_] == closed;
+                if !seen || ng < self.g[ni_] {
+                    if !seen {
+                        self.stamp[ni_] = open;
+                    }
                     self.g[ni_] = ng;
-                    self.parent[ni_] = cur as u32;
+                    self.parent[ni_] = step as u8;
                     seq += 1;
                     heap.push((Reverse(ng.saturating_add(heur(ni, nj))), Reverse(seq), ni_ as u32));
                 }
@@ -164,8 +170,10 @@ impl Pathfinder {
         }
         let mut cells = vec![gi];
         let mut c = gi;
-        while c != si {
-            c = self.parent[c] as usize;
+        while self.parent[c] != START {
+            let (dx, dy) = STEPS[self.parent[c] as usize];
+            let (i, j) = ((c % w) as i64 - dx, (c / w) as i64 - dy);
+            c = j as usize * w + i as usize;
             cells.push(c);
         }
         cells.reverse();

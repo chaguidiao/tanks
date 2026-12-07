@@ -305,6 +305,27 @@ impl Sim {
     pub fn new(scenario: &ScenarioDef, data: Arc<DataSet>, map: Arc<BakedMap>) -> Result<Self, String> {
         // Configured vehicles become plain vehicle definitions here (plan QB §3).
         let data = data.with_configs(&scenario.configs)?;
+        // Season (TODO H5, TERRAIN.md §5.8): the month's water level and ice on the sim's copy
+        // of the map, for the classes this scenario fields.
+        let w = &scenario.weather;
+        let water = terrain::season::WaterState::for_month(
+            &data.terrain,
+            w.climate.as_deref(),
+            scenario.date.1,
+            w.ice_cm,
+            w.water_level,
+        )?;
+        let map = if water.is_neutral() {
+            map
+        } else {
+            let used: Vec<&str> = scenario.sides.iter().flat_map(|s| &s.units).map(|u| u.vehicle.as_str()).collect();
+            let mut m = (*map).clone();
+            terrain::season::apply(&mut m, &data.terrain, water, |id| {
+                id == terrain::mobility::FOOT_CLASS
+                    || used.iter().any(|u| *u == id || u.split_once('~').is_some_and(|(b, _)| b == id))
+            });
+            Arc::new(m)
+        };
         let mut world = World::default();
         let mut vehicles: Vec<VehicleDef> = Vec::new();
         let mut ammo: Vec<AmmoDef> = Vec::new();

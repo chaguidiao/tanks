@@ -1,0 +1,17 @@
+// A broad farmed river valley (TODO H2): hedged fields, ponds and lakes in closed hollows,
+// low swells and gullies for hull-down ground, a quarry or two, and a main railway line.
+// Exercises every generator stage; the v1 scenario maps (rolling-farmland, wooded-uplands,
+// market-town) do not use the H2 stages, so their maps and balance are unchanged.
+(
+    preset: "river-valley",
+    landform: (relief_m: 80.0, wavelength_m: 3000.0, octaves: 7, ridge_mix: 0.2, warp_m: 600.0,
+               tilt_m: 40.0, tilt_azimuth_deg: 110.0, base_m: 80.0),
+    erosion: (iterations: 5, k: 0.0012, m: 0.5, talus: 0.6, thermal_iterations: 6),
+    rivers: (min_area_m2: 2500000.0, width_coef: 3.2, width_exp: 0.5, depth_coef: 0.5, depth_exp: 0.4, min_length_m: 600.0),
+    cover: (forest_fraction: 0.18, forest_wavelength_m: 1400.0, marsh_moisture: 225, field_size_m: 200.0,
+            hedgerow_share: 0.45),
+    roads: (village_spacing_m: 2600.0, village_radius_m: 200.0, edge_exits: 4),
+    stamps: Some((swells_per_km2: 1.5, basins_per_km2: 0.15, gullies_per_km2: 0.6, quarries_per_km2: 0.03, scale: 1.0)),
+    lakes: Some((min_area_m2: 20000.0, max_area_m2: 250000.0, min_depth_m: 1.5, per_10km2: 1.0)),
+    rail: Some((tracks: 2)),
+)

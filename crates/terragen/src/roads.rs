@@ -48,7 +48,7 @@ pub fn place_villages(
                 continue;
             }
             let lc = td.landcover(landcover.get(i, j));
-            if lc.is_forest || lc.name == "marsh" {
+            if lc.is_forest || lc.is_water || lc.name == "marsh" {
                 continue;
             }
             let s = hf.node_slope(i, j);
@@ -142,6 +142,9 @@ pub fn build_network(
             }
             if lc.name == "marsh" {
                 v *= 0.25;
+            }
+            if lc.is_water {
+                v = 1.0; // lakes (H2): round them, not across
             }
             if lc.name == "village" {
                 v = v.max(60.0);
@@ -250,7 +253,7 @@ pub fn build_network(
     roads
 }
 
-fn chaikin(p: &[Vec2]) -> Vec<Vec2> {
+pub(crate) fn chaikin(p: &[Vec2]) -> Vec<Vec2> {
     if p.len() < 3 {
         return p.to_vec();
     }

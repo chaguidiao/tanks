@@ -27,6 +27,10 @@ fn class(id: &str, mass_kg: f64) -> MobilityClass {
 /// 400 m square: a river west to east at y 200, two roads crossing it north to south at x 100
 /// and x 300; `authored` bridge classes on the west road.
 fn map(td: &TerrainData, authored: Option<f32>) -> BakedMap {
+    map_with(td, authored, RoadClass::Main)
+}
+
+fn map_with(td: &TerrainData, authored: Option<f32>, road: RoadClass) -> BakedMap {
     let m = MapManifest {
         id: "b".into(),
         name: "b".into(),
@@ -47,7 +51,7 @@ fn map(td: &TerrainData, authored: Option<f32>) -> BakedMap {
         p.features.roads.push(Road {
             id,
             points: vec![[x, 0.0], [x, 400.0]],
-            props: RoadProps { class: RoadClass::Secondary, width_m: 6.0 },
+            props: RoadProps { class: road, width_m: 6.0 },
         });
     }
     if let Some(mlc) = authored {
@@ -61,11 +65,11 @@ fn map(td: &TerrainData, authored: Option<f32>) -> BakedMap {
 }
 
 #[test]
-fn roads_over_water_are_bridges_with_the_default_class() {
+fn main_roads_over_water_are_bridges_of_the_main_road_class() {
     let td = td();
     let b = map(&td, None);
     assert_eq!(b.bridges.len(), 2, "{:?}", b.bridges.iter().map(|x| x.centre).collect::<Vec<_>>());
-    assert!(b.bridges.iter().all(|x| x.mlc == td.bridges.default_mlc.get() as f32 && !x.authored));
+    assert!(b.bridges.iter().all(|x| x.mlc == td.bridges.mlc_for("main") as f32 && !x.authored));
     let xs: Vec<f32> = b.bridges.iter().map(|x| x.centre[0]).collect();
     assert!((xs[0] - 100.0).abs() < 8.0 && (xs[1] - 300.0).abs() < 8.0, "{xs:?}");
     // Both classes cross both bridges at the default class.
@@ -91,4 +95,25 @@ fn an_authored_class_closes_the_bridge_to_heavier_vehicles() {
     b.save(&dir).unwrap();
     let back = BakedMap::load(&dir).unwrap();
     assert_eq!(back.bridges, b.bridges);
+}
+
+#[test]
+fn bridge_class_follows_the_road_class() {
+    // D9: a secondary-road bridge (class 50) is closed to the 60 t class, a track bridge (30)
+    // too; both carry the 20 t class.
+    let td = td();
+    for (road, name) in [(RoadClass::Secondary, "secondary"), (RoadClass::Track, "track")] {
+        let b = map_with(&td, None, road);
+        assert_eq!(b.bridges.len(), 2);
+        let want = td.bridges.mlc_for(name) as f32;
+        assert!(b.bridges.iter().all(|x| x.mlc == want), "{name}");
+        let heavy = &b.mobility("heavy").unwrap().speed;
+        let light = &b.mobility("light").unwrap().speed;
+        for x in &b.bridges {
+            assert!(x.cells.iter().all(|&k| heavy.data[k as usize] == 0), "{name}");
+            assert!(x.cells.iter().all(|&k| light.data[k as usize] > 0), "{name}");
+        }
+    }
+    assert!(td.bridges.mlc_for("main") > td.bridges.mlc_for("secondary"));
+    assert!(td.bridges.mlc_for("secondary") > td.bridges.mlc_for("track"));
 }

@@ -619,7 +619,7 @@ impl Layers {
     /// The foot raster `side` plans squad routes on.
     pub fn foot<'a>(&'a self, map: &'a BakedMap, side: u8) -> Option<&'a Grid<u8>> {
         let id = terrain::mobility::FOOT_CLASS;
-        self.plain.get(&(side, id.to_string())).or_else(|| map.mobility(id).map(|l| &l.speed))
+        self.plain.get(&(side, id.to_string())).or_else(|| map.mobility(id).map(|l| &*l.speed))
     }
 
     /// Rebuild `side`'s rasters for the classes `ids` from what it knows now.
@@ -642,7 +642,7 @@ impl Layers {
         for id in ids {
             let v = vehicles.iter().find(|v| &v.id == id);
             let Some(base) = map.mobility(id) else { continue };
-            let mut g = base.speed.clone();
+            let mut g = (*base.speed).clone();
             field.apply(model, side, v, &mut g);
             self.plain.insert((side.0, id.clone()), g);
             if let Some(a) = avoid_layers.get(&(side.0, id.clone())) {
