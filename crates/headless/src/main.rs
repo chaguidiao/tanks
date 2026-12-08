@@ -46,7 +46,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
                                                                        resident memory, long route (run under taskset to
                                                                        emulate fewer cores)
   airdef  [--year <y>] [--ranges 300,600,..] [--out <csv>]      air defence Pk per engagement against range
-  duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side]
+  duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side] [--mutual]
           [--year <y>] [--out <csv>]                                   Monte-Carlo duel validation harness (a squad
                                                                        shooter fires its rockets or missiles, set up
                                                                        and with its ambush already sprung)
@@ -830,6 +830,8 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
         .map(|r| r.trim().parse::<f64>().map_err(|_| format!("bad range '{r}'")))
         .collect::<Result<_, _>>()?;
     let side_on = a.get("--aspect") == Some("side");
+    // Mutual engagement (TODO I3): the target fights back; the CSV adds who kills first.
+    let mutual = a.0.iter().any(|x| x == "--mutual");
     // A squad shooter (plan M8B-AT-TEAMS §10.5): its launchers, set up, ambush sprung.
     let squad_shooter = ds.squad(&shooter).is_some();
     let year: i32 = a.get("--year").unwrap_or("1990").parse().map_err(|_| "bad --year")?;
@@ -851,12 +853,18 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
     let data = Arc::new(ds.clone());
 
     let mut csv = String::from(
-        "range_m,trials,mean_detect_s,mean_first_shot_s,ph_first_round,ph_all_rounds,p_pen_given_hit,kill_within_120s,mean_time_to_kill_s,mean_rounds_to_kill\n",
+        "range_m,trials,mean_detect_s,mean_first_shot_s,ph_first_round,ph_all_rounds,p_pen_given_hit,kill_within_120s,mean_time_to_kill_s,mean_rounds_to_kill",
     );
+    csv.push_str(if mutual {
+        ",shooter_wins,target_wins,both_survive,target_kill_within_120s,mean_target_time_to_kill_s\n"
+    } else {
+        "\n"
+    });
     for &r in &ranges {
         let (mut det, mut det_n, mut first, mut first_n) = (0.0, 0, 0.0, 0);
         let (mut fr_hit, mut fr_n, mut hits, mut shots, mut pens) = (0, 0, 0, 0, 0);
         let (mut kills, mut ttk, mut rtk) = (0, 0.0, 0.0);
+        let (mut a_wins, mut b_wins, mut neither, mut b_kills, mut b_ttk) = (0, 0, 0, 0, 0.0);
         for trial in 0..trials {
             let sc = ScenarioDef {
                 id: "duel".into(),
@@ -933,10 +941,12 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                 generated: None,
             };
             let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
-            sim.submit_immediate(
-                SideId(1),
-                Command::WeaponsControl { to: Addressee::Unit(EntityId(2)), status: WeaponsStatus::Hold },
-            );
+            if !mutual {
+                sim.submit_immediate(
+                    SideId(1),
+                    Command::WeaponsControl { to: Addressee::Unit(EntityId(2)), status: WeaponsStatus::Hold },
+                );
+            }
             if let Some(s) = sim.truth_mut().squad[0].as_mut() {
                 s.sprung = true;
                 s.halted_s = 1000.0;
@@ -979,12 +989,30 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
                     det += sim.time_s();
                     det_n += 1;
                 }
-                if matches!(sim.truth().condition[1], Condition::Destroyed | Condition::FirepowerKill) {
+                let out =
+                    |k: usize| matches!(sim.truth().condition[k], Condition::Destroyed | Condition::FirepowerKill);
+                // Mutual: the first side to put the other out of the fight wins the trial.
+                if mutual && out(0) && !out(1) {
+                    b_wins += 1;
+                    b_kills += 1;
+                    b_ttk += sim.time_s();
+                    break;
+                }
+                if out(1) {
                     kills += 1;
                     ttk += sim.time_s();
                     rtk += rounds as f64;
+                    if mutual {
+                        a_wins += 1;
+                    }
                     break;
                 }
+            }
+            if mutual
+                && !matches!(sim.truth().condition[1], Condition::Destroyed | Condition::FirepowerKill)
+                && !matches!(sim.truth().condition[0], Condition::Destroyed | Condition::FirepowerKill)
+            {
+                neither += 1;
             }
         }
         let div = |a: f64, b: usize| if b > 0 { a / b as f64 } else { f64::NAN };
@@ -1000,6 +1028,18 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
             div(ttk, kills),
             div(rtk, kills)
         );
+        if mutual {
+            csv.pop();
+            let _ = writeln!(
+                csv,
+                ",{:.3},{:.3},{:.3},{:.3},{:.1}",
+                a_wins as f64 / trials as f64,
+                b_wins as f64 / trials as f64,
+                neither as f64 / trials as f64,
+                b_kills as f64 / trials as f64,
+                div(b_ttk, b_kills)
+            );
+        }
     }
     match a.get("--out") {
         Some(p) => {
