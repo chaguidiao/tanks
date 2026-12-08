@@ -438,8 +438,11 @@ impl Commander {
             return None;
         }
         let asset = pic.air.iter().find(|a| a.status == AirStatus::OnCall && a.task.is_none())?;
+        // In the attack, from the march on (TODO AS10; JP 3-09.3 (2019) ch. III: CAS against the
+        // defenders on the objective ahead of the assault, not once the assault is on them).
         let attacking = self.tasks.iter().any(|t| {
-            matches!(t.mission, Mission::Attack { .. }) && matches!(t.phase, Phase::PreBattle | Phase::Battle)
+            matches!(t.mission, Mission::Attack { .. })
+                && matches!(t.phase, Phase::March { .. } | Phase::PreBattle | Phase::Battle)
         });
         let defending = self.tasks.iter().any(|t| matches!(t.mission, Mission::Defend { .. }));
         if !attacking && !defending {
@@ -467,7 +470,26 @@ impl Commander {
                 best = Some((c, n));
             }
         }
-        let (at, _) = best?;
+        // Preplanned CAS (TODO AS10; JP 3-09.3 (2019) ch. III, preplanned requests against known or
+        // suspected targets): marching on an objective with no contact on it yet, the flight is
+        // asked for on the objective itself so it arrives with the assault, and searches there.
+        let preplanned = || {
+            (!asset.helicopter && best.is_none())
+                .then(|| {
+                    self.tasks.iter().find_map(|t| match &t.mission {
+                        Mission::Attack { objective, .. } if matches!(t.phase, Phase::March { .. }) => {
+                            objectives.iter().find(|o| &o.name == objective).map(|o| o.centre)
+                        }
+                        _ => None,
+                    })
+                })
+                .flatten()
+                .filter(|&c| near_own(c) > close)
+        };
+        let at = match best {
+            Some((at, _)) => at,
+            None => preplanned()?,
+        };
         self.last_air_s = pic.time_s;
         let request = if asset.helicopter {
             // TODO AS9 (FM 1-112 (1997): battle positions overlooking the engagement area at
