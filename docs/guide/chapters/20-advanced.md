@@ -567,6 +567,14 @@ Use it to answer practical questions: *Can my 105 mm sabot kill a T-72B from the
 
 **Doctrine mods.** National doctrines are data, not code: a folder `data/mods/<mod>/doctrine/<pack>/` with a `doctrine.ron` (and an `orbat.ron` for quick battles) adds a pack to the DOCTRINE tab, the quick battle's SIDE list and the scenario editor. The game ships one as an example, **SOVIET 1985**: the generic OPFOR with the attack from the march (platoons barely wait for each other at the assault position), heavier fire missions and T-64B and T-80B tanks first. `data/mods/README.md` says how to write one.
 
+# Operations
+
+**OPERATION** (main menu) fights one force through a chain of generated battles. You start with two tank platoons and a mechanised platoon, green crews, in the year you choose (fixed once the first battle is fought). Each **NEXT BATTLE** is a quick battle the generator lays out: the missions follow an operation's course (defend, delay, defend against waves, attack, recon in force, attack, then the attacks repeat) over the `demo`, `uplands` and `town` maps in turn.
+
+What happens to your vehicles stays. A vehicle destroyed is lost; one immobilised or with its gun knocked out goes for repair and misses the next battle; one replacement comes up after each battle, to the platoon that lost the most. A platoon takes the field with what it has ready. The crews learn: green in the first battle, trained from the second, veteran from the fourth. At the end of a battle, **CONTINUE OPERATION** hands the result back; leaving a battle any other way does not count it, and **NEXT BATTLE** fights it again. **NEW OPERATION** starts afresh. The operation is saved next to the options file (`operation.ron`).
+
+The roster shows each platoon's vehicles: `O` ready, `R` in repair, `×` lost.
+
 # Typed orders
 
 <kbd>/</kbd> opens an order line over the radio log: type an order as you would send it and press <kbd>Enter</kbd> (<kbd>Esc</kbd> cancels). It is only another way to give the orders the buttons give: the line becomes the same command, goes over the same radio with the same delay, and the radio echoes it back in brevity form (`TO 2: OCCUPY BP GRID 041 033, FACING 0800 MILS, HULL-DOWN.`). A line the game cannot read is refused with the reason (`ORDER NOT UNDERSTOOD: NO PLATOON 9`).

@@ -49,7 +49,11 @@ pub fn picked(f: &ForceParams, orbat: &Orbat, year: i32, ds: &DataSet) -> Result
         .iter()
         .map(|p| {
             let t = orbat.template(&p.template).ok_or_else(|| format!("UNKNOWN PLATOON TYPE {}", p.template))?;
-            spec(t, p.vehicle.as_deref(), year, ds)
+            let mut s = spec(t, p.vehicle.as_deref(), year, ds)?;
+            if let Some(n) = p.count {
+                s.template.vehicles = s.template.vehicles.min(n.max(1) as u32);
+            }
+            Ok(s)
         })
         .collect()
 }

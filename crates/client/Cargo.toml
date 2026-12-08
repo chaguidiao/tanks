@@ -22,6 +22,7 @@ ai.workspace = true
 battlegen.workspace = true
 analysis.workspace = true
 ron.workspace = true
+serde.workspace = true
 
 # MSVC's linker does not drop raylib-rs wrappers for modules we leave out (models), so the Windows
 # build fails with unresolved externals. Build that module there; it stays unused. (Audio is

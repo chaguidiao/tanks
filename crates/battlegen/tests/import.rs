@@ -34,8 +34,8 @@ fn an_imported_map_plays_every_quick_battle_mission() {
         p.seed = 1;
         p.year = 1987;
         p.player.platoons = vec![
-            PlatoonPick { template: "tank".into(), vehicle: None },
-            PlatoonPick { template: "mech".into(), vehicle: None },
+            PlatoonPick { template: "tank".into(), vehicle: None, count: None },
+            PlatoonPick { template: "mech".into(), vehicle: None, count: None },
         ];
         p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None });
         let s = battlegen::generate(&p, &ds, &map).unwrap_or_else(|e| panic!("{mission:?}: {e}"));

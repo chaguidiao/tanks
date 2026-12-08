@@ -41,6 +41,8 @@ pub enum MenuAction {
     Resume,
     /// QUICK BATTLE setup (plan QB-QUICK-BATTLE-WORKSHOP §5).
     Quick,
+    /// OPERATION (TODO V1).
+    Operation,
     Play,
     EditScenario,
     EditTerrain,
@@ -438,6 +440,7 @@ pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuActio
     }
     items.extend([
         (lang::t("main.quick").to_owned(), MenuAction::Quick, ""),
+        (lang::t("main.operation").to_owned(), MenuAction::Operation, ""),
         (lang::t("main.scenarios").to_owned(), MenuAction::Play, ""),
         (lang::t("main.scenario_editor").to_owned(), MenuAction::EditScenario, ""),
         (lang::t("main.terrain_editor").to_owned(), MenuAction::EditTerrain, ""),
@@ -448,6 +451,7 @@ pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuActio
     ]);
     let tips = [
         lang::t("main.quick.tip"),
+        lang::t("main.operation.tip"),
         lang::t("main.scenarios.tip"),
         lang::t("main.scenario_editor.tip"),
         lang::t("main.terrain_editor.tip"),

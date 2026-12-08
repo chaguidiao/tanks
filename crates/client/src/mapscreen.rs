@@ -46,6 +46,8 @@ pub enum ScreenAction {
     NewSeed,
     /// Quick battle: back to the setup screen.
     Setup,
+    /// Operation battle (TODO V1): hand the result back to the operation.
+    Operation,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +81,9 @@ pub enum Request {
     Quick(Box<sim_data::BattleParams>, Arc<BakedMap>),
     /// The quick-battle setup screen with this setup.
     QuickSetup(Box<sim_data::BattleParams>),
+    /// An operation battle ended (TODO V1): the condition of each of the side's vehicles in
+    /// placement order, and whether it won.
+    OperationResult(Vec<sim::view::Condition>, bool),
 }
 
 /// Background re-bake result: the baked map plus the image of the layer that was on screen.
@@ -344,7 +349,15 @@ impl MapScreen {
         hud::bar_row(&mut out, x, items);
         if let Some(p) = self.end_panel(screen) {
             let quick = matches!(&self.mode, Mode::Game { game, .. } if game.scenario.generated.is_some());
-            let labels: Vec<(&str, ScreenAction, &'static str)> = if quick {
+            let operation = matches!(&self.mode, Mode::Game { game, .. }
+                if game.scenario.generated.as_ref().is_some_and(|p| p.operation.is_some()));
+            let labels: Vec<(&str, ScreenAction, &'static str)> = if operation {
+                vec![
+                    ("AFTER-ACTION REVIEW", ScreenAction::Aar, "F8"),
+                    ("CONTINUE OPERATION", ScreenAction::Operation, ""),
+                    ("CLOSE", ScreenAction::CloseEnd, ""),
+                ]
+            } else if quick {
                 vec![
                     ("AFTER-ACTION REVIEW", ScreenAction::Aar, "F8"),
                     ("REMATCH", ScreenAction::Restart, ""),
@@ -470,6 +483,17 @@ impl MapScreen {
             ScreenAction::CloseEnd => {
                 if let Mode::Game { end_closed, .. } = &mut self.mode {
                     *end_closed = true;
+                }
+            }
+            ScreenAction::Operation => {
+                if let Mode::Game { game, .. } = &self.mode {
+                    let w = game.sim.truth();
+                    let side = game.side;
+                    let conditions: Vec<sim::view::Condition> = (0..w.len())
+                        .filter(|&k| w.side[k] == side && w.vehicle[k].is_some() && !w.aircraft(k))
+                        .map(|k| w.condition[k])
+                        .collect();
+                    return Some(Request::OperationResult(conditions, game.won.unwrap_or(false)));
                 }
             }
             ScreenAction::NewSeed | ScreenAction::Setup => {

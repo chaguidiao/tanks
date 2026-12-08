@@ -674,7 +674,10 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let moon = (unit01(&mut rng) * 10.0).floor() / 10.0;
     let mut def = ScenarioDef {
         id: format!("qb-{}-{}", p.map.id, p.seed),
-        name: format!("QUICK BATTLE: {} {objective}", p.mission.label()),
+        name: match p.operation {
+            Some(n) => format!("OPERATION, BATTLE {n}: {} {objective}", p.mission.label()),
+            None => format!("QUICK BATTLE: {} {objective}", p.mission.label()),
+        },
         date,
         start_time_s: start_time_s(p.time, date, latitude),
         map: p.map.clone(),

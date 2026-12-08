@@ -26,6 +26,7 @@ mod keys;
 mod lang;
 mod mapscreen;
 mod menu;
+mod operation;
 mod quick;
 mod render;
 mod scenedit;
@@ -260,6 +261,7 @@ enum Screen {
     Map(Box<MapScreen>),
     Quick(Box<quick::QuickSetup>),
     Workshop(Box<workshop::Workshop>),
+    Operation(Box<operation::OperationScreen>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -470,6 +472,9 @@ fn run() -> Result<(), String> {
             "main" => app.screen = Screen::Main,
             "play" => app.screen = Screen::Scenarios(app.scenario_list(Purpose::Play)),
             "quick" => app.screen = Screen::Quick(Box::new(app.quick_setup())),
+            "operation" => {
+                app.screen = Screen::Operation(Box::new(operation::OperationScreen::new(app.ds.clone(), app.persist)))
+            }
             "workshop" => {
                 app.screen = Screen::Workshop(Box::new(workshop::Workshop::new(app.ds.clone(), None, 1987, None)))
             }
@@ -1014,6 +1019,11 @@ impl App {
                 q.p = *p;
                 self.go(Screen::Quick(Box::new(q)));
             }
+            Request::OperationResult(conditions, won) => {
+                let mut o = operation::OperationScreen::new(self.ds.clone(), self.persist);
+                o.record(&conditions, won);
+                self.go(Screen::Operation(Box::new(o)));
+            }
             Request::PlayTest | Request::BackToEditor => {
                 let Screen::Map(ms) = std::mem::replace(&mut self.screen, Screen::Main) else { return };
                 let ctx = Ctx { ds: &self.ds, data_dir: &self.data_dir, settings: &self.settings };
@@ -1045,6 +1055,9 @@ impl App {
                     }
                     Some(MenuAction::Play) => self.go(Screen::Scenarios(self.scenario_list(Purpose::Play))),
                     Some(MenuAction::Quick) => self.go(Screen::Quick(Box::new(self.quick_setup()))),
+                    Some(MenuAction::Operation) => self.go(Screen::Operation(Box::new(
+                        operation::OperationScreen::new(self.ds.clone(), self.persist),
+                    ))),
                     Some(MenuAction::Workshop) => {
                         let w = workshop::Workshop::new(self.ds.clone(), None, 1987, None);
                         self.go(Screen::Workshop(Box::new(w)));
@@ -1171,6 +1184,15 @@ impl App {
                 }
                 None => {}
             },
+            Screen::Operation(o) => match o.update(inp) {
+                Some(operation::Request::Back) => self.go(Screen::Main),
+                Some(operation::Request::Start(p)) => {
+                    self.suspended = None;
+                    let what = format!("OPERATION, BATTLE {}: {}", p.operation.unwrap_or(1), p.mission.label());
+                    self.start_load_with(what, p.map.clone(), Target::Quick, Some(*p), None);
+                }
+                None => {}
+            },
             Screen::Workshop(w) => {
                 if let Some(r) = w.update(inp) {
                     let Some(mut q) = self.quick_stash.take() else {
@@ -1236,6 +1258,7 @@ impl App {
                 }
                 Screen::Quick(q) => q.draw(f, bd, inp, previews),
                 Screen::Workshop(w) => w.draw(f, bd, inp),
+                Screen::Operation(o) => o.draw(f, bd, inp),
             }
             match overlay {
                 Some(Overlay::Pause) => {

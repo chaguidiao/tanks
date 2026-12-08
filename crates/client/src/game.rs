@@ -351,6 +351,8 @@ pub struct Game {
     viewshed_at: Option<[f64; 2]>,
     bp_count: u32,
     pub ended: Option<String>,
+    /// The side won the battle (set at its end).
+    pub won: Option<bool>,
     /// Planning phase: the clock is stopped and orders take effect at H-hour without delay.
     pub planning: bool,
     pub order_mode: OrderMode,
@@ -451,6 +453,7 @@ impl Game {
             viewshed_at: None,
             bp_count: 0,
             ended: None,
+            won: None,
             planning: true,
             order_mode: OrderMode::Now,
             recorder: Recorder::default(),
@@ -996,6 +999,9 @@ impl Game {
         }
         if let Some(t) = radio_text(e, self.sim.perceived(self.side), self) {
             self.sfx.push((crate::sfx::Sfx::Radio, None));
+            if let Event::ScenarioEnd { winner, .. } = e {
+                self.won = Some(*winner == Some(self.side));
+            }
             if matches!(e, Event::ScenarioEnd { .. }) {
                 self.ended = Some(t.clone());
                 // The campaign record (J2): authored scenarios only, not quick battles.

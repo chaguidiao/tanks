@@ -137,6 +137,9 @@ pub struct PlatoonPick {
     pub template: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<String>,
+    /// Fewer vehicles than the template (an operation's platoon short of its losses, TODO V1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -276,6 +279,9 @@ pub struct BattleParams {
     /// carries those its units use.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub configs: Vec<crate::VehicleConfig>,
+    /// The battle's number in an operation (TODO V1): its end hands the result back to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<u32>,
 }
 
 fn default_month() -> u8 {
@@ -300,8 +306,8 @@ impl BattleParams {
                 doctrine: "western-combined".into(),
                 tech_year: None,
                 platoons: vec![
-                    PlatoonPick { template: "tank".into(), vehicle: None },
-                    PlatoonPick { template: "tank".into(), vehicle: None },
+                    PlatoonPick { template: "tank".into(), vehicle: None, count: None },
+                    PlatoonPick { template: "tank".into(), vehicle: None, count: None },
                 ],
                 auto: None,
                 battery: true,
@@ -324,6 +330,7 @@ impl BattleParams {
             assists: Assists::default(),
             realism: Realism::default(),
             configs: Vec::new(),
+            operation: None,
         }
     }
 

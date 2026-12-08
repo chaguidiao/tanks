@@ -29,9 +29,9 @@ fn params(map: &sim_data::MapRef, mission: BattleMission, seed: u64, year: i32, 
     p.seed = seed;
     p.year = year;
     p.player.platoons = vec![
-        PlatoonPick { template: "tank".into(), vehicle: None },
-        PlatoonPick { template: "tank".into(), vehicle: None },
-        PlatoonPick { template: "mech".into(), vehicle: None },
+        PlatoonPick { template: "tank".into(), vehicle: None, count: None },
+        PlatoonPick { template: "tank".into(), vehicle: None, count: None },
+        PlatoonPick { template: "mech".into(), vehicle: None, count: None },
     ];
     p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix, tank: None, mech: None });
     p
@@ -180,7 +180,7 @@ fn configured_vehicles_travel_with_the_scenario() {
     let (m, baked) = &maps[0];
     let mut p = params(m, BattleMission::Meeting, 5, 1993, Mix::Tanks);
     p.player.doctrine = "generic-opfor".into();
-    p.player.platoons = vec![PlatoonPick { template: "tank".into(), vehicle: Some("t72b~K5".into()) }];
+    p.player.platoons = vec![PlatoonPick { template: "tank".into(), vehicle: Some("t72b~K5".into()), count: None }];
     p.configs = vec![
         sim_data::VehicleConfig {
             name: "K5".into(),
@@ -386,4 +386,23 @@ fn a_doctrine_pack_from_a_mod_fields_its_own_force() {
     assert_eq!(s.sides[1].doctrine, "soviet-1985");
     let tanks: Vec<&str> = s.sides[1].units.iter().map(|u| u.vehicle.as_str()).filter(|v| v.starts_with('t')).collect();
     assert!(!tanks.is_empty() && tanks.iter().all(|v| *v == "t80b" || *v == "t64b"), "{tanks:?}");
+}
+
+/// TODO V1: a platoon short of its losses takes the field with fewer vehicles.
+#[test]
+fn a_platoon_count_fields_that_many_vehicles() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let mut p = params(m, BattleMission::Defend, 2, 1987, Mix::Tanks);
+    p.player.platoons[0].count = Some(2);
+    p.player.platoons[1].count = Some(1);
+    let s = battlegen::generate(&p, &ds, baked).unwrap();
+    check(&s, &ds, baked);
+    let vehicles = s.sides[0].units.iter().filter(|u| u.squad.is_none()).count();
+    let full: usize = p.player.platoons[2..]
+        .iter()
+        .map(|pk| ds.orbat("western-combined").unwrap().template(&pk.template).unwrap().vehicles as usize)
+        .sum();
+    assert_eq!(vehicles, 2 + 1 + full);
 }
