@@ -108,7 +108,8 @@ pub fn auto(
     year: i32,
     ds: &DataSet,
 ) -> Result<Vec<PlatoonSpec>, String> {
-    let target = (player_vehicles as f64 * ratio(mission, a.strength)).round().max(1.0) as u32;
+    let scale = a.scale_pct.unwrap_or(100) as f64 / 100.0;
+    let target = (player_vehicles as f64 * ratio(mission, a.strength) * scale).round().max(1.0) as u32;
     let fill = |role: PlatoonRole| {
         let pick = match role {
             PlatoonRole::Tank => a.tank.as_deref(),
@@ -173,13 +174,20 @@ mod tests {
     fn auto_force_follows_the_planning_ratios() {
         let ds = ds();
         let red = ds.orbat("generic-opfor").unwrap();
-        let tanks = AutoForce { strength: Strength::Doctrinal, mix: Mix::Tanks, tank: None, mech: None };
+        let tanks =
+            AutoForce { strength: Strength::Doctrinal, mix: Mix::Tanks, tank: None, mech: None, scale_pct: None };
         let f = auto(&tanks, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 24, "eight three-tank platoons");
         assert!(f.iter().all(|p| p.vehicle == "t72b"), "the first preferred tank in service in 1987");
         let f = auto(&tanks, BattleMission::Attack, 12, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 3, "one platoon of three for twelve: 1:4 rounds to the nearest platoon");
-        let even = AutoForce { strength: Strength::Even, mix: Mix::Tanks, tank: Some("t80b".into()), mech: None };
+        let even = AutoForce {
+            strength: Strength::Even,
+            mix: Mix::Tanks,
+            tank: Some("t80b".into()),
+            mech: None,
+            scale_pct: None,
+        };
         let f = auto(&even, BattleMission::Attack, 6, red, 1987, &ds).unwrap();
         assert_eq!(vehicles(&f), 6);
         assert!(f.iter().all(|p| p.vehicle == "t80b"), "the chosen tank");
@@ -189,7 +197,8 @@ mod tests {
     fn combined_arms_attack_leads_with_recon_and_carries_squads() {
         let ds = ds();
         let red = ds.orbat("generic-opfor").unwrap();
-        let a = AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None };
+        let a =
+            AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None, scale_pct: None };
         let f = auto(&a, BattleMission::Defend, 8, red, 1987, &ds).unwrap();
         assert_eq!(f[0].role(), PlatoonRole::Recon);
         let mech = f.iter().find(|p| p.role() == PlatoonRole::Mech).unwrap();

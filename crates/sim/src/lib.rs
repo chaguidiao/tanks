@@ -376,7 +376,8 @@ impl Sim {
                 let k = if let Some(sq) = &u.squad {
                     spawn_squad(&mut world, &mut squads, &mut ammo, &data, &g, SideId(si as u8), u, sq, year)?
                 } else {
-                    let vid = crew_ids.get(&(si, u.vehicle.clone())).unwrap_or(&u.vehicle);
+                    let pc = platoon_crew(side, u).map(|(p, _)| p.clone());
+                    let vid = crew_ids.get(&(si, u.vehicle.clone(), pc)).unwrap_or(&u.vehicle);
                     let def =
                         data.vehicle(vid).ok_or_else(|| format!("{}: unknown vehicle '{}'", u.callsign, u.vehicle))?;
                     if !def.in_service.contains(year) {
@@ -3857,24 +3858,32 @@ fn building_near(map: &terrain::BakedMap, at: Vec2, r: f64) -> Option<(u32, f64)
     best.map(|(_, id)| (id, 0.5))
 }
 
-/// (side index, vehicle id) → crew variant id (TODO Q7).
-type CrewIds = std::collections::BTreeMap<(usize, String), String>;
+/// (side index, vehicle id, platoon) → crew variant id (TODO Q7; per platoon, TODO V1).
+type CrewIds = std::collections::BTreeMap<(usize, String, Option<String>), String>;
 
-/// Crew quality (TODO Q7): for each side whose `crew` level is not the data as written, a variant
-/// of each of its vehicles with the level's multipliers (laying time, aiming errors, sight
-/// cycles), added to the data set. Returns the data and (side, vehicle id) → variant id. The
-/// variant id keeps the base before `~`, so it plans on the base's raster.
+/// Crew quality (TODO Q7): for each side whose `crew` level (or a platoon's `platoon_crew`
+/// level, TODO V1) is not the data as written, a variant of each of its vehicles with the
+/// level's multipliers (laying time, aiming errors, sight cycles), added to the data set.
+/// Returns the data and (side, vehicle id, platoon) → variant id. The variant id keeps the base
+/// before `~`, so it plans on the base's raster.
+/// A unit's platoon crew level override (TODO V1), if its side has one for its platoon.
+fn platoon_crew<'a>(side: &'a sim_data::SideDef, u: &sim_data::UnitDef) -> Option<&'a (String, String)> {
+    side.platoon_crew.iter().find(|(p, _)| u.platoon.as_deref() == Some(p.as_str()))
+}
+
 fn crew_variants(scenario: &ScenarioDef, data: Arc<DataSet>) -> Result<(Arc<DataSet>, CrewIds), String> {
     let mut ids = CrewIds::new();
     let mut extra: Vec<sim_data::VehicleDef> = Vec::new();
     for (si, side) in scenario.sides.iter().enumerate() {
-        let Some(level) = side.crew.as_deref() else { continue };
-        let l = data.crew.level(level).ok_or_else(|| format!("{}: unknown crew level '{level}'", side.name))?;
-        if l.neutral() {
-            continue;
-        }
         for u in side.units.iter().filter(|u| u.squad.is_none()) {
-            if ids.contains_key(&(si, u.vehicle.clone())) {
+            let pc = platoon_crew(side, u);
+            let Some(level) = pc.map(|(_, l)| l.as_str()).or(side.crew.as_deref()) else { continue };
+            let l = data.crew.level(level).ok_or_else(|| format!("{}: unknown crew level '{level}'", side.name))?;
+            if l.neutral() {
+                continue;
+            }
+            let key = (si, u.vehicle.clone(), pc.map(|(p, _)| p.clone()));
+            if ids.contains_key(&key) {
                 continue;
             }
             let Some(base) = data.vehicle(&u.vehicle) else { continue };
@@ -3892,7 +3901,7 @@ fn crew_variants(scenario: &ScenarioDef, data: Arc<DataSet>) -> Result<(Arc<Data
                 }
                 extra.push(v);
             }
-            ids.insert((si, u.vehicle.clone()), id);
+            ids.insert(key, id);
         }
     }
     if extra.is_empty() {

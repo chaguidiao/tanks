@@ -214,6 +214,7 @@ fn blank_scenario() -> sim_data::ScenarioDef {
         fire_support: Vec::new(),
         supply_points: Vec::new(),
         collection_point: None,
+        platoon_crew: Vec::new(),
         crew: None,
         obstacles: Vec::new(),
         demolitions: Vec::new(),
@@ -1019,9 +1020,9 @@ impl App {
                 q.p = *p;
                 self.go(Screen::Quick(Box::new(q)));
             }
-            Request::OperationResult(conditions, won) => {
+            Request::OperationResult(out) => {
                 let mut o = operation::OperationScreen::new(self.ds.clone(), self.persist);
-                o.record(&conditions, won);
+                o.record(&out);
                 self.go(Screen::Operation(Box::new(o)));
             }
             Request::PlayTest | Request::BackToEditor => {

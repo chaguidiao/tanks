@@ -140,6 +140,9 @@ pub struct PlatoonPick {
     /// Fewer vehicles than the template (an operation's platoon short of its losses, TODO V1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count: Option<u8>,
+    /// Crew quality of this platoon (`crew.ron` level id), over the side's (TODO V1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crew: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +156,10 @@ pub struct AutoForce {
     /// The same for the mechanised platoons.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mech: Option<String>,
+    /// The ratio times this percentage (TODO V1: an operation's enemy worn down by earlier
+    /// battles); None = 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale_pct: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -310,8 +317,8 @@ impl BattleParams {
                 doctrine: "western-combined".into(),
                 tech_year: None,
                 platoons: vec![
-                    PlatoonPick { template: "tank".into(), vehicle: None, count: None },
-                    PlatoonPick { template: "tank".into(), vehicle: None, count: None },
+                    PlatoonPick { template: "tank".into(), vehicle: None, count: None, crew: None },
+                    PlatoonPick { template: "tank".into(), vehicle: None, count: None, crew: None },
                 ],
                 auto: None,
                 battery: true,
@@ -325,7 +332,13 @@ impl BattleParams {
                 doctrine: "generic-opfor".into(),
                 tech_year: None,
                 platoons: Vec::new(),
-                auto: Some(AutoForce { strength: Strength::Doctrinal, mix: Mix::Combined, tank: None, mech: None }),
+                auto: Some(AutoForce {
+                    strength: Strength::Doctrinal,
+                    mix: Mix::Combined,
+                    tank: None,
+                    mech: None,
+                    scale_pct: None,
+                }),
                 battery: true,
                 obstacles: true,
                 air: false,

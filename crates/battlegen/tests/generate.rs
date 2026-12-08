@@ -29,11 +29,11 @@ fn params(map: &sim_data::MapRef, mission: BattleMission, seed: u64, year: i32, 
     p.seed = seed;
     p.year = year;
     p.player.platoons = vec![
-        PlatoonPick { template: "tank".into(), vehicle: None, count: None },
-        PlatoonPick { template: "tank".into(), vehicle: None, count: None },
-        PlatoonPick { template: "mech".into(), vehicle: None, count: None },
+        PlatoonPick { template: "tank".into(), vehicle: None, count: None, crew: None },
+        PlatoonPick { template: "tank".into(), vehicle: None, count: None, crew: None },
+        PlatoonPick { template: "mech".into(), vehicle: None, count: None, crew: None },
     ];
-    p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix, tank: None, mech: None });
+    p.enemy.auto = Some(AutoForce { strength: Strength::Doctrinal, mix, tank: None, mech: None, scale_pct: None });
     p
 }
 
@@ -180,7 +180,8 @@ fn configured_vehicles_travel_with_the_scenario() {
     let (m, baked) = &maps[0];
     let mut p = params(m, BattleMission::Meeting, 5, 1993, Mix::Tanks);
     p.player.doctrine = "generic-opfor".into();
-    p.player.platoons = vec![PlatoonPick { template: "tank".into(), vehicle: Some("t72b~K5".into()), count: None }];
+    p.player.platoons =
+        vec![PlatoonPick { template: "tank".into(), vehicle: Some("t72b~K5".into()), count: None, crew: None }];
     p.configs = vec![
         sim_data::VehicleConfig {
             name: "K5".into(),
@@ -405,6 +406,31 @@ fn a_platoon_count_fields_that_many_vehicles() {
         .map(|pk| ds.orbat("western-combined").unwrap().template(&pk.template).unwrap().vehicles as usize)
         .sum();
     assert_eq!(vehicles, 2 + 1 + full);
+}
+
+/// TODO V1: a picked platoon's crew level goes onto the scenario by its placed callsign, and the
+/// game gives that platoon's vehicles the level's variant (the others keep the data as written).
+#[test]
+fn a_platoon_crew_level_reaches_its_vehicles_only() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let mut p = params(m, BattleMission::Defend, 2, 1987, Mix::Tanks);
+    p.player.platoons[0].crew = Some("veteran".into());
+    let s = battlegen::generate(&p, &ds, baked).unwrap();
+    check(&s, &ds, baked);
+    let first = s.sides[0].units[0].platoon.clone().unwrap();
+    assert_eq!(s.sides[0].platoon_crew, vec![(first.clone(), "veteran".to_owned())]);
+    let sim = sim::Sim::new(&s, std::sync::Arc::new(ds.clone()), std::sync::Arc::new(baked.clone())).unwrap();
+    let pic = sim.perceived(sim::SideId(0));
+    let mut seen = (0, 0);
+    for u in pic.own.iter().filter(|u| u.squad.is_none()) {
+        let pc = pic.platoon(u.platoon.unwrap()).unwrap().callsign.clone();
+        let vet = u.vehicle_id.contains("crew-veteran");
+        assert_eq!(vet, pc == first, "{} in {pc}: {}", u.callsign, u.vehicle_id);
+        if vet { seen.0 += 1 } else { seen.1 += 1 }
+    }
+    assert!(seen.0 > 0 && seen.1 > 0, "{seen:?}");
 }
 
 /// TODO D13e (FM 3-34.2 (2000) ch. 2; FM 100-2-1 (1984) ch. 11): a side given engineers takes the

@@ -82,8 +82,8 @@ pub enum Request {
     /// The quick-battle setup screen with this setup.
     QuickSetup(Box<sim_data::BattleParams>),
     /// An operation battle ended (TODO V1): the condition of each of the side's vehicles in
-    /// placement order, and whether it won.
-    OperationResult(Vec<sim::view::Condition>, bool),
+    /// placement order, whether it won, and the enemy's losses.
+    OperationResult(Box<crate::operation::Outcome>),
 }
 
 /// Background re-bake result: the baked map plus the image of the layer that was on screen.
@@ -493,7 +493,22 @@ impl MapScreen {
                         .filter(|&k| w.side[k] == side && w.vehicle[k].is_some() && !w.aircraft(k))
                         .map(|k| w.condition[k])
                         .collect();
-                    return Some(Request::OperationResult(conditions, game.won.unwrap_or(false)));
+                    let enemy: Vec<sim::view::Condition> = (0..w.len())
+                        .filter(|&k| w.side[k] != side && w.vehicle[k].is_some() && !w.aircraft(k))
+                        .map(|k| w.condition[k])
+                        .collect();
+                    use sim::view::Condition as C;
+                    let count = |f: fn(&C) -> bool| enemy.iter().filter(|c| f(c)).count() as u32;
+                    let out = crate::operation::Outcome {
+                        conditions,
+                        won: game.won.unwrap_or(false),
+                        enemy: (
+                            enemy.len() as u32,
+                            count(|c| *c == C::Destroyed),
+                            count(|c| matches!(c, C::MobilityKill | C::FirepowerKill)),
+                        ),
+                    };
+                    return Some(Request::OperationResult(Box::new(out)));
                 }
             }
             ScreenAction::NewSeed | ScreenAction::Setup => {

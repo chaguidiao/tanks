@@ -1,8 +1,11 @@
 //! OPERATION (TODO V1): a chain of generated battles fought by one force that persists. Vehicles
 //! destroyed are gone; damaged ones (mobility or firepower kills) miss the next battle while they
-//! are repaired; a replacement comes up after each battle. The crews gain experience: green for
-//! the first battle, trained from the second, veteran from the fourth (`data/combat/crew.ron`).
-//! The missions follow an operation's course: defend, delay, defend against waves, then attack.
+//! are repaired; a replacement comes up after each battle. Each platoon's crews gain experience
+//! from the battles it fights: green at first, trained after one, veteran after three
+//! (`data/combat/crew.ron`). The enemy is worn down too: its losses cut the strength it brings
+//! to the next battle, less what its own replacements make up. The missions follow an
+//! operation's course (defend, delay, defend against waves, then attack); before each battle the
+//! player may take the course's next mission or skip ahead to the one after, on any of the maps.
 //! Each battle is a quick battle (the generator places both sides); its end hands the condition
 //! of every vehicle back here. The state is saved next to the options file (`operation.ron`).
 
@@ -29,6 +32,30 @@ pub struct OpPlatoon {
     /// Order-of-battle template (`orbat.ron`).
     pub template: String,
     pub vehicles: Vec<VehicleState>,
+    /// Battles the platoon has fought (its crews' experience).
+    #[serde(default)]
+    pub battles: u32,
+}
+
+/// What a battle's end hands back (TODO V1).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Outcome {
+    /// The condition of each of the side's vehicles fielded, in placement order.
+    pub conditions: Vec<sim::view::Condition>,
+    pub won: bool,
+    /// The enemy's vehicles: fielded, destroyed, damaged (mobility or firepower kills).
+    pub enemy: (u32, u32, u32),
+}
+
+/// The enemy's strength after a battle (percent of a full force, the ratio's scale): what it
+/// kept (a damaged vehicle counted as half lost: back within a battle or two), plus replacements.
+/// Estimates for play: an operation's enemy is a front, not a fixed force.
+const ENEMY_REPLACEMENT_PCT: u32 = 15;
+const ENEMY_MIN_PCT: u32 = 50;
+const ENEMY_MAX_PCT: u32 = 100;
+
+fn full() -> u32 {
+    100
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -44,6 +71,27 @@ pub struct Operation {
     /// generator places them.
     #[serde(default)]
     pub fielded: Vec<(usize, usize)>,
+    /// The enemy's strength, percent of a full force (`AutoForce.scale_pct`).
+    #[serde(default = "full")]
+    pub enemy_pct: u32,
+    /// Course missions skipped so far, and whether the next battle skips one more (the
+    /// player's choice of the next battle).
+    #[serde(default)]
+    pub skipped: u32,
+    #[serde(default)]
+    pub skip: bool,
+    /// The map chosen for the next battle (index into the operation's maps); None = the course's.
+    #[serde(default)]
+    pub map_pick: Option<usize>,
+}
+
+/// Crew level from the battles a platoon has fought (`crew.ron` ids).
+pub fn crew_of(battles: u32) -> &'static str {
+    match battles {
+        0 => "green",
+        1..=2 => "trained",
+        _ => "veteran",
+    }
 }
 
 /// The missions of an operation, in order; the course repeats from the attack.
@@ -70,7 +118,8 @@ impl Operation {
     pub fn new(ds: &DataSet, year: i32, seed: u64) -> Self {
         let orbat = ds.orbat("western-combined");
         let size = |t: &str| orbat.and_then(|o| o.template(t)).map_or(4, |x| x.vehicles as usize);
-        let platoon = |t: &str| OpPlatoon { template: t.into(), vehicles: vec![VehicleState::Ready; size(t)] };
+        let platoon =
+            |t: &str| OpPlatoon { template: t.into(), vehicles: vec![VehicleState::Ready; size(t)], battles: 0 };
         Self {
             year,
             seed,
@@ -79,26 +128,51 @@ impl Operation {
             platoons: vec![platoon("tank"), platoon("tank"), platoon("mech")],
             log: Vec::new(),
             fielded: Vec::new(),
+            enemy_pct: 100,
+            skipped: 0,
+            skip: false,
+            map_pick: None,
         }
     }
 
-    pub fn mission(&self) -> BattleMission {
-        let i = (self.battle as usize - 1) % COURSE.len();
+    /// The course's mission `ahead` places after the next one.
+    fn course(&self, ahead: u32) -> BattleMission {
+        let i = (self.battle - 1 + self.skipped + ahead) as usize % COURSE.len();
         COURSE[i]
     }
 
-    pub fn map(&self) -> MapRef {
-        let m = maps();
-        m[(self.battle as usize - 1) % m.len()].clone()
+    /// The next battle's mission: the course's, or the one after it if the player skips ahead.
+    pub fn mission(&self) -> BattleMission {
+        self.course(self.skip as u32)
     }
 
-    /// Crew level from the battles the force has fought (`crew.ron` ids).
-    pub fn crew(&self) -> &'static str {
-        match self.battle {
-            0..=1 => "green",
-            2..=3 => "trained",
-            _ => "veteran",
-        }
+    /// The mission the player can switch to (the other of the two).
+    pub fn other_mission(&self) -> BattleMission {
+        self.course(!self.skip as u32)
+    }
+
+    /// The course's map for the next battle (index).
+    fn course_map(&self) -> usize {
+        (self.battle as usize - 1) % maps().len()
+    }
+
+    pub fn map_index(&self) -> usize {
+        self.map_pick.unwrap_or_else(|| self.course_map())
+    }
+
+    pub fn map(&self) -> MapRef {
+        maps()[self.map_index()].clone()
+    }
+
+    /// Cycle the next battle's map.
+    pub fn next_map(&mut self) {
+        let n = (self.map_index() + 1) % maps().len();
+        self.map_pick = (n != self.course_map()).then_some(n);
+    }
+
+    /// A platoon's crew level.
+    pub fn crew(&self, p: usize) -> &'static str {
+        crew_of(self.platoons[p].battles)
     }
 
     pub fn ready(&self, p: usize) -> usize {
@@ -113,15 +187,23 @@ impl Operation {
         p.mission = self.mission();
         p.year = self.year;
         p.length_min = 45;
-        p.player.crew = (self.crew() != "trained").then(|| self.crew().to_owned());
+        p.player.crew = None;
         p.player.platoons.clear();
+        if let Some(a) = p.enemy.auto.as_mut() {
+            a.scale_pct = (self.enemy_pct != 100).then_some(self.enemy_pct);
+        }
         let mut fielded = Vec::new();
         for (i, pl) in self.platoons.iter().enumerate() {
             let n = self.ready(i);
             if n == 0 {
                 continue;
             }
-            p.player.platoons.push(PlatoonPick { template: pl.template.clone(), vehicle: None, count: Some(n as u8) });
+            p.player.platoons.push(PlatoonPick {
+                template: pl.template.clone(),
+                vehicle: None,
+                count: Some(n as u8),
+                crew: Some(self.crew(i).to_owned()),
+            });
             fielded.extend(
                 pl.vehicles.iter().enumerate().filter(|(_, v)| **v == VehicleState::Ready).map(|(j, _)| (i, j)),
             );
@@ -135,8 +217,9 @@ impl Operation {
 
     /// The battle's end: the condition of each vehicle fielded, in placement order, and whether
     /// the player won. Repairs progress, one replacement comes up, the next battle is set.
-    pub fn record(&mut self, conditions: &[sim::view::Condition], won: bool) {
+    pub fn record(&mut self, out: &Outcome) {
         use sim::view::Condition as C;
+        let (conditions, won) = (&out.conditions, out.won);
         let mission = self.mission();
         let mut lost = 0;
         let mut damaged = 0;
@@ -149,6 +232,12 @@ impl Operation {
             }
         }
         if conditions.len() == self.fielded.len() {
+            // Each platoon that fought gains a battle's experience.
+            let mut fought: Vec<usize> = self.fielded.iter().map(|f| f.0).collect();
+            fought.dedup();
+            for i in fought {
+                self.platoons[i].battles += 1;
+            }
             for (&(i, j), c) in self.fielded.iter().zip(conditions) {
                 let s = &mut self.platoons[i].vehicles[j];
                 *s = match c {
@@ -177,13 +266,25 @@ impl Operation {
         if won {
             self.won += 1;
         }
+        // The enemy keeps what it did not lose, and its replacements come up.
+        let (ef, ed, edm) = out.enemy;
+        if ef > 0 {
+            let kept = 1.0 - (ed as f64 + edm as f64 / 2.0) / ef as f64;
+            let pct = (self.enemy_pct as f64 * kept.clamp(0.0, 1.0)).round() as u32 + ENEMY_REPLACEMENT_PCT;
+            self.enemy_pct = pct.clamp(ENEMY_MIN_PCT, ENEMY_MAX_PCT);
+        }
         self.log.push(format!(
-            "BATTLE {} {} ON {}: {}. LOST {lost}, DAMAGED {damaged}.",
+            "BATTLE {} {} ON {}: {}. LOST {lost}, DAMAGED {damaged}. ENEMY LOST {ed} OF {ef}.",
             self.battle,
             mission.label(),
             self.map().id.to_uppercase(),
             if won { "WON" } else { "NOT WON" }
         ));
+        if self.skip {
+            self.skipped += 1;
+        }
+        self.skip = false;
+        self.map_pick = None;
         self.battle += 1;
         self.fielded.clear();
     }
@@ -194,7 +295,14 @@ fn path() -> Option<std::path::PathBuf> {
 }
 
 pub fn load() -> Option<Operation> {
-    sim_data::load_ron(&path()?).ok()
+    let mut op: Operation = sim_data::load_ron(&path()?).ok()?;
+    // Saved before platoons had their own experience: each has fought every battle so far.
+    if op.battle > 1 && op.platoons.iter().all(|p| p.battles == 0) {
+        for p in &mut op.platoons {
+            p.battles = op.battle - 1;
+        }
+    }
+    Some(op)
 }
 
 pub fn save(op: &Operation) -> Result<(), String> {
@@ -213,6 +321,9 @@ pub enum OpAction {
     Next,
     New,
     Year(i32),
+    /// Take the course's mission or skip ahead to the one after.
+    Mission,
+    Map,
     Back,
 }
 
@@ -244,8 +355,8 @@ impl OperationScreen {
     }
 
     /// The battle ended: record it and save.
-    pub fn record(&mut self, conditions: &[sim::view::Condition], won: bool) {
-        self.op.record(conditions, won);
+    pub fn record(&mut self, out: &Outcome) {
+        self.op.record(out);
         self.save();
     }
 
@@ -265,6 +376,22 @@ impl OperationScreen {
         );
         out.push(
             Button::new(Rect::new(x + rw - 30.0, 120.0, 26.0, 26.0), Look::Bar, "+", OpAction::Year(1)).enabled(fresh),
+        );
+        out.push(
+            Button::new(Rect::new(x, 150.0, rw, 26.0), Look::Row, "NEXT MISSION", OpAction::Mission)
+                .value(if self.op.skip {
+                    format!("{} (SKIPS {})", self.op.mission().label(), self.op.other_mission().label())
+                } else {
+                    self.op.mission().label().to_owned()
+                })
+                .key("M")
+                .tip("THE OPERATION'S NEXT MISSION, OR SKIP AHEAD TO THE ONE AFTER IT"),
+        );
+        out.push(
+            Button::new(Rect::new(x, 180.0, rw, 26.0), Look::Row, "MAP", OpAction::Map)
+                .value(self.op.map().id.to_uppercase())
+                .key("P")
+                .tip("THE GROUND OF THE NEXT BATTLE"),
         );
         let y = screen[1] - 80.0;
         let can = self.op.next().is_some();
@@ -294,6 +421,12 @@ impl OperationScreen {
         if inp.hit(Key::F(2)) {
             a = Some(OpAction::New);
         }
+        if inp.hit(Key::Char('m')) {
+            a = Some(OpAction::Mission);
+        }
+        if inp.hit(Key::Char('p')) {
+            a = Some(OpAction::Map);
+        }
         let a = a?;
         if b.iter().any(|x| x.action == a && !x.enabled) {
             return None;
@@ -304,6 +437,14 @@ impl OperationScreen {
                 let seed = self.op.seed.wrapping_add(7919);
                 self.op = Operation::new(&self.ds, self.op.year, seed);
                 self.status = "NEW OPERATION".into();
+                self.save();
+            }
+            OpAction::Mission => {
+                self.op.skip = !self.op.skip;
+                self.save();
+            }
+            OpAction::Map => {
+                self.op.next_map();
                 self.save();
             }
             OpAction::Year(d) => {
@@ -335,13 +476,13 @@ impl OperationScreen {
         let mut lines: Vec<(String, crate::render::Rgba)> = vec![
             (
                 format!(
-                    "BATTLE {}: {} ON {}   ·   WON {} OF {}   ·   CREWS {}",
+                    "BATTLE {}: {} ON {}   ·   WON {} OF {}   ·   ENEMY STRENGTH {} %",
                     op.battle,
                     op.mission().label(),
                     op.map().id.to_uppercase(),
                     op.won,
                     op.battle - 1,
-                    op.crew().to_uppercase()
+                    op.enemy_pct
                 ),
                 style::AMBER,
             ),
@@ -365,7 +506,11 @@ impl OperationScreen {
                 pl.vehicles.iter().filter(|v| **v == VehicleState::Lost).count(),
             );
             lines.push((
-                format!("{} {name:<16} {marks}  READY {ready}  IN REPAIR {rep}  LOST {lost}", i + 1),
+                format!(
+                    "{} {name:<16} {marks}  READY {ready}  IN REPAIR {rep}  LOST {lost}  CREWS {}",
+                    i + 1,
+                    op.crew(i).to_uppercase()
+                ),
                 style::TEXT,
             ));
         }
@@ -376,7 +521,7 @@ impl OperationScreen {
             lines.push((l.clone(), style::TEXT_DIM));
         }
         for (k, (l, c)) in lines.iter().enumerate() {
-            f.text(l, 40.0, 170.0 + k as f32 * 22.0, style::FONT, *c);
+            f.text(l, 40.0, 230.0 + k as f32 * 22.0, style::FONT, *c);
         }
         let bs = self.buttons(screen);
         menu::draw_buttons(f, &bs, inp.mouse, screen);
@@ -395,14 +540,19 @@ mod tests {
         DataSet::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")).unwrap()
     }
 
+    fn outcome(conditions: Vec<C>, won: bool, enemy: (u32, u32, u32)) -> Outcome {
+        Outcome { conditions, won, enemy }
+    }
+
     #[test]
     fn losses_stay_lost_damage_is_repaired_and_crews_learn() {
         let ds = ds();
         let mut op = Operation::new(&ds, 1987, 3);
-        assert_eq!(op.crew(), "green");
+        assert_eq!(op.crew(0), "green");
         let (p, fielded) = op.next().unwrap();
         assert_eq!(p.mission, BattleMission::Defend);
         assert_eq!(p.player.platoons.len(), 3);
+        assert_eq!(p.player.platoons[0].crew.as_deref(), Some("green"));
         let n = fielded.len();
         op.fielded = fielded;
         // The first two vehicles are destroyed, the third immobilised.
@@ -410,9 +560,9 @@ mod tests {
         cond[0] = C::Destroyed;
         cond[1] = C::Destroyed;
         cond[2] = C::MobilityKill;
-        op.record(&cond, true);
+        op.record(&outcome(cond, true, (0, 0, 0)));
         assert_eq!(op.battle, 2);
-        assert_eq!(op.crew(), "trained");
+        assert_eq!(op.crew(0), "trained");
         // One of the two losses was replaced; the damaged vehicle misses the next battle.
         assert_eq!(op.platoons[0].vehicles.iter().filter(|v| **v == VehicleState::Lost).count(), 1);
         assert_eq!(op.platoons[0].vehicles[2], VehicleState::Repair(1));
@@ -422,10 +572,49 @@ mod tests {
         assert_eq!(fielded.len(), n - 2);
         op.fielded = fielded;
         let k = op.fielded.len();
-        op.record(&vec![C::Operational; k], false);
+        op.record(&outcome(vec![C::Operational; k], false, (0, 0, 0)));
         // Repaired after one battle missed.
         assert_eq!(op.platoons[0].vehicles[2], VehicleState::Ready);
         assert_eq!(op.won, 1);
         assert_eq!(op.log.len(), 2);
+    }
+
+    /// TODO V1 follow-ups: a platoon that sat a battle out stays less experienced; the enemy's
+    /// losses carry into the next battle's force; the player picks the next mission and map.
+    #[test]
+    fn platoons_learn_apart_the_enemy_wears_down_and_the_next_battle_is_chosen() {
+        let ds = ds();
+        let mut op = Operation::new(&ds, 1987, 3);
+        // Platoon 3 is all in repair for battle 2.
+        let (_, fielded) = op.next().unwrap();
+        op.fielded = fielded.clone();
+        let cond: Vec<C> = fielded.iter().map(|f| if f.0 == 2 { C::FirepowerKill } else { C::Operational }).collect();
+        // The enemy lost 6 of 12 destroyed and 2 damaged: it keeps 5/12 + replacements.
+        op.record(&outcome(cond, true, (12, 6, 2)));
+        assert_eq!(op.enemy_pct, (100.0_f64 * (1.0 - 7.0 / 12.0)).round() as u32 + ENEMY_REPLACEMENT_PCT);
+        let (p, fielded) = op.next().unwrap();
+        assert_eq!(p.enemy.auto.as_ref().unwrap().scale_pct, Some(op.enemy_pct));
+        assert!(fielded.iter().all(|f| f.0 != 2), "platoon 3 sits it out");
+        op.fielded = fielded.clone();
+        op.record(&outcome(vec![C::Operational; fielded.len()], true, (10, 0, 0)));
+        assert_eq!((op.crew(0), op.crew(2)), ("trained", "trained"));
+        assert_eq!((op.platoons[0].battles, op.platoons[2].battles), (2, 1));
+        // The enemy recovers, never above full strength.
+        assert!(op.enemy_pct <= ENEMY_MAX_PCT);
+        // Choice of the next battle: the course has WAVES next; skip to the ATTACK after it, on
+        // another map. The skip carries through the course.
+        assert_eq!(op.mission(), BattleMission::Waves);
+        op.skip = true;
+        assert_eq!(op.mission(), BattleMission::Attack);
+        assert_eq!(op.other_mission(), BattleMission::Waves);
+        let course = op.map().id;
+        op.next_map();
+        assert_ne!(op.map().id, course);
+        let (p, fielded) = op.next().unwrap();
+        assert_eq!((p.mission, p.map.id.clone()), (BattleMission::Attack, op.map().id));
+        op.fielded = fielded.clone();
+        op.record(&outcome(vec![C::Operational; fielded.len()], true, (4, 1, 0)));
+        assert_eq!(op.mission(), BattleMission::ReconInForce, "after the attack the course goes on");
+        assert!(!op.skip && op.map_pick.is_none());
     }
 }

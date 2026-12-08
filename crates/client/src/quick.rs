@@ -347,7 +347,7 @@ impl QuickSetup {
         };
         let template = ds.orbat(&self.p.player.doctrine).and_then(|o| o.of_role(role)).map(|t| t.id.clone());
         if let (Some(t), Some(pk)) = (template, self.p.player.platoons.get_mut(k)) {
-            *pk = PlatoonPick { template: t, vehicle: Some(cfg.id()), count: None };
+            *pk = PlatoonPick { template: t, vehicle: Some(cfg.id()), count: None, crew: None };
         }
         self.sanitize();
         self.status = if self.p.player.platoons.get(k).and_then(|p| p.vehicle.as_ref()) == Some(&cfg.id()) {
@@ -552,7 +552,7 @@ impl QuickSetup {
         if let Some(o) = self.ds.orbat(pack) {
             for t in &o.templates {
                 for v in self.vehicle_options(pack, t.role, year) {
-                    out.push(Some(PlatoonPick { template: t.id.clone(), vehicle: v, count: None }));
+                    out.push(Some(PlatoonPick { template: t.id.clone(), vehicle: v, count: None, crew: None }));
                 }
             }
         }
@@ -570,7 +570,10 @@ impl QuickSetup {
         for (i, pk) in picks.iter().enumerate() {
             let role = self.ds.orbat(&pack).and_then(|o| o.template(&pk.template)).map(|t| t.role);
             match role {
-                None => self.p.player.platoons[i] = PlatoonPick { template: "tank".into(), vehicle: None, count: None },
+                None => {
+                    self.p.player.platoons[i] =
+                        PlatoonPick { template: "tank".into(), vehicle: None, count: None, crew: None }
+                }
                 Some(r) => {
                     if !self.vehicle_options(&pack, r, year).contains(&pk.vehicle) {
                         self.p.player.platoons[i].vehicle = None;
@@ -579,7 +582,12 @@ impl QuickSetup {
             }
         }
         if self.p.player.platoons.is_empty() {
-            self.p.player.platoons.push(PlatoonPick { template: "tank".into(), vehicle: None, count: None });
+            self.p.player.platoons.push(PlatoonPick {
+                template: "tank".into(),
+                vehicle: None,
+                count: None,
+                crew: None,
+            });
         }
         let epack = self.p.enemy.doctrine.clone();
         let ey = self.year_of(true);
@@ -590,6 +598,7 @@ impl QuickSetup {
             mix: Mix::Combined,
             tank: None,
             mech: None,
+            scale_pct: None,
         });
         if !tanks.contains(&a.tank) {
             a.tank = None;
@@ -761,6 +770,7 @@ impl QuickSetup {
                     template: "tank".into(),
                     vehicle: None,
                     count: None,
+                    crew: None,
                 }));
             }
             Field::Strength | Field::Mix | Field::ETank | Field::EMech => {

@@ -59,6 +59,7 @@ fn side(name: &str, doctrine: &str, unit: UnitDef, crew: Option<String>) -> Side
         fire_support: vec![],
         supply_points: vec![],
         collection_point: None,
+        platoon_crew: Vec::new(),
         crew,
         obstacles: vec![],
         demolitions: vec![],

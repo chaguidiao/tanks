@@ -305,6 +305,10 @@ pub struct SideDef {
     /// trained (the vehicle data as written).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crew: Option<String>,
+    /// Crew quality per platoon (TODO V1: an operation's platoons gain experience apart):
+    /// (platoon id, `crew.ron` level id), overriding `crew` for that platoon's vehicles.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platoon_crew: Vec<(String, String)>,
     /// The unit maintenance collection point (TODO C6; FM 17-15 (1996)): recovery vehicles tow
     /// immobilised vehicles here; None = where the recovery vehicles are when told to recover.
     #[serde(default, skip_serializing_if = "Option::is_none")]

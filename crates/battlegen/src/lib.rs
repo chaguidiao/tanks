@@ -690,6 +690,16 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let e_air = if p.enemy.air { air_assets(ds, map, eo, ey, e_anchor, e_face, "2") } else { Vec::new() };
     let mut p_units = pp.units.clone();
     let mut e_units = ep.units.clone();
+    // Crew levels of picked platoons (TODO V1), by the callsign each was placed under.
+    let platoon_crew = |f: &sim_data::ForceParams, placed: &Placed| -> Vec<(String, String)> {
+        f.platoons
+            .iter()
+            .zip(&placed.platoons)
+            .filter_map(|(pick, (pc, _))| Some((pc.clone(), pick.crew.clone()?)))
+            .collect()
+    };
+    let p_crew = platoon_crew(&p.player, &pp);
+    let e_crew = if p.enemy.auto.is_some() { Vec::new() } else { platoon_crew(&p.enemy, &ep) };
     if p.player.engineers {
         fit_breach_kits(ds, po, py, &pp, &mut p_units);
     }
@@ -732,6 +742,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 fire_support: p_fire,
                 supply_points: supply,
                 collection_point: None,
+                platoon_crew: p_crew,
                 crew: p.player.crew.clone(),
                 obstacles: p_obst,
                 demolitions: p_demo,
@@ -748,6 +759,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 fire_support: e_fire,
                 supply_points: Vec::new(),
                 collection_point: None,
+                platoon_crew: e_crew,
                 crew: p.enemy.crew.clone(),
                 obstacles: e_obst,
                 demolitions: e_demo,

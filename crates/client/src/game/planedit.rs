@@ -2004,6 +2004,7 @@ mod tests {
             fire_support: vec![],
             supply_points: vec![],
             collection_point: None,
+            platoon_crew: Vec::new(),
             crew: None,
             obstacles: vec![],
             demolitions: vec![],
