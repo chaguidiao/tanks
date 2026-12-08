@@ -5,7 +5,7 @@
 
 use std::process::Command;
 
-const SCENARIOS: [&str; 10] = [
+const SCENARIOS: [&str; 11] = [
     "cw-village-defence",
     "cw-night-delay",
     "cw-hasty-attack",
@@ -16,6 +16,7 @@ const SCENARIOS: [&str; 10] = [
     "m8d-deliberate-breach",
     "cw-mech-assault",
     "cw-engineers-forward",
+    "cw-hold-after-march",
 ];
 
 fn run(id: &str) -> String {

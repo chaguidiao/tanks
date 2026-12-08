@@ -249,6 +249,7 @@ Vehicles carry their real designations. Numbers are from public sources or are m
 | DELIBERATE BREACH | `m8d-deliberate-breach` | 1990, 07:00 | uplands | 8 M1A1, one with a mine plough and one with a roller | 8 T-72B, 2 BMP-2 in a village behind a minefield and wire |
 | MECHANISED ASSAULT | `cw-mech-assault` | 1990, 09:00 | uplands | 4 M1A1, 3 M2 BRADLEY with rifle squads, 155 mm battery | 5 motor-rifle squads, RPG-29 and Metis teams, 3 BMP-2 in a hamlet |
 | ENGINEERS FORWARD | `cw-engineers-forward` | 1987, 08:30 | demo | 7 M1A1 (plough, roller), M728 CEV, 3 M2 BRADLEY with engineer squads, 155 mm battery | 3 T-72A, 3 BMP-2, 2 squads in a village behind a minefield, ditch and wire |
+| HOLD AFTER THE MARCH | `cw-hold-after-march` | 1988, 06:30 | uplands | 8 M1A1 (8 rounds each), 3 M2 BRADLEY, 2 supply trucks, 1 M88A1, supply point | 9 T-72A, then 15 T-72B and 6 BMP-2, 152 mm battery |
 
 # Troubleshooting
 
