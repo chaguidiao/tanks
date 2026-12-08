@@ -69,6 +69,12 @@
             effective_width_m: (value: 2.0, source: "as at_full_width: a magnetic fuze fires under the whole hull (FM 20-32 (1998) ch. 7)", confidence: low),
             destroy_share: (value: 0.3, source: "estimate", confidence: estimate, notes: "A small self-forging-fragment mine (about 1.7 kg): it holes the belly but carries a fraction of a TM-72's charge."),
             immobilise_share: (value: 0.6, source: "estimate", confidence: estimate)),
+        // TODO D13a: the Red scatterable anti-tank mine, delivered by the 152 mm battery's mining
+        // rounds (fires.ron). A magnetic-fuzed mine like the RAAMS, with a larger charge.
+        (id: "at_scatterable_r", name: "AT MINE, SCATTERABLE (PTM-3)", fuze: full_width, in_service: (from: 1985),
+            effective_width_m: (value: 2.0, source: "as at_full_width: open-source summaries (Wikipedia, PTM-3, 2026) give a magnetic influence fuze that fires under the whole hull", confidence: low),
+            destroy_share: (value: 0.35, source: "estimate", confidence: estimate, notes: "About 1.8 kg of explosive (open-source summaries), a little more than the RAAMS mine; still well short of a buried TM-72 (0.5)."),
+            immobilise_share: (value: 0.55, source: "estimate", confidence: estimate)),
     ],
     kits: [
         (id: "plough_b", name: "MINE PLOUGH", kind: plough, in_service: (from: 1985),
@@ -137,8 +143,8 @@
             work_s: (value: 600.0, source: "estimate: as the M728's blade", confidence: estimate),
             ),
         // TODO D9: the M58 mine-clearing line charge on its trailer, towed by a tank of the breach
-        // force (FM 90-13-1 (1991) and FM 3-34.2 (2000) breach organisation). No Red kit: the
-        // Soviet UR-77 is a vehicle of its own, not a kit (a mod can add it as a vehicle later).
+        // force (FM 90-13-1 (1991) and FM 3-34.2 (2000) breach organisation). The Red line charge
+        // is the UR-77's own (ur77_r, TODO D13a).
         (id: "miclic_b", name: "LINE CHARGE (M58 MICLIC)", kind: line_charge, in_service: (from: 1985),
             fits: ["m1", "m1a1", "m1a2_sep"],
             breach_speed_mps: (value: 3.0, source: "estimate", confidence: estimate, notes: "Only the drive to the launch point with the trailer in tow; the breach itself is the blast."),
@@ -149,6 +155,18 @@
             lane_length_m: (value: 100.0, source: "FM 20-32 (1998) ch. 10: one charge clears a lane about 100 m long (14 m wide; the marked vehicle lane stays lane_width_m)", confidence: medium),
             fire_s: (value: 90.0, source: "estimate", confidence: estimate, notes: "Halt, uncover and arm the rocket, fire, detonate the charge once it has landed: a minute or two."),
             standoff_m: (value: 60.0, source: "estimate", confidence: estimate, notes: "The rocket pulls the charge out ahead of the trailer; the charge lands some tens of metres in front of the launcher, which therefore stops short of the obstacle.")),
+        // TODO D13a: the UR-77's two rocket-towed line charges (UZP-77), the Red counterpart of
+        // the MICLIC (FM 100-2-3 (1991) lists the UR-77 with the engineer units of the division).
+        (id: "ur77_r", name: "LINE CHARGE (UR-77)", kind: line_charge, in_service: (from: 1978),
+            fits: ["ur77"],
+            breach_speed_mps: (value: 3.0, source: "estimate", confidence: estimate, notes: "Only the drive to the launch point; the breach itself is the blast."),
+            clear_pressure: (value: 0.9, source: "estimate: as the MICLIC (FM 20-32 (1998) ch. 10: blast line charges defeat single-impulse pressure mines)", confidence: estimate),
+            clear_full_width: (value: 0.3, source: "estimate: as the MICLIC (magnetic and blast-resistant fuzes mostly survive a line charge)", confidence: estimate),
+            charges: (value: 2.0, source: "open-source summaries (Wikipedia, UR-77 Meteorit, 2026): two UZP-77 charges on the launcher", confidence: low),
+            lane_length_m: (value: 90.0, source: "open-source summaries (Wikipedia, UR-77 Meteorit, 2026): each charge clears a passage about 90 m long and 6 m wide", confidence: low,
+                notes: "The marked vehicle lane stays lane_width_m (4.5 m)."),
+            fire_s: (value: 120.0, source: "estimate", confidence: estimate, notes: "Halt, raise the launcher, fire, detonate: a little longer than the MICLIC for the raised launcher."),
+            standoff_m: (value: 100.0, source: "estimate", confidence: estimate, notes: "The rocket tows the charge out over the field ahead of the vehicle; the vehicle fires from short of the leading edge, a little further back than the MICLIC's trailer.")),
     ],
     lane_width_m: (value: 4.5, source: "FM 20-32 (1998) ch. 10, initial lane marking: a mounted lane is 4.5 m wide", confidence: high),
     lane_overrun_m: (value: 100.0, source: "FM 20-32 (1998) ch. 10: the plough starts about 100 m short of the estimated leading edge and goes on 100 m past the far edge", confidence: high),

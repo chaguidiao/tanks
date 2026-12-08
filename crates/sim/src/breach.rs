@@ -488,6 +488,16 @@ fn line_charge(ctx: &Ctx, k: usize) -> Option<LineCharge> {
     })
 }
 
+/// A plough or roller tank of the platoon other than `k`, able to proof a lane (TODO D13a).
+fn proofer(p: &Platoon, ctx: &Ctx, k: usize) -> Option<usize> {
+    movers(p, ctx).into_iter().find(|&j| {
+        j != k
+            && ctx.obstacles.kits.get(&j).is_some_and(|s| {
+                !s.wrecked && matches!(ctx.obstacle_model.kits[s.kit].kind, KitKind::Plough | KitKind::Roller)
+            })
+    })
+}
+
 fn can_breach(p: &Platoon, ctx: &Ctx, o: usize) -> bool {
     let (b, e) = assets(p, ctx, o);
     b.is_some() || !e.is_empty()
@@ -634,6 +644,23 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
                     st.armed = None;
                     lane = Some(li);
                     if reach >= total - 3.0 {
+                        // FM 20-32 (1998) ch. 10: a line-charge lane is proofed by a roller or
+                        // plough before traffic uses it (TODO D13a). The platoon's plough or
+                        // roller tank, if any, drives the lane; it is open once that is done.
+                        if let Some(pk) = proofer(p, ctx, k) {
+                            // The plough or roller clears ahead of itself as it goes: the lane
+                            // holds what it misses (it stays closed to traffic until through).
+                            let pkd = &model.kits[ctx.obstacles.kits[&pk].kit];
+                            let missed = 1.0 - pkd.clear_pressure.get().min(pkd.clear_full_width.get());
+                            let l = &mut ctx.obstacles.list[o].lanes[li];
+                            l.residual = l.residual.min(missed * model.lane_follow_factor.get());
+                            route_to(ctx, pk, entry, p.side);
+                            if let PlatoonOrder::Breach { breacher: b, lane: l, .. } = &mut p.order {
+                                *b = Some(pk);
+                                *l = Some(li);
+                            }
+                            return;
+                        }
                         return done(p, ctx, li);
                     }
                 }
@@ -670,6 +697,11 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
                     }
                     ctx.obstacles.touch(o);
                     if s >= total - 3.0 {
+                        // Through: what the plough or roller missed is what is left, unless the
+                        // lane (proofed after a line charge) already held less.
+                        let missed = 1.0 - kd.clear_pressure.get().min(kd.clear_full_width.get());
+                        let l = &mut ctx.obstacles.list[o].lanes[li];
+                        l.residual = l.residual.min(missed * model.lane_follow_factor.get());
                         return done(p, ctx, li);
                     }
                     if idle(ctx, k) {

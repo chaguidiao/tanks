@@ -260,6 +260,85 @@ fn a_line_charge_clears_a_lane_at_once_and_leaves_it_unproofed() {
     assert!(through >= 1 && struck >= 1, "through the lane: {:?} {:?}", ys(&sim, 4), sim.truth().condition);
 }
 
+/// TODO D13a (FM 20-32 (1998) ch. 10): the Red UR-77 fires its rocket-towed charge and clears a
+/// lane like the MICLIC; a MICLIC lane with a plough tank in the platoon is proofed by it before
+/// the lane is reported open, so it keeps only what the plough missed.
+#[test]
+fn the_ur77_clears_a_lane_and_a_plough_proofs_a_line_charge_lane() {
+    let field = |sc: &mut ScenarioDef| {
+        sc.sides[1].obstacles.push(ObstacleDef {
+            mines: vec![("at_pressure".into(), 0.6), ("at_full_width".into(), 0.3)],
+            ..obstacle("minefield", &[[0.0, 800.0], [1600.0, 800.0]])
+        });
+    };
+    let lane_open = |edit: &dyn Fn(&mut ScenarioDef)| {
+        let mut sim = setup(4, |sc| {
+            field(sc);
+            edit(sc);
+        });
+        sim.submit_immediate(
+            BLUE,
+            Command::SetObstacleReaction { platoon: P1, reaction: ai::picture::ObstacleReaction::Breach },
+        );
+        run(&mut sim, 1.0);
+        sim.submit(BLUE, pmove([700.0, 1400.0]));
+        let mut at = None;
+        for t in 0..1200 {
+            if reports(&run(&mut sim, 1.0)).iter().any(|r| matches!(r, sim::PlatoonReport::LaneOpen { .. })) {
+                at = Some(t);
+                break;
+            }
+        }
+        (at, sim.truth_obstacles().list[0].lanes.first().map(|l| l.residual))
+    };
+    let (ur77, ur77_res) = lane_open(&|sc| {
+        sc.sides[0].units[0].vehicle = "ur77".into();
+        sc.sides[0].units[0].kit = Some("ur77_r".into());
+    });
+    assert!(ur77.is_some(), "the UR-77 opens a lane");
+    let (miclic, miclic_res) = lane_open(&|sc| sc.sides[0].units[0].kit = Some("miclic_b".into()));
+    let (proofed, proofed_res) = lane_open(&|sc| {
+        sc.sides[0].units[0].kit = Some("miclic_b".into());
+        sc.sides[0].units[1].kit = Some("plough_b".into());
+    });
+    let (_, plough_res) = lane_open(&|sc| sc.sides[0].units[0].kit = Some("plough_b".into()));
+    let (miclic, proofed) = (miclic.expect("MICLIC lane"), proofed.expect("proofed lane"));
+    assert!((ur77_res.unwrap() - miclic_res.unwrap()).abs() < 1e-9, "the same blast: {ur77_res:?} {miclic_res:?}");
+    assert!(proofed > miclic, "proofing takes time: {proofed} s against {miclic} s");
+    assert!(
+        (proofed_res.unwrap() - plough_res.unwrap()).abs() < 1e-9 && proofed_res.unwrap() < miclic_res.unwrap(),
+        "proofed lane keeps only what the plough misses: {proofed_res:?} {plough_res:?} {miclic_res:?}"
+    );
+}
+
+/// TODO D13a (FM 100-2-1 (1984) ch. 11: Soviet remote mining by artillery): the Red 152 mm
+/// battery lays a field of PTM-3 class mines with its mining rounds, six guns to a volley.
+#[test]
+fn a_red_battery_lays_scatterable_mines() {
+    let mut sim = setup(1, |sc| {
+        sc.sides[1].fire_support = vec![sim_data::BatteryAssign {
+            callsign: "ARTY 2".into(),
+            battery: "sph152_btry".into(),
+            position: [800.0, 2380.0 + 8000.0],
+            he_rounds: None,
+            smoke_rounds: None,
+            resupplies: None,
+        }];
+    });
+    let red = SideId(1);
+    assert_eq!(sim.perceived(red).fire_support[0].mine_rounds, 24);
+    sim.submit_immediate(
+        red,
+        Command::CallForFire { battery: 0, at: [700.0, 1300.0], kind: sim::FireKind::Mines, volleys: 2 },
+    );
+    run(&mut sim, 300.0);
+    assert_eq!(sim.perceived(red).fire_support[0].mine_rounds, 12, "2 volleys of 6 guns");
+    let laid: Vec<_> = sim.truth_obstacles().list.iter().filter(|o| o.side == red).collect();
+    assert_eq!(laid.len(), 1);
+    let model = &sim.data().obstacles;
+    assert!(laid[0].mines.iter().all(|(m, _)| model.mines[*m].id == "at_scatterable_r"), "{:?}", laid[0].mines);
+}
+
 #[test]
 fn ordered_to_breach_without_an_asset_the_platoon_holds_and_engineers_open_the_way() {
     // Red abatis across the road: closed to tanks, cut by engineers by hand (about 15 min). The

@@ -28,8 +28,8 @@
                 displace_s: (value: 300, source: "estimate: ATP 3-09.50 ch. 2 survivability moves; the M109A6 emplaces and lays itself in under a minute, the rest is march order and a move of a few hundred metres", confidence: estimate),
                 move_m: (value: 800, source: "estimate: ATP 3-09.50 ch. 2, a battery moves out of the area an enemy radar has located (hundreds of metres to a few kilometres); the self-locating M109A6 can go further, but stays inside its position area", confidence: estimate),
             ),
-            // TODO D9: RAAMS scatterable anti-tank mines (FM 20-32 (1998) ch. 7). No Red row: the
-            // Soviet remote-mining shells and rockets are left to a later data pass.
+            // TODO D9: RAAMS scatterable anti-tank mines (FM 20-32 (1998) ch. 7). The Red row is on
+            // the 152 mm battery (TODO D13a).
             mines: (
                 name: "RAAMS (M741 / M718)",
                 in_service: (from: 1980),
@@ -62,6 +62,20 @@
                 after_missions: 4,
                 displace_s: (value: 600, source: "estimate: the 2S3 is laid conventionally (aiming circle and collimator), so emplacing takes several minutes", confidence: estimate),
                 move_m: (value: 600, source: "estimate: as the 155 mm battery, a shorter move because the battery must be surveyed in again", confidence: estimate),
+            ),
+            // TODO D13a: remote anti-tank mining by the division's artillery (FM 100-2-1 (1984)
+            // ch. 11 names remote mining by artillery and rockets among Soviet countermobility
+            // means). No open source found that gives the 152 mm mining shell's load with
+            // confidence; the figures are deduced from the RAAMS row.
+            mines: (
+                name: "152 MM MINING ROUND (PTM-3)",
+                in_service: (from: 1985),
+                mine: "at_scatterable_r",
+                rounds: 24,
+                mines_per_round: (value: 3.0, source: "estimate", confidence: estimate,
+                    notes: "A 152 mm cargo shell carries a payload like the 155 mm RAAMS shell's (nine mines of about 1.7 kg); the PTM-3 weighs about 5 kg (open-source summaries), so about three to a shell."),
+                front_m: (value: 400.0, source: "estimate: as the RAAMS mission (FM 20-32 (1998) ch. 7)", confidence: estimate),
+                depth_m: (value: 200.0, source: "estimate: as the RAAMS mission", confidence: estimate),
             )),
     ],
     effects: (
