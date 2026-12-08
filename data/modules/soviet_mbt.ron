@@ -1,0 +1,30 @@
+// Workshop modules for the T-64B and T-80B (TODO Q7; plan QB-QUICK-BATTLE-WORKSHOP §3). Each
+// module is a slot of a donor vehicle file, whose numbers and sources it uses unchanged; only the
+// installed masses are new (estimates, reasoning in the notes). Both tanks share the 125 mm gun,
+// the gun-launched missile and the autoloader layout; they differ in sights, engine and ERA.
+[
+    (id: "sights_t64b", name: "T-64B SIGHTS (1G21 CLASS)", slot: sights, mirrors: "1G21 class day sight with laser rangefinder, active IR",
+        in_service: (from: 1976), donor: "t64b", stock: ["t64b"],
+        what_if: ["t80b"],
+        what_if_note: "The T-80B's sight was the newer 1G42 class; the older sight in its turret is a what-if (a downgrade for comparison).",
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Sights: no mass difference modelled.")),
+    (id: "sights_t80b", name: "T-80B SIGHTS (1G42 CLASS)", slot: sights, mirrors: "1G42 class day sight with laser rangefinder, active IR",
+        in_service: (from: 1978), donor: "t80b", stock: ["t80b"],
+        what_if: ["t64b"],
+        what_if_note: "The two tanks came from different design bureaus with different fire controls; the T-80B's sight in the T-64B turret is a what-if.",
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Sights: no mass difference modelled.")),
+    (id: "era_k1_t80", name: "KONTAKT-1 ERA (T-80BV FIT)", slot: era, mirrors: "Kontakt-1 as fitted to the T-80BV",
+        in_service: (from: 1985), donor: "t80b", stock: ["t80b"],
+        fits: ["t64b"],
+        mass_kg: (value: 1500.0, source: "Wikipedia, Kontakt-1 (1.2-2 t depending on the number of boxes); Militarnyi, Reactive armor of armored vehicles (2023): 1.5-2 t on T-64/T-80", confidence: low,
+            notes: "The T-64BV carried the same kit (Wikipedia, T-64); the dates are the donor's ERA block.")),
+    (id: "power_5tdf", name: "700 HP DIESEL (5TDF)", slot: powerpack, mirrors: "5TDF two-stroke opposed-piston diesel",
+        in_service: (from: 1976), donor: "t64b", stock: ["t64b"],
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
+    (id: "power_gtd1000", name: "1000 HP GAS TURBINE (GTD-1000)", slot: powerpack, mirrors: "GTD-1000 gas turbine",
+        in_service: (from: 1978), donor: "t80b", stock: ["t80b"],
+        what_if: ["t64b"],
+        what_if_note: "The T-80 grew out of a T-64 fitted with a gas turbine (the T-64T trials of the 1960s-70s, Wikipedia, T-80); in a T-64B hull it is a what-if.",
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate,
+            notes: "The turbine is lighter than the diesel but burns more fuel, which the donor's fuel figures carry; no mass difference modelled.")),
+]

@@ -1,0 +1,24 @@
+// Workshop modules for the BMP-1 and BMP-2 (TODO Q7). The BMP-2 is a BMP-1 hull with a new
+// two-man turret (Zaloga, BMP, Osprey 1995): the turret module carries the main gun, its missile
+// and sights together, so they trade as one.
+[
+    (id: "gun_bmp1_73", name: "73 MM 2A28 + MALYUTKA", slot: main_gun, mirrors: "BMP-1 one-man turret: 2A28 low-pressure gun, 9M14 missile",
+        in_service: (from: 1966), donor: "bmp1", stock: ["bmp1"],
+        what_if: ["bmp2"],
+        what_if_note: "The BMP-1 turret back on a BMP-2 hull: a what-if for comparison (the hulls are nearly the same).",
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
+    (id: "gun_bmp2_30", name: "30 MM 2A42 + KONKURS", slot: main_gun, mirrors: "BMP-2 two-man turret: 2A42 autocannon, 9M113 missile",
+        in_service: (from: 1980), donor: "bmp2", stock: ["bmp2"],
+        what_if: ["bmp1"],
+        what_if_note: "The BMP-2 turret on a BMP-1 hull is in effect a BMP-2; on the older hull's dates it is a what-if.",
+        mass_kg: (value: 1000.0, source: "Zaloga, BMP (Osprey, 1995): BMP-2 14.3 t against the BMP-1's 13.3 t", confidence: medium,
+            notes: "The whole difference between the two vehicles is given to the turret.")),
+    (id: "sights_bmp1", name: "BMP-1 SIGHTS (1PN22 CLASS)", slot: sights, mirrors: "Gunner's day sight 6x with active IR channel",
+        in_service: (from: 1966), donor: "bmp1", stock: ["bmp1"],
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
+    (id: "sights_bmp2", name: "BMP-2 SIGHTS (BPK-1-42 CLASS)", slot: sights, mirrors: "Gunner's day sight 6x with active IR channel",
+        in_service: (from: 1980), donor: "bmp2", stock: ["bmp2"],
+        what_if: ["bmp1"],
+        what_if_note: "The BMP-2's sight belongs to its turret; in the BMP-1 turret a what-if.",
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Sights: no mass difference modelled.")),
+]

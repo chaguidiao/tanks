@@ -4,8 +4,8 @@
 // differences between the vehicles' masses (estimate, reasoning in the notes).
 [
     (id: "era_none", name: "NO ERA", slot: era, mirrors: "No explosive reactive armour",
-        in_service: (from: 1960), stock: ["t72a"],
-        fits: ["t72b", "t90a"],
+        in_service: (from: 1960), stock: ["t72a", "t64b"],
+        fits: ["t72b", "t90a", "t80b"],
         mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
     (id: "era_k1", name: "KONTAKT-1 ERA", slot: era, mirrors: "Kontakt-1",
         in_service: (from: 1988), donor: "t72b", stock: ["t72b"],
