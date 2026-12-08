@@ -21,7 +21,7 @@ The user asked Claude to close every open item except multiplayer (V2); plan in 
 | Branch | Not merged | Exact next step |
 |---|---|---|
 | `wp/sim3` | merged 2026-12-08 (AS9 done, 4070ad9) | AS10, C6 rest, D13, D4 steps 2-4, N4, AS11 (new) |
-| `wp/content` | 2783166 WIP I2 (not checked): `cw-mech-assault` (Blue 3/4, fine) and `cw-engineers-forward` (stalls: Red holds 4/4, plough breach fails at 554 s, hand clearing at 2905 s) | fix the engineers scenario (plough/CEV platoon on the commander's breach, or a line charge and a shorter belt); add a logistics scenario (uplands east village); add all three to `crates/headless/tests/scenarios.rs`; seeds 1-4; guide and DESIGN. Then I3 + Q7, I6, V4, G7 |
+| `wp/content` | I2 part 1 (two scenarios, breach drill fixes; passes `just check` 534) | a logistics scenario (uplands east village) for I2; then I3 + Q7, I6, V4, G7 |
 
 **Not assigned yet:** V1 (campaign, largest item left); the balance batch over the merged result (fidelity before-baseline in `out/fidelity/`); the docs pass (README status, guide, DESIGN) and the K5 checklist. Guide: the mouse-driven screenshot set (`shots-live.sh`) was not retaken (needs the `tanks-shots` image). User only: QB-H (hand play), the 0.1.4 tag and push (K5).
 
@@ -271,7 +271,7 @@ M8g1 (with M8f1): G8 and G9. M8g2: G1–G7 after M8f2.
 ## M8i — Content and scenarios
 Run alongside the capability phases: each phase ends with at least one scenario that exercises it.
 - [x] I1 Vehicles: T-64/T-80 classes (BMP-1 moved to B17), early-1980s Red and Blue recon, modern recon — §13.1 M7e (data only, sourced, duel harness re-run). **Done 2026-10-24**: `t64b` (T-64B/BV, 1976–95), `t80b` (T-80B/BV, 1978-), `brdm2` (BRDM-2), `m3_bradley` (M3 CFV, 1983-, M3A3 sensors from 2000), `brm3k` (BRM-3K, 1995-); rounds `atgm_kobra`, `api_145`. Not wired into any scenario. Limits: no wheeled running gear (the BRDM-2 uses the tracked going model), no radar sensor (BRM-3K), armour not dated (M3A2 appliqué)
-- [ ] I2 Scenarios for dismounts, engineers, logistics once those exist; more on `demo` and `uplands`
+- [ ] I2 Scenarios for dismounts, engineers, logistics once those exist; more on `demo` and `uplands` **Partly done 2026-12-08 (wp/content):** MECHANISED ASSAULT (`cw-mech-assault`, uplands north hamlet, rifle squads in M2s; Blue AI wins seeds 1, 2, 4 of 1-4) and ENGINEERS FORWARD (`cw-engineers-forward`, demo west village behind a minefield, ditch and wire; plough, roller, M728 CEV, engineer squads; Blue AI wins 5 of seeds 1-8, the others time out with the breach force lost), both in `headless/tests/scenarios.rs` and the guide. ENGINEERS FORWARD first stalled (Red held 4/4); three breach-drill fixes (DESIGN §14 `#TBD-content-2`). **Left:** a logistics scenario (uplands east village).
 - [ ] I3 Mutual-engagement duel mode — §13.1 M7e
 - [x] I4 Campaign ordering and difficulty labels in the scenario list — §13.1 M7e. **Done 2026-12-06**: `ScenarioDef.campaign` (order, TRAINING / STANDARD / HARD from the AI batches and hand play); the list is numbered in campaign order, the tutorial first
 - [x] I5 Database: filter by scenario date, side-by-side comparison, silhouettes — §13.1 database. **Done 2026-12-07**: year filter (opens at the scenario year), pinned-vehicle comparison column, vector silhouettes from hull and turret data

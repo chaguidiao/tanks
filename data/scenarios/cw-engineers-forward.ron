@@ -1,0 +1,70 @@
+// I2 content (2026-12-08): engineers in the attack. Red holds the western village on the demo
+// map behind a belt reported by recce: a minefield, an anti-tank ditch 150 m behind it and wire
+// at the village edge, all covered by fire (FM 90-7). Blue's breach force (1st platoon) has a
+// mine plough on 1-1, a mine roller on 1-2 (the redundant breacher) and an M728 combat engineer vehicle whose blade fills the ditch; 3rd
+// platoon's M2s carry engineer squads that cut the wire by hand; 2nd platoon supports by fire
+// (FM 3-34.2 (2000) ch. 2: suppress, obscure, secure, reduce, assault). The way round the belt
+// is long to the north and through forest to the south. The Blue AI plan is used only when Blue
+// is not player-controlled.
+(
+    id: "cw-engineers-forward",
+    name: "ENGINEERS FORWARD",
+    campaign: Some((order: 20, difficulty: Standard)),
+    date: (1987, 9, 20),
+    start_time_s: 30600, // 08:30
+    map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),
+    seed: 4,
+    briefing: "SITUATION: A RED TANK PLATOON, A BMP PLATOON AND TWO DISMOUNTED SQUADS HOLD THE VILLAGE 1.5 KM WEST. RECCE REPORTS A MINEFIELD ABOUT 700 M EAST OF THE VILLAGE, AN ANTI-TANK DITCH 150 M BEHIND IT AND WIRE AT THE VILLAGE EDGE.\n\nMISSION: 1ST, 2ND AND 3RD PLATOONS BREACH THE BELT AND SEIZE THE VILLAGE WITHIN 60 MINUTES. A SIDE THAT LOSES 70 % OF ITS VEHICLES AND SQUADS LOSES.\n\nNOTES: 1ST PLATOON IS THE BREACH FORCE: 1-1 PLOUGHS A LANE THROUGH THE MINES (1-2 WITH A ROLLER TAKES OVER IF 1-1 IS LOST), 1-4 (M728 CEV) FILLS THE DITCH WITH ITS BLADE. 3RD PLATOON'S ENGINEER SQUADS CUT THE WIRE ON FOOT. 2ND PLATOON AND ARTY 1 SUPPRESS THE VILLAGE AND SMOKE THE BREACH. LANES ARE NARROW: GO THROUGH IN COLUMN.",
+    objectives: [(name: "VILLAGE", centre: (2750.0, 2700.0), radius_m: 300.0)],
+    victory: (time_limit_s: 3600.0, objective: "VILLAGE", attacker: 0, destroyed_fraction: 0.7),
+    sides: [
+        (
+            name: "BLUE",
+            doctrine: "western-combined",
+            fire_support: [(callsign: "ARTY 1", battery: "sph155_btry", position: (6200.0, 1200.0))],
+            units: [
+                (callsign: "1-1", vehicle: "m1a1", position: (4250.0, 2700.0), heading_deg: 270.0, platoon: "1", kit: "plough_b"),
+                (callsign: "1-2", vehicle: "m1a1", position: (4310.0, 2740.0), heading_deg: 270.0, platoon: "1", kit: "roller_b"),
+                (callsign: "1-3", vehicle: "m1a1", position: (4310.0, 2660.0), heading_deg: 270.0, platoon: "1"),
+                (callsign: "1-4", vehicle: "m728", position: (4370.0, 2700.0), heading_deg: 270.0, platoon: "1", kit: "cev_blade_b"),
+                (callsign: "2-1", vehicle: "m1a1", position: (4300.0, 2900.0), heading_deg: 270.0, platoon: "2"),
+                (callsign: "2-2", vehicle: "m1a1", position: (4350.0, 2950.0), heading_deg: 270.0, platoon: "2"),
+                (callsign: "2-3", vehicle: "m1a1", position: (4250.0, 2950.0), heading_deg: 270.0, platoon: "2"),
+                (callsign: "2-4", vehicle: "m1a1", position: (4300.0, 3000.0), heading_deg: 270.0, platoon: "2"),
+                (callsign: "3-1", vehicle: "m2_bradley", position: (4300.0, 2500.0), heading_deg: 270.0, platoon: "3"),
+                (callsign: "3-2", vehicle: "m2_bradley", position: (4350.0, 2450.0), heading_deg: 270.0, platoon: "3"),
+                (callsign: "3-3", vehicle: "m2_bradley", position: (4250.0, 2450.0), heading_deg: 270.0, platoon: "3"),
+                (callsign: "3-1E", squad: "engineer_squad_b", mounted_in: "3-1", position: (0.0, 0.0), heading_deg: 0.0),
+                (callsign: "3-2E", squad: "engineer_squad_b", mounted_in: "3-2", position: (0.0, 0.0), heading_deg: 0.0),
+                (callsign: "3-3E", squad: "engineer_squad_b", mounted_in: "3-3", position: (0.0, 0.0), heading_deg: 0.0),
+            ],
+            ai: (tasks: [
+                (platoons: ["1", "2", "3"], mission: Attack(axis: [(3800.0, 2700.0), (3200.0, 2700.0)], objective: "VILLAGE")),
+            ]),
+        ),
+        (
+            name: "RED",
+            doctrine: "generic-opfor",
+            obstacles: [
+                (kind: "minefield", points: [(3500.0, 1700.0), (3520.0, 2700.0), (3500.0, 3700.0)],
+                    mines: [("at_pressure", 0.6), ("at_full_width", 0.35)], reported: true),
+                (kind: "ditch", points: [(3350.0, 2000.0), (3360.0, 2700.0), (3350.0, 3400.0)], reported: true),
+                (kind: "wire", points: [(3060.0, 2400.0), (3070.0, 3000.0)], reported: true),
+            ],
+            units: [
+                (callsign: "211", vehicle: "t72a", position: (2850.0, 2900.0), heading_deg: 90.0, platoon: "21"),
+                (callsign: "212", vehicle: "t72a", position: (2870.0, 2800.0), heading_deg: 90.0, platoon: "21"),
+                (callsign: "213", vehicle: "t72a", position: (2850.0, 2480.0), heading_deg: 90.0, platoon: "21"),
+                (callsign: "221", vehicle: "bmp2", position: (2700.0, 2550.0), heading_deg: 90.0, platoon: "22"),
+                (callsign: "222", vehicle: "bmp2", position: (2700.0, 2850.0), heading_deg: 90.0, platoon: "22"),
+                (callsign: "223", vehicle: "bmp2", position: (2650.0, 2700.0), heading_deg: 90.0, platoon: "22"),
+                // Squads placed inside houses occupy them at the start.
+                (callsign: "2-2A", squad: "mr_squad", position: (2944.7, 2583.7), heading_deg: 90.0, platoon: "2-D"),
+                (callsign: "2-2B", squad: "mr_squad", position: (2873.2, 2706.3), heading_deg: 90.0, platoon: "2-D"),
+            ],
+            ai: (tasks: [
+                (platoons: ["21", "22"], mission: Defend(centre: (2800.0, 2700.0), radius_m: 250.0, facing_deg: 90.0)),
+            ]),
+        ),
+    ],
+)

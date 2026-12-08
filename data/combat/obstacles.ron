@@ -153,6 +153,8 @@
         notes: "ATP 3-90.4: a lane already open is used rather than breaching again; a short detour to it is worth it."),
     hasty_density: (value: 0.3, source: "estimate", confidence: estimate,
         notes: "TODO D9: what an engineer platoon carries forward and lays in a hasty minefield, below the disrupt density of FM 20-32 ch. 2 (about 0.5 a metre) for a field laid in contact."),
+    engineer_dismount_m: (value: 150.0, source: "estimate", confidence: estimate,
+        notes: "FM 3-34.2 (2000) ch. 2: the breach force moves up under suppression and obscuration; the carriers bring the engineers to the last covered position short of the obstacle rather than a long walk under fire. A few hundred metres at most; 150 m keeps the squads close without driving the carriers into the band."),
     breach_suppression_stop: (value: 0.5, source: "estimate", confidence: estimate,
         notes: "FM 3-34.2 (2000) SOSRA: reduction needs the enemy suppressed; a breach team under heavy fire stops work."),
 )

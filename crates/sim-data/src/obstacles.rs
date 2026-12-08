@@ -32,6 +32,10 @@ pub struct ObstacleModel {
     /// Mines per metre of front of a hasty minefield laid by engineers in battle (TODO D9).
     #[serde(default)]
     pub hasty_density: Option<Stat<f64>>,
+    /// Carriers bring their engineer squads to within this of an obstacle they must breach by
+    /// hand before dismounting them (m); None: they dismount where the obstacle is first known.
+    #[serde(default)]
+    pub engineer_dismount_m: Option<Stat<f64>>,
 }
 
 /// What an obstacle does to a vehicle.
