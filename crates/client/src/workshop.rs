@@ -140,6 +140,7 @@ impl Workshop {
             mutual: true,
             side_on: false,
             configs: vec![self.cfg.clone()],
+            crews: [None, None],
         };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {

@@ -301,6 +301,10 @@ pub struct SideDef {
     /// Supply points the side's platoons can be sent to (M8c, service-station resupply).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub supply_points: Vec<SupplyPointDef>,
+    /// Crew quality of the side's vehicles (TODO Q7; `data/combat/crew.ron` level id); None =
+    /// trained (the vehicle data as written).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crew: Option<String>,
     /// The unit maintenance collection point (TODO C6; FM 17-15 (1996)): recovery vehicles tow
     /// immobilised vehicles here; None = where the recovery vehicles are when told to recover.
     #[serde(default, skip_serializing_if = "Option::is_none")]

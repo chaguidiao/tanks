@@ -25,6 +25,8 @@ pub struct DuelParams {
     /// The target stands side on to the shooter.
     pub side_on: bool,
     pub configs: Vec<VehicleConfig>,
+    /// Crew quality levels of shooter and target (TODO Q7); None = trained.
+    pub crews: [Option<String>; 2],
 }
 
 /// Results at one range.
@@ -47,7 +49,7 @@ pub struct DuelRow {
     pub mean_target_time_to_kill_s: f64,
 }
 
-fn side(name: &str, doctrine: &str, unit: UnitDef) -> SideDef {
+fn side(name: &str, doctrine: &str, unit: UnitDef, crew: Option<String>) -> SideDef {
     SideDef {
         name: name.into(),
         doctrine: doctrine.into(),
@@ -57,6 +59,7 @@ fn side(name: &str, doctrine: &str, unit: UnitDef) -> SideDef {
         fire_support: vec![],
         supply_points: vec![],
         collection_point: None,
+        crew,
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],
@@ -123,7 +126,10 @@ pub fn run(ds: &DataSet, p: &DuelParams, mut progress: impl FnMut(usize)) -> Res
                 start_time_s: 10 * 3600,
                 map: MapRef { id: "duel".into(), recipe: String::new(), seed: 1, size_m: 0.0 },
                 seed: trial + 1,
-                sides: vec![side("A", "western-combined", shooter), side("B", "generic-opfor", target)],
+                sides: vec![
+                    side("A", "western-combined", shooter, p.crews[0].clone()),
+                    side("B", "generic-opfor", target, p.crews[1].clone()),
+                ],
                 objectives: vec![],
                 victory: None,
                 weather: Default::default(),

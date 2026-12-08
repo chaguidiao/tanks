@@ -1,0 +1,29 @@
+// Crew quality (TODO Q7). A level multiplies the crew's gunnery and search: the gunner's laying
+// time and aiming errors, and the cycles the crew's sights resolve (search and recognition).
+// "trained" is the vehicle data as written (every number there assumes a trained crew).
+//
+// Source for the size of the effect: J. Scribner, D. A. Smith, R. Baldwin, R. Phillips, "Are
+// Smart Tankers Better? AFQT and Military Productivity", Armed Forces & Society 12(2), 1986:
+// M60A1 tank gunnery scores rise with the crews' aptitude category, the best crews scoring
+// markedly more hits than the weakest. The paper gives scores on a gunnery table, not error
+// budgets, so how the effect divides between laying time, aim error and search is an estimate.
+(
+    levels: [
+        (id: "green", name: "GREEN",
+            lay_time: (value: 1.3, source: "Scribner et al. (1986), scaled; estimate", confidence: low,
+                notes: "Crews of the lowest aptitude category or fresh from training: slower to lay and fire."),
+            aim_error: (value: 1.3, source: "Scribner et al. (1986), scaled; estimate", confidence: low,
+                notes: "Larger aiming errors: about 0.7 of a trained crew's hits on a hard first-round shot at 2 km."),
+            sight_cycles: (value: 0.85, source: "estimate", confidence: estimate,
+                notes: "Slower search and later recognition of the same target with the same sight.")),
+        (id: "trained", name: "TRAINED",
+            lay_time: (value: 1.0, source: "vehicle data as written", confidence: high),
+            aim_error: (value: 1.0, source: "vehicle data as written", confidence: high),
+            sight_cycles: (value: 1.0, source: "vehicle data as written", confidence: high)),
+        (id: "veteran", name: "VETERAN",
+            lay_time: (value: 0.85, source: "Scribner et al. (1986), scaled; estimate", confidence: low,
+                notes: "Crews of the highest aptitude category or with long service and combat experience."),
+            aim_error: (value: 0.85, source: "Scribner et al. (1986), scaled; estimate", confidence: low),
+            sight_cycles: (value: 1.1, source: "estimate", confidence: estimate)),
+    ],
+)

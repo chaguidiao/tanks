@@ -160,6 +160,9 @@ pub struct ForceParams {
     /// (TODO F13/F14): it locates the enemy's batteries when they fire.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub radar: bool,
+    /// Crew quality level (TODO Q7); None = trained.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crew: Option<String>,
 }
 
 /// Arcade assists (plan §6): each changes parameters only, never what the player can see, and
@@ -286,6 +289,7 @@ impl BattleParams {
                 obstacles: false,
                 air: false,
                 radar: false,
+                crew: None,
             },
             enemy: ForceParams {
                 doctrine: "generic-opfor".into(),
@@ -296,6 +300,7 @@ impl BattleParams {
                 obstacles: true,
                 air: false,
                 radar: false,
+                crew: None,
             },
             assists: Assists::default(),
             realism: Realism::default(),

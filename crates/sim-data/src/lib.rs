@@ -9,6 +9,7 @@ pub mod combat;
 pub mod combat_id;
 pub mod comms;
 pub mod config;
+pub mod crew;
 pub mod doctrine;
 pub mod fires;
 pub mod infantry;
@@ -97,6 +98,8 @@ pub struct DataSet {
     pub aircraft: Vec<AircraftDef>,
     /// Air support and air defence model (`data/combat/air.ron`).
     pub air: AirModel,
+    /// Crew quality levels (TODO Q7, `data/combat/crew.ron`).
+    pub crew: crew::CrewModel,
     pub terrain: TerrainData,
 }
 
@@ -191,6 +194,7 @@ impl DataSet {
             combat_id: load_ron(&root.join("combat/combat_id.ron"))?,
             aircraft,
             air: load_ron(&root.join("combat/air.ron"))?,
+            crew: load_ron(&root.join("combat/crew.ron"))?,
             terrain,
         };
         ds.obstacles.validate().map_err(|message| DataError { path: root.join("combat/obstacles.ron"), message })?;

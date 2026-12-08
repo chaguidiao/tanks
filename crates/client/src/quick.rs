@@ -48,10 +48,12 @@ pub enum Field {
     Runs,
     PSide,
     PTech,
+    PCrew,
     Platoon(usize),
     AddPlatoon,
     ESide,
     ETech,
+    ECrew,
     Strength,
     Mix,
     ETank,
@@ -362,7 +364,7 @@ impl QuickSetup {
             ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Air, Field::Obstacles, Field::Radars]),
             ("ASSISTS (LISTED ON EVERY RESULT)", vec![Field::Fast, Field::Resupply, Field::Short]),
         ];
-        let mut force = vec![Field::PSide, Field::PTech];
+        let mut force = vec![Field::PSide, Field::PTech, Field::PCrew];
         force.extend((0..self.p.player.platoons.len()).map(Field::Platoon));
         if self.p.player.platoons.len() < PLATOONS_MAX {
             force.push(Field::AddPlatoon);
@@ -371,7 +373,7 @@ impl QuickSetup {
             ("YOUR FORCE", force),
             (
                 "ENEMY (COMPUTER)",
-                vec![Field::ESide, Field::ETech, Field::Strength, Field::Mix, Field::ETank, Field::EMech],
+                vec![Field::ESide, Field::ETech, Field::ECrew, Field::Strength, Field::Mix, Field::ETank, Field::EMech],
             ),
             ("REALISM", vec![Field::Fratricide, Field::Lag]),
             ("WHAT-IF BATCH", vec![Field::Runs]),
@@ -407,6 +409,7 @@ impl QuickSetup {
             Field::Runs => "RUNS".into(),
             Field::PSide => "SIDE".into(),
             Field::PTech => "TECH YEAR".into(),
+            Field::PCrew | Field::ECrew => "CREWS".into(),
             Field::Platoon(i) => format!("PLATOON {}", i + 1),
             Field::AddPlatoon => "ADD PLATOON".into(),
             Field::ESide => "SIDE".into(),
@@ -441,6 +444,9 @@ impl QuickSetup {
             Field::Lag => "OWN UNITS SHOW WHERE THEY LAST REPORTED, BY THE ERA'S POSITION REPORTING",
             Field::Runs => "HOW MANY TIMES RUN BATCH PLAYS THIS BATTLE AI AGAINST AI",
             Field::PTech | Field::ETech => "PRETEND THE SIDE LIVES IN ANOTHER YEAR: THE WAY TO ASK FOR ANACHRONISMS",
+            Field::PCrew | Field::ECrew => {
+                "CREW QUALITY: GREEN CREWS LAY SLOWER, AIM WORSE AND SPOT LATER; VETERANS BETTER (DATABASE: CREW.RON)"
+            }
             Field::Platoon(_) => {
                 "PLATOON TYPE AND VEHICLE (AUTO: THE SIDE'S STANDARD FOR THE YEAR); W OPENS THE WORKSHOP"
             }
@@ -594,6 +600,8 @@ impl QuickSetup {
             Field::ESide => self.pack_name(&p.enemy.doctrine),
             Field::PTech => p.player.tech_year.map_or("SAME".into(), |y| y.to_string()),
             Field::ETech => p.enemy.tech_year.map_or("SAME".into(), |y| y.to_string()),
+            Field::PCrew => self.crew_name(&p.player.crew),
+            Field::ECrew => self.crew_name(&p.enemy.crew),
             Field::Platoon(i) => {
                 let Some(pk) = p.player.platoons.get(i) else { return String::new() };
                 let orbat = self.ds.orbat(&p.player.doctrine);
@@ -617,6 +625,23 @@ impl QuickSetup {
             Field::ETank => auto.and_then(|a| a.tank.clone()).map_or("AUTO".into(), |v| self.vehicle_name(&v)),
             Field::EMech => auto.and_then(|a| a.mech.clone()).map_or("AUTO".into(), |v| self.vehicle_name(&v)),
         }
+    }
+
+    /// Crew level name; none = trained (TODO Q7).
+    fn crew_name(&self, c: &Option<String>) -> String {
+        let id = c.as_deref().unwrap_or("trained");
+        self.ds.crew.level(id).map_or(id.to_uppercase(), |l| l.name.clone())
+    }
+
+    /// Next crew level; trained is stored as none.
+    fn step_crew(&self, c: &Option<String>, d: i32) -> Option<String> {
+        let ids: Vec<String> = self.ds.crew.levels.iter().map(|l| l.id.clone()).collect();
+        if ids.is_empty() {
+            return None;
+        }
+        let cur = c.clone().unwrap_or_else(|| "trained".into());
+        let next = Self::step_index(&ids, &cur, d);
+        (next != "trained").then_some(next)
     }
 
     fn pack_name(&self, id: &str) -> String {
@@ -662,6 +687,8 @@ impl QuickSetup {
             }
             Field::PTech => self.p.player.tech_year = Self::step_tech(self.p.player.tech_year, self.p.year, d),
             Field::ETech => self.p.enemy.tech_year = Self::step_tech(self.p.enemy.tech_year, self.p.year, d),
+            Field::PCrew => self.p.player.crew = self.step_crew(&self.p.player.crew, d),
+            Field::ECrew => self.p.enemy.crew = self.step_crew(&self.p.enemy.crew, d),
             Field::Platoon(i) => {
                 let opts = self.platoon_options();
                 let cur = self.p.player.platoons.get(i).cloned();

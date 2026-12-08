@@ -46,7 +46,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
                                                                        resident memory, long route (run under taskset to
                                                                        emulate fewer cores)
   airdef  [--year <y>] [--ranges 300,600,..] [--out <csv>]      air defence Pk per engagement against range
-  duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side] [--mutual]
+  duel    [--shooter <vehicle|squad>] [--target <id>] [--ranges 500,1000,..] [--trials <n>] [--aspect front|side] [--mutual] [--crew <shooter>,<target>]
           [--year <y>] [--out <csv>]                                   Monte-Carlo duel validation harness (a squad
                                                                        shooter fires its rockets or missiles, set up
                                                                        and with its ambush already sprung)
@@ -830,6 +830,13 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
         mutual,
         side_on: a.get("--aspect") == Some("side"),
         configs: Vec::new(),
+        crews: match a.get("--crew") {
+            Some(c) => {
+                let mut it = c.split(',').map(|x| (!x.is_empty() && x != "trained").then(|| x.to_owned()));
+                [it.next().flatten(), it.next().flatten()]
+            }
+            None => [None, None],
+        },
     };
     let rows = analysis::duel::run(ds, &p, |_| {})?;
     let mut csv = String::from(
@@ -940,6 +947,7 @@ fn detect(ds: &DataSet, a: &Args) -> Result<(), String> {
         fire_support: vec![],
         supply_points: vec![],
         collection_point: None,
+        crew: None,
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],
@@ -1132,6 +1140,7 @@ fn firefight(ds: &DataSet, a: &Args) -> Result<(), String> {
         fire_support: vec![],
         supply_points: vec![],
         collection_point: None,
+        crew: None,
         obstacles: vec![],
         demolitions: vec![],
         jammers: vec![],

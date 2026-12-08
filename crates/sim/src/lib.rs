@@ -326,6 +326,8 @@ impl Sim {
     pub fn new(scenario: &ScenarioDef, data: Arc<DataSet>, map: Arc<BakedMap>) -> Result<Self, String> {
         // Configured vehicles become plain vehicle definitions here (plan QB §3).
         let data = data.with_configs(&scenario.configs)?;
+        // Crew quality (TODO Q7): a side's vehicles become variants with the level's multipliers.
+        let (data, crew_ids) = crew_variants(scenario, data)?;
         // Season (TODO H5, TERRAIN.md §5.8): the month's water level and ice on the sim's copy
         // of the map, for the classes this scenario fields.
         let w = &scenario.weather;
@@ -374,9 +376,9 @@ impl Sim {
                 let k = if let Some(sq) = &u.squad {
                     spawn_squad(&mut world, &mut squads, &mut ammo, &data, &g, SideId(si as u8), u, sq, year)?
                 } else {
-                    let def = data
-                        .vehicle(&u.vehicle)
-                        .ok_or_else(|| format!("{}: unknown vehicle '{}'", u.callsign, u.vehicle))?;
+                    let vid = crew_ids.get(&(si, u.vehicle.clone())).unwrap_or(&u.vehicle);
+                    let def =
+                        data.vehicle(vid).ok_or_else(|| format!("{}: unknown vehicle '{}'", u.callsign, u.vehicle))?;
                     if !def.in_service.contains(year) {
                         return Err(format!("{}: {} is not in service in {year}", u.callsign, def.name));
                     }
@@ -3812,4 +3814,51 @@ fn building_near(map: &terrain::BakedMap, at: Vec2, r: f64) -> Option<(u32, f64)
         }
     }
     best.map(|(_, id)| (id, 0.5))
+}
+
+/// (side index, vehicle id) → crew variant id (TODO Q7).
+type CrewIds = std::collections::BTreeMap<(usize, String), String>;
+
+/// Crew quality (TODO Q7): for each side whose `crew` level is not the data as written, a variant
+/// of each of its vehicles with the level's multipliers (laying time, aiming errors, sight
+/// cycles), added to the data set. Returns the data and (side, vehicle id) → variant id. The
+/// variant id keeps the base before `~`, so it plans on the base's raster.
+fn crew_variants(scenario: &ScenarioDef, data: Arc<DataSet>) -> Result<(Arc<DataSet>, CrewIds), String> {
+    let mut ids = CrewIds::new();
+    let mut extra: Vec<sim_data::VehicleDef> = Vec::new();
+    for (si, side) in scenario.sides.iter().enumerate() {
+        let Some(level) = side.crew.as_deref() else { continue };
+        let l = data.crew.level(level).ok_or_else(|| format!("{}: unknown crew level '{level}'", side.name))?;
+        if l.neutral() {
+            continue;
+        }
+        for u in side.units.iter().filter(|u| u.squad.is_none()) {
+            if ids.contains_key(&(si, u.vehicle.clone())) {
+                continue;
+            }
+            let Some(base) = data.vehicle(&u.vehicle) else { continue };
+            let sep = if base.id.contains(sim_data::CONFIG_SEP) { '+' } else { sim_data::CONFIG_SEP };
+            let id = format!("{}{sep}crew-{}", base.id, l.id);
+            if !extra.iter().any(|v| v.id == id) {
+                let mut v = base.clone();
+                v.id = id.clone();
+                let fc = &mut v.fire_control;
+                fc.lay_time_s.value *= l.lay_time.get();
+                fc.aim_error_mrad.value *= l.aim_error.get();
+                fc.moving_error_mrad.value *= l.aim_error.get();
+                for s in v.sensors.iter_mut() {
+                    s.cycles_per_mrad.value *= l.sight_cycles.get();
+                }
+                extra.push(v);
+            }
+            ids.insert((si, u.vehicle.clone()), id);
+        }
+    }
+    if extra.is_empty() {
+        return Ok((data, ids));
+    }
+    let mut ds = (*data).clone();
+    ds.vehicles.extend(extra);
+    ds.vehicles.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok((Arc::new(ds), ids))
 }

@@ -11,6 +11,11 @@ pub fn scenario_problems(def: &ScenarioDef, ds: &DataSet) -> Vec<String> {
         if s.units.is_empty() {
             out.push(format!("{}: NO UNITS", s.name));
         }
+        if let Some(c) = s.crew.as_deref()
+            && ds.crew.level(c).is_none()
+        {
+            out.push(format!("{}: UNKNOWN CREW LEVEL {}", s.name, c.to_uppercase()));
+        }
         for (k, u) in s.units.iter().enumerate() {
             let Some(q) = &u.squad else {
                 match ds.vehicle(&u.vehicle) {

@@ -460,6 +460,7 @@ impl ScenarioEditor {
                 fire_support: vec![],
                 supply_points: vec![],
                 collection_point: None,
+                crew: None,
                 obstacles: vec![],
                 demolitions: vec![],
                 jammers: vec![],

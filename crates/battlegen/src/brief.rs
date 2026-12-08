@@ -108,6 +108,12 @@ pub fn briefing(
     if !def.sides[1].fire_support.is_empty() {
         support.push("ENEMY ARTILLERY EXPECTED.".into());
     }
+    // Crew quality (TODO Q7), when it is not the data as written.
+    for (k, who) in [(0, "YOUR"), (1, "ENEMY")] {
+        if let Some(l) = def.sides[k].crew.as_deref().and_then(|c| ds.crew.level(c)) {
+            support.push(format!("{who} CREWS: {}.", l.name));
+        }
+    }
     for r in &def.sides[0].radars {
         let name = ds.fires.radar(&r.radar).map_or(r.radar.to_uppercase(), |d| d.name.clone());
         support.push(format!("{} ({name}) LOCATES ENEMY BATTERIES THAT FIRE INTO ITS SECTOR.", r.callsign));
