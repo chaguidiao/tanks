@@ -506,6 +506,39 @@ fn the_commander_requests_attack_helicopters_on_a_breakthrough() {
         matches!(task, Some(AirRequest::AttackByFire { centre, .. }) if dist(centre, [2000.0, 2600.0]) < 300.0),
         "{task:?}"
     );
+    // TODO AS9: the team gets a battle position behind the defence, at stand-off from the target.
+    let Some(AirRequest::AttackByFire { centre, bp: Some(bp), .. }) = task else { panic!("a battle position") };
+    assert!((dist(bp, centre) - 3000.0).abs() < 1.0 && bp[1] < 600.0, "{bp:?}");
+}
+
+/// TODO AS9: without a battle position the aircrew pick firing positions that see the
+/// engagement area within the sight's identification range (3 km), not at missile reach.
+#[test]
+fn a_team_without_a_battle_position_fires_from_within_identification_range() {
+    let red: Vec<_> =
+        (0..4).map(|i| unit(&format!("R{i}"), "t72a", [1700.0 + 200.0 * i as f64, 3400.0], 180.0, Some("1"))).collect();
+    let mut sim = helo_sim(1990, red);
+    for k in 1..5 {
+        let id = sim.truth().id[k];
+        sim.submit_immediate(
+            RED,
+            Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+        );
+    }
+    let req = AirRequest::AttackByFire { centre: [2000.0, 3400.0], radius_m: 500.0, bp: None };
+    sim.submit_immediate(BLUE, Command::RequestAir { asset: 0, request: req });
+    let ev = run(&mut sim, 1500.0);
+    let ranges: Vec<f64> = ev
+        .iter()
+        .filter_map(|e| match e {
+            Event::Fired { unit, range_m, .. } if *unit != sim.truth().id[0] => Some(*range_m),
+            _ => None,
+        })
+        .collect();
+    assert!(!ranges.is_empty(), "the team fired: {:?}", air_reports(&ev));
+    assert!(ranges.iter().all(|r| *r <= 3600.0), "{ranges:?}");
+    let kills = (1..5).filter(|&k| sim.truth().condition[k] != sim::view::Condition::Operational).count();
+    assert!(kills >= 1, "{kills}");
 }
 
 /// No request while the enemy is far from the defended position (outside the trigger).
