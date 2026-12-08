@@ -240,8 +240,8 @@ fn the_commander_sends_its_bridge_layer_to_the_ditch_and_the_tanks_cross() {
 }
 
 /// TODO D13 (FM 20-32 (1998) ch. 7: scatterable mines protect the flanks of an attack): once the
-/// assault is on, an enemy tank seen east of the objective gets a field fired on the attack's
-/// right flank, beside the objective, and only one.
+/// attack has consolidated on the objective, an enemy tank seen east of it gets a field fired on
+/// the attack's right flank, beside the objective, and only one.
 #[test]
 fn the_attacking_commander_fires_scatterable_mines_on_the_threatened_flank() {
     let ds = data();

@@ -606,10 +606,12 @@ impl Commander {
     }
 
     /// Scatterable mines on the threatened flank of an attack (TODO D13; FM 20-32 (1998) ch. 7:
-    /// in the offence, scatterable minefields protect the flanks and block counterattack routes).
-    /// Once a battle: after the assault has begun, the flank (left or right of the line of
+    /// in the offence, scatterable minefields protect the flanks and block counterattack routes
+    /// during consolidation). Once a battle: once the task has consolidated on the objective, the
+    /// flank (left or right of the line of
     /// attack, beside the objective) with the nearest enemy vehicle seen outside the objective
-    /// gets a field `flank_m` out from the line, from a ready battery with mine rounds.
+    /// gets a field `flank_m` out from the line, from a ready battery with mine rounds, if no own
+    /// unit or route it has left is within `own_clear_m` of it (FM 20-32 ch. 7).
     fn attack_mines(&mut self, pic: &PerceivedWorld, d: &DoctrinePack, objectives: &[ObjectiveDef]) -> Option<Order> {
         let am = d.attack_mines.as_ref()?;
         if self.attack_mines_called {
@@ -617,11 +619,20 @@ impl Commander {
         }
         let close = d.fire_support.as_ref().map_or(600.0, |f| f.danger_close_m.get());
         let max_age = d.fire_support.as_ref().map_or(60.0, |f| f.max_contact_age_s.get());
-        let mine: Vec<Vec2> = pic.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect();
+        // Own units and every point of the routes they have left (the field must not block them).
+        let mine: Vec<Vec2> = pic
+            .own
+            .iter()
+            .filter(|u| u.condition != Condition::Destroyed)
+            .flat_map(|u| std::iter::once(u.pos).chain(u.route.iter().copied()))
+            .collect();
         let near_own = |p: Vec2| mine.iter().map(|m| dist(*m, p)).fold(f64::INFINITY, f64::min);
+        let clear = close.max(am.own_clear_m.get());
         for t in &self.tasks {
             let Mission::Attack { objective, .. } = &t.mission else { continue };
-            if t.assault_s.is_none() || t.consolidated {
+            // On the objective, not during the assault: the battery's missions then go to suppressing
+            // the defence, and a mine mission would take one of them (and bring its displacement on).
+            if !t.consolidated {
                 continue;
             }
             let (Some(coa), Some(obj)) = (t.attack.as_ref(), objectives.iter().find(|o| &o.name == objective)) else {
@@ -648,7 +659,7 @@ impl Commander {
             else {
                 continue;
             };
-            if near_own(at) < close {
+            if near_own(at) < clear {
                 continue;
             }
             let Some(b) = pic.fire_support.iter().find(|b| {

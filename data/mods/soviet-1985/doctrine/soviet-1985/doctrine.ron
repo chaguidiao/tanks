@@ -147,6 +147,8 @@
             notes: "Beside the objective, outside the assaulting platoons' frontage and inside the overwatch's direct-fire range, so the field holds a counterattack where it can be engaged."),
         threat_m: (value: 1500.0, source: "estimate", confidence: estimate,
             notes: "An enemy vehicle seen this near the flank point is a counterattack force or a flanking position; with none seen on either flank no field is fired."),
+        own_clear_m: (value: 600.0, source: "FM 20-32 (1998) ch. 7: scatterable minefields are sited so they do not hinder the friendly scheme of manoeuvre", confidence: estimate,
+            notes: "The field's half-front (200 m) plus room for a platoon to pass it in column."),
         volleys: 2,
     ),
     urban: (

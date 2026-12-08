@@ -167,8 +167,8 @@ pub struct DoctrinePack {
 /// Flank protection in the attack (TODO D13; FM 20-32 (1998) ch. 7: in the offence, scatterable
 /// mines protect the flanks of the attacking force and block the enemy's counterattack routes;
 /// FM 100-2-1 (1984) ch. 12 for the Soviet mobile obstacle detachment on the flanks). Once the
-/// assault has begun, a ready battery with mine rounds lays one field beside the objective on the
-/// flank where the enemy is seen outside it.
+/// attack has consolidated on its objective, a ready battery with mine rounds lays one field
+/// beside the objective on the flank where the enemy is seen outside it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AttackMinesDoctrine {
     /// The field's centre beside the objective, this far from the line of attack (m).
@@ -176,6 +176,9 @@ pub struct AttackMinesDoctrine {
     /// An enemy vehicle seen within this distance of the flank point, outside the objective,
     /// marks that flank as threatened (m).
     pub threat_m: Stat<f64>,
+    /// Not fired within this distance of an own unit or of the route it has left to drive (m):
+    /// the field must not block the force's own manoeuvre.
+    pub own_clear_m: Stat<f64>,
     /// Volleys of the mission.
     pub volleys: u32,
 }
