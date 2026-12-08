@@ -31,7 +31,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
           [--ranges m,..] [--seconds s] [--year y] [--hour h] [--cover <landcover>] [--trials n] [--mutual]
           [--out <csv>]                                                small-arms validation: rounds per casualty
                                                                        (--mutual: the target fires back; exchange ratio)
-  battle  [--params <file.ron>] [--map <id>] [--mission attack|defend|meeting|recon] [--year <y>]
+  battle  [--params <file.ron>] [--map <id>] [--mission attack|defend|meeting|recon|delay|waves] [--year <y>]
           [--seed <n> | --seeds <a-b>] [--out <scenario.ron>] [--summary] [--csv <file>]
                                                                        generate quick battles (plan QB): --out writes the
                                                                        scenario; --summary runs each seed AI against AI
@@ -500,6 +500,8 @@ fn battle(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> 
             "defend" => BattleMission::Defend,
             "meeting" => BattleMission::Meeting,
             "recon" => BattleMission::ReconInForce,
+            "delay" => BattleMission::Delay,
+            "waves" => BattleMission::Waves,
             _ => return Err(format!("bad --mission {m}")),
         };
     }

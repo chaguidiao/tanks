@@ -679,7 +679,7 @@ Every row works like the scenario editor's: click or <kbd>→</kbd>/<kbd>=</kbd>
 
 | Row | Meaning |
 |---|---|
-| **MISSION** | **ATTACK** a defended objective, **DEFEND** one, a **MEETING ENGAGEMENT** where both sides advance on it, or **RECON IN FORCE** against a thin screen that falls back |
+| **MISSION** | **ATTACK** a defended objective, **DEFEND** one, a **MEETING ENGAGEMENT** where both sides advance on it, **RECON IN FORCE** against a thin screen that falls back, **DELAY** (you start forward of the objective against about four times your strength, fall back and hold it), or **DEFEND AGAINST WAVES** (the enemy's second echelon comes a third of the battle after the first) |
 | **MAP**, **SEED** | A built-in map (or one imported from real-world data on this computer, marked **IMPORTED**), and the number that drives where the objective and the axis fall and every random roll of the battle. The same setup and seed give the same battle |
 | **MAP** (NEW ... MAP), **MAP SEED** | Past the built-in and imported maps the list offers a new map from each terrain recipe (rolling farmland, wooded uplands, river valley, market town). **MAP SEED** picks which one: each seed is a different map from the same recipe, generated and baked the first time (a few seconds; it is then kept in `data/maps/gen-<recipe>-<seed>`) |
 | **YEAR**, **MONTH**, **TIME OF DAY**, **WEATHER** | The year decides what exists: vehicles, rounds, sights, reactive armour. Dawn and dusk follow the sun for the month |

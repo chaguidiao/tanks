@@ -62,7 +62,12 @@ pub fn briefing(
     let verb = match p.mission {
         BattleMission::Attack => format!("HOLDS {obj}, GRID {at}"),
         BattleMission::ReconInForce => format!("SCREENS FORWARD OF {obj}, GRID {at}, AND IS EXPECTED TO FALL BACK"),
-        BattleMission::Defend => format!("IS EXPECTED TO ATTACK {obj}, GRID {at}, FROM THE {enemy_from}"),
+        BattleMission::Defend | BattleMission::Delay => {
+            format!("IS EXPECTED TO ATTACK {obj}, GRID {at}, FROM THE {enemy_from}")
+        }
+        BattleMission::Waves => {
+            format!("IS EXPECTED TO ATTACK {obj}, GRID {at}, FROM THE {enemy_from}, IN TWO ECHELONS")
+        }
         BattleMission::Meeting => format!("IS ADVANCING ON {obj}, GRID {at}, FROM THE {enemy_from}"),
     };
     let situation = format!("SITUATION: A {enemy_side} FORCE OF {strength} ({}) {verb}.", names(ds, enemy));
@@ -83,9 +88,12 @@ pub fn briefing(
         BattleMission::Attack | BattleMission::ReconInForce => format!(
             "ATTACK FROM THE {player_from} AND SEIZE {obj} WITHIN {length_min} MINUTES. HOLD IT UNCONTESTED FOR 2 MINUTES TO WIN."
         ),
-        BattleMission::Defend => {
+        BattleMission::Defend | BattleMission::Waves => {
             format!("DEFEND {obj} FOR {length_min} MINUTES. THE ENEMY WINS BY HOLDING IT UNCONTESTED FOR 2 MINUTES.")
         }
+        BattleMission::Delay => format!(
+            "DELAY THE ENEMY FORWARD OF {obj}, THEN HOLD IT; {length_min} MINUTES IN ALL. TRADE GROUND FOR TIME, DO NOT GET FIXED. THE ENEMY WINS BY HOLDING {obj} UNCONTESTED FOR 2 MINUTES."
+        ),
         BattleMission::Meeting => format!(
             "ADVANCE FROM THE {player_from} AND SECURE {obj}. EITHER SIDE WINS BY HOLDING IT UNCONTESTED FOR 2 MINUTES; NO HOLDER AT {length_min} MINUTES IS A DRAW."
         ),

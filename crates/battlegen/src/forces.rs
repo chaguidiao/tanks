@@ -67,6 +67,10 @@ pub fn planning_ratio(mission: BattleMission) -> f64 {
         BattleMission::ReconInForce => 1.0 / 2.5,
         // The enemy attacks the player's prepared defence at 3:1.
         BattleMission::Defend => 3.0,
+        // A delay is fought against a stronger enemy (FM 3-90 ch. 12): 4:1.
+        BattleMission::Delay => 4.0,
+        // Two echelons, each about the 3:1 of a single attack less its losses: 4:1 in all.
+        BattleMission::Waves => 4.0,
         BattleMission::Meeting => 1.0,
     }
 }

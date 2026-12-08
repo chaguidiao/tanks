@@ -210,6 +210,25 @@ fn attack_tasks(placed: &Placed, route: &[Vec2], objective: &str, obj: Vec2) -> 
     tasks
 }
 
+/// Split an attack into two echelons (TODO Q7; FM 100-2-1 (1984) ch. 5): the first half of the
+/// main body attacks as planned, the second half the same way a third of the battle later (at least
+/// 10 minutes), committed on time as a second echelon is.
+fn in_waves(mut tasks: Vec<AiTask>, length_s: f64) -> Vec<AiTask> {
+    let Some(i) = tasks.iter().position(|t| matches!(t.mission, Mission::Attack { .. })) else { return tasks };
+    let n = tasks[i].platoons.len();
+    if n < 2 {
+        return tasks;
+    }
+    let second: Vec<String> = tasks[i].platoons.split_off(n.div_ceil(2));
+    let mut wave = tasks[i].clone();
+    wave.platoons = second;
+    wave.start_s = (length_s / 3.0).max(600.0);
+    wave.release_on_contact = false;
+    wave.latest_s = None;
+    tasks.push(wave);
+    tasks
+}
+
 /// Commander tasks of a defending force: a battle position on the objective's forward edge
 /// facing the attacker (`toward` points from the objective to him), an alternate behind it and a
 /// counter-attack onto the objective; a third main platoon or more keeps the last as the
@@ -532,7 +551,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let stand_off = base * if short { 0.65 } else { 1.0 };
     let (player_moves, enemy_moves) = match p.mission {
         BattleMission::Attack | BattleMission::ReconInForce => (true, false),
-        BattleMission::Defend => (false, true),
+        BattleMission::Defend | BattleMission::Delay | BattleMission::Waves => (false, true),
         BattleMission::Meeting => (true, true),
     };
     let (ps, es) = (speed_of(map, lead(&player))?, speed_of(map, lead(&enemy))?);
@@ -545,7 +564,9 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let mut taken = Vec::new();
     // Start positions: movers in their zones, defenders behind the objective, a screen forward.
     let (p_anchor, p_face) = match p.mission {
-        BattleMission::Defend => (add(obj, u, -DEFENDER_START_M), u),
+        BattleMission::Defend | BattleMission::Waves => (add(obj, u, -DEFENDER_START_M), u),
+        // The delaying force starts forward of the objective, toward the enemy.
+        BattleMission::Delay => (add(obj, u, SCREEN_M * 0.6), u),
         _ => (site.player_zone, u),
     };
     let (e_anchor, e_face) = match p.mission {
@@ -567,6 +588,16 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
         BattleMission::Defend => {
             (defend_tasks(&pp, &objective, obj, u, false), attack_tasks(&ep, &e_route, &objective, obj))
         }
+        BattleMission::Delay => {
+            (defend_tasks(&pp, &objective, obj, u, true), attack_tasks(&ep, &e_route, &objective, obj))
+        }
+        BattleMission::Waves => (
+            defend_tasks(&pp, &objective, obj, u, false),
+            in_waves(
+                attack_tasks(&ep, &e_route, &objective, obj),
+                if short { p.length_min.min(20) } else { p.length_min } as f64 * 60.0,
+            ),
+        ),
         BattleMission::Meeting => {
             (attack_tasks(&pp, &p_route, &objective, obj), attack_tasks(&ep, &e_route, &objective, obj))
         }
@@ -588,8 +619,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
                 .into_iter()
                 .collect::<Vec<_>>()
         };
-    let p_obst =
-        defender_obstacles(&p.player, po, py, p.mission == BattleMission::Defend, u, site.enemy_route.as_deref());
+    let p_obst = defender_obstacles(&p.player, po, py, p.mission.player_defends(), u, site.enemy_route.as_deref());
     let e_obst = defender_obstacles(
         &p.enemy,
         eo,
@@ -598,7 +628,7 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
         neg,
         site.player_route.as_deref(),
     );
-    let p_demo = if p.player.obstacles && p.mission == BattleMission::Defend {
+    let p_demo = if p.player.obstacles && p.mission.player_defends() {
         reserve_demolitions(map, es, obj, site.enemy_zone, site.enemy_route.as_deref())
     } else {
         Vec::new()

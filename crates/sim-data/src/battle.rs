@@ -18,11 +18,23 @@ pub enum BattleMission {
     /// The player attacks a thinner enemy screen that displaces (FM 3-90: reconnaissance in
     /// force, the enemy as a security zone that fights and falls back).
     ReconInForce,
+    /// The player delays forward of the objective against a stronger enemy and falls back onto
+    /// it (FM 3-90 ch. 12, delay; TODO Q7).
+    Delay,
+    /// The player defends against an attack in two echelons, the second some minutes behind the
+    /// first (FM 100-2-1 (1984) ch. 5, first and second echelons; TODO Q7).
+    Waves,
 }
 
 impl BattleMission {
-    pub const ALL: [BattleMission; 4] =
-        [BattleMission::Attack, BattleMission::Defend, BattleMission::Meeting, BattleMission::ReconInForce];
+    pub const ALL: [BattleMission; 6] = [
+        BattleMission::Attack,
+        BattleMission::Defend,
+        BattleMission::Meeting,
+        BattleMission::ReconInForce,
+        BattleMission::Delay,
+        BattleMission::Waves,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -30,12 +42,19 @@ impl BattleMission {
             BattleMission::Defend => "DEFEND",
             BattleMission::Meeting => "MEETING ENGAGEMENT",
             BattleMission::ReconInForce => "RECON IN FORCE",
+            BattleMission::Delay => "DELAY",
+            BattleMission::Waves => "DEFEND AGAINST WAVES",
         }
     }
 
     /// Does the player's side attack?
     pub fn player_attacks(self) -> bool {
         matches!(self, BattleMission::Attack | BattleMission::ReconInForce)
+    }
+
+    /// Does the player's side defend (the enemy attacks the objective)?
+    pub fn player_defends(self) -> bool {
+        matches!(self, BattleMission::Defend | BattleMission::Delay | BattleMission::Waves)
     }
 }
 
