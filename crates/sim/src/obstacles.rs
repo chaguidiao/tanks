@@ -25,6 +25,31 @@ pub struct Lane {
     pub residual: f64,
     /// Being cut: `b` still moves on.
     pub open: bool,
+    /// A laid bridge's load limits (TODO D13b); none = any vehicle.
+    pub load: Option<LaneLoad>,
+}
+
+/// What a laid bridge carries (TODO D13b; FM 5-34 risk crossings), as vehicle masses: up to
+/// `normal_kg` a vehicle crosses as usual, up to `caution_kg` as a caution crossing at no more
+/// than `caution_mps`, heavier not at all.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LaneLoad {
+    pub normal_kg: f64,
+    pub caution_kg: f64,
+    pub caution_mps: f64,
+}
+
+impl LaneLoad {
+    /// What the lane does to a vehicle of `mass_kg`.
+    pub fn passage(&self, mass_kg: f64) -> Passage {
+        if mass_kg <= self.normal_kg {
+            Passage::Clear
+        } else if mass_kg <= self.caution_kg {
+            Passage::Limit(self.caution_mps)
+        } else {
+            Passage::Blocked
+        }
+    }
 }
 
 /// Routes are planned on 4 m cells, so a vehicle routed through a lane's cells keeps within this
@@ -34,6 +59,11 @@ pub const LANE_MIN_HALF_M: f64 = 3.0;
 impl Lane {
     pub fn contains(&self, p: Vec2) -> bool {
         seg_dist(p, self.a, self.b) <= self.half.max(LANE_MIN_HALF_M)
+    }
+
+    /// What the lane does to a vehicle of `mass_kg` (a bridge's load limits; else clear).
+    pub fn vehicle_passage(&self, mass_kg: f64) -> Passage {
+        self.load.map_or(Passage::Clear, |l| l.passage(mass_kg))
     }
 }
 
@@ -113,6 +143,8 @@ pub enum Passage {
     Clear,
     /// Speed factor (0..1).
     Slow(f64),
+    /// Speed limit (m/s): a caution crossing of a laid bridge (TODO D13b).
+    Limit(f64),
     Blocked,
 }
 
@@ -362,8 +394,11 @@ impl ObstacleField {
     /// What obstacle `o` does to vehicle `v` at `p`.
     pub fn vehicle_passage(&self, model: &ObstacleModel, o: usize, v: &VehicleDef, p: Vec2) -> Passage {
         let ob = &self.list[o];
-        if ob.lane_at(p).is_some() {
-            return Passage::Clear;
+        if let Some(l) = ob.lane_at(p) {
+            match l.vehicle_passage(v.mobility.combat_mass_kg.get()) {
+                Passage::Blocked => {}
+                pass => return pass,
+            }
         }
         vehicle_rule(model, ob, v)
     }
@@ -394,10 +429,19 @@ impl ObstacleField {
             }
             for &(i, j) in &ob.cells {
                 let c = [(i as f64 + 0.5) * self.cell_m, (j as f64 + 0.5) * self.cell_m];
-                if ob.lanes.iter().any(|l| l.contains(c)) {
-                    continue;
+                let (iu, ju) = (i as usize, j as usize);
+                if let Some(l) = ob.lanes.iter().find(|l| l.contains(c)) {
+                    match vehicle.map_or(Passage::Clear, |v| l.vehicle_passage(v.mobility.combat_mass_kg.get())) {
+                        Passage::Blocked => {}
+                        Passage::Limit(mps) => {
+                            let v = grid.get(iu, ju);
+                            grid.set(iu, ju, v.min(terrain::mobility::quantise(mps)));
+                            continue;
+                        }
+                        _ => continue,
+                    }
                 }
-                let (i, j) = (i as usize, j as usize);
+                let (i, j) = (iu, ju);
                 let v = grid.get(i, j);
                 grid.set(
                     i,
@@ -443,6 +487,12 @@ impl ObstacleField {
                     h.f64(v);
                 }
                 h.u8(l.open as u8);
+                // Only laid bridges carry a load (none in older replays: their hashes hold).
+                if let Some(ld) = l.load {
+                    for v in [ld.normal_kg, ld.caution_kg, ld.caution_mps] {
+                        h.f64(v);
+                    }
+                }
             }
         }
         for (k, s) in &self.kits {

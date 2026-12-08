@@ -161,6 +161,12 @@ pub struct KitDef {
     pub span_m: Option<Stat<f64>>,
     #[serde(default)]
     pub mlc: Option<Stat<f64>>,
+    /// Bridge (TODO D13b): heaviest class allowed over it as a caution crossing (centred, one at
+    /// a time, at `caution_speed_mps`); none = `mlc` is the limit.
+    #[serde(default)]
+    pub caution_mlc: Option<Stat<f64>>,
+    #[serde(default)]
+    pub caution_speed_mps: Option<Stat<f64>>,
 }
 
 impl ObstacleModel {
@@ -203,6 +209,14 @@ impl ObstacleModel {
             }
             if k.kind == KitKind::Bridge && (k.work_s.is_none() || k.span_m.is_none() || k.charges.is_none()) {
                 return Err(format!("kit {}: a bridge needs work_s, span_m and charges", k.id));
+            }
+            if let (Some(m), Some(c)) = (&k.mlc, &k.caution_mlc)
+                && c.get() < m.get()
+            {
+                return Err(format!("kit {}: caution_mlc must be at least mlc", k.id));
+            }
+            if k.caution_mlc.is_some() && k.caution_speed_mps.as_ref().is_none_or(|v| v.get() <= 0.0) {
+                return Err(format!("kit {}: caution_mlc needs a caution_speed_mps above 0", k.id));
             }
             if k.kind == KitKind::Blade && k.work_s.is_none() {
                 return Err(format!("kit {}: a blade needs work_s", k.id));

@@ -87,10 +87,13 @@ pub(crate) fn step(
         let mut blocked = None;
         if let Some(o) = obs.as_mut() {
             let here = o.field.at(t.pos);
-            if let Some(ob) = here
-                && let Passage::Slow(f) = o.field.vehicle_passage(o.model, ob, def, t.pos)
-            {
-                cap *= f;
+            if let Some(ob) = here {
+                match o.field.vehicle_passage(o.model, ob, def, t.pos) {
+                    Passage::Slow(f) => cap *= f,
+                    // A caution crossing of a laid bridge (TODO D13b).
+                    Passage::Limit(v) => cap = cap.min(v),
+                    _ => {}
+                }
             }
             let ahead = def.dimensions.hull_length_m.get() / 2.0 + m.speed * DT + 0.5;
             let probe = [t.pos[0] + dir * libm::sin(t.heading) * ahead, t.pos[1] + dir * libm::cos(t.heading) * ahead];

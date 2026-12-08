@@ -93,8 +93,15 @@ fn closed_at(p: &Platoon, ctx: &Ctx, leader: Option<usize>, engineers: bool, pt:
     let f = &*ctx.obstacles;
     let o = f.at(pt)?;
     let ob = &f.list[o];
-    if !ob.known[p.side.0 as usize] || ob.lane_at(pt).is_some() {
+    if !ob.known[p.side.0 as usize] {
         return None;
+    }
+    // A lane opens the obstacle, unless it is a laid bridge too light for the leader (TODO D13b).
+    if let Some(l) = ob.lane_at(pt) {
+        let mass = leader.and_then(|k| ctx.world.vehicle[k]).map(|vi| ctx.vehicles[vi].mobility.combat_mass_kg.get());
+        if mass.is_none_or(|m| l.vehicle_passage(m) != Passage::Blocked) {
+            return None;
+        }
     }
     let model = ctx.obstacle_model;
     let rule = model.kinds[ob.kind].vehicle;
@@ -454,6 +461,23 @@ fn timed_kit(ctx: &Ctx, k: usize) -> Option<f64> {
     matches!(kd.kind, KitKind::Bridge | KitKind::Blade).then(|| kd.work_s.as_ref().map_or(0.0, |w| w.get()))
 }
 
+/// The load limits of the bridge kit on vehicle `k` as masses (TODO D13b; FM 5-34 risk
+/// crossings): the class over `mlc_per_kg` (MLC = short tons, as for the map's bridges).
+fn bridge_load(ctx: &Ctx, k: usize) -> Option<crate::obstacles::LaneLoad> {
+    let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits.get(&k)?.kit];
+    if kd.kind != KitKind::Bridge {
+        return None;
+    }
+    let per_kg = ctx.td.bridges.mlc_per_kg.get();
+    let mlc = kd.mlc.as_ref()?.get();
+    let caution = kd.caution_mlc.as_ref().map_or(mlc, |c| c.get());
+    Some(crate::obstacles::LaneLoad {
+        normal_kg: mlc / per_kg,
+        caution_kg: caution / per_kg,
+        caution_mps: kd.caution_speed_mps.as_ref().map_or(f64::INFINITY, |v| v.get()),
+    })
+}
+
 fn line_charge(ctx: &Ctx, k: usize) -> Option<LineCharge> {
     let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits.get(&k)?.kit];
     (kd.kind == sim_data::KitKind::LineCharge).then(|| LineCharge {
@@ -538,8 +562,9 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
                 Some(li) => li,
                 None => {
                     let half = model.lane_width_m.get() / 2.0;
+                    let load = bridge_load(ctx, k);
                     let lanes = &mut ctx.obstacles.list[o].lanes;
-                    lanes.push(Lane { a: entry, b: entry, half, residual: 0.0, open: true });
+                    lanes.push(Lane { a: entry, b: entry, half, residual: 0.0, open: true, load });
                     if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
                         st.armed = Some(ctx.tick);
                     }
@@ -598,7 +623,7 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
                             let residual = 1.0 - kd.clear_pressure.get().min(kd.clear_full_width.get());
                             let half = model.lane_width_m.get() / 2.0;
                             let lanes = &mut ctx.obstacles.list[o].lanes;
-                            lanes.push(Lane { a: entry, b: entry, half, residual, open: true });
+                            lanes.push(Lane { a: entry, b: entry, half, residual, open: true, load: None });
                             lanes.len() - 1
                         }
                     };
@@ -629,7 +654,7 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
                         let residual = missed * model.lane_follow_factor.get();
                         let half = model.lane_width_m.get() / 2.0;
                         let lanes = &mut ctx.obstacles.list[o].lanes;
-                        lanes.push(Lane { a: entry, b: entry, half, residual, open: true });
+                        lanes.push(Lane { a: entry, b: entry, half, residual, open: true, load: None });
                         lane = Some(lanes.len() - 1);
                         ctx.world.set_route(k, vec![pos, exit], Some(kd.breach_speed_mps.get()), None, false, 3.0);
                     } else if idle(ctx, k) {
@@ -675,7 +700,7 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
                     if alive.iter().any(|&k| dist(ctx.world.transform[k].pos, entry) <= AT_ENTRY_M) {
                         let half = model.lane_width_m.get() / 2.0;
                         let lanes = &mut ctx.obstacles.list[o].lanes;
-                        lanes.push(Lane { a: entry, b: entry, half, residual: 0.0, open: true });
+                        lanes.push(Lane { a: entry, b: entry, half, residual: 0.0, open: true, load: None });
                         lane = Some(lanes.len() - 1);
                     } else {
                         for &k in &alive {

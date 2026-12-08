@@ -618,6 +618,53 @@ fn a_bridge_layer_spans_the_ditch_and_a_cev_blade_clears_the_abatis() {
     assert_eq!(crossed("abatis", "m728", "cev_blade_b"), 3, "the tanks went through the cleared lane");
 }
 
+/// TODO D13b (FM 5-34 risk crossings): a laid bridge carries its class. M1A1s (MLC 63 by
+/// weight) are over the M60 AVLB's class 60 but within its caution class 70: they cross, slowly
+/// (no faster than the caution speed while on the bridge). M1A2 SEPs (MLC 70) are over the
+/// MTU-72's caution class (64): the bridge is laid but they stay on the near side; over the
+/// AVLB's bridge they cross.
+#[test]
+fn a_laid_bridge_takes_vehicles_by_load_class() {
+    let run_case = |tank: &str, layer: &str, kit: &str| {
+        let mut sim = setup(3, |sc| {
+            sc.date = (2005, 6, 1);
+            for u in sc.sides[0].units.iter_mut() {
+                u.vehicle = tank.into();
+            }
+            sc.sides[1]
+                .obstacles
+                .push(ObstacleDef { reported: true, ..obstacle("ditch", &[[0.0, 800.0], [1600.0, 800.0]]) });
+            let mut v = unit("1-4", layer, [820.0, 250.0], 0.0, Some("1"));
+            v.kit = Some(kit.into());
+            sc.sides[0].units.push(v);
+        });
+        run(&mut sim, 1.0);
+        sim.submit(BLUE, pmove([700.0, 1400.0]));
+        // Fastest speed of a tank in the ditch band (on the bridge), sampled every second.
+        let mut on_bridge = 0.0f64;
+        let mut ev = Vec::new();
+        for _ in 0..1500 {
+            ev.extend(run(&mut sim, 1.0));
+            for k in 0..3 {
+                let t = &sim.truth().transform[k];
+                if (t.pos[1] - 800.0).abs() < 1.5 {
+                    on_bridge = on_bridge.max(sim.truth().mobility[k].as_ref().map_or(0.0, |m| m.speed));
+                }
+            }
+        }
+        let r = reports(&ev);
+        assert!(r.iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{tank}: {r:?}");
+        (ys(&sim, 3).iter().filter(|y| **y > 900.0).count(), on_bridge)
+    };
+    let (n, v) = run_case("m1a1", "m60_avlb", "avlb_b");
+    assert_eq!(n, 3, "the M1A1s crossed the class 60 bridge as a caution crossing");
+    assert!(v > 0.0 && v <= 2.2 + 0.3, "no faster than the caution speed on the bridge: {v}");
+    let (n, _) = run_case("m1a2_sep", "mtu72", "mtu72_r");
+    assert_eq!(n, 0, "the M1A2 SEPs are too heavy for the MTU-72's bridge");
+    let (n, _) = run_case("m1a2_sep", "m60_avlb", "avlb_b");
+    assert_eq!(n, 3, "control: the same M1A2 SEPs cross the AVLB's bridge (caution class 70)");
+}
+
 /// TODO D12 (FM 90-7 (1994) ch. 2, ATP 3-90.8 (2014) ch. 1): a defending task with engineers
 /// riding in its Bradleys has them dismount and lay a hasty minefield across the facing, in front
 /// of the battle position and within its direct fire, while the enemy is still far away.
