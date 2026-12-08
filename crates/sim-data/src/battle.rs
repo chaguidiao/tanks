@@ -182,6 +182,10 @@ pub struct ForceParams {
     /// (TODO F13/F14): it locates the enemy's batteries when they fire.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub radar: bool,
+    /// An engineer platoon and breaching kits on the first tank platoon, from the pack's order of
+    /// battle (TODO D13e).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub engineers: bool,
     /// Crew quality level (TODO Q7); None = trained.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crew: Option<String>,
@@ -314,6 +318,7 @@ impl BattleParams {
                 obstacles: false,
                 air: false,
                 radar: false,
+                engineers: false,
                 crew: None,
             },
             enemy: ForceParams {
@@ -325,6 +330,7 @@ impl BattleParams {
                 obstacles: true,
                 air: false,
                 radar: false,
+                engineers: false,
                 crew: None,
             },
             assists: Assists::default(),

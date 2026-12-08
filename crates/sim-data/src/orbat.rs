@@ -65,6 +65,23 @@ pub struct Orbat {
     /// the first in service at the side's year (TODO F14).
     #[serde(default)]
     pub radars: Vec<String>,
+    /// What a side given engineers takes in a generated battle (TODO D13e); None = none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engineers: Option<EngineerOrbat>,
+    pub source: String,
+}
+
+/// Engineers with a generated force (TODO D13e; FM 3-34.2 (2000) ch. 2: the breach force carries
+/// its reduction assets, mine ploughs and rollers on the lead tank platoon and line charges, and
+/// engineer squads; FM 90-7 (1994): the defence's engineers build its obstacles).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EngineerOrbat {
+    /// Template (in `templates`) of the engineer platoon added to the force.
+    pub template: String,
+    /// Kits (`obstacles.ron`) fitted in this order to the first tank platoon's vehicles, each to
+    /// the next vehicle it fits and only if in service at the side's year.
+    #[serde(default)]
+    pub kits: Vec<String>,
     pub source: String,
 }
 

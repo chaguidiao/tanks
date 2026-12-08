@@ -40,6 +40,7 @@ pub enum Field {
     Air,
     Obstacles,
     Radars,
+    Engineers,
     Fast,
     Resupply,
     Short,
@@ -391,7 +392,10 @@ impl QuickSetup {
                     Field::Seed,
                 ],
             ),
-            ("SUPPORT", vec![Field::PArty, Field::EArty, Field::Air, Field::Obstacles, Field::Radars]),
+            (
+                "SUPPORT",
+                vec![Field::PArty, Field::EArty, Field::Air, Field::Obstacles, Field::Radars, Field::Engineers],
+            ),
             ("ASSISTS (LISTED ON EVERY RESULT)", vec![Field::Fast, Field::Resupply, Field::Short]),
         ];
         let mut force = vec![Field::PSide, Field::PTech, Field::PCrew];
@@ -432,6 +436,7 @@ impl QuickSetup {
             Field::Air => "AIR SUPPORT".into(),
             Field::Obstacles => "DEFENDER MINEFIELD".into(),
             Field::Radars => "COUNTER-BATTERY RADARS".into(),
+            Field::Engineers => "ENGINEERS".into(),
             Field::Fast => "FAST REPORTS".into(),
             Field::Resupply => "FULL RESUPPLY".into(),
             Field::Short => "SHORT BATTLE".into(),
@@ -471,6 +476,9 @@ impl QuickSetup {
                 "ATTACK HELICOPTERS AND CLOSE AIR SUPPORT ON CALL BY YEAR; A SIDE FACING AIR GETS ITS AIR DEFENCE"
             }
             Field::Obstacles => "A MINEFIELD ACROSS THE ATTACKER'S ROUTE IN FRONT OF THE DEFENDER",
+            Field::Engineers => {
+                "EACH SIDE GETS AN ENGINEER PLATOON AND MINE PLOUGHS, ROLLERS OR LINE CHARGES ON ITS FIRST TANK PLATOON, BY YEAR: THEY BREACH IN THE ATTACK AND LAY OBSTACLES IN THE DEFENCE"
+            }
             Field::Fast => "YOUR REPORTS AND ORDERS TAKE THE DOCTRINE'S SHORTEST DELAY",
             Field::Resupply => "AN UNLIMITED SUPPLY POINT BEHIND YOUR START",
             Field::Short => "A 20-MINUTE BATTLE WITH THE FORCES PLACED CLOSER",
@@ -593,6 +601,7 @@ impl QuickSetup {
         // One minefield setting for whichever side defends.
         self.p.enemy.obstacles = self.p.player.obstacles;
         self.p.enemy.radar = self.p.player.radar;
+        self.p.enemy.engineers = self.p.player.engineers;
         if self.focus >= self.flat().len() {
             self.focus = self.flat().len() - 1;
         }
@@ -627,6 +636,7 @@ impl QuickSetup {
             Field::Air => air_label(p).into(),
             Field::Obstacles => Self::on(p.player.obstacles),
             Field::Radars => Self::on(p.player.radar),
+            Field::Engineers => Self::on(p.player.engineers),
             Field::Fast => Self::on(p.assists.fast_reports),
             Field::Resupply => Self::on(p.assists.full_resupply),
             Field::Short => Self::on(p.assists.short_battle),
@@ -718,6 +728,7 @@ impl QuickSetup {
             Field::Air => step_air(&mut self.p, d),
             Field::Obstacles => self.p.player.obstacles = !self.p.player.obstacles,
             Field::Radars => self.p.player.radar = !self.p.player.radar,
+            Field::Engineers => self.p.player.engineers = !self.p.player.engineers,
             Field::Fast => self.p.assists.fast_reports = !self.p.assists.fast_reports,
             Field::Resupply => self.p.assists.full_resupply = !self.p.assists.full_resupply,
             Field::Short => self.p.assists.short_battle = !self.p.assists.short_battle,

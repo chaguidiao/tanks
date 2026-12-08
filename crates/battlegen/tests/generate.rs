@@ -406,3 +406,33 @@ fn a_platoon_count_fields_that_many_vehicles() {
         .sum();
     assert_eq!(vehicles, 2 + 1 + full);
 }
+
+/// TODO D13e (FM 3-34.2 (2000) ch. 2; FM 100-2-1 (1984) ch. 11): a side given engineers takes the
+/// pack's engineer platoon (engineer squads in their carriers) and its breaching kits on the first
+/// tank platoon, by year: in 1987 Blue gets the line charge, plough and roller, Red the KMT-6 and
+/// KMT-7; in 1983 Blue's kits are not yet in service.
+#[test]
+fn engineers_bring_their_squads_and_the_breaching_kits() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (year, blue_kits) in [(1987, vec!["miclic_b", "plough_b", "roller_b"]), (1983, vec![])] {
+        let mut p = params(m, BattleMission::Attack, 3, year, Mix::Combined);
+        p.player.engineers = true;
+        p.enemy.engineers = true;
+        let s = battlegen::generate(&p, &ds, baked).unwrap();
+        check(&s, &ds, baked);
+        let kits = |side: usize| -> Vec<String> { s.sides[side].units.iter().filter_map(|u| u.kit.clone()).collect() };
+        assert_eq!(kits(0), blue_kits, "{year}");
+        let first_tank = s.sides[0].units.iter().find(|u| u.vehicle.starts_with("m1")).unwrap().platoon.clone();
+        assert!(
+            s.sides[0].units.iter().filter(|u| u.kit.is_some()).all(|u| u.platoon == first_tank),
+            "on the first tank platoon"
+        );
+        assert_eq!(kits(1), vec!["plough_r", "roller_r"], "{year}");
+        for (side, squad) in [(0, "engineer_squad_b"), (1, "engineer_squad_r")] {
+            let n = s.sides[side].units.iter().filter(|u| u.squad.as_deref() == Some(squad)).count();
+            assert_eq!(n, 2, "side {side} {year}: two engineer squads");
+        }
+    }
+}

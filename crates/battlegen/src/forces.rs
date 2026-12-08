@@ -44,6 +44,12 @@ pub fn spec(t: &PlatoonTemplate, vehicle: Option<&str>, year: i32, ds: &DataSet)
 }
 
 /// The player's (or an explicit enemy's) platoons, in order.
+/// The pack's engineer platoon at `year` (TODO D13e), if it has one in service.
+pub fn engineer_platoon(orbat: &Orbat, year: i32, ds: &DataSet) -> Option<PlatoonSpec> {
+    let t = orbat.template(&orbat.engineers.as_ref()?.template)?;
+    spec(t, None, year, ds).ok()
+}
+
 pub fn picked(f: &ForceParams, orbat: &Orbat, year: i32, ds: &DataSet) -> Result<Vec<PlatoonSpec>, String> {
     f.platoons
         .iter()

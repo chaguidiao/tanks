@@ -165,6 +165,28 @@ fn place(
     Ok(Placed { units, platoons })
 }
 
+/// The pack's breaching kits on the first tank platoon (TODO D13e; FM 3-34.2 (2000) ch. 2: the
+/// lead tank platoon of the breach force carries the ploughs and rollers): each kit in service at
+/// the year goes to the next vehicle of that platoon it fits.
+fn fit_breach_kits(ds: &DataSet, orbat: &Orbat, year: i32, placed: &Placed, units: &mut [UnitDef]) {
+    let Some(eng) = orbat.engineers.as_ref() else { return };
+    let Some((pc, _)) = placed.platoons.iter().find(|(_, r)| *r == PlatoonRole::Tank) else { return };
+    let mut next = 0usize;
+    let members: Vec<usize> = (0..units.len())
+        .filter(|&i| units[i].platoon.as_deref() == Some(pc.as_str()) && units[i].squad.is_none())
+        .collect();
+    for kid in &eng.kits {
+        let Some(k) = ds.obstacles.kit(kid).filter(|k| k.in_service.contains(year)) else { continue };
+        if let Some(pos) = members[next.min(members.len())..]
+            .iter()
+            .position(|&i| k.fits.iter().any(|f| f == base_id(&units[i].vehicle)))
+        {
+            units[members[next + pos]].kit = Some(k.id.clone());
+            next += pos + 1;
+        }
+    }
+}
+
 fn bp(centre: Vec2, radius_m: f64, facing_deg: f64) -> BattlePosition {
     BattlePosition { centre: [centre[0].round(), centre[1].round()], radius_m, facing_deg: facing_deg.round() }
 }
@@ -534,14 +556,26 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let po = ds.orbat(&p.player.doctrine).ok_or_else(|| format!("NO ORDER OF BATTLE FOR {}", p.player.doctrine))?;
     let eo = ds.orbat(&p.enemy.doctrine).ok_or_else(|| format!("NO ORDER OF BATTLE FOR {}", p.enemy.doctrine))?;
     let (py, ey) = (p.player_year(), p.enemy_year());
-    let player = forces::picked(&p.player, po, py, ds)?;
+    let mut player = forces::picked(&p.player, po, py, ds)?;
     if player.is_empty() {
         return Err("PICK AT LEAST ONE PLATOON".into());
     }
-    let enemy = match &p.enemy.auto {
+    let mut enemy = match &p.enemy.auto {
         Some(a) => forces::auto(a, p.mission, forces::vehicles(&player), eo, ey, ds)?,
         None => forces::picked(&p.enemy, eo, ey, ds)?,
     };
+    // Engineers (TODO D13e): the engineer platoon goes with the force, after the ratio is set
+    // (it adds no fighting vehicles the ratio should count against).
+    if p.player.engineers
+        && let Some(e) = forces::engineer_platoon(po, py, ds)
+    {
+        player.push(e);
+    }
+    if p.enemy.engineers
+        && let Some(e) = forces::engineer_platoon(eo, ey, ds)
+    {
+        enemy.push(e);
+    }
     if enemy.is_empty() {
         return Err("THE ENEMY HAS NO PLATOONS".into());
     }
@@ -656,6 +690,12 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     let e_air = if p.enemy.air { air_assets(ds, map, eo, ey, e_anchor, e_face, "2") } else { Vec::new() };
     let mut p_units = pp.units.clone();
     let mut e_units = ep.units.clone();
+    if p.player.engineers {
+        fit_breach_kits(ds, po, py, &pp, &mut p_units);
+    }
+    if p.enemy.engineers {
+        fit_breach_kits(ds, eo, ey, &ep, &mut e_units);
+    }
     if !e_air.is_empty()
         && let Some(u) = air_defence_unit(ds, map, po, py, p_anchor, p_face, &mut taken)
     {

@@ -32,7 +32,7 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
           [--out <csv>]                                                small-arms validation: rounds per casualty
                                                                        (--mutual: the target fires back; exchange ratio)
   battle  [--params <file.ron>] [--map <id>] [--mission attack|defend|meeting|recon|delay|waves] [--year <y>]
-          [--seed <n> | --seeds <a-b>] [--out <scenario.ron>] [--summary] [--csv <file>]
+          [--seed <n> | --seeds <a-b>] [--engineers] [--out <scenario.ron>] [--summary] [--csv <file>]
                                                                        generate quick battles (plan QB): --out writes the
                                                                        scenario; --summary runs each seed AI against AI
   tune    --pack <doctrine> --scenarios <id,..> [--seeds <a-b>] [--step <x>] [--weights <name,..>] [--jobs <n>]
@@ -507,6 +507,11 @@ fn battle(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), String> 
     }
     if let Some(y) = a.get("--year") {
         p.year = y.parse().map_err(|_| "bad --year")?;
+    }
+    // Both sides take their engineers and breaching kits (TODO D13e).
+    if a.0.iter().any(|x| x == "--engineers") {
+        p.player.engineers = true;
+        p.enemy.engineers = true;
     }
     let seeds: Vec<u64> = match (a.get("--seeds"), a.get("--seed")) {
         (Some(r), _) => {

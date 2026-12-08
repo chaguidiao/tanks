@@ -650,7 +650,37 @@ fn move_step(p: &mut Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
         }
     }
     p.heading = along(&route, progress[0]).1;
-    let done = progress[0] >= total && progress[1] >= total && max_lag < SLOT_ARRIVE * 2.0;
+    let at_end = progress[0] >= total && progress[1] >= total;
+    // At the end of the route, a vehicle whose slot no route reaches (a slot behind a short route
+    // can fall in a known obstacle) does not hold the move open once it is as near as it can get:
+    // otherwise the platoon, and any plan it runs, would wait for it for ever.
+    let mut done = at_end && max_lag < SLOT_ARRIVE * 2.0;
+    if at_end && !done {
+        done = true;
+        for (i, &k) in p.members.iter().enumerate() {
+            if !ctx.world.can_move(k) {
+                continue;
+            }
+            let (sp, _) = slot_of(i, &progress);
+            let pos = ctx.world.transform[k].pos;
+            let near = dist(pos, sp) < SLOT_ARRIVE * 2.0;
+            let idle = ctx.world.ai[k].as_ref().is_some_and(|a| matches!(a.order, Order::Idle | Order::Face { .. }));
+            // The planner ends a route at the nearest cell it can reach: standing there is as
+            // near the slot as the vehicle can get.
+            // Only a stopped vehicle is asked (a route search per laggard per second otherwise).
+            let stopped = ctx.world.mobility[k].as_ref().is_none_or(|m| m.speed.abs() < 0.5);
+            let blocked = !near
+                && stopped
+                && match ctx.route(k, sp, avoid).and_then(|r| r.last().copied()) {
+                    None => idle,
+                    Some(end) => dist(end, sp) >= SLOT_ARRIVE * 2.0 && dist(pos, end) < SLOT_ARRIVE * 2.0,
+                };
+            if !near && !blocked {
+                done = false;
+                break;
+            }
+        }
+    }
     if done {
         let c = centroid(ctx.world, &movers);
         p.order = PlatoonOrder::None;

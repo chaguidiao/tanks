@@ -2049,10 +2049,27 @@ fn plan_breach(
             (*p, from, scheme::objective_slot(obj, coa.dir, lateral))
         })
         .collect();
+    // What a platoon carries makes it a breach force (TODO D13e): a working kit, or engineer
+    // squads in it or riding in its carriers. Its current ON OBSTACLE setting is not enough: a
+    // march leg may have set it to bypass.
+    let equipped = |p: PlatoonId| {
+        pic.own.iter().any(|u| {
+            let carried_by_p = u
+                .squad
+                .as_ref()
+                .and_then(|s| s.carrier)
+                .and_then(|c| pic.own.iter().find(|v| v.id == c))
+                .is_some_and(|v| v.platoon == Some(p));
+            (u.platoon == Some(p) || carried_by_p)
+                && u.condition != Condition::Destroyed
+                && (u.kit.as_ref().is_some_and(|k| !k.1)
+                    || u.squad.as_ref().is_some_and(|s| s.engineer && !s.ineffective))
+        })
+    };
     let breachers: Vec<PlatoonId> = assault
         .iter()
         .copied()
-        .filter(|p| pic.platoon(*p).is_some_and(|v| v.obstacle_reaction == ObstacleReaction::Breach))
+        .filter(|p| equipped(*p) || pic.platoon(*p).is_some_and(|v| v.obstacle_reaction == ObstacleReaction::Breach))
         .filter(|p| Commander::centroid(pic, *p).is_some())
         .collect();
     if breachers.is_empty() {
