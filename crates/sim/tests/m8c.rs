@@ -1145,3 +1145,55 @@ fn some_recovered_tanks_are_beyond_repair_and_the_draw_replays() {
     assert!((0..100).all(|k| beyond_repair(7, k, share) == beyond_repair(7, k, share)));
     assert!((0..100).all(|k| !beyond_repair(7, k, 0.0) && beyond_repair(7, k, 1.0)));
 }
+
+/// TODO C6 (FM 17-15 (1996)): the commander AI sends a tank whose gun is knocked out back to
+/// the recovery vehicle, where it is repaired, and then back to its platoon's position.
+#[test]
+fn the_commander_sends_a_firepower_kill_back_for_repair_and_returns_it() {
+    let ds = data();
+    let m = map(&ds, 600, 600, "cropland", |_, _| 0.0);
+    let mut blue: Vec<_> = (0..4)
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [600.0 + i as f64 * 60.0, 1200.0], 0.0, Some("1")))
+        .collect();
+    blue.push(unit("R-1", "m88a1", [700.0, 300.0], 0.0, Some("R")));
+    let mut sc = scenario(12 * 3600, blue, vec![]);
+    sc.sides[0].ai = Some(sim_data::AiPlan {
+        tasks: vec![sim_data::AiTask {
+            platoons: vec!["1".into()],
+            mission: sim_data::Mission::Defend {
+                centre: [690.0, 1300.0],
+                radius_m: 200.0,
+                facing_deg: 0.0,
+                alternates: vec![],
+                counterattack: None,
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    run(&mut sim, 120.0);
+    sim.truth_mut().condition[1] = sim::view::Condition::FirepowerKill;
+    let repair_s = data().logistics.repair_firepower_s.as_ref().unwrap().get();
+    let mut repaired = false;
+    for _ in 0..(repair_s as usize + 900) {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { report: PlatoonReport::Repaired { vehicle }, .. } = e {
+                repaired |= vehicle == "1-2";
+            }
+        }
+        if repaired {
+            break;
+        }
+    }
+    assert!(repaired, "1-2 went back and was repaired: {:?}", sim.truth().transform[1].pos);
+    run(&mut sim, 400.0);
+    let p = sim.truth().transform[1].pos;
+    assert_eq!(sim.truth().condition[1], sim::view::Condition::Operational);
+    assert!(dist(p, [690.0, 1300.0]) < 400.0, "back with its platoon: {p:?}");
+}
+
+fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
+}

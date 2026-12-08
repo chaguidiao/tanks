@@ -301,6 +301,10 @@ pub struct SideDef {
     /// Supply points the side's platoons can be sent to (M8c, service-station resupply).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub supply_points: Vec<SupplyPointDef>,
+    /// The unit maintenance collection point (TODO C6; FM 17-15 (1996)): recovery vehicles tow
+    /// immobilised vehicles here; None = where the recovery vehicles are when told to recover.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection_point: Option<[f64; 2]>,
     /// Obstacles the side has built (M8d): known to it from the start, to the enemy once seen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub obstacles: Vec<ObstacleDef>,

@@ -212,6 +212,7 @@ fn blank_scenario() -> sim_data::ScenarioDef {
         ai: None,
         fire_support: Vec::new(),
         supply_points: Vec::new(),
+        collection_point: None,
         obstacles: Vec::new(),
         demolitions: Vec::new(),
         jammers: Vec::new(),

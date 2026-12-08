@@ -2003,6 +2003,7 @@ mod tests {
             ai: None,
             fire_support: vec![],
             supply_points: vec![],
+            collection_point: None,
             obstacles: vec![],
             demolitions: vec![],
             jammers: vec![],

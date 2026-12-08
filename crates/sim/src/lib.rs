@@ -1191,6 +1191,9 @@ impl Sim {
                             Command::AdjustFire { battery, shift, volleys }
                         }
                         ai::commander::Order::RequestAir { asset, request } => Command::RequestAir { asset, request },
+                        ai::commander::Order::MoveUnit { unit, to } => {
+                            Command::Move { unit, destination: to, via: vec![], speed_limit_mps: None }
+                        }
                         ai::commander::Order::BuildObstacle { platoon, kind, from, to } => {
                             Command::BuildObstacle { platoon, kind, from, to }
                         }
@@ -3094,8 +3097,11 @@ impl Sim {
                 if alive.is_empty() {
                     return;
                 }
-                // The collection point: where the recovery vehicles are (the combat trains).
-                let home = platoon_ai::centroid(world, &alive);
+                // The collection point: the scenario's UMCP, else where the recovery vehicles are
+                // (the combat trains).
+                let home = self.scenario.sides[c.side.0 as usize]
+                    .collection_point
+                    .unwrap_or_else(|| platoon_ai::centroid(world, &alive));
                 let order = platoon::PlatoonOrder::Recover {
                     from: *platoon,
                     targets: from.members.clone(),
@@ -3272,6 +3278,7 @@ impl Sim {
                     }
                 })
                 .collect();
+            dst.collection_point = self.scenario.sides[dst.side.0 as usize].collection_point;
             dst.supply_points = self
                 .supply
                 .iter()

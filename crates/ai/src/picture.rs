@@ -873,6 +873,8 @@ pub struct PerceivedWorld {
     /// Own air assets (plan AIR-SUPPORT §9).
     pub air: Vec<AirAssetView>,
     pub supply_points: Vec<SupplyPointView>,
+    /// The side's maintenance collection point, if the scenario gives one (TODO C6).
+    pub collection_point: Option<Vec2>,
     pub obstacles: Vec<ObstacleView>,
     pub impacts: Vec<ImpactView>,
     pub code_words: Vec<CodeWordView>,
@@ -905,6 +907,7 @@ impl PerceivedWorld {
             fire_support: Vec::new(),
             air: Vec::new(),
             supply_points: Vec::new(),
+            collection_point: None,
             obstacles: Vec::new(),
             impacts: Vec::new(),
             code_words: Vec::new(),

@@ -2581,6 +2581,9 @@ impl Game {
         for sp in &pic.supply_points {
             symbols::supply_point(f, cam, sp.pos, sp_radius, &sp.callsign, style::FRIENDLY);
         }
+        if let Some(cp) = pic.collection_point {
+            symbols::collection_point(f, cam, cp, style::FRIENDLY);
+        }
         // Fire support: bursts fade over their 30 s life; a mission shows its aim point.
         for i in &pic.impacts {
             let age = (pic.time_s - i.time_s).clamp(0.0, 30.0);

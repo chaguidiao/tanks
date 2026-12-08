@@ -116,7 +116,7 @@
 <dt>Trains</dt><dd>The supply and maintenance vehicles behind a unit, where ammunition and fuel come from.</dd>
 <dt>TRP (target reference point)</dt><dd>A recognisable point used to describe targets and trigger actions.</dd>
 <dt>Turret-down</dt><dd>Only the commander's sight looks over the cover; the tank can watch but not fire.</dd>
-<dt>UMCP (unit maintenance collection point)</dt><dd>Where recovered vehicles are brought and repaired, normally with the combat trains; in the game, where the recovery platoon waited when ordered to recover.</dd>
+<dt>UMCP (unit maintenance collection point)</dt><dd>Where recovered vehicles are brought and repaired, normally with the combat trains; in the game, the scenario's `UMCP` pin (scenario editor, UNITS page: <kbd>M</kbd> at the cursor), else where the recovery platoon waited when ordered to recover.</dd>
 <dt>Weapons control status</dt><dd>FREE / TIGHT / HOLD: what crews may fire at.</dd>
 <dt>Wedge</dt><dd>A V-shaped formation pointing forward, the standard for moving in open ground.</dd>
 <dt>Wingman</dt><dd>The second vehicle in a section, which follows and supports the leader.</dd>

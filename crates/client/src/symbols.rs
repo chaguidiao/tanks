@@ -311,6 +311,21 @@ pub fn battle_position(
 /// frame whose apex marks the location, "SP" inside, the callsign to the right and, when zoomed
 /// in far enough to matter, the dashed circle a vehicle must be inside to be served. `c` is the
 /// affiliation colour (friendly).
+/// The maintenance collection point (TODO C6): a pinned box marked UMCP, as the supply point.
+pub fn collection_point(f: &mut Frame, cam: &Camera, pos: [f64; 2], c: Rgba) {
+    let p = cam.to_screen(pos);
+    let tw = f.text_width("UMCP", style::FONT);
+    let (w, h, tip) = (tw + 10.0, 15.0, 9.0);
+    let (x0, x1, y1) = (p[0] - w / 2.0, p[0] + w / 2.0, p[1] - tip);
+    let y0 = y1 - h;
+    f.rect(x0, y0, w, h, Rgba(10, 18, 24, 200));
+    let outline = [[x0, y0], [x1, y0], [x1, y1], [p[0], p[1]], [x0, y1]];
+    for k in 0..outline.len() {
+        f.line(outline[k], outline[(k + 1) % outline.len()], 1.5, c);
+    }
+    f.text("UMCP", p[0] - tw / 2.0, y0 + 3.0, style::FONT, c);
+}
+
 pub fn supply_point(f: &mut Frame, cam: &Camera, pos: [f64; 2], radius_m: f64, label: &str, c: Rgba) {
     let p = cam.to_screen(pos);
     let r = (radius_m / cam.mpp) as f32;

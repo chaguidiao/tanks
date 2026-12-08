@@ -49,6 +49,8 @@ enum Sel {
     Radar(usize, usize),
     /// Bridge demolition (side, index) (M8d).
     Demolition(usize, usize),
+    /// The side's maintenance collection point (TODO C6).
+    Umcp(usize),
 }
 
 #[derive(Debug, Default)]
@@ -457,6 +459,7 @@ impl ScenarioEditor {
                 ai: None,
                 fire_support: vec![],
                 supply_points: vec![],
+                collection_point: None,
                 obstacles: vec![],
                 demolitions: vec![],
                 jammers: vec![],
@@ -550,6 +553,12 @@ impl ScenarioEditor {
                 let dist = d(sp.position).min(d([sp.position[0], sp.position[1] + 16.0 * cam.mpp]));
                 if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
                     best = Some((dist, Sel::Supply(si, k)));
+                }
+            }
+            if let Some(cp) = side.collection_point {
+                let dist = d(cp).min(d([cp[0], cp[1] + 16.0 * cam.mpp]));
+                if dist < PICK_PX && best.is_none_or(|(b, _)| dist < b) {
+                    best = Some((dist, Sel::Umcp(si)));
                 }
             }
             for (k, j) in side.jammers.iter().enumerate() {
@@ -856,6 +865,7 @@ impl ScenarioEditor {
                 Some(Sel::Objective(k)) => self.def.objectives[k].centre = m,
                 Some(Sel::Battery(s, k)) => self.def.sides[s].fire_support[k].position = m,
                 Some(Sel::Supply(s, k)) => self.def.sides[s].supply_points[k].position = m,
+                Some(Sel::Umcp(s)) => self.def.sides[s].collection_point = Some(m),
                 Some(Sel::Jammer(s, k)) => self.def.sides[s].jammers[k].at = m,
                 Some(Sel::Radar(s, k)) => self.def.sides[s].radars[k].position = m,
                 Some(Sel::Demolition(s, k)) => self.def.sides[s].demolitions[k].at = m,
@@ -872,6 +882,13 @@ impl ScenarioEditor {
         }
         if inp.hit(Key::Char('s')) && !inp.ctrl && !over_ui {
             self.place_supply(m, ds);
+        }
+        // The side's maintenance collection point (TODO C6): placed, or moved, at the cursor.
+        if inp.hit(Key::Char('m')) && !inp.ctrl && !over_ui && self.page == Page::Units {
+            self.def.sides[self.side].collection_point = Some(m);
+            self.sel = Some(Sel::Umcp(self.side));
+            self.status = "UMCP: RECOVERY TOWS HERE".into();
+            self.unsaved = true;
         }
 
         if inp.hit(Key::Char('p')) && !over_ui {
@@ -991,6 +1008,10 @@ impl ScenarioEditor {
             Some(Sel::Supply(s, k)) => {
                 let gone = self.def.sides[s].supply_points.remove(k);
                 self.status = format!("REMOVED {}", gone.callsign);
+            }
+            Some(Sel::Umcp(s)) => {
+                self.def.sides[s].collection_point = None;
+                self.status = "REMOVED UMCP".into();
             }
             Some(Sel::Obstacle(s, k)) => {
                 let gone = self.def.sides[s].obstacles.remove(k);
@@ -1791,6 +1812,10 @@ impl ScenarioEditor {
                 let c = if self.sel == Some(Sel::Supply(si, k)) { style::SELECT } else { c };
                 symbols::supply_point(f, cam, sp.position, self.point_radius_m, &sp.callsign, c);
             }
+            if let Some(cp) = side.collection_point {
+                let c = if self.sel == Some(Sel::Umcp(si)) { style::SELECT } else { c };
+                symbols::collection_point(f, cam, cp, c);
+            }
         }
         for (si, side) in self.def.sides.iter().enumerate() {
             let c = if si == 0 { style::FRIENDLY } else { style::HOSTILE };
@@ -1842,7 +1867,7 @@ impl ScenarioEditor {
         }
         let help = match self.page {
             Page::Units => {
-                "P PLACE  I SQUAD (ON A CARRIER: MOUNTED)  LMB SELECT/DRAG  R ROTATE  DEL REMOVE  O OBJECTIVE ([ ] RADIUS)  S SUPPLY POINT"
+                "P PLACE  I SQUAD (ON A CARRIER: MOUNTED)  LMB SELECT/DRAG  R ROTATE  DEL REMOVE  O OBJECTIVE ([ ] RADIUS)  S SUPPLY POINT  M UMCP"
             }
             Page::Weather => "CLICK OR + NEXT VALUE  - PREVIOUS  PGUP/PGDN FOCUS, - / = STEP",
             Page::Fires => "B PLACE BATTERY AT CURSOR  LMB SELECT/DRAG  DEL REMOVE",

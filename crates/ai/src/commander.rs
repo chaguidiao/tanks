@@ -111,6 +111,11 @@ pub enum Order {
         volleys: u32,
     },
     /// Ask air asset `asset` for close air support or an attack by fire (plan AIR-SUPPORT §8).
+    /// One vehicle drives to `to` (TODO C6: a firepower kill to the repair team and back).
+    MoveUnit {
+        unit: crate::picture::EntityId,
+        to: Vec2,
+    },
     /// Engineer squads of a dismount platoon build an obstacle (TODO D12).
     BuildObstacle {
         platoon: PlatoonId,
@@ -313,6 +318,9 @@ pub struct Commander {
     pub obstacles_ordered: Vec<(PlatoonId, f64)>,
     /// Carrier platoons told to dismount their engineers for an obstacle, and when (s).
     pub engineers_dismounted: Vec<(PlatoonId, f64)>,
+    /// Firepower kills sent to the recovery vehicles for repair (TODO C6): the vehicle, its
+    /// platoon, and when (s).
+    pub repair_sent: Vec<(crate::picture::EntityId, PlatoonId, f64)>,
 }
 
 /// Defending squads take buildings this far beyond the battle position's radius (m; plan
@@ -356,6 +364,7 @@ impl Commander {
             last_air_s: f64::NEG_INFINITY,
             obstacles_ordered: Vec::new(),
             engineers_dismounted: Vec::new(),
+            repair_sent: Vec::new(),
         }
     }
 
@@ -1170,7 +1179,11 @@ impl Commander {
             | Order::Recover { platoon, .. }
             | Order::BuildObstacle { platoon, .. } => Some(platoon),
             Order::ReportBypass { platoon, .. } => Some(platoon),
-            Order::CallFire { .. } | Order::Adjust { .. } | Order::CodeWord { .. } | Order::RequestAir { .. } => None,
+            Order::CallFire { .. }
+            | Order::Adjust { .. }
+            | Order::CodeWord { .. }
+            | Order::RequestAir { .. }
+            | Order::MoveUnit { .. } => None,
         }
     }
 
@@ -1208,6 +1221,45 @@ impl Commander {
             .filter(|pv| units(pv).iter().any(|u| u.recovery_vehicle && u.condition != Condition::MobilityKill))
             .map(|pv| pv.id)
             .collect();
+        // Firepower kills to the recovery vehicles, where the maintenance team repairs them, and
+        // back to their platoon once repaired (TODO C6; FM 17-15 (1996): the UMCP repairs what can
+        // be fixed by replacing parts; a vehicle that can drive goes there itself).
+        let repairers: Vec<Vec2> = pic
+            .own
+            .iter()
+            .filter(|u| u.recovery_vehicle && u.condition == Condition::Operational && u.recovery.is_none())
+            .map(|u| u.pos)
+            .collect();
+        let mut back = Vec::new();
+        self.repair_sent.retain(|&(id, p, _)| match pic.unit(id) {
+            Some(u) if u.condition == Condition::Operational => {
+                back.push((id, p));
+                false
+            }
+            Some(u) => u.condition == Condition::FirepowerKill,
+            None => false,
+        });
+        for (id, p) in back {
+            let post = self
+                .tasks
+                .iter()
+                .find_map(|t| t.posts.iter().find(|(q, ..)| *q == p).map(|x| x.1))
+                .or_else(|| Self::centroid(pic, p).map(|c| c.0));
+            if let Some(to) = post {
+                out.push(Order::MoveUnit { unit: id, to });
+            }
+        }
+        for u in pic.own.iter().filter(|u| u.condition == Condition::FirepowerKill && u.squad.is_none()) {
+            let Some(p) = u.platoon else { continue };
+            if self.repair_sent.iter().any(|(id, ..)| *id == u.id) || !quiet(u.pos) {
+                continue;
+            }
+            let Some(&to) = repairers.iter().min_by(|a, b| dist(**a, u.pos).total_cmp(&dist(**b, u.pos))) else {
+                continue;
+            };
+            self.repair_sent.push((u.id, p, pic.time_s));
+            out.push(Order::MoveUnit { unit: u.id, to });
+        }
         for t in self.tasks.iter_mut() {
             let steady = matches!(t.phase, Phase::Defending | Phase::Reserve | Phase::Consolidate | Phase::Observing);
             // The resupply under way: done once the picture has shown it and no longer does.
