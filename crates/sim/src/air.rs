@@ -50,6 +50,10 @@ const REMASK_SUPPRESSION: f64 = 0.3;
 /// Helicopters cruise at transit speed until this far from their battle position (m), then fly
 /// nap of the earth.
 const NOE_FROM_M: f64 = 4000.0;
+/// The approach point behind a firing position (m), and how far behind it the helicopter must be
+/// before it turns in (TODO AS11).
+const APPROACH_BEHIND_M: f64 = 1000.0;
+const APPROACH_IN_M: f64 = 400.0;
 
 /// Sky contrast and cue factors of a target that is an aircraft (detection).
 #[derive(Debug, Clone, Copy)]
@@ -1124,7 +1128,21 @@ impl Air {
             }
             HeliPhase::Inbound { pos } => {
                 let g = at(pos);
-                let far = dist(t.pos, g) > NOE_FROM_M;
+                // TODO AS11 (FM 1-112 (1997), FM 3-04.126 (2007): the team enters its battle
+                // position from the rear, along a masked route): first to a point behind the
+                // firing position on the side away from the engagement area, then in.
+                let behind = match &a.task {
+                    Some(AirRequest::AttackByFire { centre, .. }) if dist(g, *centre) > 1.0 => {
+                        let l = dist(g, *centre);
+                        let u = [(g[0] - centre[0]) / l, (g[1] - centre[1]) / l];
+                        let along = (t.pos[0] - g[0]) * u[0] + (t.pos[1] - g[1]) * u[1];
+                        (along < APPROACH_IN_M && dist(t.pos, g) > APPROACH_IN_M + 50.0)
+                            .then(|| [g[0] + u[0] * APPROACH_BEHIND_M, g[1] + u[1] * APPROACH_BEHIND_M])
+                    }
+                    _ => None,
+                };
+                let fly_to = behind.unwrap_or(g);
+                let far = dist(t.pos, fly_to) > NOE_FROM_M;
                 if dist(t.pos, g) < 15.0 {
                     phase = HeliPhase::Masked { pos, since: tick };
                     if m == 0 && !a.on_station_sent {
@@ -1133,7 +1151,13 @@ impl Air {
                         ctx.events.push(Event::Air { side, asset: i as u32, report: AirReport::OnStation });
                     }
                 }
-                (g, clear, if far { fl.cruise_mps.get() } else { fl.attack_mps.get() })
+                // The last of the approach as low as the masked hover over the cover.
+                let low = dist(t.pos, g) <= APPROACH_BEHIND_M + 200.0;
+                (
+                    fly_to,
+                    if low { masked_h } else { clear },
+                    if far { fl.cruise_mps.get() } else { fl.attack_mps.get() },
+                )
             }
             HeliPhase::Masked { pos, since } => {
                 if decide && (tick - since) as f64 * DT >= MASKED_MIN_S && a.task.is_some() {
