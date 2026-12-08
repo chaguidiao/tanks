@@ -49,6 +49,8 @@ pub enum Field {
     PSide,
     PTech,
     PCrew,
+    /// Seed of a map generated from a recipe (TODO Q7, J1).
+    MapSeed,
     Platoon(usize),
     AddPlatoon,
     ESide,
@@ -268,6 +270,19 @@ pub struct QuickSetup {
     roll: u64,
     data_dir: PathBuf,
     ds: Arc<DataSet>,
+    /// Recipes a new map can be generated from (TODO Q7, J1), and the seed it uses.
+    recipes: Vec<String>,
+    gen_seed: u64,
+}
+
+/// Generated maps are named after their recipe and seed (TODO Q7, J1): `ensure_map` generates and
+/// bakes one the first time it is asked for.
+fn generated_map(recipe: &str, seed: u64) -> MapRef {
+    MapRef { id: format!("gen-{recipe}-{seed}"), recipe: recipe.to_owned(), seed, size_m: 8000.0 }
+}
+
+fn is_generated(m: &MapRef) -> bool {
+    m.id.starts_with("gen-") && !m.recipe.is_empty()
 }
 
 impl QuickSetup {
@@ -280,7 +295,19 @@ impl QuickSetup {
             }
         }
         let mut p = saved.unwrap_or_else(BattleParams::example);
+        // Recipes for new maps; the test recipe is left out.
+        let mut recipes: Vec<String> = std::fs::read_dir(data_dir.join("recipes"))
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .filter_map(|e| e.path().file_stem().map(|s| s.to_string_lossy().into_owned()))
+                    .filter(|s| !s.contains("test"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        recipes.sort();
+        let gen_seed = if is_generated(&p.map) { p.map.seed } else { 1 };
         if !maps.iter().any(|m| m.id == p.map.id)
+            && !(is_generated(&p.map) && recipes.contains(&p.map.recipe))
             && let Some(m) = maps.first()
         {
             p.map = m.clone();
@@ -303,6 +330,8 @@ impl QuickSetup {
             roll: 0x5eed,
             data_dir,
             ds,
+            recipes,
+            gen_seed,
         };
         q.sanitize();
         q
@@ -353,6 +382,7 @@ impl QuickSetup {
                 vec![
                     Field::Mission,
                     Field::Map,
+                    Field::MapSeed,
                     Field::Year,
                     Field::Month,
                     Field::Time,
@@ -396,6 +426,7 @@ impl QuickSetup {
             Field::Weather => "WEATHER".into(),
             Field::Length => "TIME LIMIT".into(),
             Field::Seed => "SEED".into(),
+            Field::MapSeed => "MAP SEED".into(),
             Field::PArty => "YOUR ARTILLERY".into(),
             Field::EArty => "ENEMY ARTILLERY".into(),
             Field::Air => "AIR SUPPORT".into(),
@@ -425,7 +456,10 @@ impl QuickSetup {
         match f {
             Field::Mission => "ATTACK, DEFEND, MEETING ENGAGEMENT OR RECON IN FORCE AGAINST A SCREEN THAT FALLS BACK",
             Field::Map => {
-                "BUILT-IN MAPS (ONE NOT YET ON DISK IS GENERATED FROM ITS RECIPE FIRST) AND MAPS IMPORTED ON THIS MACHINE"
+                "BUILT-IN MAPS (ONE NOT YET ON DISK IS GENERATED FROM ITS RECIPE FIRST), MAPS IMPORTED ON THIS MACHINE, AND NEW MAPS FROM A RECIPE"
+            }
+            Field::MapSeed => {
+                "A NEW MAP'S SEED: EACH SEED IS A DIFFERENT MAP FROM THE SAME RECIPE (GENERATED AND BAKED ONCE, A FEW SECONDS)"
             }
             Field::Year => "THE DATE DECIDES WHAT EXISTS: VEHICLES, ROUNDS, SIGHTS, ERA",
             Field::Time => "DAWN AND DUSK FROM THE SUN AT 50 N; NIGHT MAKES THERMAL SIGHTS DECISIVE",
@@ -574,6 +608,9 @@ impl QuickSetup {
         match f {
             Field::Mission => p.mission.label().into(),
             Field::Map if p.map.recipe.is_empty() => format!("{} (IMPORTED)", p.map.id.to_uppercase()),
+            Field::Map if is_generated(&p.map) => format!("NEW {} MAP", p.map.recipe.to_uppercase().replace('-', " ")),
+            Field::MapSeed if is_generated(&p.map) => p.map.seed.to_string(),
+            Field::MapSeed => "-".into(),
             Field::Map => format!("{} ({})", p.map.id.to_uppercase(), p.map.recipe.to_uppercase().replace('-', " ")),
             Field::Year => p.year.to_string(),
             Field::Month => ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
@@ -661,7 +698,15 @@ impl QuickSetup {
         let presets: Vec<String> = self.ds.weather.presets.iter().map(|w| w.id.clone()).collect();
         match f {
             Field::Mission => self.p.mission = Self::step_index(&BattleMission::ALL, &self.p.mission, d),
-            Field::Map if !self.maps.is_empty() => self.p.map = Self::step_index(&self.maps, &self.p.map, d),
+            Field::Map if !self.maps.is_empty() => {
+                let mut all = self.maps.clone();
+                all.extend(self.recipes.iter().map(|r| generated_map(r, self.gen_seed)));
+                self.p.map = Self::step_index(&all, &self.p.map, d);
+            }
+            Field::MapSeed if is_generated(&self.p.map) => {
+                self.gen_seed = (self.gen_seed as i64 + d as i64).max(1) as u64;
+                self.p.map = generated_map(&self.p.map.recipe.clone(), self.gen_seed);
+            }
             Field::Year => self.p.year = (self.p.year + d).clamp(YEARS.0, YEARS.1),
             Field::Month => self.p.month = ((self.p.month as i32 - 1 + d).rem_euclid(12) + 1) as u8,
             Field::Time => self.p.time = Self::step_index(&DayTime::ALL, &self.p.time, d),
@@ -1018,7 +1063,7 @@ impl QuickSetup {
             40.0,
             50.0,
             "QUICK BATTLE",
-            "SET UP A BATTLE ON A BUILT-IN OR IMPORTED MAP; THE GENERATOR PLACES BOTH SIDES",
+            "SET UP A BATTLE ON A BUILT-IN, IMPORTED OR NEW MAP; THE GENERATOR PLACES BOTH SIDES",
         );
         let (a, b) = self.fields();
         for ((x, w), groups) in [(col_a(), a), (col_b(), b)] {
