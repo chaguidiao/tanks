@@ -105,6 +105,21 @@ pub struct BuildingTypeDef {
     /// Collapse under HE (TODO D4); None = the class does not collapse.
     #[serde(default)]
     pub collapse: Option<BuildingCollapseDef>,
+    /// Heavy vehicles push through it (TODO D4b); None = closed to every vehicle.
+    #[serde(default)]
+    pub push: Option<BuildingPushDef>,
+}
+
+/// A heavy tracked vehicle drives through a light building (TODO D4b; TERRAIN.md §5.4), knocking
+/// it down as it enters, at a crawl, at the risk of a thrown track on the debris.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BuildingPushDef {
+    /// Vehicles at least this heavy push through (kg).
+    pub min_mass_kg: Stat<f64>,
+    /// Speed through the building and its rubble (m/s).
+    pub speed_mps: Stat<f64>,
+    /// Chance of a thrown track (mobility kill) for each building pushed through.
+    pub throw_track_p: Stat<f64>,
 }
 
 /// A building collapses to rubble once the HE bursting on it adds up to `charge_kg` (TODO D4;

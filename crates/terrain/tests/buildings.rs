@@ -92,9 +92,18 @@ fn buildings_get_ids_areas_and_entrances() {
 fn vehicles_never_enter_buildings_and_squads_only_through_entrances() {
     let td = td();
     let b = map(&td);
+    // A heavy vehicle may push through a wood building (TODO D4b), nothing enters any other.
+    let push = td.building(BuildingClass::Wood).push.as_ref().unwrap();
+    let tank = b.mobility("tank").unwrap();
     for (k, &id) in b.building_id.data.iter().enumerate() {
         if id != 0 {
-            assert_eq!(b.mobility("tank").unwrap().speed.data[k], 0, "vehicles: buildings are no-go");
+            let wood = b.building(id).unwrap().class == BuildingClass::Wood;
+            let want = if wood && tank.class.mass_kg >= push.min_mass_kg.get() {
+                terrain::mobility::quantise(push.speed_mps.get())
+            } else {
+                0
+            };
+            assert_eq!(tank.speed.data[k], want, "vehicles: buildings are no-go (wood: pushed through)");
         }
     }
     let interior = terrain::mobility::quantise(td.foot.building_interior_speed_mps.get());

@@ -23,7 +23,7 @@ use crate::raster;
 use crate::{AuthoringPackage, Features, Grid, Heightfield, MapManifest, Result, TerrainError, Vec2};
 
 /// Bump when baker output changes for the same input.
-pub const BAKER_VERSION: u32 = 7;
+pub const BAKER_VERSION: u32 = 8;
 
 /// Elevation quantisation step (m) in the baked package.
 pub const ELEVATION_STEP: f64 = 0.02;
@@ -357,7 +357,12 @@ pub fn rebake(
     let interior = mobility::quantise(td.foot.building_interior_speed_mps.get());
     let per_kg = td.bridges.mlc_per_kg.get();
     let luts: Vec<ClassLut> = classes.iter().map(|k| ClassLut::new(k, td)).collect();
-    let key = mobility_key(&luts, interior, per_kg);
+    // Heavy vehicles through wood buildings (TODO D4b): (min mass kg, speed) per class.
+    let push: Vec<Option<(f64, u8)>> = sim_data::BuildingClass::ALL
+        .iter()
+        .map(|&cl| td.building(cl).push.as_ref().map(|p| (p.min_mass_kg.get(), mobility::quantise(p.speed_mps.get()))))
+        .collect();
+    let key = mobility_key(&luts, interior, per_kg, &push);
     let grid = TileGrid::new(m.width_cells, m.height_cells);
     let prev = prev.filter(|p| {
         p.elevation.z.w == m.width_cells
@@ -386,7 +391,7 @@ pub fn rebake(
     times.tiles_total = grid.count();
     times.mobility_tiles = mob_dirty.iter().filter(|&&d| d).count();
     times.contour_tiles = con_dirty.iter().filter(|&&d| d).count();
-    let tiles = bake_tiles(&grid, &c, &luts, interior, per_kg, prev, &mob_dirty, &con_dirty);
+    let tiles = bake_tiles(&grid, &c, &luts, interior, &push, per_kg, prev, &mob_dirty, &con_dirty);
     times.tiles = t1.elapsed().as_secs_f64();
     let mobility = classes
         .iter()
@@ -741,10 +746,18 @@ impl ClassLut {
     }
 }
 
-fn mobility_key(luts: &[ClassLut], interior: u8, per_kg: f64) -> u64 {
+fn mobility_key(luts: &[ClassLut], interior: u8, per_kg: f64, push: &[Option<(f64, u8)>]) -> u64 {
     let mut h = StableHasher::new();
     h.u8(interior);
     h.f64(per_kg);
+    for p in push {
+        if let Some((m, s)) = p {
+            h.f64(*m);
+            h.u8(*s);
+        } else {
+            h.u8(255);
+        }
+    }
     for l in luts {
         l.cap.iter().for_each(|&v| h.f64(v));
     }
@@ -842,6 +855,7 @@ fn bake_tiles(
     c: &Carved,
     luts: &[ClassLut],
     interior: u8,
+    push: &[Option<(f64, u8)>],
     per_kg: f64,
     prev: Option<&BakedMap>,
     mob_dirty: &[bool],
@@ -917,10 +931,18 @@ fn bake_tiles(
                                 for i in i0..i1 {
                                     let k = j * w + i;
                                     out[row + i] = if c.building_id.data[k] != 0 {
-                                        // Vehicles: no-go (TERRAIN.md §5.4). Foot: walls are no-go,
-                                        // so a squad gets in only through an entrance cell and
-                                        // then moves at the interior speed.
-                                        if lut.class.foot && c.foot_open[k] { interior } else { 0 }
+                                        // Vehicles: no-go (TERRAIN.md §5.4), but a heavy one
+                                        // pushes through a light building (TODO D4b). Foot: walls
+                                        // are no-go, so a squad gets in only through an entrance
+                                        // cell and then moves at the interior speed.
+                                        let class = c.buildings[c.building_id.data[k] as usize - 1].class;
+                                        let through = push[class_index(class)]
+                                            .filter(|&(m, _)| !lut.class.foot && lut.class.mass_kg >= m);
+                                        match through {
+                                            Some((_, s)) => s,
+                                            None if lut.class.foot && c.foot_open[k] => interior,
+                                            None => 0,
+                                        }
                                     } else {
                                         lut.speed(c.landcover.data[k], c.water.data[k], slope[(j - j0) * tw + i - i0])
                                     };
@@ -1453,4 +1475,9 @@ fn read_contours(path: &Path) -> Result<(Vec<ContourLine>, Vec<u32>)> {
         out.push(ContourLine { level, kind, closed, points });
     }
     Ok((out, tile_start))
+}
+
+/// Index of a building class in `BuildingClass::ALL`.
+fn class_index(c: sim_data::BuildingClass) -> usize {
+    sim_data::BuildingClass::ALL.iter().position(|&x| x == c).expect("every class is in ALL")
 }

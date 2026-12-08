@@ -648,3 +648,34 @@ fn shelling_brings_a_wooden_house_down_on_the_squad_inside() {
         assert!(sim.truth().squad[0].as_ref().unwrap().in_building.is_none());
     }
 }
+
+/// TODO D4b (FM 90-10-1 (1993) ch. 7: tanks breach light structures by ramming): an M1A1 told to
+/// a point inside a long wooden shed drives in at a crawl and brings it down; a masonry house in
+/// the same place it never enters.
+#[test]
+fn a_tank_pushes_through_a_wooden_shed_but_not_a_masonry_house() {
+    for (class, falls) in [(sim_data::BuildingClass::Wood, true), (sim_data::BuildingClass::Masonry, false)] {
+        let ds = data();
+        // A 120 m long, 12 m deep building across the tank's way north.
+        let m = map_with(&ds, 200, 200, "grassland", |p| {
+            p.features.buildings.push(building(1, 340.0, 394.0, 460.0, 406.0, class));
+        });
+        let blue = vec![unit("1-1", "m1a1", [400.0, 300.0], 0.0, None)];
+        let mut sim = Sim::new(&scenario(36000, blue, vec![]), ds, m).unwrap();
+        let id = sim.truth().id[0];
+        sim.submit_immediate(
+            BLUE,
+            Command::Move { unit: id, destination: [400.0, 400.0], via: vec![], speed_limit_mps: None },
+        );
+        let (mut fell, mut inside) = (false, false);
+        for _ in 0..300 {
+            for e in run(&mut sim, 1.0) {
+                fell |= matches!(e, Event::BuildingCollapsed { building: 1, .. });
+            }
+            let p = sim.truth().transform[0].pos;
+            inside |= (342.0..458.0).contains(&p[0]) && (396.0..404.0).contains(&p[1]);
+        }
+        assert_eq!(fell, falls, "{class:?}");
+        assert_eq!(inside, falls, "{class:?}: {:?}", sim.truth().transform[0].pos);
+    }
+}

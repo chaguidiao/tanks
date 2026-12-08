@@ -23,6 +23,14 @@
             notes: "One squad holds a house of about 100 m2 of floor (a firing position per room)."),
         max_squads: (value: 4.0, source: "plan M8H1B-TOWNS §7 #5; estimate", confidence: estimate,
             notes: "A large building is a platoon position (three or four squads), not a company one: beyond that the squads cannot be controlled from one building."),
+        push: (
+            min_mass_kg: (value: 30000.0, source: "estimate", confidence: estimate,
+                notes: "Main battle tanks, heavy IFVs and recovery vehicles; not trucks, light APCs or BMPs. FM 90-10-1 (1993) ch. 7 has tanks breach light structures by ramming."),
+            speed_mps: (value: 1.5, source: "estimate", confidence: estimate,
+                notes: "A crawl through the walls and over the debris: the planner takes it only where the way round is much longer."),
+            throw_track_p: (value: 0.1, source: "estimate", confidence: estimate,
+                notes: "Beams, cellars and stoves in the debris; crews avoided it for this reason."),
+        ),
         collapse: (
             charge_kg: (value: 15.0, source: "FM 90-10-1 (1993) ch. 7 (qualitative); estimate", confidence: estimate,
                 notes: "Two 155 mm shells (about 6.6 kg each) bursting on it, or five to ten tank HE rounds: FM 90-10-1 ch. 7 has frame houses fail to a direct hit."),

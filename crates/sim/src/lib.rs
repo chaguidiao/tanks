@@ -1778,6 +1778,7 @@ impl Sim {
             obs,
         );
         self.apply_strikes(strikes, &mut events);
+        self.push_through_buildings(&mut events);
 
         let obs = (!self.obstacles.list.is_empty()).then_some((&mut self.obstacles, &self.data.obstacles));
         infantry::move_squads(&mut self.world, &self.map, &self.data.terrain, &self.data.infantry, &mut events, obs);
@@ -3472,6 +3473,38 @@ impl Sim {
             let lost = (s.strength as f64 * share).round() as u8;
             let side = self.world.side[k].0 as usize;
             infantry::casualties(&mut self.world, k, lost, None, command::CasualtyCause::Collapse, thr[side], events);
+        }
+    }
+
+    /// A heavy vehicle that has driven into a light building brings it down (TODO D4b; the speed
+    /// raster lets it in at a crawl), and may throw a track on the debris.
+    fn push_through_buildings(&mut self, events: &mut Vec<Event>) {
+        if self.map.buildings.is_empty() {
+            return;
+        }
+        let mut pushed = Vec::new();
+        for k in 0..self.world.len() {
+            let Some(vi) = self.world.vehicle[k] else { continue };
+            if !self.world.can_move(k) || self.world.aircraft(k) {
+                continue;
+            }
+            let p = self.world.transform[k].pos;
+            let Some(b) = self.map.building_at(p[0], p[1]) else { continue };
+            if self.world.collapsed.binary_search(&b.id).is_ok() {
+                continue;
+            }
+            let Some(push) = self.data.terrain.building(b.class).push.as_ref() else { continue };
+            if self.vehicles[vi].mobility.combat_mass_kg.get() < push.min_mass_kg.get() {
+                continue;
+            }
+            pushed.push((k, b.id, push.throw_track_p.get()));
+        }
+        for (k, id, p) in pushed {
+            self.collapse_building(id, events);
+            if sensors::uniform(&mut self.rngs.mobility) < p {
+                self.world.condition[k] = Condition::MobilityKill;
+                events.push(Event::Hit { unit: self.world.id[k], penetrated: false, kill: Some(KillKind::Mobility) });
+            }
         }
     }
 
