@@ -132,6 +132,15 @@
         quiet_m: (value: 2500.0, source: "estimate", confidence: estimate,
             notes: "Laid while the enemy is not yet in direct-fire range of the position; once he is, the squads stay in cover."),
     ),
+    defence_mines: (
+        distance_m: (value: 1200.0, source: "FM 20-32 (1998) ch. 7 and FM 90-7 (1994) ch. 2: scatterable minefields are fired as situational obstacles across the enemy's avenue of approach, tied to the engagement area and covered by direct fire", confidence: estimate,
+            notes: "Short of the engagement area at the tanks' effective range, so the field halts or turns the enemy where the position can engage him."),
+        trigger_m: (value: 3500.0, source: "estimate", confidence: estimate,
+            notes: "Fired once the enemy's direction of approach is known from a sighted vehicle, early enough for the mines to arm and lie before he arrives."),
+        margin_m: (value: 500.0, source: "estimate", confidence: estimate,
+            notes: "Not fired on top of an enemy already at or past the planned field: it is an obstacle ahead of him, not a fire mission on him."),
+        volleys: 2,
+    ),
     urban: (
         min_buildings: 12,
         clear_bound_m: (value: 250.0, source: "FM 3-06.11 (2002) ch. 4 (clearing by blocks); estimate", confidence: estimate, notes: "Two or three blocks of an old core or residential quarter (street lattice about 85 m in the generated towns): what a platoon of squads takes before the next bound."),

@@ -262,7 +262,8 @@ fn a_line_charge_clears_a_lane_at_once_and_leaves_it_unproofed() {
 
 /// TODO D13a (FM 20-32 (1998) ch. 10): the Red UR-77 fires its rocket-towed charge and clears a
 /// lane like the MICLIC; a MICLIC lane with a plough tank in the platoon is proofed by it before
-/// the lane is reported open, so it keeps only what the plough missed.
+/// the lane is reported open, so it keeps only what the plough missed. The line charge goes
+/// first whichever tank comes first in the platoon (TODO D13d).
 #[test]
 fn the_ur77_clears_a_lane_and_a_plough_proofs_a_line_charge_lane() {
     let field = |sc: &mut ScenarioDef| {
@@ -289,19 +290,20 @@ fn the_ur77_clears_a_lane_and_a_plough_proofs_a_line_charge_lane() {
                 break;
             }
         }
-        (at, sim.truth_obstacles().list[0].lanes.first().map(|l| l.residual))
+        let fired = sim.truth_obstacles().kits.values().filter(|k| k.fired > 0).count();
+        (at, sim.truth_obstacles().list[0].lanes.first().map(|l| l.residual), fired)
     };
-    let (ur77, ur77_res) = lane_open(&|sc| {
+    let (ur77, ur77_res, _) = lane_open(&|sc| {
         sc.sides[0].units[0].vehicle = "ur77".into();
         sc.sides[0].units[0].kit = Some("ur77_r".into());
     });
     assert!(ur77.is_some(), "the UR-77 opens a lane");
-    let (miclic, miclic_res) = lane_open(&|sc| sc.sides[0].units[0].kit = Some("miclic_b".into()));
-    let (proofed, proofed_res) = lane_open(&|sc| {
+    let (miclic, miclic_res, _) = lane_open(&|sc| sc.sides[0].units[0].kit = Some("miclic_b".into()));
+    let (proofed, proofed_res, _) = lane_open(&|sc| {
         sc.sides[0].units[0].kit = Some("miclic_b".into());
         sc.sides[0].units[1].kit = Some("plough_b".into());
     });
-    let (_, plough_res) = lane_open(&|sc| sc.sides[0].units[0].kit = Some("plough_b".into()));
+    let (_, plough_res, _) = lane_open(&|sc| sc.sides[0].units[0].kit = Some("plough_b".into()));
     let (miclic, proofed) = (miclic.expect("MICLIC lane"), proofed.expect("proofed lane"));
     assert!((ur77_res.unwrap() - miclic_res.unwrap()).abs() < 1e-9, "the same blast: {ur77_res:?} {miclic_res:?}");
     assert!(proofed > miclic, "proofing takes time: {proofed} s against {miclic} s");
@@ -309,6 +311,13 @@ fn the_ur77_clears_a_lane_and_a_plough_proofs_a_line_charge_lane() {
         (proofed_res.unwrap() - plough_res.unwrap()).abs() < 1e-9 && proofed_res.unwrap() < miclic_res.unwrap(),
         "proofed lane keeps only what the plough misses: {proofed_res:?} {plough_res:?} {miclic_res:?}"
     );
+    // TODO D13d: with the plough tank first in the platoon, the line charge still goes first.
+    let (swapped, swapped_res, fired) = lane_open(&|sc| {
+        sc.sides[0].units[0].kit = Some("plough_b".into());
+        sc.sides[0].units[1].kit = Some("miclic_b".into());
+    });
+    assert!(swapped.is_some() && fired == 1, "the line charge was fired: {fired}");
+    assert!((swapped_res.unwrap() - plough_res.unwrap()).abs() < 1e-9, "and the plough proofed it");
 }
 
 /// TODO D13a (FM 100-2-1 (1984) ch. 11: Soviet remote mining by artillery): the Red 152 mm
@@ -803,4 +812,62 @@ fn the_commander_has_its_engineers_lay_a_minefield_in_front_of_the_defence() {
     // In front of the position, across the facing.
     assert!((mid[1] - 700.0 - 500.0).abs() < 200.0 && (mid[0] - 800.0).abs() < 100.0, "{:?}", field.points);
     assert!((field.points[0][1] - field.points[1][1]).abs() < 5.0, "across the facing: {:?}", field.points);
+}
+
+/// TODO D13d (FM 20-32 (1998) ch. 7, FM 90-7 (1994) ch. 2: scatterable mines as a situational
+/// obstacle): a defending commander with a RAAMS battery, once an enemy tank is seen coming on
+/// 2.4 km out, has the battery fire a minefield across his approach 1.2 km in front of the
+/// position, and only once.
+#[test]
+fn the_defending_commander_fires_scatterable_mines_across_the_approach() {
+    let ds = data();
+    let m = map(&ds, 400, 800, "grassland", |_, _| 0.0);
+    let blue: Vec<_> = (0..2)
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [760.0 + i as f64 * 60.0, 700.0], 0.0, Some("1")))
+        .collect();
+    let red = vec![unit("211", "t72b", [800.0, 3100.0], 180.0, Some("21"))];
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.sides[0].fire_support = vec![sim_data::BatteryAssign {
+        callsign: "ARTY 1".into(),
+        battery: "sph155_btry".into(),
+        position: [800.0, -7000.0],
+        he_rounds: None,
+        smoke_rounds: None,
+        resupplies: None,
+    }];
+    sc.sides[0].ai = Some(sim_data::AiPlan {
+        tasks: vec![sim_data::AiTask {
+            platoons: vec!["1".into()],
+            mission: sim_data::Mission::Defend {
+                centre: [800.0, 700.0],
+                radius_m: 200.0,
+                facing_deg: 0.0,
+                alternates: vec![],
+                counterattack: None,
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(RED, false);
+    let tank = sim.truth().id[2];
+    sim.submit(
+        RED,
+        Command::Move { unit: tank, destination: [800.0, 1500.0], via: vec![], speed_limit_mps: Some(3.0) },
+    );
+    let p1 = sim.perceived(BLUE).platoons.iter().find(|p| p.callsign == "1").unwrap().id;
+    sim.submit_immediate(
+        BLUE,
+        Command::WeaponsControl { to: sim::Addressee::Platoon(p1), status: sim::view::WeaponsStatus::Hold },
+    );
+    run(&mut sim, 900.0);
+    let fields: Vec<_> =
+        sim.perceived(BLUE).obstacles.iter().filter(|o| o.own && o.kind == "scatterable").cloned().collect();
+    assert_eq!(fields.len(), 1, "one field: {:?}", sim.perceived(BLUE).obstacles);
+    let p = &fields[0].points;
+    let mid = [(p[0][0] + p[1][0]) / 2.0, (p[0][1] + p[1][1]) / 2.0];
+    assert!((mid[1] - 1900.0).abs() < 250.0 && (mid[0] - 800.0).abs() < 250.0, "in front of the position: {p:?}");
+    assert!(sim.perceived(BLUE).fire_support[0].mine_rounds < 24);
 }

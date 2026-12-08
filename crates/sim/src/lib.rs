@@ -1208,6 +1208,9 @@ impl Sim {
                         ai::commander::Order::BuildObstacle { platoon, kind, from, to } => {
                             Command::BuildObstacle { platoon, kind, from, to }
                         }
+                        ai::commander::Order::CallMines { battery, at, volleys } => {
+                            Command::CallForFire { battery, at, kind: FireKind::Mines, volleys }
+                        }
                         ai::commander::Order::CallFire { battery, at, volleys, smoke } => Command::CallForFire {
                             battery,
                             at,

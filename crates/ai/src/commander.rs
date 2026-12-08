@@ -66,6 +66,12 @@ pub enum Order {
         volleys: u32,
         smoke: bool,
     },
+    /// A scatterable-mine mission (TODO D13d).
+    CallMines {
+        battery: u32,
+        at: Vec2,
+        volleys: u32,
+    },
     /// The carrier platoon's squads dismount where they are.
     Dismount {
         platoon: PlatoonId,
@@ -316,6 +322,8 @@ pub struct Commander {
     pub last_air_s: f64,
     /// Defence obstacles ordered (TODO D12): per engineer platoon, when (s).
     pub obstacles_ordered: Vec<(PlatoonId, f64)>,
+    /// Scatterable mines called in front of a defence (TODO D13d), once a battle.
+    pub mines_called: bool,
     /// Carrier platoons told to dismount their engineers for an obstacle, and when (s).
     pub engineers_dismounted: Vec<(PlatoonId, f64)>,
     /// Firepower kills sent to the recovery vehicles for repair (TODO C6): the vehicle, its
@@ -363,6 +371,7 @@ impl Commander {
             countered_s: f64::NEG_INFINITY,
             last_air_s: f64::NEG_INFINITY,
             obstacles_ordered: Vec::new(),
+            mines_called: false,
             engineers_dismounted: Vec::new(),
             repair_sent: Vec::new(),
         }
@@ -543,6 +552,54 @@ impl Commander {
             AirRequest::Cas { target: at, mark, heading_deg: None, danger_close: false }
         };
         Some(Order::RequestAir { asset: asset.id, request })
+    }
+
+    /// Scatterable mines across the enemy's approach (TODO D13d; FM 20-32 (1998) ch. 7, FM 90-7
+    /// (1994) ch. 2: situational obstacles, fired once the enemy's avenue is known, short of the
+    /// engagement area and covered by the position's fire). Once a battle: when an enemy vehicle
+    /// is seen inside `trigger_m` of a defended position and still beyond the planned field, a
+    /// ready battery with mine rounds lays the field on the line from the position to him.
+    fn defence_mines(&mut self, pic: &PerceivedWorld, d: &DoctrinePack) -> Option<Order> {
+        let dm = d.defence_mines.as_ref()?;
+        if self.mines_called {
+            return None;
+        }
+        let close = d.fire_support.as_ref().map_or(600.0, |f| f.danger_close_m.get());
+        let mine: Vec<Vec2> = pic.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect();
+        let near_own = |p: Vec2| mine.iter().map(|m| dist(*m, p)).fold(f64::INFINITY, f64::min);
+        let max_age = d.fire_support.as_ref().map_or(60.0, |f| f.max_contact_age_s.get());
+        for t in &self.tasks {
+            let centre = match &t.mission {
+                Mission::Defend { centre, .. } if pic.time_s >= t.start_s => {
+                    t.defend.as_ref().map_or(*centre, |c| c.primary.centre)
+                }
+                _ => continue,
+            };
+            let lo = dm.distance_m.get() + dm.margin_m.get();
+            let Some(c) = pic
+                .live_contacts()
+                .filter(|c| pic.time_s - c.last_report_s <= max_age && c.kind.is_some_and(|k| !k.airborne()))
+                .filter(|c| (lo..=dm.trigger_m.get()).contains(&dist(c.pos, centre)))
+                .min_by(|a, b| dist(a.pos, centre).total_cmp(&dist(b.pos, centre)).then(a.id.cmp(&b.id)))
+            else {
+                continue;
+            };
+            let k = dm.distance_m.get() / dist(c.pos, centre).max(1.0);
+            let at = [centre[0] + (c.pos[0] - centre[0]) * k, centre[1] + (c.pos[1] - centre[1]) * k];
+            if near_own(at) < close {
+                continue;
+            }
+            let Some(b) = pic.fire_support.iter().find(|b| {
+                b.status == BatteryStatus::Ready
+                    && b.mine_rounds > 0
+                    && (b.min_range_m..=b.max_range_m).contains(&dist(b.pos, at))
+            }) else {
+                continue;
+            };
+            self.mines_called = true;
+            return Some(Order::CallMines { battery: b.id, at, volleys: dm.volleys });
+        }
+        None
     }
 
     /// Obstacles in front of the defence (TODO D12; FM 90-7 (1994) ch. 2, ATP 3-90.8 (2014) ch. 1:
@@ -1133,7 +1190,11 @@ impl Commander {
                 prefer.push(c.pos);
             }
         }
-        if let Some(o) = self.adjust_fire(pic, d) {
+        // The situational minefield first (TODO D13d): it is called once, while the enemy is still
+        // far out, and would find the battery busy behind an HE mission called the same step.
+        if let Some(o) = self.defence_mines(pic, d) {
+            out.push(o);
+        } else if let Some(o) = self.adjust_fire(pic, d) {
             out.push(o);
         } else if let Some(o) = self.call_fire(pic, d, &prefer) {
             out.push(o);
@@ -1180,6 +1241,7 @@ impl Commander {
             | Order::BuildObstacle { platoon, .. } => Some(platoon),
             Order::ReportBypass { platoon, .. } => Some(platoon),
             Order::CallFire { .. }
+            | Order::CallMines { .. }
             | Order::Adjust { .. }
             | Order::CodeWord { .. }
             | Order::RequestAir { .. }

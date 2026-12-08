@@ -358,14 +358,23 @@ fn assets(p: &Platoon, ctx: &Ctx, o: usize) -> (Option<usize>, Vec<usize>) {
         KitKind::Bridge => kind.vehicle == VehicleRule::Gap && kd.span_m.as_ref().is_some_and(|s| width <= s.get()),
         KitKind::Blade => kind.blade_breach,
     };
+    // A line charge goes first where there is one, and the plough or roller then proofs its lane
+    // (TODO D13d; FM 20-32 (1998) ch. 10: the MICLIC clears the lane, a roller or plough proofs
+    // it); otherwise the first fitting kit in the platoon.
     let breacher = (!p.dismount)
         .then(|| {
-            movers(p, ctx).into_iter().find(|k| {
-                ctx.obstacles.kits.get(k).is_some_and(|s| {
-                    let kd = &ctx.obstacle_model.kits[s.kit];
-                    !s.wrecked && fits(kd) && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
+            movers(p, ctx)
+                .into_iter()
+                .filter(|k| {
+                    ctx.obstacles.kits.get(k).is_some_and(|s| {
+                        let kd = &ctx.obstacle_model.kits[s.kit];
+                        !s.wrecked && fits(kd) && kd.charges.as_ref().is_none_or(|c| (s.fired as f64) < c.get())
+                    })
                 })
-            })
+                .min_by_key(|k| {
+                    let kind = ctx.obstacles.kits.get(k).map(|s| ctx.obstacle_model.kits[s.kit].kind);
+                    u8::from(kind != Some(KitKind::LineCharge))
+                })
         })
         .flatten();
     let engineers = if p.dismount && (kind.hand_breach_s.is_some() || kind.vehicle == VehicleRule::Mined) {

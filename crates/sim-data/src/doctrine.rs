@@ -154,6 +154,25 @@ pub struct DoctrinePack {
     /// build obstacles by the commander AI.
     #[serde(default)]
     pub defence_obstacle: Option<DefenceObstacleDoctrine>,
+    /// Scatterable mines fired across the enemy's approach to a defence (TODO D13d); None = the
+    /// commander AI never calls them.
+    #[serde(default)]
+    pub defence_mines: Option<DefenceMinesDoctrine>,
+}
+
+/// A situational obstacle (TODO D13d; FM 20-32 (1998) ch. 7, FM 90-7 (1994) ch. 2): once the
+/// enemy is seen coming on, the defending commander has a battery fire scatterable mines across
+/// his approach, short of the engagement area, to block or turn him under the position's fire.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DefenceMinesDoctrine {
+    /// The field is centred this far from the battle position's centre, toward the enemy (m).
+    pub distance_m: Stat<f64>,
+    /// Called once an enemy vehicle is seen within this range of the position, and still beyond
+    /// `distance_m` plus `margin_m` (m).
+    pub trigger_m: Stat<f64>,
+    pub margin_m: Stat<f64>,
+    /// Volleys of the mission.
+    pub volleys: u32,
 }
 
 /// An obstacle the commander has its engineers build in front of a battle position (TODO D12;
