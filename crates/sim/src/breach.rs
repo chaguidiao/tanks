@@ -56,7 +56,34 @@ pub fn step(p: &mut Platoon, ctx: &mut Ctx) {
         return;
     }
     let Some((o, at)) = blocking(p, ctx) else { return };
+    // Engineers riding in the platoon's carriers, with no vehicle kit for the obstacle: drive on
+    // and dismount them close to it (FM 3-34.2 (2000) ch. 2), not where it is first known.
+    if let Some(m) = ctx.obstacle_model.engineer_dismount_m.as_ref()
+        && p.obstacle_reaction == ObstacleReaction::Breach
+        && !p.dismount
+        && assets(p, ctx, o).0.is_none()
+        && carried_engineers(p, ctx).is_some()
+    {
+        let movers = movers(p, ctx);
+        if !movers.is_empty() && dist(centroid(ctx.world, &movers), at) > m.get() {
+            return;
+        }
+    }
     react(p, ctx, o, at);
+}
+
+/// The platoon of engineer squads riding in this platoon's carriers, if any (TODO D8).
+fn carried_engineers(p: &Platoon, ctx: &Ctx) -> Option<ai::picture::PlatoonId> {
+    let w = &ctx.world;
+    (0..w.len()).find_map(|k| {
+        let s = w.squad[k].as_ref()?;
+        (w.alive(k)
+            && !s.ineffective
+            && ctx.squads[s.def].engineer
+            && s.mounted_in.is_some_and(|c| p.members.contains(&c)))
+        .then_some(w.platoon[k])
+        .flatten()
+    })
 }
 
 /// Is `pt` closed by a known obstacle for this platoon? Vehicle platoons: closed to the leader's
@@ -195,18 +222,7 @@ fn engineers_aboard(p: &Platoon, ctx: &mut Ctx, o: usize, at: Vec2) -> bool {
     if p.dismount || (kind.hand_breach_s.is_none() && kind.vehicle != VehicleRule::Mined) {
         return false;
     }
-    let w = &ctx.world;
-    let Some(dp) = (0..w.len()).find_map(|k| {
-        let s = w.squad[k].as_ref()?;
-        (w.alive(k)
-            && !s.ineffective
-            && ctx.squads[s.def].engineer
-            && s.mounted_in.is_some_and(|c| p.members.contains(&c)))
-        .then_some(w.platoon[k])
-        .flatten()
-    }) else {
-        return false;
-    };
+    let Some(dp) = carried_engineers(p, ctx) else { return false };
     // Across the band, square to it, on from the side the platoon is on.
     let ob = &ctx.obstacles.list[o];
     let q = ob.nearest(at);
@@ -478,10 +494,16 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
     let total = dist(entry, exit);
     let dir = [(exit[0] - entry[0]) / total.max(1e-9), (exit[1] - entry[1]) / total.max(1e-9)];
     let along = |pt: Vec2| ((pt[0] - entry[0]) * dir[0] + (pt[1] - entry[1]) * dir[1]).clamp(0.0, total);
+    // A failed breach is taken up by the platoon's next asset able to reduce the obstacle, if
+    // any (FM 3-34.2 (2000) ch. 2: the breach force plans redundant assets, as losses of breaching
+    // vehicles are expected); else the platoon halts for a lane.
     let fail = |p: &mut Platoon, ctx: &mut Ctx| {
         report(p, ctx, PlatoonReport::BreachFailed);
         p.order = PlatoonOrder::new_move(resume.0, resume.1.clone());
-        halt_for_lane(p, ctx, o);
+        let mid = [(entry[0] + exit[0]) / 2.0, (entry[1] + exit[1]) / 2.0];
+        if !start_breach(p, ctx, o, mid) {
+            halt_for_lane(p, ctx, o);
+        }
     };
     let done = |p: &mut Platoon, ctx: &mut Ctx, li: usize| {
         let l = &mut ctx.obstacles.list[o].lanes[li];

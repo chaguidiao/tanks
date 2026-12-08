@@ -1,7 +1,7 @@
 // I2 content (2026-12-08): engineers in the attack. Red holds the western village on the demo
 // map behind a belt reported by recce: a minefield, an anti-tank ditch 150 m behind it and wire
 // at the village edge, all covered by fire (FM 90-7). Blue's breach force (1st platoon) has a
-// mine plough on 1-1 and an M728 combat engineer vehicle whose blade fills the ditch; 3rd
+// mine plough on 1-1, a mine roller on 1-2 (the redundant breacher) and an M728 combat engineer vehicle whose blade fills the ditch; 3rd
 // platoon's M2s carry engineer squads that cut the wire by hand; 2nd platoon supports by fire
 // (FM 3-34.2 (2000) ch. 2: suppress, obscure, secure, reduce, assault). The way round the belt
 // is long to the north and through forest to the south. The Blue AI plan is used only when Blue
@@ -14,7 +14,7 @@
     start_time_s: 30600, // 08:30
     map: (id: "demo", recipe: "rolling-farmland", seed: 42, size_m: 8000.0),
     seed: 4,
-    briefing: "SITUATION: A RED TANK PLATOON, A BMP PLATOON AND TWO DISMOUNTED SQUADS HOLD THE VILLAGE 1.5 KM WEST. RECCE REPORTS A MINEFIELD ABOUT 700 M EAST OF THE VILLAGE, AN ANTI-TANK DITCH 150 M BEHIND IT AND WIRE AT THE VILLAGE EDGE.\n\nMISSION: 1ST, 2ND AND 3RD PLATOONS BREACH THE BELT AND SEIZE THE VILLAGE WITHIN 60 MINUTES. A SIDE THAT LOSES 70 % OF ITS VEHICLES AND SQUADS LOSES.\n\nNOTES: 1ST PLATOON IS THE BREACH FORCE: 1-1 PLOUGHS A LANE THROUGH THE MINES, 1-4 (M728 CEV) FILLS THE DITCH WITH ITS BLADE. 3RD PLATOON'S ENGINEER SQUADS CUT THE WIRE ON FOOT. 2ND PLATOON AND ARTY 1 SUPPRESS THE VILLAGE AND SMOKE THE BREACH. LANES ARE NARROW: GO THROUGH IN COLUMN.",
+    briefing: "SITUATION: A RED TANK PLATOON, A BMP PLATOON AND TWO DISMOUNTED SQUADS HOLD THE VILLAGE 1.5 KM WEST. RECCE REPORTS A MINEFIELD ABOUT 700 M EAST OF THE VILLAGE, AN ANTI-TANK DITCH 150 M BEHIND IT AND WIRE AT THE VILLAGE EDGE.\n\nMISSION: 1ST, 2ND AND 3RD PLATOONS BREACH THE BELT AND SEIZE THE VILLAGE WITHIN 60 MINUTES. A SIDE THAT LOSES 70 % OF ITS VEHICLES AND SQUADS LOSES.\n\nNOTES: 1ST PLATOON IS THE BREACH FORCE: 1-1 PLOUGHS A LANE THROUGH THE MINES (1-2 WITH A ROLLER TAKES OVER IF 1-1 IS LOST), 1-4 (M728 CEV) FILLS THE DITCH WITH ITS BLADE. 3RD PLATOON'S ENGINEER SQUADS CUT THE WIRE ON FOOT. 2ND PLATOON AND ARTY 1 SUPPRESS THE VILLAGE AND SMOKE THE BREACH. LANES ARE NARROW: GO THROUGH IN COLUMN.",
     objectives: [(name: "VILLAGE", centre: (2750.0, 2700.0), radius_m: 300.0)],
     victory: (time_limit_s: 3600.0, objective: "VILLAGE", attacker: 0, destroyed_fraction: 0.7),
     sides: [
@@ -24,7 +24,7 @@
             fire_support: [(callsign: "ARTY 1", battery: "sph155_btry", position: (6200.0, 1200.0))],
             units: [
                 (callsign: "1-1", vehicle: "m1a1", position: (4250.0, 2700.0), heading_deg: 270.0, platoon: "1", kit: "plough_b"),
-                (callsign: "1-2", vehicle: "m1a1", position: (4310.0, 2740.0), heading_deg: 270.0, platoon: "1"),
+                (callsign: "1-2", vehicle: "m1a1", position: (4310.0, 2740.0), heading_deg: 270.0, platoon: "1", kit: "roller_b"),
                 (callsign: "1-3", vehicle: "m1a1", position: (4310.0, 2660.0), heading_deg: 270.0, platoon: "1"),
                 (callsign: "1-4", vehicle: "m728", position: (4370.0, 2700.0), heading_deg: 270.0, platoon: "1", kit: "cev_blade_b"),
                 (callsign: "2-1", vehicle: "m1a1", position: (4300.0, 2900.0), heading_deg: 270.0, platoon: "2"),

@@ -1836,6 +1836,22 @@ fn plan_breach(
     if breachers.is_empty() {
         return None;
     }
+    // Lanes go to the platoons with a plough, roller, line charge or blade where there are any:
+    // manual reduction is the slowest method (FM 3-34.2 (2000) ch. 2, reduction methods). The
+    // others overwatch and follow through the nearest lane, their engineers kept for what the
+    // vehicles cannot reduce.
+    let kitted: Vec<PlatoonId> = breachers
+        .iter()
+        .copied()
+        .filter(|p| {
+            pic.own.iter().any(|u| {
+                u.platoon == Some(*p)
+                    && u.kit.as_ref().is_some_and(|k| !k.1)
+                    && matches!(u.condition, Condition::Operational | Condition::FirepowerKill)
+            })
+        })
+        .collect();
+    let breachers = if kitted.is_empty() { breachers } else { kitted };
     // The obstacle met first on the approach.
     let along = |q: Vec2| libm::sin(coa.dir) * (q[0] - obj.centre[0]) + libm::cos(coa.dir) * (q[1] - obj.centre[1]);
     let o = pic
