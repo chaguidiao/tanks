@@ -20,10 +20,13 @@
 <dt>Branch</dt><dd>A pre-planned alternative ("if contact, go to CP 4"). Carried out at once, even in the middle of a contact drill.</dd>
 <dt>Breach</dt><dd>Cutting a way through an obstacle under the enemy's eyes: a mine plough, a mine roller or engineers clear a <i>lane</i>, then the platoon goes through it in column. The manuals' order is suppress, obscure (smoke), secure, reduce.</dd>
 <dt>Break contact</dt><dd>The drill for getting out of a fight: smoke, then withdraw.</dd>
+<dt>Bridge layer (AVLB)</dt><dd>An armoured vehicle that carries a folding bridge and lays it over a ditch or gap in minutes (M60 AVLB, MTU-72), then can take it back up.</dd>
 <dt>Buttoned up</dt><dd>Hatches closed. Safer, but the crew sees less.</dd>
 <dt>Bypass</dt><dd>Going round an obstacle instead of breaching it. The default reaction when the way round is not too long.</dd>
 <dt>CALC</dt><dd>In the database: a value computed with the simulation's formulas, not read from a source.</dd>
+<dt>Caution crossing</dt><dd>Crossing a bridge with a vehicle somewhat over its load class: centred, one at a time, at walking pace.</dd>
 <dt>CE (chemical energy)</dt><dd>Penetration by a shaped-charge jet (HEAT, missiles), as opposed to KE.</dd>
+<dt>CEV (combat engineer vehicle)</dt><dd>An armoured engineer vehicle with a dozer blade (M728, IMR-2); the M728 also has a 165 mm demolition gun.</dd>
 <dt>Checkpoint (CP)</dt><dd>A point on a route that the platoon must pass, and where a plan can give instructions.</dd>
 <dt>Code word</dt><dd>A pre-agreed word that releases prepared actions when sent.</dd>
 <dt>Column</dt><dd>Vehicles one behind another.</dd>
@@ -69,6 +72,7 @@
 <dt>KE (kinetic energy)</dt><dd>Penetration by mass and velocity (sabot rounds).</dd>
 <dt>K-kill (catastrophic kill)</dt><dd>A vehicle destroyed outright.</dd>
 <dt>Lane</dt><dd>A cleared path through an obstacle, 4.5 m wide here: one vehicle at a time. Shown on the map with its edges marked.</dd>
+<dt>Line charge</dt><dd>A rocket that pulls a hose of explosive across a minefield and detonates it, clearing a lane about 100 m long at once (M58 MICLIC, UR-77). Some mines survive: the lane is proofed by a plough or roller.</dd>
 <dt>LKP (last known position)</dt><dd>Where a contact was last reported; shown with its age in seconds.</dd>
 <dt>Loader</dt><dd>The crew member who loads the main gun in Western tanks. Red tanks use an autoloader and have 3 crew.</dd>
 <dt>LOGPAC (logistics package)</dt><dd>A convoy that brings a unit ammunition, fuel and other supplies; in the game an instant refill at a set time.</dd>
@@ -99,6 +103,7 @@
 <dt>RPG</dt><dd>A shoulder-fired anti-tank rocket launcher carried by an infantry squad. Short range, deadly to a tank from the side.</dd>
 <dt>Rubble</dt><dd>What is left of a building brought down by HE or pushed over by a tank. Lower than the house, so it blocks less sight; squads cannot occupy it. Drawn hatched on the map.</dd>
 <dt>Sabot</dt><dd>See APFSDS.</dd>
+<dt>Scatterable mines</dt><dd>Anti-tank mines fired by artillery (RAAMS, the Soviet 152 mm mining round), lying on the surface as a field about 400 by 200 m.</dd>
 <dt>Season</dt><dd>The scenario's month sets the water level (high in late winter and spring, low in late summer, so a stream fordable in August may not be in March) and the ice on rivers. Ice carries a load by its thickness squared: a soldier needs about 6 cm, an IFV about 60 cm, a main battle tank over a metre. A scenario can set a cold spell or a flood.</dd>
 <dt>Section</dt><dd>Two vehicles: a leader and a wingman.</dd>
 <dt>Sector of fire</dt><dd>The area a weapon or unit is responsible for covering.</dd>
@@ -155,7 +160,7 @@
 | <kbd>Ctrl</kbd>+RMB on a contact | Engage it (selected vehicle) |
 | <kbd>M</kbd> <kbd>H</kbd> <kbd>B</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>X</kbd> <kbd>Z</kbd> <kbd>P</kbd> | Move, halt/resume, battle position, engage, reverse, break contact, smoke, plan |
 | <kbd>[</kbd> <kbd>]</kbd> | Battle-position radius |
-| <kbd>F</kbd> <kbd>T</kbd> <kbd>S</kbd> <kbd>W</kbd> <kbd>C</kbd> <kbd>Q</kbd> <kbd>E</kbd> | Formation, technique, speed, weapons, on contact, ammunition, engine smoke (lists: <kbd>1</kbd>–<kbd>9</kbd> or arrows + <kbd>Enter</kbd>). The ON CONTACT list also holds ON AMBUSH, BUILT-UP, NO EFFECT and ON OBSTACLE (<kbd>C</kbd> then <kbd>O</kbd>) |
+| <kbd>F</kbd> <kbd>T</kbd> <kbd>S</kbd> <kbd>W</kbd> <kbd>C</kbd> <kbd>Q</kbd> <kbd>E</kbd> | Formation, technique, speed, weapons, on contact, ammunition, engine smoke (<kbd>E</kbd> is BUILD OBST for engineers and RETRIEVE BR for a bridge layer with its bridge down) (lists: <kbd>1</kbd>–<kbd>9</kbd> or arrows + <kbd>Enter</kbd>). The ON CONTACT list also holds ON AMBUSH, BUILT-UP, NO EFFECT and ON OBSTACLE (<kbd>C</kbd> then <kbd>O</kbd>) |
 | <kbd>N</kbd> <kbd>Y</kbd> <kbd>J</kbd> | Smoke rounds, call for fire (again: HE/smoke), adjust fire |
 | <kbd>U</kbd> | Dismount / mount the carriers' squads |
 | <kbd>B</kbd> (squads), RMB on a house | Occupy a building |
@@ -201,6 +206,15 @@
 | <kbd>Enter</kbd> | Start (workshop: use in the platoon) |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd>, <kbd>F2</kbd>, <kbd>Del</kbd> | Workshop: save, new, delete |
 | <kbd>Shift</kbd> + step | Workshop: five rounds at a time |
+
+## Operation
+
+| Input | Action |
+|---|---|
+| <kbd>Enter</kbd> | Next battle |
+| <kbd>M</kbd> | Next mission: the course's, or skip ahead to the one after |
+| <kbd>P</kbd> | Map of the next battle |
+| <kbd>F2</kbd> | New operation |
 
 # Vehicles and ammunition
 

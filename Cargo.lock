@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ai"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "libm",
  "serde",
@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "analysis"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "sim",
  "sim-data",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "battlegen"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "rand_chacha",
  "sim",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "client"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "ai",
  "analysis",
@@ -219,7 +219,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 
 [[package]]
 name = "headless"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "ai",
  "analysis",
@@ -547,7 +547,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sim"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "ai",
  "libm",
@@ -560,7 +560,7 @@ dependencies = [
 
 [[package]]
 name = "sim-data"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "ron",
  "serde",
@@ -596,7 +596,7 @@ dependencies = [
 
 [[package]]
 name = "terragen"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "libm",
  "ron",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "terrain"
-version = "0.1.3"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "flate2",

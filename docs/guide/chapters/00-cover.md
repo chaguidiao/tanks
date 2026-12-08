@@ -3,7 +3,7 @@
 <div class="t">TANKS</div>
 <div class="s">USER GUIDE · TANK COMMAND SIMULATION</div>
 <div class="d">From your first right click to synchronised attacks on a code word. Covers the screens and controls, the simulation underneath them, and the tactics and doctrine the game is built on. Written for players with no military or wargaming background.</div>
-<div class="f">TANKS 0.1.3 · M8 · NOVEMBER 2026 · MIT LICENCE</div>
+<div class="f">TANKS 0.5.0 · DECEMBER 2026 · MIT LICENCE</div>
 </div>
 
 <h1 class="nonum" style="page-break-before: always">About this guide</h1>

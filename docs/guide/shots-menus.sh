@@ -21,5 +21,7 @@ shot edit-terrain-list --screen edit-terrain --frames 10
 # the background preview generate.
 TANKS_CONFIG=/tmp/tanks-guide/settings.cfg shot quick --screen quick --frames 600
 TANKS_CONFIG=/tmp/tanks-guide/settings.cfg shot workshop --screen workshop --keys down,down,down,right,down,right --frames 30
+rm -f /tmp/tanks-guide-op/operation.ron
+TANKS_CONFIG=/tmp/tanks-guide-op/settings.cfg shot operation --screen operation --keys m --frames 20
 shot database-modules --screen database --keys right,right,right,right,right,right,wait3 --frames 10
 true

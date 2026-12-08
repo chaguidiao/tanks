@@ -11,6 +11,9 @@ Start tanks from this folder or from anywhere: it finds the data/ folder next to
 (a chain of battles with one force) and SCENARIOS; press F7 in a battle for help. The maps are
 included in data/maps; they are generated from recipes and seeds and are rebuilt if missing.
 
+What's new
+  CHANGELOG.md in this folder.
+
 User guide
   USER-GUIDE.pdf if it is in this folder, otherwise download tanks-<version>-user-guide.pdf from
   the release page: https://github.com/chaguidiao/tanks/releases
