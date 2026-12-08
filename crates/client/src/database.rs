@@ -655,6 +655,12 @@ pub fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
             .into_iter()
             .flatten(),
     );
+    // A demolition gun (TODO D13c): the range out to which the crew takes on vehicles.
+    if v.armament.gun != "NONE"
+        && let Some(r) = &v.armament.vehicle_range_m
+    {
+        l.push(stat("ENGAGES VEHICLES TO", r, |x| if x <= 0.0 { "NEVER".into() } else { format!("{x:.0} M") }));
+    }
     if let Some(c) = &v.coax {
         l.extend(small_arm_lines("COAX", c));
     }
@@ -1260,10 +1266,25 @@ fn obstacles_sheet(ds: &DataSet) -> Sheet {
         if let Some(st) = &kit.strikes {
             lines.push(stat("WRECKED AFTER", st, |x| format!("{x:.0} STRIKES")));
         }
+        // Line charges, bridges and blades (TODO D9, D13).
+        let opt = |lines: &mut Vec<Line>, label: &str, v: &Option<sim_data::Stat<f64>>, f: fn(f64) -> String| {
+            if let Some(v) = v {
+                lines.push(stat(label, v, f));
+            }
+        };
+        opt(&mut lines, "CHARGES", &kit.charges, |x| format!("{x:.0}"));
+        opt(&mut lines, "LANE PER CHARGE", &kit.lane_length_m, |x| format!("{x:.0} M"));
+        opt(&mut lines, "TIME TO FIRE", &kit.fire_s, |x| format!("{x:.0} S"));
+        opt(&mut lines, "FIRED FROM", &kit.standoff_m, |x| format!("{x:.0} M SHORT"));
+        opt(&mut lines, "WORK AT THE OBSTACLE", &kit.work_s, |x| format!("{:.0} MIN", x / 60.0));
+        opt(&mut lines, "SPANS GAPS TO", &kit.span_m, |x| format!("{x:.1} M"));
+        opt(&mut lines, "LOAD CLASS", &kit.mlc, |x| format!("MLC {x:.0}"));
+        opt(&mut lines, "CAUTION CROSSING TO", &kit.caution_mlc, |x| format!("MLC {x:.0}"));
+        opt(&mut lines, "CAUTION CROSSING SPEED", &kit.caution_speed_mps, |x| format!("{:.0} KM/H", x * 3.6));
     }
     Sheet {
         title: "OBSTACLES & MINES".into(),
-        sub: "FM 20-32, FM 90-7, FM 3-34.2: WHAT EACH KIND STOPS, MINE STRIKES, PLOUGHS AND ROLLERS".into(),
+        sub: "FM 20-32, FM 90-7, FM 3-34.2: WHAT EACH KIND STOPS, MINE STRIKES, BREACHING KITS AND BRIDGES".into(),
         lines,
     }
 }
@@ -1965,6 +1986,29 @@ mod tests {
             }
             assert!(sheet(&ds, tab, n).is_none());
         }
+    }
+
+    /// TODO D13f: the obstacles sheet shows the line-charge and bridge figures, and the M728's
+    /// sheet says its demolition gun never takes on vehicles.
+    #[test]
+    fn kit_and_demolition_gun_rows_are_shown() {
+        let ds = ds();
+        let rows = |s: &Sheet| -> Vec<(String, String)> {
+            s.lines
+                .iter()
+                .filter_map(|l| match l {
+                    Line::Row { label, value, .. } => Some((label.clone(), value.clone())),
+                    _ => None,
+                })
+                .collect()
+        };
+        let k = entries(&ds, Tab::Combat, None).iter().position(|e| e.1 == "OBSTACLES & MINES").unwrap();
+        let ob = rows(&sheet(&ds, Tab::Combat, k).unwrap());
+        assert!(ob.contains(&("CAUTION CROSSING TO".into(), "MLC 70".into())), "{ob:?}");
+        assert!(ob.contains(&("LANE PER CHARGE".into(), "90 M".into())), "the UR-77");
+        let v = entries(&ds, Tab::Vehicles, None).iter().find(|e| ds.vehicles[e.0].id == "m728").unwrap().0;
+        let cev = rows(&sheet(&ds, Tab::Vehicles, v).unwrap());
+        assert!(cev.contains(&("ENGAGES VEHICLES TO".into(), "NEVER".into())), "{cev:?}");
     }
 
     #[test]
