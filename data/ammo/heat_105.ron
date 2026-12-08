@@ -12,4 +12,5 @@
     dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
     preferred_vs: [ifv, recon, infantry, support, aircraft],
     lethal_radius_m: (value: 8.0, source: "estimate: HEAT shell body fragments", confidence: estimate, notes: "Secondary fragment effect of a HEAT round."),
+    charge_kg: (value: 1.0, source: "estimate", confidence: estimate, notes: "105 mm HEAT (M456 class): about 1 kg of filler; not sourced to a table."),
 )

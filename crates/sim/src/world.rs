@@ -270,6 +270,8 @@ pub struct World {
     pub air: Vec<Option<crate::air::AirState>>,
     /// Air defence weapons of a vehicle or missile team (plan AIR-SUPPORT §5).
     pub air_defence: Vec<Option<crate::air::AdState>>,
+    /// Buildings collapsed to rubble (TODO D4; `BakedBuilding::id`), sorted: not entered.
+    pub collapsed: Vec<u32>,
 }
 
 impl World {

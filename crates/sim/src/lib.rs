@@ -136,6 +136,12 @@ pub struct Sim {
     rngs: Rngs,
     start_time_s: u32,
     los_cache: sensors::LosCache,
+    /// Building damage (TODO D4): per building (`BakedBuilding::id` - 1) the HE that has burst on
+    /// it (kg) and the share of its height still standing; both empty until the first hit.
+    building_damage: Vec<f32>,
+    standing: Vec<f32>,
+    /// HE bursts this tick (point, scale of the artillery shell's radii).
+    building_hits: Vec<(Vec2, f64)>,
     projectiles: Vec<gunnery::Projectile>,
     pictures: Vec<PerceivedWorld>,
     pub(crate) scenario: ScenarioDef,
@@ -810,6 +816,9 @@ impl Sim {
             rngs: Rngs::new(scenario.seed),
             start_time_s: scenario.start_time_s,
             los_cache: sensors::LosCache::default(),
+            building_damage: Vec::new(),
+            standing: Vec::new(),
+            building_hits: Vec::new(),
             projectiles: Vec::new(),
             pictures: (0..n_sides).map(|s| PerceivedWorld::empty(SideId(s as u8))).collect(),
             scenario: scenario.clone(),
@@ -1146,7 +1155,7 @@ impl Sim {
                     continue;
                 }
                 let Some(cmdr) = self.commanders[si].as_mut() else { continue };
-                let g = Ground::new(&self.map, &self.data.terrain);
+                let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
                 let orders = cmdr.step(&self.pictures[si], &self.sides[si].doctrine, &self.scenario.objectives, &g);
                 let side = SideId(si as u8);
                 for o in orders {
@@ -1312,7 +1321,7 @@ impl Sim {
 
         // 4–5. Sensors and reports.
         if tick.is_multiple_of(sensors::SENSOR_EVERY) {
-            let g = Ground::new(&self.map, &self.data.terrain);
+            let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
             let look = sensors::InfantryLook {
                 squads: &self.squads,
                 model: &self.data.infantry,
@@ -1540,7 +1549,13 @@ impl Sim {
                     }
                     continue;
                 }
-                gunnery::Effect::Burst { lethal_radius_m } => {
+                gunnery::Effect::Burst { lethal_radius_m, charge_kg } => {
+                    // The round's own charge if the data gives one, else scaled like a shell.
+                    let scale = match charge_kg {
+                        Some(kg) => libm::cbrt(kg / self.data.air.reference_charge_kg.get()),
+                        None => *lethal_radius_m / self.data.fires.effects.personnel_lethal_radius_m.get().max(1e-6),
+                    };
+                    self.building_hits.push((p.to, scale));
                     let thr = self.ineffective_fractions();
                     smallarms::he_burst(
                         &mut self.world,
@@ -1712,6 +1727,7 @@ impl Sim {
                 he_bursts: &mut he_bursts,
                 corridors: &corridors,
                 minefields: &mut minefields,
+                building_hits: &mut self.building_hits,
             };
             for (side, pos) in fires::step(&mut self.batteries, &mut fctx) {
                 self.sides[side.0 as usize].mark_destroyed(pos);
@@ -1726,6 +1742,7 @@ impl Sim {
                 }
             }
             self.counter_battery(tick, &volleys, &he_bursts, &mut events);
+            self.damage_buildings(&mut events);
             self.lay_minefields(&minefields);
             let decay = self.data.fires.suppression.decay_per_s.get() * DT;
             for s in self.world.suppression.iter_mut() {
@@ -1766,7 +1783,7 @@ impl Sim {
         infantry::move_squads(&mut self.world, &self.map, &self.data.terrain, &self.data.infantry, &mut events, obs);
         infantry::follow_carriers(&mut self.world);
         if self.world.tow.iter().flatten().any(|t| t.towing.is_some()) {
-            let g = Ground::new(&self.map, &self.data.terrain);
+            let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
             recovery::tow_step(&mut self.world, &g, self.data.logistics.hitch_m.get());
         }
 
@@ -1915,7 +1932,7 @@ impl Sim {
         if emissions.is_empty() {
             return;
         }
-        let g = Ground::new(&self.map, &self.data.terrain);
+        let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
         let now = tick as f64 * DT;
         for (key, side, pos, name) in emissions {
             let next = &self.df_next;
@@ -1998,7 +2015,7 @@ impl Sim {
         let pics = &self.pictures;
         self.comms
             .switch(self.time_s(), |s| pics.get(s.0 as usize).is_some_and(|p| p.live_contacts().next().is_some()));
-        let g = Ground::new(&self.map, &self.data.terrain);
+        let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
         let model = &self.data.comms;
         let above = model.jammed_above.get();
         for p in self.platoons.iter_mut() {
@@ -2036,7 +2053,7 @@ impl Sim {
         let atm = self.weather.at(self.clock_s(), &self.data.detection);
         let vis = 3.912 / atm.beta_visible.max(1e-9);
         let range = self.data.fires.burst_seen_m.get().min(vis) * atm.light.clamp(0.3, 1.0);
-        let g = Ground::new(&self.map, &self.data.terrain);
+        let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
         let n_sides = self.sides.len();
         for i in self.impacts.iter_mut().filter(|i| i.seen.is_none()) {
             let seen = (0..n_sides)
@@ -2079,7 +2096,7 @@ impl Sim {
         let atm = self.weather.at(self.clock_s(), &self.data.detection);
         let vis = 3.912 / atm.beta_visible.max(1e-9);
         let light = atm.light.clamp(0.3, 1.0);
-        let g = Ground::new(&self.map, &self.data.terrain);
+        let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
         for o in 0..self.obstacles.list.len() {
             let ob = &self.obstacles.list[o];
             let range = self.data.obstacles.kinds[ob.kind].detect_range_m.get().min(vis) * light;
@@ -2216,7 +2233,7 @@ impl Sim {
         };
         self.air.step(&mut ctx);
         if tick.is_multiple_of(sensors::SENSOR_EVERY) {
-            let g = Ground::new(&self.map, &self.data.terrain);
+            let g = Ground::new(&self.map, &self.data.terrain).with_standing_if(&self.standing);
             self.air.air_defence(&mut ctx, &g);
         }
         self.air_marks(tick, events);
@@ -3161,6 +3178,9 @@ impl Sim {
             }
             Command::OccupyBuilding { to, building } => {
                 let Some(b) = self.map.building(*building) else { return };
+                if self.world.collapsed.binary_search(building).is_ok() {
+                    return;
+                }
                 let cap = self.data.terrain.squad_capacity(b.class, b.footprint_m2 as f64, b.height_m as f64) as usize;
                 let Some(goal) = self.map.building_goal(*building) else { return };
                 let mut taken = (0..self.world.len())
@@ -3279,6 +3299,9 @@ impl Sim {
                 })
                 .collect();
             dst.collection_point = self.scenario.sides[dst.side.0 as usize].collection_point;
+            if dst.collapsed_buildings.len() != self.world.collapsed.len() {
+                dst.collapsed_buildings = self.world.collapsed.clone();
+            }
             dst.supply_points = self
                 .supply
                 .iter()
@@ -3371,6 +3394,92 @@ impl Sim {
     }
 
     /// Hash of the full simulation state (golden replay tests, desync detection).
+    /// HE bursting on buildings (TODO D4; FM 90-10-1 (1993) ch. 7): each burst adds its charge
+    /// (the artillery shell's, scaled by the cube of the radius scale) to the building it lands
+    /// on, half to one within 4 m of it; a building whose class charge is reached collapses to
+    /// rubble: lower for sight lines, not entered again, and the squads inside lose a share of
+    /// their men and are out in the open.
+    fn damage_buildings(&mut self, events: &mut Vec<Event>) {
+        let hits = std::mem::take(&mut self.building_hits);
+        if hits.is_empty() || self.map.buildings.is_empty() {
+            return;
+        }
+        let reference = self.data.air.reference_charge_kg.get();
+        let mut collapsed_now = Vec::new();
+        for (at, scale) in hits {
+            let kg = reference * scale * scale * scale;
+            let Some((id, share)) = building_near(&self.map, at, 4.0) else { continue };
+            let k = id as usize - 1;
+            let Some(b) = self.map.buildings.get(k) else { continue };
+            let Some(cd) = self.data.terrain.building(b.class).collapse.as_ref() else { continue };
+            if self.building_damage.is_empty() {
+                self.building_damage = vec![0.0; self.map.buildings.len()];
+                self.standing = vec![1.0; self.map.buildings.len()];
+            }
+            if self.standing[k] < 1.0 {
+                continue;
+            }
+            self.building_damage[k] += (kg * share) as f32;
+            if self.building_damage[k] as f64 >= cd.charge_kg.get() {
+                self.standing[k] = cd.rubble_share.get() as f32;
+                collapsed_now.push((id, cd.casualty_share.get()));
+            }
+        }
+        for (id, share) in collapsed_now {
+            self.collapse(id, share, events);
+        }
+    }
+
+    /// Bring building `id` down now (TODO D4): what enough HE does; also for tests and scripted
+    /// scenarios. The class's rubble height and casualty share apply.
+    pub fn collapse_building(&mut self, id: u32, events: &mut Vec<Event>) {
+        let Some(b) = self.map.building(id) else { return };
+        let Some(cd) = self.data.terrain.building(b.class).collapse.clone() else { return };
+        if self.building_damage.is_empty() {
+            self.building_damage = vec![0.0; self.map.buildings.len()];
+            self.standing = vec![1.0; self.map.buildings.len()];
+        }
+        let k = id as usize - 1;
+        if self.standing[k] < 1.0 {
+            return;
+        }
+        self.building_damage[k] = self.building_damage[k].max(cd.charge_kg.get() as f32);
+        self.standing[k] = cd.rubble_share.get() as f32;
+        self.collapse(id, cd.casualty_share.get(), events);
+    }
+
+    fn collapse(&mut self, id: u32, share: f64, events: &mut Vec<Event>) {
+        // Sight lines through the building have changed.
+        self.los_cache = sensors::LosCache::default();
+        let thr = self.ineffective_fractions();
+        if let Err(i) = self.world.collapsed.binary_search(&id) {
+            self.world.collapsed.insert(i, id);
+        }
+        let b = &self.map.buildings[id as usize - 1];
+        events.push(Event::BuildingCollapsed { building: id, at: [b.centroid[0] as f64, b.centroid[1] as f64] });
+        for k in 0..self.world.len() {
+            let inside =
+                self.world.squad[k].as_ref().is_some_and(|s| s.in_building == Some(id) && s.mounted_in.is_none());
+            if !inside {
+                continue;
+            }
+            let alive = self.world.alive(k);
+            let s = self.world.squad[k].as_mut().expect("checked");
+            s.in_building = None;
+            if !alive {
+                continue;
+            }
+            let lost = (s.strength as f64 * share).round() as u8;
+            let side = self.world.side[k].0 as usize;
+            infantry::casualties(&mut self.world, k, lost, None, command::CasualtyCause::Collapse, thr[side], events);
+        }
+    }
+
+    /// Share of each building's height still standing (TODO D4); empty while none is damaged.
+    pub fn building_standing(&self) -> &[f32] {
+        &self.standing
+    }
+
     pub fn state_hash(&self) -> u64 {
         let mut h = StableHasher::new();
         h.u64(self.tick);
@@ -3394,6 +3503,13 @@ impl Sim {
         }
         for s in &self.sides {
             h.u64(s.triggers.iter().filter(|t| t.fired).count() as u64);
+        }
+        // Building damage (TODO D4): only once a building has been hit, so other hashes stay.
+        if !self.building_damage.is_empty() {
+            for (d, s) in self.building_damage.iter().zip(&self.standing) {
+                h.f64(*d as f64);
+                h.f64(*s as f64);
+            }
         }
         // Weather changes (TODO J11): only with a schedule, so other hashes stay.
         if self.weather.has_changes() {
@@ -3541,7 +3657,7 @@ impl Sim {
 /// Behaviour version of the simulation. A replay records it and is only played back by a build
 /// with the same version: bump it whenever a change makes an old command log play out
 /// differently (plan M8B-INFANTRY §8, DESIGN.md §14 #29). Replays from before versioning read as 0.
-pub const SIM_VERSION: u32 = 16;
+pub const SIM_VERSION: u32 = 17;
 
 /// A recorded game: scenario id plus the external command log. Re-simulating it reproduces the
 /// game exactly (determinism), which is what the after-action review and replays rely on.
@@ -3636,4 +3752,31 @@ fn building_clutter(map: &BakedMap, radius: f64) -> Vec<u16> {
         out[x.id as usize] = n.min(u16::MAX as usize) as u16;
     }
     out
+}
+
+/// The building at `at` (share 1), else the nearest one with a cell within `r` m of it
+/// (share 0.5): (id, share of the burst's charge it takes) (TODO D4).
+fn building_near(map: &terrain::BakedMap, at: Vec2, r: f64) -> Option<(u32, f64)> {
+    let (ci, cj) = map.elevation.cell_of(at[0], at[1]);
+    let here = map.building_id.get(ci, cj);
+    if here != 0 {
+        return Some((here, 1.0));
+    }
+    let cell = map.manifest.cell_size_m;
+    let n = (r / cell).ceil() as i64;
+    let mut best: Option<(f64, u32)> = None;
+    for di in -n..=n {
+        for dj in -n..=n {
+            let (i, j) = (ci as i64 + di, cj as i64 + dj);
+            if i < 0 || j < 0 || i >= map.building_id.w as i64 || j >= map.building_id.h as i64 {
+                continue;
+            }
+            let id = map.building_id.get(i as usize, j as usize);
+            let d = ((di * di + dj * dj) as f64).sqrt() * cell;
+            if id != 0 && d <= r && best.is_none_or(|(bd, bid)| d < bd || (d == bd && id < bid)) {
+                best = Some((d, id));
+            }
+        }
+    }
+    best.map(|(_, id)| (id, 0.5))
 }

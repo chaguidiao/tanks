@@ -12,4 +12,5 @@
     dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate, notes: "Larger than a sabot: lower velocity, fin-stabilised."),
     preferred_vs: [ifv, recon, infantry, support, aircraft],
     lethal_radius_m: (value: 10.0, source: "estimate: multipurpose HEAT has a fragmenting body, smaller effect than a dedicated HE shell", confidence: estimate, notes: "Multipurpose round: crews fire it at infantry and buildings."),
+    charge_kg: (value: 1.6, source: "estimate", confidence: estimate, notes: "M830 HEAT-MP class: open accounts give a filler of the order of 1.5-2 kg; not sourced to a table."),
 )

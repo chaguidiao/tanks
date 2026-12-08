@@ -683,6 +683,7 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
                         | Event::Hit { kill: Some(_), .. }
                         | Event::Air { .. }
                         | Event::FireSupport { .. }
+                        | Event::BuildingCollapsed { .. }
                 );
             if show {
                 println!("t={:7.1}s  {e:?}", sim.time_s());

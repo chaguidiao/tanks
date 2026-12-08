@@ -420,6 +420,10 @@ pub struct AmmoDef {
     /// multipurpose rounds; plan M8B-INFANTRY §4).
     #[serde(default)]
     pub lethal_radius_m: Option<Stat<f64>>,
+    /// Explosive filler (kg): what the burst does to a building (TODO D4). None: scaled from the
+    /// artillery shell by the lethal radius.
+    #[serde(default)]
+    pub charge_kg: Option<Stat<f64>>,
     /// Command-guided round (ATGM): flies to the aim point the gunner keeps on the target, so
     /// there is no superelevation (ranging) error, no ballistic bias and no lead error; only the
     /// gunner's tracking error and the missile's own dispersion remain.

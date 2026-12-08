@@ -307,6 +307,9 @@ pub struct Ctx<'a> {
     pub corridors: &'a [(SideId, Vec2, Vec2, f64)],
     /// Out: minefields laid by scatterable-mine missions this tick (TODO D9).
     pub minefields: &'a mut Vec<Minefield>,
+    /// Out: every HE burst (point, scale of the artillery shell's radii) for building damage
+    /// (TODO D4).
+    pub building_hits: &'a mut Vec<(Vec2, f64)>,
 }
 
 /// A scatterable minefield laid by a battery: centred on the aim point `at`, across the line
@@ -519,6 +522,7 @@ pub fn air_burst(ctx: &mut Ctx, side: SideId, at: Vec2, scale: f64) -> Vec<(Side
 }
 
 fn burst(ctx: &mut Ctx, side: SideId, battery: Option<u32>, at: Vec2, scale: f64) -> Vec<(SideId, Vec2)> {
+    ctx.building_hits.push((at, scale));
     let lethal = ctx.model.effects.personnel_lethal_radius_m.get() * scale;
     if ctx.world.squad.iter().any(|s| s.is_some()) {
         let own: Vec<(usize, u8)> = (0..ctx.world.len())

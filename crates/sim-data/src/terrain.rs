@@ -102,6 +102,22 @@ pub struct BuildingTypeDef {
     pub squads_per_100m2: Stat<f64>,
     /// Most squads one building holds, however large (plan M8H1B-TOWNS §7 #5).
     pub max_squads: Stat<f64>,
+    /// Collapse under HE (TODO D4); None = the class does not collapse.
+    #[serde(default)]
+    pub collapse: Option<BuildingCollapseDef>,
+}
+
+/// A building collapses to rubble once the HE bursting on it adds up to `charge_kg` (TODO D4;
+/// FM 90-10-1 (1993) ch. 7: light buildings fall to a few rounds of artillery, masonry and
+/// concrete take many).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BuildingCollapseDef {
+    /// Explosive (kg of TNT equivalent) bursting on the building that brings it down.
+    pub charge_kg: Stat<f64>,
+    /// Height of the rubble, as a share of the building's height.
+    pub rubble_share: Stat<f64>,
+    /// Share of the men of a squad inside lost when it comes down.
+    pub casualty_share: Stat<f64>,
 }
 
 /// Foot movement for dismounted infantry planning (`data/terrain/foot.ron`, TODO H9).

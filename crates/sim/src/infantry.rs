@@ -278,6 +278,10 @@ pub fn move_squads(
 pub fn occupy_here(world: &mut World, map: &terrain::BakedMap, td: &sim_data::TerrainData, k: usize) -> bool {
     let pos = world.transform[k].pos;
     let Some(b) = map.building_at(pos[0], pos[1]) else { return false };
+    // Rubble is not occupied (TODO D4).
+    if world.collapsed.binary_search(&b.id).is_ok() {
+        return false;
+    }
     let cap = td.squad_capacity(b.class, b.footprint_m2 as f64, b.height_m as f64) as usize;
     let inside = (0..world.len())
         .filter(|&q| q != k && world.alive(q))
@@ -323,7 +327,7 @@ pub fn choose_buildings(
     let mut scored: Vec<(f64, u32, usize)> = map
         .buildings
         .iter()
-        .filter(|b| !b.entrances.is_empty() && Some(b.id) != exclude)
+        .filter(|b| !b.entrances.is_empty() && Some(b.id) != exclude && world.collapsed.binary_search(&b.id).is_err())
         .filter_map(|b| {
             let c = [b.centroid[0] as f64, b.centroid[1] as f64];
             let d = crate::dist(c, centre);

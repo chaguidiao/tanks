@@ -875,6 +875,8 @@ pub struct PerceivedWorld {
     pub supply_points: Vec<SupplyPointView>,
     /// The side's maintenance collection point, if the scenario gives one (TODO C6).
     pub collection_point: Option<Vec2>,
+    /// Buildings collapsed to rubble (TODO D4; ids as `BakedBuilding::id`): ground anyone sees.
+    pub collapsed_buildings: Vec<u32>,
     pub obstacles: Vec<ObstacleView>,
     pub impacts: Vec<ImpactView>,
     pub code_words: Vec<CodeWordView>,
@@ -908,6 +910,7 @@ impl PerceivedWorld {
             air: Vec::new(),
             supply_points: Vec::new(),
             collection_point: None,
+            collapsed_buildings: Vec::new(),
             obstacles: Vec::new(),
             impacts: Vec::new(),
             code_words: Vec::new(),

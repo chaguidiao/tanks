@@ -383,6 +383,11 @@ pub enum Event {
         side: SideId,
         at: Vec2,
     },
+    /// A building collapsed to rubble under HE (TODO D4): its id (`BakedBuilding::id`).
+    BuildingCollapsed {
+        building: u32,
+        at: Vec2,
+    },
     /// A side blew a bridge it had prepared for demolition (M8d).
     BridgeBlown {
         side: SideId,
@@ -609,6 +614,8 @@ pub enum CasualtyCause {
     HighExplosive,
     /// Riding in a carrier that was penetrated or destroyed.
     Carrier,
+    /// Inside a building that collapsed (TODO D4).
+    Collapse,
 }
 
 /// Fire-support radio traffic (ATP 3-09.42 call-for-fire sequence).

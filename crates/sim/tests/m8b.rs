@@ -592,3 +592,59 @@ fn a_narrow_sight_searches_its_sector_slowly() {
     let searched = mean_first_detection(60.0, 1000.0, true);
     assert!(searched > 2.0 * in_view, "searched {searched:.1} s vs in view {in_view:.1} s");
 }
+
+/// TODO D4 (FM 90-10-1 (1993) ch. 7): artillery on a wood-frame house brings it down; the squad
+/// inside loses men and is out in the open, the house is not entered again, and the rubble is
+/// lower for sight lines.
+#[test]
+fn shelling_brings_a_wooden_house_down_on_the_squad_inside() {
+    let ds = data();
+    let m = map_with(&ds, 200, 200, "grassland", |p| {
+        p.features.buildings.push(building(1, 390.0, 392.0, 404.0, 404.0, sim_data::BuildingClass::Wood));
+    });
+    let blue = vec![squad("A", "rifle_squad_b", [380.0, 380.0], Some("1-D"), None)];
+    let mut sc = scenario(36000, blue, vec![unit("211", "t72b", [400.0, 760.0], 180.0, None)]);
+    sc.sides[1].fire_support = vec![sim_data::BatteryAssign {
+        callsign: "ARTY 2".into(),
+        battery: "sph152_btry".into(),
+        position: [400.0, 7000.0],
+        he_rounds: Some(400),
+        smoke_rounds: None,
+        resupplies: None,
+    }];
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(SideId(1), false);
+    sim.submit_immediate(BLUE, Command::OccupyBuilding { to: sim::Addressee::Platoon(PlatoonId(1)), building: 1 });
+    run(&mut sim, 120.0);
+    assert_eq!(sim.truth().squad[0].as_ref().unwrap().in_building, Some(1));
+    let men = sim.truth().squad[0].as_ref().unwrap().strength;
+    let mut fell = None;
+    for t in 0..60 {
+        if t % 3 == 0 {
+            sim.submit_immediate(
+                SideId(1),
+                Command::CallForFire { battery: 0, at: [397.0, 398.0], kind: sim::FireKind::He, volleys: 3 },
+            );
+        }
+        for e in run(&mut sim, 60.0) {
+            if let Event::BuildingCollapsed { building, .. } = e {
+                fell = Some(building);
+            }
+        }
+        if fell.is_some() {
+            break;
+        }
+    }
+    assert_eq!(fell, Some(1), "the house came down");
+    assert!(sim.building_standing()[0] < 0.5);
+    let s = sim.truth().squad[0].as_ref().unwrap();
+    assert!(s.in_building.is_none(), "out in the open");
+    assert!(s.strength < men, "lost men: {} of {men}", s.strength);
+    assert_eq!(sim.truth().collapsed, vec![1]);
+    // Not entered again.
+    if sim.truth().alive(0) {
+        sim.submit_immediate(BLUE, Command::OccupyBuilding { to: sim::Addressee::Platoon(PlatoonId(1)), building: 1 });
+        run(&mut sim, 120.0);
+        assert!(sim.truth().squad[0].as_ref().unwrap().in_building.is_none());
+    }
+}

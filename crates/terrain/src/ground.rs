@@ -31,6 +31,11 @@ impl<'a> Ground<'a> {
         Self { map, classes, seed: map.manifest.seed, standing: None }
     }
 
+    /// With building damage if there is any (`standing` empty: the baked heights).
+    pub fn with_standing_if(self, standing: &'a [f32]) -> Self {
+        if standing.is_empty() { self } else { self.with_standing(standing) }
+    }
+
     /// The same ground with run-time building damage applied (TODO D4 prototype).
     pub fn with_standing(mut self, standing: &'a [f32]) -> Self {
         self.standing = Some(standing);

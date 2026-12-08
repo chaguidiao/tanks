@@ -80,7 +80,7 @@ fn v4_share_of_infantry_losses_from_small_arms_with_fires() {
                     match cause {
                         CasualtyCause::SmallArms => small += lost as u32,
                         CasualtyCause::HighExplosive => he += lost as u32,
-                        CasualtyCause::Carrier => other += lost as u32,
+                        CasualtyCause::Carrier | CasualtyCause::Collapse => other += lost as u32,
                     }
                 }
             }

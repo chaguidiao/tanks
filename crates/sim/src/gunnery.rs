@@ -584,7 +584,7 @@ pub enum Effect {
     /// Smoke shell: `clouds` clouds of smoke kind `kind` at the impact point.
     Smoke { kind: usize, clouds: u32 },
     /// HE fired at infantry: bursts at the impact point (plan M8B-INFANTRY §4).
-    Burst { lethal_radius_m: f64 },
+    Burst { lethal_radius_m: f64, charge_kg: Option<f64> },
 }
 
 /// A round in flight.
@@ -1059,6 +1059,7 @@ fn fire_he_at_infantry(
     let to = [tp[0] + ux * along + uy * eh, tp[1] + uy * along - ux * eh];
     world.last_fired[k] = Some(tick);
     let lethal = a.lethal_radius_m.as_ref().map_or(0.0, |x| x.get());
+    let charge_kg = a.charge_kg.as_ref().map(|x| x.get());
     Some(FireEvent {
         shooter: k,
         projectile: Projectile {
@@ -1068,7 +1069,7 @@ fn fire_he_at_infantry(
             guidance_lost: false,
             from: pos,
             to,
-            effect: Effect::Burst { lethal_radius_m: lethal },
+            effect: Effect::Burst { lethal_radius_m: lethal, charge_kg },
             threat: None,
         },
     })

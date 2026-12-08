@@ -2572,6 +2572,26 @@ impl Game {
                 f.text(&format!("MLC {:.0}", b.mlc), p[0] + 8.0, p[1] + 6.0, style::FONT_S, style::TEXT);
             }
         }
+        // Buildings collapsed to rubble (TODO D4): hatched over the footprint.
+        for &id in &pic.collapsed_buildings {
+            let Some(b) = self.sim.map().building(id) else { continue };
+            let half = (b.footprint_m2 as f64).sqrt() / 2.0;
+            let c = [b.centroid[0] as f64, b.centroid[1] as f64];
+            let p0 = cam.to_screen([c[0] - half, c[1] + half]);
+            let p1 = cam.to_screen([c[0] + half, c[1] - half]);
+            let (w, h) = (p1[0] - p0[0], p1[1] - p0[1]);
+            f.rect_lines(p0[0], p0[1], w, h, style::AMBER);
+            let n = 4;
+            for k in 1..n {
+                let t = k as f32 / n as f32;
+                f.line([p0[0] + w * t, p0[1]], [p0[0], p0[1] + h * t], 1.0, style::AMBER);
+                f.line([p1[0] - w * t, p1[1]], [p1[0], p1[1] - h * t], 1.0, style::AMBER);
+            }
+            f.line([p0[0] + w, p0[1]], [p0[0], p0[1] + h], 1.0, style::AMBER);
+            if w > 18.0 {
+                f.text("RUBBLE", p1[0] + 3.0, p0[1], style::FONT_S, style::AMBER);
+            }
+        }
         // Obstacles the side knows (M8d): its own in the friendly colour, the enemy's hostile.
         for o in &pic.obstacles {
             symbols::obstacle(f, cam, o, if o.own { style::FRIENDLY } else { style::HOSTILE });

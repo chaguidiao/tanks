@@ -12,4 +12,5 @@
     dispersion_mrad: (value: 0.7, source: "estimate", confidence: estimate),
     preferred_vs: [ifv, recon, infantry, support, aircraft],
     lethal_radius_m: (value: 20.0, source: "estimate: open descriptions of 125 mm HE-FRAG give lethal fragment effect over a radius of about 20 m", confidence: estimate, notes: "The tank round meant for infantry and soft targets."),
+    charge_kg: (value: 3.4, source: "Wikipedia, 125 mm smoothbore ammunition (3OF26 HE-FRAG: about 3.4 kg of A-IX-2)", confidence: low),
 )
