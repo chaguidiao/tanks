@@ -305,7 +305,7 @@ Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §1
 - [x] Q4 Modules (gun, sights, fire control, armour and ERA kits, smoke, powerpack) with sources; HISTORICAL / WHAT-IF; DATABASE modules tab; WORKSHOP v2. **Done 2026-11-29** for the M1 and T-72 families (`data/modules/`), DATABASE MODULES tab; other families: Q7
 - [x] Q5 What-if tools: harness library, mutual duel (I3), workshop duel test, client batch with COMPARE and CSV. **Done 2026-11-29** except the workshop duel test (to Q7): client batch on threads, baseline compare, CSV
 - [x] Q6 Arcade assists (fast reports, free time compression, full resupply, short battle) and the score summary. **Done 2026-11-29**: FAST REPORTS, FULL RESUPPLY, SHORT BATTLE (free time compression dropped: compression is already free in contact), score summary
-- [ ] Q7 Later: workshop duel test against an enemy vehicle (with I3 mutual engagement), modules for the other families (T-64/T-80, Bradley, BMP), crew quality (data multipliers, Scribner et al. 1986), new map from a recipe and seed in the setup screen (J1), DELAY and wave missions
+- [ ] Q7 Later: workshop duel test against an enemy vehicle (with I3 mutual engagement), modules for the other families (T-64/T-80, Bradley, BMP), crew quality (data multipliers, Scribner et al. 1986), new map from a recipe and seed in the setup screen (J1), DELAY and wave missions **Workshop duel done 2026-12-08 (wp/close):** DUEL OPPONENT row and DUEL (F5): a mutual duel of the configuration against the opponent at 1, 2, 3 km, 40 trials, on a thread; the duel harness moved to `analysis::duel` (shared with `tanks-headless duel`, output unchanged).
 
 ## M8k — Release and platform
 - K1 first tag and K3 version string: tracked as Z3.

@@ -3,6 +3,8 @@
 //! this code, so the numbers are the same wherever they are produced. Results read ground truth
 //! after the battle, which is allowed here as in the AAR (CLAUDE.md rule 3).
 
+pub mod duel;
+
 use std::sync::Arc;
 
 use sim::view::Condition;

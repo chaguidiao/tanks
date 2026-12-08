@@ -24,6 +24,8 @@ pub enum WField {
     Rules,
     Slot(Slot),
     Round(usize),
+    /// The enemy vehicle of the duel test (TODO Q7).
+    Opponent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +37,8 @@ pub enum WAction {
     Delete,
     New,
     Use,
+    /// Mutual duel against the opponent at 1, 2 and 3 km (TODO Q7, I3).
+    Duel,
 }
 
 pub enum Request {
@@ -60,6 +64,25 @@ pub struct Workshop {
     scroll: f32,
     status: String,
     ds: Arc<DataSet>,
+    /// Duel test (TODO Q7): the opponent, the run in progress and the last result.
+    opponent: String,
+    duel_rx: Option<std::sync::mpsc::Receiver<Result<Vec<analysis::duel::DuelRow>, String>>>,
+    duel: Option<(String, String, Vec<analysis::duel::DuelRow>)>,
+}
+
+/// Trials per range of the workshop's duel test: enough for a share to within about 0.1.
+const DUEL_TRIALS: u64 = 40;
+
+/// Vehicles a duel can be fought against: fighting vehicles in service in the year.
+fn opponents(ds: &DataSet, year: i32) -> Vec<String> {
+    let mut v: Vec<&VehicleDef> = ds
+        .vehicles
+        .iter()
+        .filter(|v| matches!(v.class, VehicleClass::Mbt | VehicleClass::Ifv))
+        .filter(|v| !v.id.contains(sim_data::CONFIG_SEP) && v.in_service.contains(year))
+        .collect();
+    v.sort_by(|a, b| (a.class as u8, &a.name).cmp(&(b.class as u8, &b.name)));
+    v.into_iter().map(|v| v.id.clone()).collect()
 }
 
 /// Fighting vehicles a configuration can start from.
@@ -84,7 +107,65 @@ impl Workshop {
             Some(b) => VehicleConfig::stock(&b, "CUSTOM"),
             None => VehicleConfig::stock(bases(&ds, year).first().map_or("m1a1", String::as_str), "CUSTOM"),
         };
-        Self { cfg, year, platoon, saved, focus: 1, scroll: 0.0, status: String::new(), ds }
+        let list = opponents(&ds, year);
+        let opponent = list.iter().find(|v| v.starts_with("t72")).or(list.first()).cloned().unwrap_or_default();
+        Self {
+            cfg,
+            year,
+            platoon,
+            saved,
+            focus: 1,
+            scroll: 0.0,
+            status: String::new(),
+            ds,
+            opponent,
+            duel_rx: None,
+            duel: None,
+        }
+    }
+
+    /// Start the duel test on a thread: the configuration against the opponent, both firing,
+    /// front on, at 1, 2 and 3 km.
+    fn start_duel(&mut self) {
+        if self.duel_rx.is_some() || self.opponent.is_empty() {
+            return;
+        }
+        let ds = self.ds.clone();
+        let p = analysis::duel::DuelParams {
+            shooter: self.cfg.id(),
+            target: self.opponent.clone(),
+            year: self.year,
+            ranges: vec![1000.0, 2000.0, 3000.0],
+            trials: DUEL_TRIALS,
+            mutual: true,
+            side_on: false,
+            configs: vec![self.cfg.clone()],
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(analysis::duel::run(&ds, &p, |_| {}));
+        });
+        self.duel_rx = Some(rx);
+        self.status = "DUEL RUNNING".into();
+    }
+
+    /// Collect a finished duel.
+    fn poll_duel(&mut self) {
+        let Some(rx) = &self.duel_rx else { return };
+        match rx.try_recv() {
+            Ok(Ok(rows)) => {
+                let name = self.ds.vehicle(&self.opponent).map_or(self.opponent.to_uppercase(), |v| v.name.clone());
+                self.duel = Some((self.cfg.id(), name, rows));
+                self.duel_rx = None;
+                self.status.clear();
+            }
+            Ok(Err(e)) => {
+                self.status = format!("DUEL FAILED: {e}");
+                self.duel_rx = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => self.duel_rx = None,
+        }
     }
 
     fn resolved(&self) -> Result<VehicleDef, String> {
@@ -121,6 +202,7 @@ impl Workshop {
         let mut v = vec![WField::Saved, WField::Base, WField::Year, WField::Name, WField::Rules];
         v.extend(self.slots().into_iter().map(WField::Slot));
         v.extend((0..self.loadable().0.len()).map(WField::Round));
+        v.push(WField::Opponent);
         v
     }
 
@@ -145,6 +227,7 @@ impl Workshop {
                 let id = self.loadable().0.get(i).cloned().unwrap_or_default();
                 self.ds.ammo(&id).map_or(id.to_uppercase(), |a| a.name.clone())
             }
+            WField::Opponent => "DUEL OPPONENT".into(),
         }
     }
 
@@ -184,6 +267,7 @@ impl Workshop {
                 let live = ds.ammo(&id).is_some_and(|a| a.in_service.contains(self.year));
                 format!("{n}{}", if live { "" } else { " · NOT IN SERVICE IN THIS YEAR" })
             }
+            WField::Opponent => ds.vehicle(&self.opponent).map_or("-".into(), |v| v.name.clone()),
         }
     }
 
@@ -198,6 +282,7 @@ impl Workshop {
             }
             WField::Slot(_) => "THE MODULE IN THIS SLOT; ITS NUMBERS COME FROM A DONOR VEHICLE FILE",
             WField::Round(_) => "ROUNDS CARRIED (SHIFT: 5 AT A TIME); THE RACKS LIMIT THE TOTAL PER CLASS",
+            WField::Opponent => "THE ENEMY VEHICLE FOR DUEL (F5): BOTH FIRE, FRONT ON, 1-3 KM, OPEN FLAT GROUND",
         }
     }
 
@@ -249,6 +334,15 @@ impl Workshop {
                 self.cfg = VehicleConfig::stock(&list[((i + d).rem_euclid(n)) as usize], &name);
             }
             WField::Year => self.year = (self.year + d).clamp(1970, 2030),
+            WField::Opponent => {
+                let list = opponents(&ds, self.year);
+                if list.is_empty() {
+                    return;
+                }
+                let n = list.len() as i32;
+                let i = list.iter().position(|v| v == &self.opponent).map_or(-1, |i| i as i32);
+                self.opponent = list[((i + d).rem_euclid(n)) as usize].clone();
+            }
             WField::Rules => {
                 self.cfg.what_if = !self.cfg.what_if;
                 // Leaving WHAT-IF drops modules that only fit there.
@@ -295,7 +389,7 @@ impl Workshop {
             if matches!(f, WField::Slot(_)) && !matches!(self.fields().get(k.wrapping_sub(1)), Some(WField::Slot(_))) {
                 y += 28.0;
             }
-            if matches!(f, WField::Round(0)) {
+            if matches!(f, WField::Round(0) | WField::Opponent) {
                 y += 28.0;
             }
             if y + ROW_H > screen[1] - 110.0 {
@@ -327,6 +421,13 @@ impl Workshop {
             ("NEW", WAction::New, "F2", true, "START AGAIN FROM THE STOCK VEHICLE"),
             ("SAVE", WAction::Save, "CTRL+S", ok, "SAVE NEXT TO THE OPTIONS FILE (CONFIGS/)"),
             ("DELETE", WAction::Delete, "DEL", saved, "DELETE THE SAVED CONFIGURATION"),
+            (
+                "DUEL",
+                WAction::Duel,
+                "F5",
+                ok && self.duel_rx.is_none() && !self.opponent.is_empty(),
+                "BOTH FIRING, FRONT ON, AT 1, 2 AND 3 KM: WHO KNOCKS OUT THE OTHER FIRST (40 TRIALS EACH)",
+            ),
         ];
         if self.platoon.is_some() {
             items.push(("USE IN PLATOON", WAction::Use, "ENTER", ok, "SAVE AND FIELD IT IN THE PLATOON"));
@@ -341,6 +442,7 @@ impl Workshop {
     }
 
     pub fn update(&mut self, inp: &Input) -> Option<Request> {
+        self.poll_duel();
         let fields = self.fields();
         self.focus = self.focus.min(fields.len().saturating_sub(1));
         let f = fields.get(self.focus).copied().unwrap_or(WField::Base);
@@ -389,6 +491,9 @@ impl Workshop {
         if inp.hit(Key::F(2)) {
             a = Some(WAction::New);
         }
+        if inp.hit(Key::F(5)) {
+            a = Some(WAction::Duel);
+        }
         if inp.ctrl && inp.hit(Key::Char('s')) {
             a = Some(WAction::Save);
         }
@@ -423,6 +528,7 @@ impl Workshop {
                 }
             }
             WAction::Back => return Some(Request::Back),
+            WAction::Duel => self.start_duel(),
             WAction::New => {
                 let base = self.cfg.base.clone();
                 self.cfg = VehicleConfig::stock(&base, "CUSTOM");
@@ -512,6 +618,20 @@ impl Workshop {
                 v.in_service.from
             )),
             _ => {}
+        }
+        // The last duel test, if it is of this configuration.
+        if let Some((id, name, rows)) = &self.duel
+            && *id == self.cfg.id()
+        {
+            let cells: Vec<String> = rows
+                .iter()
+                .map(|r| {
+                    format!("{:.0} KM {:.0}/{:.0}", r.range_m / 1000.0, r.shooter_wins * 100.0, r.target_wins * 100.0)
+                })
+                .collect();
+            info.push(format!("DUEL VS {name}, % WON/LOST OF {DUEL_TRIALS}: {}", cells.join(" · ")));
+        } else if self.duel_rx.is_some() {
+            info.push("DUEL RUNNING...".into());
         }
         let mut y = screen[1] - 110.0;
         for l in info.iter().rev() {

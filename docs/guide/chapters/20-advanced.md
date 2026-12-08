@@ -714,6 +714,7 @@ Batches answer questions like "does Kontakt-5 class armour change how a 1993 M1A
 | **FITS** | **HISTORICAL**: only what the sources show fitted to this vehicle. **WHAT-IF**: also fits the data explains as plausible (each says why in the database's **MODULES** tab) |
 | **MAIN GUN**, **SIGHTS**, **FIRE CONTROL**, **ARMOUR**, **ERA**, **POWERPACK** | The module in each slot. **STOCK** is the vehicle as built |
 | Round rows | How many of each round the gun takes; <kbd>Shift</kbd> steps by five. The racks limit the total (the **RACKS** line) |
+| **DUEL OPPONENT** | An enemy vehicle in service that year. **DUEL** (<kbd>F5</kbd>) puts your configuration against it on open, flat ground, front on, both crews firing, 40 times at each of 1, 2 and 3 km; the line under the rows reads `1 KM 80/20` for 80 % won and 20 % lost (the rest: neither knocked out in two minutes) |
 
 A module is not invented data: it is a slot taken from another vehicle's file (the M1A1's 120 mm gun, the T-90A's Kontakt-5 class ERA), with its sources. Only its installed mass is new, and it changes the vehicle's weight and so its power-to-weight, ground pressure and bridge load class. Dates are never stretched: a module or round not yet in service in the year is not carried, and a configuration is in service only when its base and every module are. Use the side's **TECH YEAR** for anachronisms.
 

@@ -812,46 +812,26 @@ fn airdef(ds: &DataSet, a: &Args) -> Result<(), String> {
 
 fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
     use std::fmt::Write as _;
-    use std::sync::Arc;
 
-    use sim::view::{Condition, WeaponsStatus};
-    use sim::{Addressee, Command, EntityId, Event, SideId, Sim};
-    use sim_data::{MapRef, ScenarioDef, SideDef, UnitDef};
-    use terrain::mobility::MobilityClass;
-    use terrain::{AuthoringPackage, MapManifest};
-
-    let shooter = a.get("--shooter").unwrap_or("m1a1").to_owned();
-    let target = a.get("--target").unwrap_or("t72b").to_owned();
-    let trials: u64 = a.get("--trials").unwrap_or("200").parse().map_err(|_| "bad --trials")?;
     let ranges: Vec<f64> = a
         .get("--ranges")
         .unwrap_or("500,1000,1500,2000,2500,3000,3500")
         .split(',')
         .map(|r| r.trim().parse::<f64>().map_err(|_| format!("bad range '{r}'")))
         .collect::<Result<_, _>>()?;
-    let side_on = a.get("--aspect") == Some("side");
     // Mutual engagement (TODO I3): the target fights back; the CSV adds who kills first.
     let mutual = a.0.iter().any(|x| x == "--mutual");
-    // A squad shooter (plan M8B-AT-TEAMS §10.5): its launchers, set up, ambush sprung.
-    let squad_shooter = ds.squad(&shooter).is_some();
-    let year: i32 = a.get("--year").unwrap_or("1990").parse().map_err(|_| "bad --year")?;
-    let max_r = ranges.iter().copied().fold(0.0, f64::max);
-    let h_cells = ((max_r + 800.0) / 4.0) as usize;
-    let m = MapManifest {
-        id: "duel".into(),
-        name: "duel".into(),
-        width_cells: 200,
-        height_cells: h_cells,
-        cell_size_m: 4.0,
-        seed: 1,
-        recipe: None,
+    let p = analysis::duel::DuelParams {
+        shooter: a.get("--shooter").unwrap_or("m1a1").to_owned(),
+        target: a.get("--target").unwrap_or("t72b").to_owned(),
+        year: a.get("--year").unwrap_or("1990").parse().map_err(|_| "bad --year")?,
+        ranges,
+        trials: a.get("--trials").unwrap_or("200").parse().map_err(|_| "bad --trials")?,
+        mutual,
+        side_on: a.get("--aspect") == Some("side"),
+        configs: Vec::new(),
     };
-    let mut pkg = AuthoringPackage::new_flat(m, 100.0);
-    pkg.landcover.data.fill(ds.terrain.landcover_id("road").ok_or("no road class")?); // no micro-relief
-    let classes: Vec<MobilityClass> = terrain::mobility::all_classes(ds);
-    let map = Arc::new(terrain::bake(&pkg, &ds.terrain, &classes));
-    let data = Arc::new(ds.clone());
-
+    let rows = analysis::duel::run(ds, &p, |_| {})?;
     let mut csv = String::from(
         "range_m,trials,mean_detect_s,mean_first_shot_s,ph_first_round,ph_all_rounds,p_pen_given_hit,kill_within_120s,mean_time_to_kill_s,mean_rounds_to_kill",
     );
@@ -860,186 +840,29 @@ fn duel(ds: &DataSet, a: &Args) -> Result<(), String> {
     } else {
         "\n"
     });
-    for &r in &ranges {
-        let (mut det, mut det_n, mut first, mut first_n) = (0.0, 0, 0.0, 0);
-        let (mut fr_hit, mut fr_n, mut hits, mut shots, mut pens) = (0, 0, 0, 0, 0);
-        let (mut kills, mut ttk, mut rtk) = (0, 0.0, 0.0);
-        let (mut a_wins, mut b_wins, mut neither, mut b_kills, mut b_ttk) = (0, 0, 0, 0, 0.0);
-        for trial in 0..trials {
-            let sc = ScenarioDef {
-                id: "duel".into(),
-                name: "duel".into(),
-                date: (year, 6, 1),
-                start_time_s: 10 * 3600,
-                map: MapRef { id: "duel".into(), recipe: String::new(), seed: 1, size_m: 0.0 },
-                seed: trial + 1,
-                sides: vec![
-                    SideDef {
-                        name: "A".into(),
-                        doctrine: "western-combined".into(),
-                        tech_year: None,
-                        units: vec![UnitDef {
-                            callsign: "S".into(),
-                            vehicle: if squad_shooter { String::new() } else { shooter.clone() },
-                            position: [400.0, 200.0],
-                            heading_deg: 0.0,
-                            platoon: None,
-                            squad: squad_shooter.then(|| shooter.clone()),
-                            mounted_in: None,
-                            cargo: None,
-                            ammo_fraction: None,
-                            fuel_fraction: None,
-                            kit: None,
-                        }],
-                        ai: None,
-                        fire_support: vec![],
-                        supply_points: vec![],
-                        collection_point: None,
-                        obstacles: vec![],
-                        demolitions: vec![],
-                        jammers: vec![],
-                        radars: Vec::new(),
-                        air_support: vec![],
-                    },
-                    SideDef {
-                        name: "B".into(),
-                        doctrine: "generic-opfor".into(),
-                        tech_year: None,
-                        units: vec![UnitDef {
-                            callsign: "T".into(),
-                            vehicle: target.clone(),
-                            position: [400.0, 200.0 + r],
-                            heading_deg: if side_on { 90.0 } else { 180.0 },
-                            platoon: None,
-                            squad: None,
-                            mounted_in: None,
-                            cargo: None,
-                            ammo_fraction: None,
-                            fuel_fraction: None,
-                            kit: None,
-                        }],
-                        ai: None,
-                        fire_support: vec![],
-                        supply_points: vec![],
-                        collection_point: None,
-                        obstacles: vec![],
-                        demolitions: vec![],
-                        jammers: vec![],
-                        radars: Vec::new(),
-                        air_support: vec![],
-                    },
-                ],
-                objectives: vec![],
-                victory: None,
-                weather: Default::default(),
-                briefing: None,
-                logistics: vec![],
-                assists: Default::default(),
-                realism: Default::default(),
-                campaign: None,
-                configs: Vec::new(),
-                generated: None,
-            };
-            let mut sim = Sim::new(&sc, data.clone(), map.clone())?;
-            if !mutual {
-                sim.submit_immediate(
-                    SideId(1),
-                    Command::WeaponsControl { to: Addressee::Unit(EntityId(2)), status: WeaponsStatus::Hold },
-                );
-            }
-            if let Some(s) = sim.truth_mut().squad[0].as_mut() {
-                s.sprung = true;
-                s.halted_s = 1000.0;
-                for w in s.weapons.iter_mut() {
-                    w.bursts = 0; // launchers only
-                }
-            }
-            let mut seen = false;
-            let mut rounds = 0;
-            let mut results = 0;
-            for _ in 0..(120 * sim::TICK_HZ) {
-                for e in sim.step() {
-                    match e {
-                        Event::Fired { unit: EntityId(1), .. } => {
-                            if rounds == 0 {
-                                first += sim.time_s();
-                                first_n += 1;
-                            }
-                            rounds += 1;
-                        }
-                        Event::ShotResult { unit: EntityId(1), hit, .. } => {
-                            shots += 1;
-                            results += 1;
-                            if hit {
-                                hits += 1;
-                            }
-                            if results == 1 {
-                                fr_n += 1;
-                                if hit {
-                                    fr_hit += 1;
-                                }
-                            }
-                        }
-                        Event::Hit { unit: EntityId(2), penetrated, .. } if penetrated => pens += 1,
-                        _ => {}
-                    }
-                }
-                if !seen && !sim.perceived(SideId(0)).contacts.is_empty() {
-                    seen = true;
-                    det += sim.time_s();
-                    det_n += 1;
-                }
-                let out =
-                    |k: usize| matches!(sim.truth().condition[k], Condition::Destroyed | Condition::FirepowerKill);
-                // Mutual: the first side to put the other out of the fight wins the trial.
-                if mutual && out(0) && !out(1) {
-                    b_wins += 1;
-                    b_kills += 1;
-                    b_ttk += sim.time_s();
-                    break;
-                }
-                if out(1) {
-                    kills += 1;
-                    ttk += sim.time_s();
-                    rtk += rounds as f64;
-                    if mutual {
-                        a_wins += 1;
-                    }
-                    break;
-                }
-            }
-            if mutual
-                && !matches!(sim.truth().condition[1], Condition::Destroyed | Condition::FirepowerKill)
-                && !matches!(sim.truth().condition[0], Condition::Destroyed | Condition::FirepowerKill)
-            {
-                neither += 1;
-            }
-        }
-        let div = |a: f64, b: usize| if b > 0 { a / b as f64 } else { f64::NAN };
-        let _ = writeln!(
+    for r in &rows {
+        let _ = write!(
             csv,
-            "{r:.0},{trials},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.1},{:.2}",
-            div(det, det_n),
-            div(first, first_n),
-            div(fr_hit as f64, fr_n),
-            div(hits as f64, shots),
-            div(pens as f64, hits),
-            kills as f64 / trials as f64,
-            div(ttk, kills),
-            div(rtk, kills)
+            "{:.0},{},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.1},{:.2}",
+            r.range_m,
+            r.trials,
+            r.mean_detect_s,
+            r.mean_first_shot_s,
+            r.ph_first_round,
+            r.ph_all_rounds,
+            r.p_pen_given_hit,
+            r.kill_within_120s,
+            r.mean_time_to_kill_s,
+            r.mean_rounds_to_kill
         );
         if mutual {
-            csv.pop();
-            let _ = writeln!(
+            let _ = write!(
                 csv,
                 ",{:.3},{:.3},{:.3},{:.3},{:.1}",
-                a_wins as f64 / trials as f64,
-                b_wins as f64 / trials as f64,
-                neither as f64 / trials as f64,
-                b_kills as f64 / trials as f64,
-                div(b_ttk, b_kills)
+                r.shooter_wins, r.target_wins, r.both_survive, r.target_wins, r.mean_target_time_to_kill_s
             );
         }
+        csv.push('\n');
     }
     match a.get("--out") {
         Some(p) => {
