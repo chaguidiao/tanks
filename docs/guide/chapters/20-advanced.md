@@ -247,6 +247,8 @@ Squads move on foot: slowly, through woods and over ground no vehicle can cross,
 
 Select squads and press **OCCUPY BLDG** (<kbd>B</kbd>), then click a house, or simply right-click a house. The squads go in by its doors, as many as its floor area holds, at most four. Inside, they are seen and engaged only through the wall facing the enemy, from the upper floor, and they are protected by the building's class: a timber house stops little, a masonry house stops machine-gun fire and needs HE to clear. The plan action **OCCUPY BUILDINGS FACING...** lets the squads pick the houses that cover a direction themselves: masonry, upper floors and the forward houses first, one squad per house.
 
+HE wears buildings down. Each artillery burst or main-gun HE round on a house adds to its damage, and once a timber house, then a masonry one, has taken enough it **collapses**: the squads inside take losses and are out in the open, and the footprint is drawn hatched and labelled **RUBBLE**. Rubble is lower than the house was, so it no longer hides what stands behind it, and no squad can occupy it. Heavy tanks (30 t and more) can also **push through** a wooden house or shed at a crawl, bringing it down as they enter, at some risk of throwing a track; masonry houses stop every vehicle.
+
 ## Postures and fire
 
 A squad is **moving**, **halted** or **dug in** (after a few minutes in place, or at once in a building). Each posture is smaller and harder to find than the last; tall crops in summer hide a halted squad too. Under fire a squad runs the **react to contact** drill: it stops, takes cover and continues once it is quiet.

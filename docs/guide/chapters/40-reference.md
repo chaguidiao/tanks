@@ -83,7 +83,6 @@
 <dt>Mission command</dt><dd>Command by intent, with initiative left to subordinates.</dd>
 <dt>M-kill (mobility kill)</dt><dd>A vehicle that can't move but may still fire.</dd>
 <dt>MLC (military load class)</dt><dd>A bridge's or vehicle's weight class (for tracked vehicles about the weight in short tons). A tank heavier than a bridge's class does not plan over it. Unmarked bridges take their class from the road: main roads and town streets 80 (every tank), secondary roads 50 (IFVs and T-72-class tanks, not M1 or Leopard 2), tracks 30.</dd>
-<dt>Season</dt><dd>The scenario's month sets the water level (high in late winter and spring, low in late summer, so a stream fordable in August may not be in March) and the ice on rivers. Ice carries a load by its thickness squared: a soldier needs about 6 cm, an IFV about 60 cm, a main battle tank over a metre. A scenario can set a cold spell or a flood.</dd>
 <dt>Multispectral smoke</dt><dd>Smoke that also blocks thermal sights.</dd>
 <dt>Objective (OBJ)</dt><dd>An area to seize, hold or watch.</dd>
 <dt>Obstacle</dt><dd>Anything built or placed to stop, slow or turn the enemy: ditches, wire, abatis, dragon's teeth, minefields, a blown bridge. Meant to be covered by fire.</dd>
@@ -98,7 +97,9 @@
 <dt>RHA</dt><dd>Rolled homogeneous armour: the steel used as the yardstick for penetration and protection (mm RHA).</dd>
 <dt>ROGER, OUT</dt><dd>"Received and understood; end of transmission."</dd>
 <dt>RPG</dt><dd>A shoulder-fired anti-tank rocket launcher carried by an infantry squad. Short range, deadly to a tank from the side.</dd>
+<dt>Rubble</dt><dd>What is left of a building brought down by HE or pushed over by a tank. Lower than the house, so it blocks less sight; squads cannot occupy it. Drawn hatched on the map.</dd>
 <dt>Sabot</dt><dd>See APFSDS.</dd>
+<dt>Season</dt><dd>The scenario's month sets the water level (high in late winter and spring, low in late summer, so a stream fordable in August may not be in March) and the ice on rivers. Ice carries a load by its thickness squared: a soldier needs about 6 cm, an IFV about 60 cm, a main battle tank over a metre. A scenario can set a cold spell or a flood.</dd>
 <dt>Section</dt><dd>Two vehicles: a leader and a wingman.</dd>
 <dt>Sector of fire</dt><dd>The area a weapon or unit is responsible for covering.</dd>
 <dt>SET</dt><dd>In position and ready.</dd>
