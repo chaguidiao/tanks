@@ -206,6 +206,7 @@ impl AircraftDef {
                 reload_s: self.reload_s.clone(),
                 turret_traverse_rad_s: self.turret_traverse_rad_s.clone(),
                 max_engagement_range_m: self.max_engagement_range_m.clone(),
+                vehicle_range_m: None,
             },
             armour: ArmourDef {
                 ce_factor: na(1.0),

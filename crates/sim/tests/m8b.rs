@@ -679,3 +679,58 @@ fn a_tank_pushes_through_a_wooden_shed_but_not_a_masonry_house() {
         assert_eq!(inside, falls, "{class:?}: {:?}", sim.truth().transform[0].pos);
     }
 }
+
+/// TODO D13c (FM 5-34: the CEV's 165 mm demolition gun is for obstacles, bunkers and buildings):
+/// an M728 facing a squad in a wooden house and a tank in the open at similar range fires its
+/// HEP at the house, never at the tank, and brings the house down.
+#[test]
+fn the_cev_demolition_gun_fires_at_the_house_not_the_tank() {
+    let ds = data();
+    let m = map_with(&ds, 200, 200, "grassland", |p| {
+        p.features.buildings.push(building(1, 390.0, 392.0, 404.0, 404.0, sim_data::BuildingClass::Wood));
+    });
+    let blue = vec![unit("1-1", "m728", [400.0, 180.0], 0.0, Some("1"))];
+    let red = vec![
+        unit("211", "t72b", [620.0, 400.0], 270.0, Some("21")),
+        squad("A", "mr_squad", [397.0, 398.0], Some("2-D"), None),
+    ];
+    let mut sc = scenario(36000, blue, red);
+    sc.date = (1990, 6, 1);
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(BLUE, false);
+    sim.set_ai_enabled(SideId(1), false);
+    let w = sim.truth();
+    let tank = (0..w.len()).find(|&k| w.side[k] == SideId(1) && w.squad[k].is_none()).unwrap();
+    let sq = (0..w.len()).find(|&k| w.squad[k].is_some()).unwrap();
+    let (tank_id, tank_pos) = (w.id[tank], w.transform[tank].pos);
+    let sq_platoon = sim.perceived(SideId(1)).platoons.iter().find(|p| p.callsign == "2-D").unwrap().id;
+    sim.submit_immediate(
+        SideId(1),
+        Command::WeaponsControl { to: sim::Addressee::Unit(tank_id), status: sim::view::WeaponsStatus::Hold },
+    );
+    sim.submit_immediate(
+        SideId(1),
+        Command::WeaponsControl { to: sim::Addressee::Platoon(sq_platoon), status: sim::view::WeaponsStatus::Hold },
+    );
+    run(&mut sim, 1.0);
+    assert_eq!(sim.truth().squad[sq].as_ref().unwrap().in_building, Some(1));
+    sim.submit_immediate(
+        SideId(1),
+        Command::WeaponsControl { to: sim::Addressee::Platoon(sq_platoon), status: sim::view::WeaponsStatus::Free },
+    );
+    let d = |a: [f64; 2], b: [f64; 2]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt();
+    let (mut at_house, mut at_tank, mut fell) = (0, 0, false);
+    for _ in 0..20 {
+        for e in run(&mut sim, 30.0) {
+            match e {
+                Event::Fired { to, .. } if to[1] < 600.0 && d(to, tank_pos) < 60.0 => at_tank += 1,
+                Event::Fired { from, to, .. } if from[1] < 250.0 && d(to, [397.0, 398.0]) < 60.0 => at_house += 1,
+                Event::BuildingCollapsed { building: 1, .. } => fell = true,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(at_tank, 0, "never at the tank");
+    assert!(at_house > 0, "the demolition gun fired at the house");
+    assert!(fell, "the house came down after {at_house} rounds");
+}

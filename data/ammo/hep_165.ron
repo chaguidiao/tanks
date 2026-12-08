@@ -1,0 +1,20 @@
+// 165 mm high-explosive plastic demolition round mirroring the M123A1, fired by the M728 CEV's
+// M135 demolition gun (TODO D13c). A large, slow round for bunkers, walls and buildings at short
+// range, not for fighting armour. Open-source summaries only; most values are estimates.
+(
+    id: "hep_165",
+    name: "HEP M123A1",
+    mirrors: "M123A1",
+    kind: he_frag,
+    in_service: (from: 1965),
+    muzzle_velocity_mps: (value: 259.0, source: "open-source summaries (M728 CEV, M135 gun): about 259 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 25.0, source: "estimate", confidence: estimate, notes: "A heavy, blunt shell at low velocity loses little speed over its short range."),
+    flat_penetration_mm: (value: 100.0, source: "estimate", confidence: estimate,
+        notes: "Not penetration in the KE sense: the squashed charge spalls thin armour; the round is not used against vehicles (the M728's vehicle_range_m is 0)."),
+    dispersion_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "Low-velocity round with a long time of flight."),
+    max_range_m: (value: 925.0, source: "open-source summaries (M728 CEV): effective range of the demolition gun about 925 m", confidence: low),
+    preferred_vs: [infantry, support],
+    lethal_radius_m: (value: 25.0, source: "estimate", confidence: estimate, notes: "Blast of a filler several times a tank HE round's; fragments are fewer than HE-FRAG's (thin-walled shell)."),
+    charge_kg: (value: 13.0, source: "estimate", confidence: estimate,
+        notes: "Open-source summaries give a projectile of about 30 kg with a large plastic-explosive filler; HEP shells carry close to half their weight in filler."),
+)

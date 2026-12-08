@@ -239,6 +239,10 @@ pub struct ArmamentDef {
     pub turret_traverse_rad_s: Stat<f64>,
     /// Maximum range the crew will engage at (m).
     pub max_engagement_range_m: Stat<f64>,
+    /// Range out to which the crew engages vehicles (m; TODO D13c); none = as any target. A
+    /// demolition gun (0) fires at troops and the buildings they hold, never at vehicles.
+    #[serde(default)]
+    pub vehicle_range_m: Option<Stat<f64>>,
 }
 
 /// Line-of-sight RHA equivalence against KE at normal attack on each face (mm).

@@ -1,7 +1,8 @@
 // Blue combat engineer vehicle mirroring the M728 CEV (M60A1 hull, M9 dozer blade, 165 mm M135
-// demolition gun, boom). TODO D9: its blade is the kit cev_blade_b (obstacles.ron); the
-// demolition gun and machine guns are left out, as the recovery vehicles' weapons are (it
-// fights obstacles, not tanks). Mobility after the M88A1 file (same running gear and engine).
+// demolition gun, boom). TODO D9: its blade is the kit cev_blade_b (obstacles.ron). TODO D13c:
+// the 165 mm demolition gun fires HEP at troops and the buildings they hold, never at vehicles
+// (vehicle_range_m 0; FM 5-34: a demolition weapon for obstacles, bunkers and buildings). The
+// machine guns are left out. Mobility after the M88A1 file (same running gear and engine).
 (
     id: "m728",
     name: "M728 CEV",
@@ -37,32 +38,38 @@
         fuel_per_kwh_l: (value: 0.3, source: "estimate", confidence: estimate, notes: "Air-cooled V12 diesel, about 250 g/kWh at density 0.84 kg/L."),
     ),
     gun: (
-        depression_rad: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        elevation_rad: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
+        depression_rad: (value: -0.1745, source: "estimate: as the M60A1 turret it is built on (-10 deg)", confidence: estimate),
+        elevation_rad: (value: 0.3491, source: "estimate: as the M60A1 turret (+20 deg)", confidence: estimate),
     ),
     crew: 4,
     sensors: [
         (name: "COMMANDER (CUPOLA/PERISCOPES)", kind: optical, in_service: (from: 1965),
             cycles_per_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "Unaided eyes and unity periscopes, as a tank commander.")),
+        (name: "GUNNER DAY SIGHT", kind: optical, in_service: (from: 1965),
+            field_of_view_deg: (value: 8.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 6.0, source: "estimate", confidence: estimate, notes: "A low-power telescope for a short-range demolition gun; below a tank's 8-10x sight.")),
     ],
     fire_control: (
         laser_rangefinder: false,
-        laser_range_error_m: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        estimated_range_error_fraction: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        ballistic_error_mrad: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        aim_error_mrad: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        moving_error_mrad: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        lead_error_fraction: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        lay_time_s: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        lase_time_s: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
+        laser_range_error_m: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no rangefinder."),
+        estimated_range_error_fraction: (value: 0.1, source: "Ogorkiewicz (1991), stadiametric ranging", confidence: estimate),
+        ballistic_error_mrad: (value: 0.5, source: "estimate", confidence: estimate, notes: "A simple sight for a low-velocity gun."),
+        aim_error_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+        moving_error_mrad: (value: 3.0, source: "estimate", confidence: estimate, notes: "Unstabilised: fires from the halt."),
+        lead_error_fraction: (value: 0.3, source: "estimate", confidence: estimate),
+        lay_time_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "Manual laying for range on a slow round with a high trajectory."),
+        lase_time_s: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no rangefinder."),
     ),
     armament: (
-        gun: "NONE",
-        load: [],
+        gun: "165 MM DEMOLITION GUN M135",
+        // 18 rounds: open-source summaries (low).
+        load: [(ammo: "hep_165", count: 18)],
         autoloader: false,
-        reload_s: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        turret_traverse_rad_s: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
-        max_engagement_range_m: (value: 0.0, source: "estimate", confidence: estimate, notes: "Unused: no weapons."),
+        reload_s: (value: 15.0, source: "estimate", confidence: estimate, notes: "A loader handling a 30 kg round in an M60 turret."),
+        turret_traverse_rad_s: (value: 0.3, source: "estimate: hydraulic traverse of the M60A1 turret, slower with the boom", confidence: estimate),
+        max_engagement_range_m: (value: 925.0, source: "open-source summaries (M728 CEV): effective range of the demolition gun about 925 m", confidence: low),
+        vehicle_range_m: (value: 0.0, source: "FM 5-34 (Engineer Field Data): the M135 is a demolition weapon for obstacles, bunkers and buildings", confidence: low,
+            notes: "The crew does not take on armour with it."),
     ),
     armour: (
         ce_factor: (value: 1.0, source: "estimate", confidence: estimate, notes: "Plain cast and rolled steel."),

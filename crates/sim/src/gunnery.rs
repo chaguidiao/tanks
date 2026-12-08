@@ -854,6 +854,9 @@ pub fn step(
                 .map(|li| ammo[loadouts[vi][li]].max_range_m.as_ref().map_or(crew_max, |m| m.get()).min(crew_max))
                 .fold(max_range, f64::max)
         });
+        // A demolition gun is not an anti-armour weapon (TODO D13c; FM 5-34): vehicles only
+        // inside the armament's vehicle range, if it has one.
+        let reach = def.armament.vehicle_range_m.as_ref().map_or(reach, |v| v.get().min(reach));
         let target = if tick.is_multiple_of(crate::VEHICLE_AI_EVERY)
             || world.gun[k].as_ref().is_some_and(|g| g.target.is_none())
         {
