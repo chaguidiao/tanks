@@ -26,7 +26,7 @@ The user asked Claude to close every open item except multiplayer (V2); plan in 
 4. N4 internal component model and spall (open; the largest sim item left, needs a plan first).
 5. V1 follow-ups noted on the item (enemy force persistence, per-platoon crew levels, choice of the next battle) if wanted.
 
-**User only:** QB-H (hand play), then the major release's version, tag and push.
+**User only:** the major release's version, tag and push (QB-H done 2026-12-08).
 
 Working notes: two opus agents in parallel hit the 5-hour usage limit every 3-5 hours; agents resumed with SendMessage keep their context. Disk: each worktree's debug `target/` reaches 25-40 GB; delete it on merge (CLAUDE.md). A safety filter stopped one sonnet client agent on targeting wording; prompts are now framed in game terms (CLAUDE.md).
 
@@ -300,7 +300,7 @@ Run alongside the capability phases: each phase ends with at least one scenario 
 - [x] J7 Localisation-ready strings — §11. **Done 2026-12-07 (wp/client3), approach:** a string table `data/lang/en.ron` (id → text, `{name}` placeholders) built into the client, `lang::t(id)` / `lang::f(id, args)`; a translation would be `data/lang/<code>.ron` chosen with `TANKS_LANG` (none ships, English only). Moved so far: title, main menu with tips, scenario lists, loading. Tests: every id used in the source is in the table; texts are upper case. Rule from now on: new screens put their text in the table; the rest moves screen by screen when touched (radio lines are templates with placeholders, the same shape) (§14 #74)
 
 ## QB — Quick battle and vehicle workshop
-- [ ] QB-H (2026-11-29) Hand play of QUICK BATTLE, WORKSHOP and RUN BATCH by the user before 0.1.4 (release scope rule)
+- [x] QB-H (2026-11-29) Hand play of QUICK BATTLE, WORKSHOP and RUN BATCH by the user before 0.1.4 (release scope rule) **Done 2026-12-08: the user hand-played it ("the hand play looks good").**
 Plan: `docs/plans/QB-QUICK-BATTLE-WORKSHOP.md` (agreed 2026-11-29, DESIGN.md §14 #42; target release 0.1.4 with K5). Folds in J1 (map preview), I3 (mutual duel) and the batch use of F3.
 - [x] Q1 Battle generator: `battlegen` crate, `BattleParams`, `orbat.ron` per doctrine pack, placement (axis, objective, BPs, axes, units), both `AiPlan`s, briefing, `validate_scenario` in `sim-data`, `tanks-headless battle`. **Done 2026-11-29** (DESIGN.md §13.1 QB): `battlegen`, `analysis`, `tanks-headless battle`; tests on the three maps
 - [x] Q2 QUICK BATTLE screen: rows, locks, randomise, battle code, map preview, SAVE AS SCENARIO, REMATCH; `Replay` embeds the generated `ScenarioDef`. **Done 2026-11-29**: setup screen with background preview, SAVE SCENARIO, REMATCH / NEW SEED / SETUP, replays with the scenario
