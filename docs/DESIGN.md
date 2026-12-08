@@ -534,7 +534,7 @@ Sparse: radio clicks, squelch, terse synthesised or recorded callouts (optional)
 | M8 | v1.x | Real-world import (DEM/OSM), resupply, **Tier 2** (§13.2) |
 | M9 | v1.5 | **Tier 3** (§13.2): speculative systems as data/era packs |
 
-### 13.1 Implementation status (2026-10-11, last updated 2026-10-31)
+### 13.1 Implementation status (2026-10-11, last updated 2026-12-08)
 
 **Open work:** the "Deferred" columns and notes below are history; the live, consolidated list of everything not yet done is `docs/TODO.md`.
 

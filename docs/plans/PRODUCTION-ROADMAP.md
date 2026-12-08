@@ -1,6 +1,6 @@
 # Production roadmap: from 0.1.4 to 1.0
 
-Status: **2026-12-06, agreed** (the user handed the lead to Claude: "bring the game all the way to M9, a production-quality release; take the lead, including the final art style"). This file holds the order of work and the calls made under that mandate; item detail stays in `docs/TODO.md` and the phase plans.
+Status: **2026-12-06, agreed** (the user handed the lead to Claude: "bring the game all the way to M9, a production-quality release; take the lead, including the final art style"). This file holds the order of work and the calls made under that mandate; item detail stays in `docs/TODO.md` and the phase plans. **2026-12-08:** the user dropped 0.1.4; the next release is a major one cut after the closing pass (call 4 below is superseded for 0.1.4 and 0.2.0). Where the closing pass stands: `docs/TODO.md` "Closing pass: status at handoff".
 
 ## Calls made under the mandate (2026-12-06)
 
@@ -47,4 +47,4 @@ The user asked Claude to take the lead and close every open TODO item except mul
 | 2 | later branches | G1–G7; AIR AS1–AS8; N4, D4; content and campaign (I2, I3, I6, Q7, V1, V4, N7) |
 | 3 | later branches | J6, J7, J11, N3, N5; docs pass; K5 checklist up to the tag |
 
-Items that only the user can close: QB-H (hand play) and the 0.1.4 tag and push (K5). An item may also be closed by a recorded decision not to build it (as F6), with the reason in the TODO.
+Items that only the user can close: QB-H (hand play) and the major release's tag and push (K5 closed: no 0.1.4). An item may also be closed by a recorded decision not to build it (as F6), with the reason in the TODO.
