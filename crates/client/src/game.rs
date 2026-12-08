@@ -38,6 +38,7 @@ mod planedit;
 mod playbook;
 mod posture;
 mod refs;
+mod typed;
 use ctx::{MenuTarget, Rmb};
 use planedit::{EtaCache, Pick, PlanDraft};
 use posture::{Posture, Scope};
@@ -355,6 +356,8 @@ pub struct Game {
     pub order_mode: OrderMode,
     pub recorder: Recorder,
     pub aar: Option<AarView>,
+    /// The typed order line (TODO G7), while open (`/`).
+    typed: Option<crate::hud::TextField>,
     /// Opened from a replay file (TODO J6): whether the re-simulation reproduced its end state.
     pub replayed: Option<bool>,
     counts: [u32; 3],
@@ -452,6 +455,7 @@ impl Game {
             order_mode: OrderMode::Now,
             recorder: Recorder::default(),
             aar: None,
+            typed: None,
             replayed: None,
             counts: [0; 3],
             pending_formation: Vec::new(),
@@ -488,7 +492,8 @@ impl Game {
     /// (`Cmd::Cancel`); otherwise the app opens its menu. The AAR takes no game hotkeys.
     pub fn esc_in_use(&self) -> bool {
         self.aar.is_none()
-            && (self.tool != Tool::None
+            && (self.typed.is_some()
+                || self.tool != Tool::None
                 || !self.draft.is_empty()
                 || self.menu.is_some()
                 || self.plan.is_some()
@@ -499,7 +504,26 @@ impl Game {
 
     /// An open list or the AAR timeline uses the arrow keys, so they do not pan the map.
     pub fn arrows_in_use(&self) -> bool {
-        self.menu.is_some() || self.aar.is_some()
+        self.menu.is_some() || self.aar.is_some() || self.typed.is_some()
+    }
+
+    /// A typed order (TODO G7): parsed against the side's picture into the same commands the
+    /// buttons send, or refused on the radio with the reason.
+    fn typed_order(&mut self, text: &str) {
+        let dir = typed::Directory::of(self.picture());
+        let words: Vec<String> = self.sim.doctrine(self.side).map(|d| d.code_words.clone()).unwrap_or_default();
+        match typed::parse(text, &dir, &words) {
+            Ok(p) => {
+                self.radio(p.echo);
+                for c in p.cmds {
+                    self.sim.submit(self.side, c);
+                }
+                if let Some(w) = p.code_word {
+                    self.send_code_word(w);
+                }
+            }
+            Err(e) => self.radio(format!("ORDER NOT UNDERSTOOD: {e}")),
+        }
     }
 
     pub fn picture(&self) -> &PerceivedWorld {
@@ -1161,6 +1185,9 @@ impl Game {
     }
 
     pub fn update(&mut self, inp: &Input, cam: &Camera, over_ui: bool, clicked: Option<GameAction>) -> GameFx {
+        if self.typed.is_some() {
+            return self.update_inner(inp, cam, over_ui, None);
+        }
         match self.keyboard_click(inp, cam) {
             Some((k, centre)) => {
                 let mut fx = self.update_inner(&k, cam, false, clicked);
@@ -1188,6 +1215,23 @@ impl Game {
                     .and_then(|_| std::fs::write(&path, rep.to_ron()))
                     .map_or_else(|e| format!("REPLAY SAVE FAILED: {shown}: {e}"), |_| format!("REPLAY SAVED: {shown}"));
                 self.radio(msg);
+            }
+            return fx;
+        }
+        // The typed order line (TODO G7): while open it takes every key.
+        if self.typed.is_none() && inp.hit(Key::Char('/')) {
+            self.typed = Some(crate::hud::TextField::new("", 90, false));
+            return fx;
+        }
+        if let Some(tf) = &mut self.typed {
+            match tf.edit(inp) {
+                crate::hud::TextEvent::Commit => {
+                    let text = tf.text.clone();
+                    self.typed = None;
+                    self.typed_order(&text);
+                }
+                crate::hud::TextEvent::Cancel => self.typed = None,
+                crate::hud::TextEvent::Editing => {}
             }
             return fx;
         }
@@ -4105,6 +4149,18 @@ impl Game {
         }
         for (k, (l, _)) in self.radio_rows(screen).iter().enumerate() {
             f.text(l, lr.x + 8.0, lr.y + 20.0 + k as f32 * RADIO_ROW_H, style::FONT_S, style::TEXT);
+        }
+        // The typed order line (TODO G7), over the top of the radio log.
+        if let Some(tf) = &self.typed {
+            let (x, y, w, h) = (lr.x, lr.y - 50.0, lr.w, 46.0);
+            f.rect(x, y, w, h, style::PANEL);
+            f.rect_lines(x, y, w, h, style::AMBER);
+            let caret: String = tf.text.chars().take(tf.caret).collect();
+            f.text(&format!("ORDER> {}", tf.text.to_ascii_uppercase()), x + 8.0, y + 5.0, style::FONT, style::AMBER);
+            let cx = x + 8.0 + f.text_width(&format!("ORDER> {}", caret.to_ascii_uppercase()), style::FONT);
+            f.line([cx, y + 5.0], [cx, y + 21.0], 1.0, style::AMBER);
+            let hint = format!("ENTER SENDS · ESC CANCELS · {}", typed::EXAMPLES);
+            f.text(&hint, x + 8.0, y + 27.0, style::FONT_S, style::TEXT_DIM);
         }
 
         // Command card frame and title.

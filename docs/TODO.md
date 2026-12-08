@@ -257,7 +257,7 @@ M8g1 (with M8f1): G8 and G9. M8g2: G1–G7 after M8f2.
 - [x] G4 Nested condition logic; combine conditions from the menu — §13.1 Plans. **Done 2026-12-07** (`wp/client2`): ADD CONDITION and MATCH (ALL / ANY ONE) in the WAIT and IF ON LEG menus. Decision: no nested logic (one level, the data's `ConditionSet`; §14 #69)
 - [x] G5 Plan templates/playbook; execution-matrix screen — §13.1 Plans. **Done 2026-12-07** (`wp/client2`): SAVE AS PLAY (CP menu) and PLAYBOOK (map menu), files in `plays/`; MATRIX (Ctrl+M) panel by code-word phase; §14 #71; tests in `playbook.rs`, `planedit.rs`
 - [x] G6 Separate catch-up speed; night/visibility default speeds — §13.1 Move speed. **Done 2026-12-07** (`wp/client2`): doctrine `catch_up_mps` and `limited_visibility`; MAX shows `MAX (NIGHT 25)`; tests `m4.rs`; §14 #70
-- [ ] G7 Natural-language order entry as a front-end to existing commands (optional) — §9.5
+- [x] G7 Natural-language order entry as a front-end to existing commands (optional) — §9.5 **Done 2026-12-08 (wp/close):** rule-based, no language model: `/` opens an order line; `client::game::typed` parses callsign, verb and arguments (MOVE with formation and technique, OCCUPY with facing and posture, HALT, RESUME, WEAPONS, SMOKE, BREAK CONTACT, DISMOUNT, MOUNT, FORMATION, RESUPPLY; battery FIRE HE/SMOKE; CODE WORD) against a directory built from the side's picture into the existing `Command`s, sent over the radio as usual and echoed in brevity form; refusals give the reason. Unit tests; guide section; F7 help.
 - Note: `QueueOrder` stays in the sim (AI use, old replays); the client does not issue it.
 
 ## M8h2 — Real-world import, generator, seasons

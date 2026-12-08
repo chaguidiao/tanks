@@ -567,6 +567,21 @@ Use it to answer practical questions: *Can my 105 mm sabot kill a T-72B from the
 
 **Doctrine mods.** National doctrines are data, not code: a folder `data/mods/<mod>/doctrine/<pack>/` with a `doctrine.ron` (and an `orbat.ron` for quick battles) adds a pack to the DOCTRINE tab, the quick battle's SIDE list and the scenario editor. The game ships one as an example, **SOVIET 1985**: the generic OPFOR with the attack from the march (platoons barely wait for each other at the assault position), heavier fire missions and T-64B and T-80B tanks first. `data/mods/README.md` says how to write one.
 
+# Typed orders
+
+<kbd>/</kbd> opens an order line over the radio log: type an order as you would send it and press <kbd>Enter</kbd> (<kbd>Esc</kbd> cancels). It is only another way to give the orders the buttons give: the line becomes the same command, goes over the same radio with the same delay, and the radio echoes it back in brevity form (`TO 2: OCCUPY BP GRID 041 033, FACING 0800 MILS, HULL-DOWN.`). A line the game cannot read is refused with the reason (`ORDER NOT UNDERSTOOD: NO PLATOON 9`).
+
+| Order | Example |
+|---|---|
+| `<platoon> MOVE [TO] <grid> [IN <formation>] [TRAVELING / OVERWATCH / BOUNDING]` | `1 MOVE TO 038 033 IN WEDGE` |
+| `<platoon> OCCUPY [BP] <grid> FACING <direction> [HULL-DOWN / TURRET-DOWN] [RADIUS <m>]` | `2 OCCUPY 041 033 FACING NE` |
+| `<platoon> HALT`, `RESUME`, `SMOKE`, `BREAK CONTACT`, `DISMOUNT`, `MOUNT`, `RESUPPLY` | `3 HALT` |
+| `<platoon> WEAPONS HOLD / TIGHT / FREE`, `FORMATION <formation>` | `1 WEAPONS HOLD` |
+| `<battery> FIRE [HE / SMOKE] [AT] <grid> [<volleys>]` | `ARTY 1 FIRE SMOKE AT 040 034 2` |
+| `CODE WORD <word>` or `SEND <word>` | `CODE WORD HAMMER` |
+
+A platoon is its callsign as in the roster (`1`, `2`, `3-D`; `PLT 2` and `2ND` work too), or `ALL`. A grid is `EEE NNN` (100 m) or `EEEE NNNN` (10 m), with or without the word `GRID`. A direction is a compass point (`N`, `NE`, `SSW` ...), four digits in mils (`0800`), or degrees (`45 DEG`). Formations: `COLUMN`, `STAGGERED COLUMN`, `WEDGE`, `VEE`, `LINE`, `ECHELON LEFT`, `ECHELON RIGHT`.
+
 # After-action review and replays
 
 After a battle (or at any time, <kbd>F8</kbd>), the **after-action review** replays the battle with ground truth: every vehicle of both sides where it really was, every shot as a line from shooter to target, and per-side statistics: rounds fired, hits, kills, losses, time of first contact report and hits by range band, and friendly-fire hits when the fratricide option is on.

@@ -321,6 +321,7 @@ const KEYMAP: &[(KeyboardKey, Key)] = &[
     (KeyboardKey::KEY_J, Key::Char('j')),
     (KeyboardKey::KEY_COMMA, Key::Char(',')),
     (KeyboardKey::KEY_PERIOD, Key::Char('.')),
+    (KeyboardKey::KEY_SLASH, Key::Char('/')),
 ];
 
 const HELD: &[(KeyboardKey, Key)] = &[

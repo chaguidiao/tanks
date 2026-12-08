@@ -173,6 +173,7 @@
 | <kbd>Space</kbd> | Pause / resume |
 | <kbd>1</kbd>–<kbd>4</kbd> | Time compression ×1, ×2, ×4, ×8 |
 | <kbd>F8</kbd> | After-action review (<kbd>Ctrl</kbd>+<kbd>R</kbd> there saves a replay) |
+| <kbd>/</kbd> | Typed order line ({{ch:Typed orders}}) |
 | <kbd>F9</kbd> | Back to the scenario editor (play test only) |
 
 ## Menus and database
