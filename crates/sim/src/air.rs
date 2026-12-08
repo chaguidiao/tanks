@@ -1749,7 +1749,9 @@ fn firing_positions(ctx: &Ctx, a: &Asset, centre: Vec2, radius: f64, bp: Option<
     let mut cand = Vec::new();
     match bp {
         Some(c) => {
-            for r in [0.0, 150.0, 300.0, 450.0] {
+            // Out to 750 m: a wood inside the position hides the area from most of it, and the
+            // crew look for a gap or its edge before giving the position up.
+            for r in [0.0, 150.0, 300.0, 450.0, 600.0, 750.0] {
                 let n = if r == 0.0 { 1 } else { 8 };
                 for j in 0..n {
                     let b = j as f64 * std::f64::consts::TAU / n as f64;
@@ -1778,10 +1780,18 @@ fn firing_positions(ctx: &Ctx, a: &Asset, centre: Vec2, radius: f64, bp: Option<
             [centre[0] + libm::sin(b) * radius * 0.5, centre[1] + libm::cos(b) * radius * 0.5]
         }))
         .collect();
+    // Seen means through the trees as well: a crew hovering in or behind a wood sees the ground
+    // only through gaps (transmittance), and the sight cannot find a target there.
     let seen = |p: Vec2, h: f64| {
-        area.iter().filter(|&&q| sight(&g, p, h, q, &[1.0, 2.5]).fraction() > 0.0).count() as f64 / area.len() as f64
+        area.iter()
+            .filter(|&&q| {
+                let s = sight(&g, p, h, q, &[1.0, 2.5]);
+                s.fraction() > 0.0 && s.transmittance >= 0.5
+            })
+            .count() as f64
+            / area.len() as f64
     };
-    let scored: Vec<(Vec2, f64)> = cand
+    let scored: Vec<(Vec2, f64, f64)> = cand
         .into_iter()
         .filter(|&p| inside(p) && wire_distance(ctx.map, p) >= model.wire_standoff_m.get())
         .map(|p| {
@@ -1792,13 +1802,19 @@ fn firing_positions(ctx: &Ctx, a: &Asset, centre: Vec2, radius: f64, bp: Option<
             // given battle position the side of it nearer the area.
             let away = if bp.is_some() { 1.0 } else { -1.0 };
             let score = (1.0 - up) * 4.0 + (masked > 0.0) as u8 as f64 * 2.0 + away * dist(p, centre) / 10_000.0;
-            (p, score)
+            (p, score, up)
         })
         .collect();
+    // TODO AS9: a battle position from which no firing position sees any of the area is no use
+    // to the crew (FM 1-112: the position must overlook the engagement area); they choose their
+    // own.
+    if bp.is_some() && scored.iter().all(|s| s.2 <= 0.0) {
+        return firing_positions(ctx, a, centre, radius, None);
+    }
     let mut sorted = scored;
     sorted.sort_by(|x, y| x.1.total_cmp(&y.1).then(x.0[0].total_cmp(&y.0[0])).then(x.0[1].total_cmp(&y.0[1])));
     let mut out: Vec<Vec2> = Vec::new();
-    for (p, _) in sorted {
+    for (p, _, _) in sorted {
         if out.iter().all(|q| dist(*q, p) >= spacing) {
             out.push(p);
         }
