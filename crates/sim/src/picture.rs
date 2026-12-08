@@ -519,6 +519,7 @@ impl SideState {
                     SquadView {
                         type_id: d.id.clone(),
                         type_name: d.name.clone(),
+                        engineer: d.engineer,
                         strength: (s.strength, s.men),
                         posture,
                         carrier: s.carrier.map(|c| w.id[c]),

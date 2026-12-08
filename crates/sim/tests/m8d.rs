@@ -617,3 +617,64 @@ fn a_bridge_layer_spans_the_ditch_and_a_cev_blade_clears_the_abatis() {
     assert_eq!(crossed("ditch", "m60_avlb", "avlb_b"), 3, "the tanks crossed on the bridge");
     assert_eq!(crossed("abatis", "m728", "cev_blade_b"), 3, "the tanks went through the cleared lane");
 }
+
+/// TODO D12 (FM 90-7 (1994) ch. 2, ATP 3-90.8 (2014) ch. 1): a defending task with engineers
+/// riding in its Bradleys has them dismount and lay a hasty minefield across the facing, in front
+/// of the battle position and within its direct fire, while the enemy is still far away.
+#[test]
+fn the_commander_has_its_engineers_lay_a_minefield_in_front_of_the_defence() {
+    let ds = data();
+    let m = map(&ds, 400, 800, "grassland", |_, _| 0.0);
+    let mut blue: Vec<_> = (0..2)
+        .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 60.0, 600.0], 0.0, Some("1")))
+        .collect();
+    for i in 0..2 {
+        blue.push(unit(&format!("3-{}", i + 1), "m2_bradley", [700.0 + i as f64 * 60.0, 450.0], 0.0, Some("3")));
+        blue.push(squad(
+            &format!("E-{}", i + 1),
+            "engineer_squad_b",
+            [700.0 + i as f64 * 60.0, 450.0],
+            Some("3-D"),
+            Some(&format!("3-{}", i + 1)),
+        ));
+    }
+    let red = vec![unit("211", "t72b", [800.0, 3100.0], 180.0, Some("21"))];
+    let mut sc = scenario(10 * 3600, blue, red);
+    sc.sides[0].ai = Some(sim_data::AiPlan {
+        tasks: vec![sim_data::AiTask {
+            platoons: vec!["1".into(), "3".into()],
+            mission: sim_data::Mission::Defend {
+                centre: [800.0, 700.0],
+                radius_m: 200.0,
+                facing_deg: 0.0,
+                alternates: vec![],
+                counterattack: None,
+            },
+            start_s: 0.0,
+            release_on_contact: false,
+            latest_s: None,
+        }],
+    });
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(RED, false);
+    let mut built = None;
+    for t in 0..3600 {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { report: sim::PlatoonReport::ObstacleBuilt { kind, .. }, .. } = e {
+                built = Some((kind, t));
+            }
+        }
+        if built.is_some() {
+            break;
+        }
+    }
+    let (kind, t) = built.expect("an obstacle was built");
+    assert_eq!(kind, "MINEFIELD");
+    // 100 m at 1500 s per 100 m, plus dismounting and the walk out (about 700 m on foot).
+    assert!((1500..3000).contains(&t), "{t}");
+    let field = sim.perceived(BLUE).obstacles.iter().find(|o| o.own).cloned().expect("on the map");
+    let mid = [(field.points[0][0] + field.points[1][0]) / 2.0, (field.points[0][1] + field.points[1][1]) / 2.0];
+    // In front of the position, across the facing.
+    assert!((mid[1] - 700.0 - 500.0).abs() < 200.0 && (mid[0] - 800.0).abs() < 100.0, "{:?}", field.points);
+    assert!((field.points[0][1] - field.points[1][1]).abs() < 5.0, "across the facing: {:?}", field.points);
+}

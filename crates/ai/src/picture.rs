@@ -138,6 +138,8 @@ impl SquadPosture {
 pub struct SquadView {
     pub type_id: String,
     pub type_name: String,
+    /// Engineers: can breach obstacles by hand and build them (TODO D8, D12).
+    pub engineer: bool,
     /// Men fit to fight, of the establishment.
     pub strength: (u8, u8),
     pub posture: SquadPosture,

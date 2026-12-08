@@ -150,6 +150,26 @@ pub struct DoctrinePack {
     /// obstacle and fire integration): a contact within this distance of an own obstacle (m).
     #[serde(default)]
     pub obstacle_fires_m: Option<Stat<f64>>,
+    /// Obstacles built by the defence's engineers (TODO D12); `None` = engineers are not used to
+    /// build obstacles by the commander AI.
+    #[serde(default)]
+    pub defence_obstacle: Option<DefenceObstacleDoctrine>,
+}
+
+/// An obstacle the commander has its engineers build in front of a battle position (TODO D12;
+/// FM 90-7 (1994) ch. 1-2 and ATP 3-90.8 (2014) ch. 1: obstacles are sited within the direct
+/// fire of the position that covers them, across the enemy's approach, to hold him in the
+/// engagement area).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DefenceObstacleDoctrine {
+    /// Obstacle kind (`obstacles.ron`, one with `build_s_per_100m`).
+    pub kind: String,
+    /// Distance in front of the battle position's centre (m).
+    pub distance_m: Stat<f64>,
+    /// Length across the facing (m).
+    pub length_m: Stat<f64>,
+    /// Built only while no enemy contact is closer to the position than this (m).
+    pub quiet_m: Stat<f64>,
 }
 
 /// Clearing a built-up objective (TODO B37, F12; FM 3-06.11 (2002) ch. 4-5, ATP 3-06 (2022)):

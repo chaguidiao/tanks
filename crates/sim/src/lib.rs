@@ -1191,6 +1191,9 @@ impl Sim {
                             Command::AdjustFire { battery, shift, volleys }
                         }
                         ai::commander::Order::RequestAir { asset, request } => Command::RequestAir { asset, request },
+                        ai::commander::Order::BuildObstacle { platoon, kind, from, to } => {
+                            Command::BuildObstacle { platoon, kind, from, to }
+                        }
                         ai::commander::Order::CallFire { battery, at, volleys, smoke } => Command::CallForFire {
                             battery,
                             at,

@@ -111,6 +111,13 @@ pub enum Order {
         volleys: u32,
     },
     /// Ask air asset `asset` for close air support or an attack by fire (plan AIR-SUPPORT §8).
+    /// Engineer squads of a dismount platoon build an obstacle (TODO D12).
+    BuildObstacle {
+        platoon: PlatoonId,
+        kind: String,
+        from: Vec2,
+        to: Vec2,
+    },
     RequestAir {
         asset: u32,
         request: crate::picture::AirRequest,
@@ -302,6 +309,10 @@ pub struct Commander {
     pub countered_s: f64,
     /// Time of the last air request (s).
     pub last_air_s: f64,
+    /// Defence obstacles ordered (TODO D12): per engineer platoon, when (s).
+    pub obstacles_ordered: Vec<(PlatoonId, f64)>,
+    /// Carrier platoons told to dismount their engineers for an obstacle, and when (s).
+    pub engineers_dismounted: Vec<(PlatoonId, f64)>,
 }
 
 /// Defending squads take buildings this far beyond the battle position's radius (m; plan
@@ -343,6 +354,8 @@ impl Commander {
             last_mission: None,
             countered_s: f64::NEG_INFINITY,
             last_air_s: f64::NEG_INFINITY,
+            obstacles_ordered: Vec::new(),
+            engineers_dismounted: Vec::new(),
         }
     }
 
@@ -521,6 +534,77 @@ impl Commander {
             AirRequest::Cas { target: at, mark, heading_deg: None, danger_close: false }
         };
         Some(Order::RequestAir { asset: asset.id, request })
+    }
+
+    /// Obstacles in front of the defence (TODO D12; FM 90-7 (1994) ch. 2, ATP 3-90.8 (2014) ch. 1:
+    /// the defence's engineers build obstacles across the enemy's approach, within the direct fire
+    /// of the battle position that covers them). Each engineer platoon of a defending task builds
+    /// one, while the enemy is not yet close; engineers riding in carriers are dismounted first.
+    fn defence_obstacles(&mut self, pic: &PerceivedWorld, d: &DoctrinePack, out: &mut Vec<Order>) {
+        let Some(od) = d.defence_obstacle.as_ref() else { return };
+        for t in &self.tasks {
+            if !matches!(t.mission, Mission::Defend { .. }) || pic.time_s < t.start_s {
+                continue;
+            }
+            let Some((centre, facing)) = (match &t.mission {
+                Mission::Defend { centre, facing_deg, .. } => {
+                    Some(t.defend.as_ref().map_or((*centre, facing_deg.to_radians()), |c| {
+                        (c.primary.centre, c.primary.facing_deg.to_radians())
+                    }))
+                }
+                _ => None,
+            }) else {
+                continue;
+            };
+            let close = pic.live_contacts().any(|c| dist(c.pos, centre) < od.quiet_m.get());
+            if close {
+                continue;
+            }
+            // The engineer squads of the task: on foot in their own platoon, or riding in the
+            // task's carriers.
+            let engineers: Vec<&crate::picture::OwnUnit> = pic
+                .own
+                .iter()
+                .filter(|u| u.squad.as_ref().is_some_and(|s| s.engineer && !s.ineffective))
+                .filter(|u| u.condition != Condition::Destroyed)
+                .collect();
+            for u in &engineers {
+                let s = u.squad.as_ref().expect("filtered");
+                if s.posture == crate::picture::SquadPosture::Mounted {
+                    let carrier = s.carrier.and_then(|c| pic.own.iter().find(|v| v.id == c)).and_then(|v| v.platoon);
+                    if let Some(cp) = carrier
+                        && t.platoons.contains(&cp)
+                        && !self.engineers_dismounted.iter().any(|(p, _)| *p == cp)
+                    {
+                        self.engineers_dismounted.push((cp, pic.time_s));
+                        out.push(Order::Dismount { platoon: cp });
+                    }
+                    continue;
+                }
+                let Some(ep) = u.platoon else { continue };
+                if self.obstacles_ordered.iter().any(|(p, _)| *p == ep) {
+                    continue;
+                }
+                // Belongs to this task: its carriers are the task's, or it was given to it.
+                let carried_by_task = s
+                    .carrier
+                    .and_then(|c| pic.own.iter().find(|v| v.id == c))
+                    .and_then(|v| v.platoon)
+                    .is_some_and(|cp| t.platoons.contains(&cp));
+                if !carried_by_task && !t.platoons.contains(&ep) {
+                    continue;
+                }
+                let k = self.obstacles_ordered.iter().filter(|(p, _)| t.platoons.contains(p)).count() as f64;
+                let ahead = od.distance_m.get() + k * 150.0;
+                let mid = [centre[0] + libm::sin(facing) * ahead, centre[1] + libm::cos(facing) * ahead];
+                let half = od.length_m.get() / 2.0;
+                let (ax, ay) = (libm::cos(facing), -libm::sin(facing));
+                let from = [mid[0] - ax * half, mid[1] - ay * half];
+                let to = [mid[0] + ax * half, mid[1] + ay * half];
+                self.obstacles_ordered.push((ep, pic.time_s));
+                out.push(Order::BuildObstacle { platoon: ep, kind: od.kind.clone(), from, to });
+            }
+        }
     }
 
     /// Adjust the last mission once from the bursts the side has seen (ATP 3-09.42 adjust fire,
@@ -1048,6 +1132,7 @@ impl Commander {
         if let Some(o) = self.request_air(pic, d, objectives) {
             out.push(o);
         }
+        self.defence_obstacles(pic, d, &mut out);
         // Where each platoon was posted, for its return from a supply point.
         for o in &out {
             let post = match o {
@@ -1082,7 +1167,8 @@ impl Commander {
             | Order::Plan { platoon, .. }
             | Order::Resupply { platoon, .. }
             | Order::Tailgate { platoon, .. }
-            | Order::Recover { platoon, .. } => Some(platoon),
+            | Order::Recover { platoon, .. }
+            | Order::BuildObstacle { platoon, .. } => Some(platoon),
             Order::ReportBypass { platoon, .. } => Some(platoon),
             Order::CallFire { .. } | Order::Adjust { .. } | Order::CodeWord { .. } | Order::RequestAir { .. } => None,
         }
