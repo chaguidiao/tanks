@@ -93,6 +93,13 @@ pub enum Command {
         from: Vec2,
         to: Vec2,
     },
+    /// Retrieve a laid bridge (TODO D13; FM 5-34, FM 90-13 (1998) ch. 4: the AVLB recovers its
+    /// bridge from either bank once the force has crossed, to lay it again at the next gap): the
+    /// bridge layer of `platoon` whose bridge is down drives to the nearer end, waits until no
+    /// vehicle is on it, and takes it up. Without a laid bridge the order is ignored.
+    RetrieveBridge {
+        platoon: PlatoonId,
+    },
     /// Recovery (docs/plans/M8C-RECOVERY.md): the recovery vehicles of platoon `by` tow the
     /// immobilised vehicles of `platoon`, one at a time, to the collection point (where they are
     /// when the order arrives), where they are repaired.
@@ -727,6 +734,12 @@ pub enum PlatoonReport {
     },
     /// Building stopped: no engineers left fit to work.
     BuildStopped,
+    /// The platoon's bridge layer has taken its bridge back up at `at` (TODO D13).
+    BridgeRetrieved {
+        at: Vec2,
+    },
+    /// Bridge retrieval stopped: the bridge layer lost or immobilised.
+    RetrieveStopped,
     /// Reconnaissance (TODO E7; FM 3-98 ch. 4): enemy at `enemy`, bypass via `via`.
     Bypass {
         enemy: Vec2,

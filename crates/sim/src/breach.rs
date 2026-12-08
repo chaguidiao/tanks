@@ -593,9 +593,13 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
             lane = Some(li);
             let armed = ctx.obstacles.kits.get(&k).and_then(|s| s.armed).unwrap_or(ctx.tick);
             if (ctx.tick - armed) as f64 * DT >= work {
+                let bridge = bridge_load(ctx, k).is_some();
                 if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
                     st.fired += 1;
                     st.armed = None;
+                    if bridge {
+                        st.laid = Some((o, li));
+                    }
                 }
                 return done(p, ctx, li);
             }
@@ -780,4 +784,55 @@ fn breach_step(p: &mut Platoon, ctx: &mut Ctx) {
     if let PlatoonOrder::Breach { lane: l, .. } = &mut p.order {
         *l = lane;
     }
+}
+
+/// Take a laid bridge back up (TODO D13; FM 5-34 and FM 90-13 (1998) ch. 4: once the force is
+/// across, the AVLB recovers its bridge from either bank and carries it to the next gap). The
+/// bridge layer drives to the chosen end, waits until no vehicle is on the bridge, and works
+/// `retrieve_s`; the lane then closes (it shrinks to its entry point, outside the band) and the
+/// kit has its bridge again.
+pub fn retrieve_step(p: &mut Platoon, ctx: &mut Ctx) {
+    let PlatoonOrder::Retrieve { vehicle: k, end, started } = p.order.clone() else { return };
+    let Some((o, li)) = ctx.obstacles.kits.get(&k).and_then(|s| s.laid) else {
+        p.order = PlatoonOrder::None;
+        return;
+    };
+    if !ctx.world.can_move(k) {
+        p.order = PlatoonOrder::None;
+        report(p, ctx, PlatoonReport::RetrieveStopped);
+        return;
+    }
+    if dist(ctx.world.transform[k].pos, end) > AT_ENTRY_M {
+        if idle(ctx, k) {
+            route_to(ctx, k, end, p.side);
+        }
+        return;
+    }
+    ctx.world.halt(k);
+    let lane = ctx.obstacles.list[o].lanes[li].clone();
+    let occupied = (0..ctx.world.len()).any(|j| {
+        j != k && ctx.world.alive(j) && ctx.world.vehicle[j].is_some() && lane.contains(ctx.world.transform[j].pos)
+    });
+    let Some(t0) = started else {
+        if !occupied {
+            p.order = PlatoonOrder::Retrieve { vehicle: k, end, started: Some(ctx.tick) };
+        }
+        return;
+    };
+    let kd = &ctx.obstacle_model.kits[ctx.obstacles.kits[&k].kit];
+    let need = kd.retrieve_s.as_ref().or(kd.work_s.as_ref()).map_or(0.0, |s| s.get());
+    if ((ctx.tick - t0) as f64 * DT) < need {
+        return;
+    }
+    let l = &mut ctx.obstacles.list[o].lanes[li];
+    l.b = l.a;
+    l.open = true;
+    ctx.obstacles.touch(o);
+    if let Some(st) = ctx.obstacles.kits.get_mut(&k) {
+        st.fired = st.fired.saturating_sub(1);
+        st.laid = None;
+    }
+    p.order = PlatoonOrder::None;
+    let at = ctx.obstacles.list[o].nearest(end);
+    report(p, ctx, PlatoonReport::BridgeRetrieved { at });
 }

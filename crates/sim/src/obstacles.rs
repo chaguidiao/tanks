@@ -135,6 +135,8 @@ pub struct KitState {
     /// Line charges fired, and when the next one was set up at its launch point (tick).
     pub fired: u32,
     pub armed: Option<u64>,
+    /// A bridge layer's bridge, while laid: (obstacle, lane) (TODO D13: retrieval).
+    pub laid: Option<(usize, usize)>,
 }
 
 /// What a body moving through an obstacle cell meets.
@@ -275,7 +277,7 @@ impl ObstacleField {
         let mut fitted = BTreeMap::new();
         for (k, id) in kits {
             let kit = model.kit_index(id).ok_or_else(|| format!("unknown kit '{id}'"))?;
-            fitted.insert(*k, KitState { kit, strikes: 0, wrecked: false, fired: 0, armed: None });
+            fitted.insert(*k, KitState { kit, strikes: 0, wrecked: false, fired: 0, armed: None, laid: None });
         }
         let mut demolitions = Vec::new();
         for (si, s) in scenario.sides.iter().enumerate() {
@@ -501,6 +503,11 @@ impl ObstacleField {
             h.u8(s.wrecked as u8);
             h.u32(s.fired);
             h.u64(s.armed.map_or(0, |t| t + 1));
+            // Only a laid bridge (none in older replays: their hashes hold).
+            if let Some((o, l)) = s.laid {
+                h.u64(o as u64);
+                h.u64(l as u64);
+            }
         }
         for d in &self.demolitions {
             h.u8(d.blown as u8);

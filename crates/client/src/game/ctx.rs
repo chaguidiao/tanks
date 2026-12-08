@@ -156,7 +156,11 @@ impl Game {
             self.posture_item(Posture::Weapons, "W"),
             self.posture_item(Posture::OnContact, "C"),
             item("SMOKE SCREEN", "Z", Cmd::Smoke, sel),
-            item("ENGINE SMOKE", "E", Cmd::EngineSmoke, sel),
+            if self.bridge_platoon().is_some() && self.engineer_platoon().is_none() {
+                item("RETRIEVE BRIDGE", "E", Cmd::RetrieveBridge, sel)
+            } else {
+                item("ENGINE SMOKE", "E", Cmd::EngineSmoke, sel)
+            },
             item("REVERSE 100 M", "D", Cmd::Reverse, sel),
             self.posture_item(Posture::Ammo, "Q"),
             item("BREAK CONTACT", "X", Cmd::BreakContact, self.sel_platoon.is_some()),

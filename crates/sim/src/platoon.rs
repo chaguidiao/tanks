@@ -88,6 +88,13 @@ pub enum PlatoonOrder {
         done_s: f64,
         need_s: f64,
     },
+    /// Bridge layer `vehicle` taking its laid bridge back up from `end` (TODO D13); `started` =
+    /// tick the work began at that end.
+    Retrieve {
+        vehicle: usize,
+        end: Vec2,
+        started: Option<u64>,
+    },
     /// Recovery vehicles recovering the immobilised vehicles of platoon `from` (plan
     /// M8C-RECOVERY §3). `targets` = its members' world indices in platoon order; `home` = the
     /// collection point; one `RecoveryJob` per member of this platoon; `recovered` so far.
@@ -300,6 +307,8 @@ impl Platoon {
             PlatoonOrder::Contact => "IN CONTACT".to_owned(),
             PlatoonOrder::Breach { lane: None, .. } => "MOVING TO BREACH".to_owned(),
             PlatoonOrder::Breach { .. } => "BREACHING".to_owned(),
+            PlatoonOrder::Retrieve { started: None, .. } => "MOVING TO BRIDGE".to_owned(),
+            PlatoonOrder::Retrieve { .. } => "RETRIEVING BRIDGE".to_owned(),
             PlatoonOrder::Build { done_s, need_s, .. } => {
                 format!("BUILDING OBSTACLE {:.0} %", 100.0 * done_s / need_s.max(1.0))
             }

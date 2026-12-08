@@ -165,6 +165,8 @@ pub enum Cmd {
     Recover,
     /// Engineers build an obstacle (TODO D12).
     BuildObstacle,
+    /// A bridge layer takes its laid bridge back up (TODO D13).
+    RetrieveBridge,
     Contingency,
     NextPlatoon,
     PhaseLine,
@@ -1092,7 +1094,16 @@ impl Game {
             (Key::Char('f'), C::Formation),
             (Key::Char('w'), C::Weapons),
             (Key::Char('z'), C::Smoke),
-            (Key::Char('e'), if self.engineer_platoon().is_some() { C::BuildObstacle } else { C::EngineSmoke }),
+            (
+                Key::Char('e'),
+                if self.engineer_platoon().is_some() {
+                    C::BuildObstacle
+                } else if self.bridge_platoon().is_some() {
+                    C::RetrieveBridge
+                } else {
+                    C::EngineSmoke
+                },
+            ),
             (Key::Char('n'), C::SmokeRound),
             (Key::Char('y'), C::CallFire),
             (Key::Char('j'), C::AdjustFire),
@@ -1591,6 +1602,7 @@ impl Game {
                 }
             }
             Cmd::BuildObstacle => self.build_obstacle_pressed(),
+            Cmd::RetrieveBridge => self.retrieve_bridge_pressed(),
             Cmd::EngineSmoke => {
                 if let Some(to) = self.addressee()
                     && let Some(on) = self.engine_smoke(to)
@@ -3450,6 +3462,12 @@ impl Game {
                     .value(building.unwrap_or_default())
                     .active(matches!(self.tool, Tool::BuildObstacle { .. }))
                     .tip("ENGINEERS BUILD AN OBSTACLE: CHOOSE THE KIND, THEN CLICK EACH END OF THE LINE; THE SQUADS WORK FROM THEIR SIDE AND REPORT WHEN IT IS DONE")
+            } else if self.bridge_platoon().is_some() {
+                let busy = self.sel_platoon.and_then(|p| self.picture().platoon(p)).is_some_and(|pv| pv.task.contains("BRIDGE"));
+                b("RETRIEVE BR", Cmd::RetrieveBridge)
+                    .key("E")
+                    .active(busy)
+                    .tip("THE BRIDGE LAYER TAKES ITS BRIDGE BACK UP FROM THE NEARER END ONCE NO VEHICLE IS ON IT (ABOUT 10 MIN), READY TO LAY IT AGAIN")
             } else {
                 let state = self.addressee().and_then(|to| self.engine_smoke(to));
                 b("ENG SMOKE", Cmd::EngineSmoke)
@@ -4672,6 +4690,10 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                     format!("{cs}: {kind} COMPLETE, GRID {}.", format::grid(*at))
                 }
                 PlatoonReport::BuildStopped => format!("{cs}: OBSTACLE WORK STOPPED. NO ENGINEERS FIT TO WORK."),
+                PlatoonReport::BridgeRetrieved { at } => {
+                    format!("{cs}: BRIDGE RECOVERED AT GRID {}. READY TO LAUNCH.", format::grid(*at))
+                }
+                PlatoonReport::RetrieveStopped => format!("{cs}: BRIDGE RECOVERY STOPPED. LAUNCHER DOWN."),
                 PlatoonReport::Bypass { enemy, via } => {
                     format!("{cs}: ENEMY AT GRID {}. BYPASS VIA GRID {}.", format::grid(*enemy), format::grid(*via))
                 }

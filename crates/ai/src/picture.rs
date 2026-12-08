@@ -42,6 +42,32 @@ pub enum Condition {
     Destroyed,
 }
 
+/// A fitted breaching kit's kind and state (TODO D13).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KitAbility {
+    pub kind: sim_data::KitKind,
+    /// A bridge's longest gap (m); 0 for other kits.
+    pub span_m: f64,
+    /// Not wrecked, and with a charge or bridge left.
+    pub ready: bool,
+    /// A bridge layer with its bridge down.
+    pub bridge_laid: bool,
+}
+
+impl KitAbility {
+    /// Can this kit open a lane in `o`? Ploughs, rollers and line charges the kit-breach kinds
+    /// (mines, wire); a bridge a gap it spans; a blade ditches, abatis and teeth (as the sim's
+    /// breach drill).
+    pub fn reduces(&self, o: &ObstacleView) -> bool {
+        self.ready
+            && match self.kind {
+                sim_data::KitKind::Plough | sim_data::KitKind::Roller | sim_data::KitKind::LineCharge => o.kit_breach,
+                sim_data::KitKind::Bridge => o.gap && o.width_m <= self.span_m,
+                sim_data::KitKind::Blade => o.blade_breach,
+            }
+    }
+}
+
 /// What the gun crew is doing (own units only).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GunActivity {
@@ -77,6 +103,9 @@ pub struct OwnUnit {
     pub recovery_vehicle: bool,
     /// Mine plough or roller fitted (M8d): its name, and whether it is wrecked.
     pub kit: Option<(String, bool)>,
+    /// What the fitted kit can do (TODO D13): for the commander's choice of breach force and the
+    /// RETRIEVE BRIDGE order.
+    pub kit_ability: Option<KitAbility>,
     /// Rounds left per type: (type label, count), in loadout order.
     pub rounds: Vec<(String, u32)>,
     /// Round type the commander ordered; None = crew's choice.
@@ -807,6 +836,13 @@ pub struct ObstacleView {
     pub blocks: bool,
     /// A plough, roller or engineers can open a lane in it (not a blown bridge).
     pub breachable: bool,
+    /// What can reduce it (TODO D13): a plough, roller or line charge; a dozer blade; a gap (a
+    /// bridge spanning `width_m`).
+    pub kit_breach: bool,
+    pub blade_breach: bool,
+    pub gap: bool,
+    /// Engineers can open a lane by hand (wire, abatis, a minefield).
+    pub hand_breach: bool,
     pub lanes: Vec<LaneView>,
 }
 

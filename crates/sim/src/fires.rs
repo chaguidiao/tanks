@@ -222,6 +222,11 @@ impl Battery {
     /// Correct the last aim point by `shift` and fire again after the adjustment delay.
     pub fn adjust(&mut self, d: &BatteryDef, shift: Vec2, volleys: u32, tick: u64) -> Result<(Vec2, f64), DenyReason> {
         let Some((last, kind)) = self.last_aim else { return Err(DenyReason::NoMission) };
+        // A scatterable minefield is planned, not adjusted (FM 20-32 (1998) ch. 7): an adjustment
+        // after one would lay a second field (TODO D13).
+        if kind == FireKind::Mines {
+            return Err(DenyReason::NoMission);
+        }
         if self.busy() {
             return Err(DenyReason::Busy);
         }

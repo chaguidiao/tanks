@@ -167,6 +167,10 @@ pub struct KitDef {
     pub caution_mlc: Option<Stat<f64>>,
     #[serde(default)]
     pub caution_speed_mps: Option<Stat<f64>>,
+    /// Bridge: time to take the laid bridge back up onto the launcher from either end (s); none =
+    /// `work_s` (TODO D13).
+    #[serde(default)]
+    pub retrieve_s: Option<Stat<f64>>,
 }
 
 impl ObstacleModel {

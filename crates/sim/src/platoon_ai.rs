@@ -234,6 +234,7 @@ pub fn step(platoons: &mut [Platoon], ctx: &mut Ctx) {
         contact_drill(p, ctx, &doctrine);
         crate::breach::step(p, ctx);
         match p.order.clone() {
+            PlatoonOrder::Retrieve { .. } => crate::breach::retrieve_step(p, ctx),
             PlatoonOrder::Move { .. } => move_step(p, ctx, &doctrine),
             PlatoonOrder::Occupy { .. } => occupy_step(p, ctx, &doctrine),
             PlatoonOrder::Contact => contact_step(p, ctx),

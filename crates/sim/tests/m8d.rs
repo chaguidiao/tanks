@@ -753,6 +753,53 @@ fn a_laid_bridge_takes_vehicles_by_load_class() {
     assert_eq!(n, 3, "control: the same M1A2 SEPs cross the AVLB's bridge (caution class 70)");
 }
 
+/// TODO D13 (FM 5-34, FM 90-13 (1998) ch. 4): once the platoon is across, the AVLB takes its
+/// bridge back up from the nearer bank (here the far one), the ditch is closed again, and the
+/// bridge can be laid a second time to go back.
+#[test]
+fn the_bridge_layer_retrieves_its_bridge_and_lays_it_again() {
+    let mut sim = setup(3, |sc| {
+        sc.date = (2005, 6, 1);
+        sc.sides[1]
+            .obstacles
+            .push(ObstacleDef { reported: true, ..obstacle("ditch", &[[0.0, 800.0], [1600.0, 800.0]]) });
+        let mut v = unit("1-4", "m60_avlb", [820.0, 250.0], 0.0, Some("1"));
+        v.kit = Some("avlb_b".into());
+        sc.sides[0].units.push(v);
+    });
+    run(&mut sim, 1.0);
+    sim.submit(BLUE, pmove([700.0, 1400.0]));
+    let mut ev = Vec::new();
+    for _ in 0..1500 {
+        ev.extend(run(&mut sim, 1.0));
+    }
+    assert!(reports(&ev).iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{:?}", reports(&ev));
+    assert_eq!(ys(&sim, 4).iter().filter(|y| **y > 900.0).count(), 4, "all across: {:?}", ys(&sim, 4));
+    let lanes = |sim: &Sim| sim.perceived(BLUE).obstacles[0].lanes.iter().filter(|l| !l.open).count();
+    assert_eq!(lanes(&sim), 1);
+    sim.submit(BLUE, Command::RetrieveBridge { platoon: P1 });
+    let mut t_done = None;
+    for t in 0..1500 {
+        let ev = run(&mut sim, 1.0);
+        if reports(&ev).iter().any(|x| matches!(x, sim::PlatoonReport::BridgeRetrieved { .. })) {
+            t_done = Some(t);
+            break;
+        }
+    }
+    let t = t_done.expect("the bridge was retrieved");
+    // retrieve_s 600 s plus the drive back to the far end of the bridge.
+    assert!((600..900).contains(&t), "{t}");
+    assert_eq!(lanes(&sim), 0, "the ditch is closed again");
+    // Back across: the bridge is laid again.
+    sim.submit(BLUE, pmove([700.0, 300.0]));
+    let mut ev = Vec::new();
+    for _ in 0..1500 {
+        ev.extend(run(&mut sim, 1.0));
+    }
+    assert!(reports(&ev).iter().any(|x| matches!(x, sim::PlatoonReport::LaneOpen { .. })), "{:?}", reports(&ev));
+    assert_eq!(ys(&sim, 4).iter().filter(|y| **y < 700.0).count(), 4, "all back: {:?}", ys(&sim, 4));
+}
+
 /// TODO D12 (FM 90-7 (1994) ch. 2, ATP 3-90.8 (2014) ch. 1): a defending task with engineers
 /// riding in its Bradleys has them dismount and lay a hasty minefield across the facing, in front
 /// of the battle position and within its direct fire, while the enemy is still far away.

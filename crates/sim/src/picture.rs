@@ -480,6 +480,7 @@ impl SideState {
                 recovery: None,
                 recovery_vehicle: w.tow[k].is_some(),
                 kit: None,
+                kit_ability: None,
                 rounds,
                 ammo_selected,
                 era_left: w.era[k],

@@ -158,6 +158,26 @@ pub struct DoctrinePack {
     /// commander AI never calls them.
     #[serde(default)]
     pub defence_mines: Option<DefenceMinesDoctrine>,
+    /// Scatterable mines fired on the threatened flank of an attack (TODO D13); None = the
+    /// commander AI never calls them in the attack.
+    #[serde(default)]
+    pub attack_mines: Option<AttackMinesDoctrine>,
+}
+
+/// Flank protection in the attack (TODO D13; FM 20-32 (1998) ch. 7: in the offence, scatterable
+/// mines protect the flanks of the attacking force and block the enemy's counterattack routes;
+/// FM 100-2-1 (1984) ch. 12 for the Soviet mobile obstacle detachment on the flanks). Once the
+/// assault has begun, a ready battery with mine rounds lays one field beside the objective on the
+/// flank where the enemy is seen outside it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttackMinesDoctrine {
+    /// The field's centre beside the objective, this far from the line of attack (m).
+    pub flank_m: Stat<f64>,
+    /// An enemy vehicle seen within this distance of the flank point, outside the objective,
+    /// marks that flank as threatened (m).
+    pub threat_m: Stat<f64>,
+    /// Volleys of the mission.
+    pub volleys: u32,
 }
 
 /// A situational obstacle (TODO D13d; FM 20-32 (1998) ch. 7, FM 90-7 (1994) ch. 2): once the

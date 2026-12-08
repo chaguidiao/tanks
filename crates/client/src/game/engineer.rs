@@ -30,6 +30,29 @@ impl Game {
             .then_some(p)
     }
 
+    /// The selected platoon, if one of its bridge layers has its bridge down (TODO D13).
+    pub(crate) fn bridge_platoon(&self) -> Option<PlatoonId> {
+        let p = self.sel_platoon?;
+        let pic = self.picture();
+        let pv = pic.platoon(p)?;
+        pv.members
+            .iter()
+            .filter_map(|m| pic.unit(*m))
+            .any(|u| u.kit_ability.is_some_and(|k| k.bridge_laid))
+            .then_some(p)
+    }
+
+    /// RETRIEVE BRIDGE pressed: the game core sends the bridge layer to the nearer end.
+    pub(super) fn retrieve_bridge_pressed(&mut self) {
+        let Some(p) = self.bridge_platoon() else {
+            self.radio("NO BRIDGE LAID.".into());
+            return;
+        };
+        let cs = self.picture().platoon(p).map(|v| v.callsign.clone()).unwrap_or_default();
+        self.order(Command::RetrieveBridge { platoon: p });
+        self.radio(format!("TO {cs}: RECOVER YOUR BRIDGE."));
+    }
+
     /// Obstacle kinds engineers build during the battle (those with a building time): (id, name,
     /// minutes per 100 m).
     pub(crate) fn buildable_obstacles(&self) -> Vec<(String, String, f64)> {

@@ -3069,6 +3069,28 @@ impl Sim {
                 events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
                 events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*trucks) });
             }
+            Command::RetrieveBridge { platoon } => {
+                let world = &self.world;
+                let obstacles = &self.obstacles;
+                let Some(p) = self.platoons.iter_mut().find(|p| p.side == c.side && p.id == *platoon) else { return };
+                let Some((k, (o, li))) = p
+                    .members
+                    .iter()
+                    .copied()
+                    .filter(|&k| world.can_move(k))
+                    .find_map(|k| Some((k, obstacles.kits.get(&k)?.laid?)))
+                else {
+                    return;
+                };
+                let lane = &obstacles.list[o].lanes[li];
+                let pos = world.transform[k].pos;
+                let end = if dist(pos, lane.a) <= dist(pos, lane.b) { lane.a } else { lane.b };
+                p.order = platoon::PlatoonOrder::Retrieve { vehicle: k, end, started: None };
+                p.plan = None;
+                p.held = None;
+                p.wait_lane = None;
+                events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
+            }
             Command::BuildObstacle { platoon, kind, from, to } => {
                 let model = &self.data.obstacles;
                 let Some(ki) = model.kind_index(kind) else { return };
@@ -3273,7 +3295,14 @@ impl Sim {
                     if let Some(k) = self.world.index_of(u.id)
                         && let Some(st) = self.obstacles.kits.get(&k)
                     {
-                        u.kit = Some((self.data.obstacles.kits[st.kit].name.clone(), st.wrecked));
+                        let kd = &self.data.obstacles.kits[st.kit];
+                        u.kit = Some((kd.name.clone(), st.wrecked));
+                        u.kit_ability = Some(ai::picture::KitAbility {
+                            kind: kd.kind,
+                            span_m: kd.span_m.as_ref().map_or(0.0, |s| s.get()),
+                            ready: !st.wrecked && kd.charges.as_ref().is_none_or(|c| (st.fired as f64) < c.get()),
+                            bridge_laid: st.laid.is_some(),
+                        });
                     }
                 }
             }
@@ -3296,6 +3325,10 @@ impl Sim {
                         breachable: kd.kit_breach
                             || kd.hand_breach_s.is_some()
                             || kd.vehicle == sim_data::VehicleRule::Mined,
+                        kit_breach: kd.kit_breach,
+                        blade_breach: kd.blade_breach,
+                        gap: kd.vehicle == sim_data::VehicleRule::Gap,
+                        hand_breach: kd.hand_breach_s.is_some() || kd.vehicle == sim_data::VehicleRule::Mined,
                         lanes: o
                             .lanes
                             .iter()
@@ -3605,6 +3638,11 @@ impl Sim {
                 h.u32(p.id.0);
                 h.u64(*kind as u64);
                 h.f64(*done_s);
+            }
+            if let platoon::PlatoonOrder::Retrieve { vehicle, started, .. } = &p.order {
+                h.u32(p.id.0);
+                h.u64(*vehicle as u64);
+                h.u64(started.unwrap_or(u64::MAX));
             }
             if let platoon::PlatoonOrder::Breach { obstacle, breacher, engineers, lane, .. } = &p.order {
                 h.u32(p.id.0);

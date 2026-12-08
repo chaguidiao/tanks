@@ -127,6 +127,10 @@ fn a_defender_prefers_the_position_that_watches_its_own_obstacle() {
         own: true,
         blocks: true,
         breachable: true,
+        kit_breach: true,
+        blade_breach: false,
+        gap: false,
+        hand_breach: true,
         lanes: Vec::new(),
     }];
     let with = inp(&pic);

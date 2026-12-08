@@ -2301,6 +2301,10 @@ impl ScenarioEditor {
                     own: si == 0,
                     blocks: kd.is_none_or(|d| !matches!(d.vehicle, sim_data::VehicleRule::Slow(_))),
                     breachable: true,
+                    kit_breach: kd.is_some_and(|d| d.kit_breach),
+                    blade_breach: kd.is_some_and(|d| d.blade_breach),
+                    gap: kd.is_some_and(|d| d.vehicle == sim_data::VehicleRule::Gap),
+                    hand_breach: kd.is_some_and(|d| d.hand_breach_s.is_some()),
                     lanes: Vec::new(),
                 };
                 let sel = self.sel == Some(Sel::Obstacle(si, k));

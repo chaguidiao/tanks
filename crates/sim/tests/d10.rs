@@ -172,3 +172,103 @@ fn a_defender_fires_first_on_the_enemy_held_at_its_obstacle() {
         .expect("Red calls a mission");
     assert!(dist(first, a) < 100.0, "first mission at {first:?}: on A at the minefield {a:?}, not B {b:?}");
 }
+
+/// TODO D13 (FM 90-13 (1998) ch. 4, FM 3-34.2 (2000) ch. 2): an anti-tank ditch across the
+/// approach and an M60 AVLB in the attack (its own platoon). The commander gives the bridge
+/// layer the lane at the ditch, it lays its bridge, and the tank platoon crosses on it. Without
+/// the bridge layer no breach is planned for the ditch (nothing in the force can open it).
+#[test]
+fn the_commander_sends_its_bridge_layer_to_the_ditch_and_the_tanks_cross() {
+    let ds = data();
+    let m = map(&ds, 900, 1200, "cropland", |_, _| 0.0);
+    let ditch = |sc: &mut ScenarioDef| {
+        sc.sides[1].obstacles = vec![ObstacleDef {
+            kind: "ditch".into(),
+            points: vec![[0.0, FIELD_Y], [3600.0, FIELD_Y]],
+            width_m: None,
+            height_m: None,
+            mines: vec![],
+            reported: true,
+        }];
+    };
+    let mut sc = attack(false);
+    ditch(&mut sc);
+    // Platoon 2 is the bridge layer alone.
+    sc.sides[0].units.retain(|u| u.platoon.as_deref() != Some("2"));
+    let mut avlb = unit("2-1", "m60_avlb", [2000.0, 300.0], 0.0, Some("2"));
+    avlb.kit = Some("avlb_b".into());
+    sc.sides[0].units.push(avlb);
+    let mut sim = Sim::new(&sc, ds.clone(), m.clone()).unwrap();
+    let (p1, p2) = (platoon(&sim, "1"), platoon(&sim, "2"));
+    let (mut breach_plan, mut lane_open) = (false, false);
+    for _ in 0..2400 {
+        for e in run(&mut sim, 1.0) {
+            if let Event::PlatoonReport { platoon, report: PlatoonReport::LaneOpen { .. }, .. } = e
+                && platoon == p2
+            {
+                lane_open = true;
+            }
+        }
+        let pic = sim.perceived(BLUE);
+        if let Some(pl) = pic.platoon(p2).and_then(|v| v.plan.as_ref()) {
+            breach_plan |= pl.plan.index_of(BREACH_FAR_STEP).is_some();
+        }
+        let across = pic.platoon(p1).is_some_and(|v| {
+            v.members.iter().filter_map(|m| pic.unit(*m)).filter(|u| u.pos[1] > FIELD_Y + 100.0).count() >= 3
+        });
+        if across {
+            break;
+        }
+    }
+    assert!(breach_plan, "the bridge layer has the breach legs");
+    assert!(lane_open, "the bridge is down");
+    let pic = sim.perceived(BLUE);
+    let beyond = pic.own.iter().filter(|u| u.platoon == Some(p1) && u.pos[1] > FIELD_Y + 100.0).count();
+    assert!(beyond >= 3, "the tanks crossed on the bridge: {beyond}");
+
+    // Control: the same attack without the bridge layer plans no breach at the ditch.
+    let mut sc = attack(false);
+    ditch(&mut sc);
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    for _ in 0..600 {
+        run(&mut sim, 1.0);
+        let pic = sim.perceived(BLUE);
+        assert!(
+            pic.platoons.iter().all(|v| v.plan.as_ref().is_none_or(|p| p.plan.index_of(BREACH_NEAR_STEP).is_none()))
+        );
+    }
+}
+
+/// TODO D13 (FM 20-32 (1998) ch. 7: scatterable mines protect the flanks of an attack): once the
+/// assault is on, an enemy tank seen east of the objective gets a field fired on the attack's
+/// right flank, beside the objective, and only one.
+#[test]
+fn the_attacking_commander_fires_scatterable_mines_on_the_threatened_flank() {
+    let ds = data();
+    let m = map(&ds, 900, 1200, "cropland", |_, _| 0.0);
+    let mut sc = attack(false);
+    sc.sides[1].obstacles.clear();
+    sc.sides[1].units = vec![unit("211", "t72b", [3100.0, 4300.0], 270.0, Some("21"))];
+    let mut sim = Sim::new(&sc, ds, m).unwrap();
+    sim.set_ai_enabled(SideId(1), false);
+    let hold = sim::view::WeaponsStatus::Hold;
+    let red = sim.truth().id[8];
+    sim.submit_immediate(SideId(1), sim::Command::WeaponsControl { to: sim::Addressee::Unit(red), status: hold });
+    for cs in ["1", "2"] {
+        let p = platoon(&sim, cs);
+        sim.submit_immediate(BLUE, sim::Command::WeaponsControl { to: sim::Addressee::Platoon(p), status: hold });
+    }
+    for _ in 0..2400 {
+        run(&mut sim, 1.0);
+        if sim.perceived(BLUE).obstacles.iter().any(|o| o.own && o.kind == "scatterable") {
+            run(&mut sim, 300.0);
+            break;
+        }
+    }
+    let fields: Vec<_> =
+        sim.perceived(BLUE).obstacles.iter().filter(|o| o.own && o.kind == "scatterable").cloned().collect();
+    assert_eq!(fields.len(), 1, "one field: {:?}", fields.iter().map(|f| f.points.clone()).collect::<Vec<_>>());
+    let p = &fields[0].points;
+    let mid = [(p[0][0] + p[1][0]) / 2.0, (p[0][1] + p[1][1]) / 2.0];
+    assert!((mid[0] - (OBJ[0] + 1000.0)).abs() < 300.0 && (mid[1] - OBJ[1]).abs() < 300.0, "right flank: {p:?}");
+}

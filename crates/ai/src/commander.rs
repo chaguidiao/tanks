@@ -324,6 +324,8 @@ pub struct Commander {
     pub obstacles_ordered: Vec<(PlatoonId, f64)>,
     /// Scatterable mines called in front of a defence (TODO D13d), once a battle.
     pub mines_called: bool,
+    /// Scatterable mines called on an attack's flank (TODO D13), once a battle.
+    pub attack_mines_called: bool,
     /// Carrier platoons told to dismount their engineers for an obstacle, and when (s).
     pub engineers_dismounted: Vec<(PlatoonId, f64)>,
     /// Firepower kills sent to the recovery vehicles for repair (TODO C6): the vehicle, its
@@ -372,6 +374,7 @@ impl Commander {
             last_air_s: f64::NEG_INFINITY,
             obstacles_ordered: Vec::new(),
             mines_called: false,
+            attack_mines_called: false,
             engineers_dismounted: Vec::new(),
             repair_sent: Vec::new(),
         }
@@ -598,6 +601,65 @@ impl Commander {
             };
             self.mines_called = true;
             return Some(Order::CallMines { battery: b.id, at, volleys: dm.volleys });
+        }
+        None
+    }
+
+    /// Scatterable mines on the threatened flank of an attack (TODO D13; FM 20-32 (1998) ch. 7:
+    /// in the offence, scatterable minefields protect the flanks and block counterattack routes).
+    /// Once a battle: after the assault has begun, the flank (left or right of the line of
+    /// attack, beside the objective) with the nearest enemy vehicle seen outside the objective
+    /// gets a field `flank_m` out from the line, from a ready battery with mine rounds.
+    fn attack_mines(&mut self, pic: &PerceivedWorld, d: &DoctrinePack, objectives: &[ObjectiveDef]) -> Option<Order> {
+        let am = d.attack_mines.as_ref()?;
+        if self.attack_mines_called {
+            return None;
+        }
+        let close = d.fire_support.as_ref().map_or(600.0, |f| f.danger_close_m.get());
+        let max_age = d.fire_support.as_ref().map_or(60.0, |f| f.max_contact_age_s.get());
+        let mine: Vec<Vec2> = pic.own.iter().filter(|u| u.condition != Condition::Destroyed).map(|u| u.pos).collect();
+        let near_own = |p: Vec2| mine.iter().map(|m| dist(*m, p)).fold(f64::INFINITY, f64::min);
+        for t in &self.tasks {
+            let Mission::Attack { objective, .. } = &t.mission else { continue };
+            if t.assault_s.is_none() || t.consolidated {
+                continue;
+            }
+            let (Some(coa), Some(obj)) = (t.attack.as_ref(), objectives.iter().find(|o| &o.name == objective)) else {
+                continue;
+            };
+            // Right of the line of attack (compass bearing: forward = (sin, cos)).
+            let right = [libm::cos(coa.dir), -libm::sin(coa.dir)];
+            let f = am.flank_m.get();
+            // Each flank's point and its nearest enemy vehicle seen outside the objective.
+            let Some((at, _)) = [1.0, -1.0]
+                .iter()
+                .map(|s| [obj.centre[0] + right[0] * f * s, obj.centre[1] + right[1] * f * s])
+                .filter_map(|at| {
+                    let near = pic
+                        .live_contacts()
+                        .filter(|c| pic.time_s - c.last_report_s <= max_age && c.kind.is_some_and(|k| !k.airborne()))
+                        .filter(|c| dist(c.pos, obj.centre) > obj.radius_m)
+                        .map(|c| dist(c.pos, at))
+                        .filter(|r| *r <= am.threat_m.get())
+                        .reduce(f64::min)?;
+                    Some((at, near))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+            else {
+                continue;
+            };
+            if near_own(at) < close {
+                continue;
+            }
+            let Some(b) = pic.fire_support.iter().find(|b| {
+                b.status == BatteryStatus::Ready
+                    && b.mine_rounds > 0
+                    && (b.min_range_m..=b.max_range_m).contains(&dist(b.pos, at))
+            }) else {
+                continue;
+            };
+            self.attack_mines_called = true;
+            return Some(Order::CallMines { battery: b.id, at, volleys: am.volleys });
         }
         None
     }
@@ -1193,6 +1255,8 @@ impl Commander {
         // The situational minefield first (TODO D13d): it is called once, while the enemy is still
         // far out, and would find the battery busy behind an HE mission called the same step.
         if let Some(o) = self.defence_mines(pic, d) {
+            out.push(o);
+        } else if let Some(o) = self.attack_mines(pic, d, objectives) {
             out.push(o);
         } else if let Some(o) = self.adjust_fire(pic, d) {
             out.push(o);
@@ -2026,9 +2090,10 @@ fn attack_task(
 }
 
 /// The breach of the first known enemy obstacle that closes the approach (TODO D10; FM 3-34.2
-/// (2000) ch. 2, ATP 3-90.4 (2016) ch. 3): each assault platoon that can breach (a plough,
-/// roller or engineers: ON OBSTACLE BREACH) gets a lane where its own approach crosses the
-/// obstacle, at least one lane per attack. None without a breach force: the platoons then meet
+/// (2000) ch. 2, ATP 3-90.4 (2016) ch. 3): each assault platoon that can breach it (a plough,
+/// roller, line charge, engineers; a bridge layer at a gap it spans, a blade at a ditch or
+/// abatis; TODO D13) gets a lane where its own approach crosses the obstacle, at least one lane
+/// per attack (FM 90-13 (1998) ch. 4: the bridge layer moves with the force that meets the gap). None without a breach force: the platoons then meet
 /// the obstacle with their drill (bypass).
 fn plan_breach(
     cx: &Ctx,
@@ -2049,54 +2114,46 @@ fn plan_breach(
             (*p, from, scheme::objective_slot(obj, coa.dir, lateral))
         })
         .collect();
-    // What a platoon carries makes it a breach force (TODO D13e): a working kit, or engineer
-    // squads in it or riding in its carriers. Its current ON OBSTACLE setting is not enough: a
-    // march leg may have set it to bypass.
-    let equipped = |p: PlatoonId| {
-        pic.own.iter().any(|u| {
-            let carried_by_p = u
-                .squad
+    // A unit of platoon `p`: one of its vehicles, or a squad riding in one.
+    let of_p = |u: &crate::picture::OwnUnit, p: PlatoonId| {
+        u.platoon == Some(p)
+            || u.squad
                 .as_ref()
                 .and_then(|s| s.carrier)
                 .and_then(|c| pic.own.iter().find(|v| v.id == c))
-                .is_some_and(|v| v.platoon == Some(p));
-            (u.platoon == Some(p) || carried_by_p)
-                && u.condition != Condition::Destroyed
-                && (u.kit.as_ref().is_some_and(|k| !k.1)
-                    || u.squad.as_ref().is_some_and(|s| s.engineer && !s.ineffective))
+                .is_some_and(|v| v.platoon == Some(p))
+    };
+    // A working kit of the platoon that opens a lane in `o` (TODO D13: the kit kind is in the
+    // picture, so a bridge layer goes to a gap and a plough to a minefield).
+    let kit_for = |p: PlatoonId, o: &crate::picture::ObstacleView| {
+        pic.own.iter().any(|u| {
+            u.platoon == Some(p)
+                && matches!(u.condition, Condition::Operational | Condition::FirepowerKill)
+                && u.kit_ability.is_some_and(|k| k.reduces(o))
         })
     };
-    let breachers: Vec<PlatoonId> = assault
-        .iter()
-        .copied()
-        .filter(|p| equipped(*p) || pic.platoon(*p).is_some_and(|v| v.obstacle_reaction == ObstacleReaction::Breach))
-        .filter(|p| Commander::centroid(pic, *p).is_some())
-        .collect();
-    if breachers.is_empty() {
-        return None;
-    }
-    // Lanes go to the platoons with a plough, roller, line charge or blade where there are any:
-    // manual reduction is the slowest method (FM 3-34.2 (2000) ch. 2, reduction methods). The
-    // others overwatch and follow through the nearest lane, their engineers kept for what the
-    // vehicles cannot reduce.
-    let kitted: Vec<PlatoonId> = breachers
-        .iter()
-        .copied()
-        .filter(|p| {
-            pic.own.iter().any(|u| {
-                u.platoon == Some(*p)
-                    && u.kit.as_ref().is_some_and(|k| !k.1)
-                    && matches!(u.condition, Condition::Operational | Condition::FirepowerKill)
-            })
-        })
-        .collect();
-    let breachers = if kitted.is_empty() { breachers } else { kitted };
-    // The obstacle met first on the approach.
+    // What a platoon carries makes it a breach force (TODO D13e): a kit for the obstacle, or
+    // engineer squads in it or riding in its carriers. Its current ON OBSTACLE setting is not
+    // enough: a march leg may have set it to bypass.
+    let equipped = |p: PlatoonId, o: &crate::picture::ObstacleView| {
+        kit_for(p, o)
+            || (o.hand_breach
+                && pic.own.iter().any(|u| {
+                    of_p(u, p)
+                        && u.condition != Condition::Destroyed
+                        && u.squad.as_ref().is_some_and(|s| s.engineer && !s.ineffective)
+                }))
+    };
+    let placed = |p: &PlatoonId| Commander::centroid(pic, *p).is_some();
+    // The obstacle met first on the approach that the force can open: by hand or kit as before,
+    // or a gap a bridge layer spans and ground a blade clears (TODO D13).
     let along = |q: Vec2| libm::sin(coa.dir) * (q[0] - obj.centre[0]) + libm::cos(coa.dir) * (q[1] - obj.centre[1]);
     let o = pic
         .obstacles
         .iter()
-        .filter(|o| !o.own && o.blocks && o.breachable)
+        .filter(|o| {
+            !o.own && o.blocks && (o.breachable || assault.iter().filter(|p| placed(p)).any(|p| kit_for(*p, o)))
+        })
         .filter_map(|o| {
             let hit =
                 lines.iter().filter_map(|(_, a, b)| scheme::crossing(*a, *b, &o.points)).map(along).reduce(f64::min)?;
@@ -2104,6 +2161,24 @@ fn plan_breach(
         })
         .min_by(|a, b| a.1.total_cmp(&b.1))?
         .0;
+    let breachers: Vec<PlatoonId> = assault
+        .iter()
+        .copied()
+        .filter(|p| {
+            equipped(*p, o)
+                || (o.breachable && pic.platoon(*p).is_some_and(|v| v.obstacle_reaction == ObstacleReaction::Breach))
+        })
+        .filter(placed)
+        .collect();
+    if breachers.is_empty() {
+        return None;
+    }
+    // Lanes go to the platoons with a plough, roller, line charge, bridge or blade for it where
+    // there are any: manual reduction is the slowest method (FM 3-34.2 (2000) ch. 2, reduction
+    // methods). The others overwatch and follow through the nearest lane, their engineers kept
+    // for what the vehicles cannot reduce.
+    let kitted: Vec<PlatoonId> = breachers.iter().copied().filter(|p| kit_for(*p, o)).collect();
+    let breachers = if kitted.is_empty() { breachers } else { kitted };
     let centre =
         scheme::crossing(crate::formation::slot_position(obj.centre, coa.dir, (0.0, -ap_m)), obj.centre, &o.points);
     let lanes: Vec<scheme::BreachLane> = breachers

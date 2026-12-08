@@ -142,6 +142,13 @@
             notes: "Not fired on top of an enemy already at or past the planned field: it is an obstacle ahead of him, not a fire mission on him."),
         volleys: 2,
     ),
+    attack_mines: (
+        flank_m: (value: 1000.0, source: "FM 100-2-1 (1984) ch. 12: the mobile obstacle detachment and remote mining by artillery cover the flanks of an attack against counterattack", confidence: estimate,
+            notes: "Beside the objective, outside the assaulting platoons' frontage and inside the overwatch's direct-fire range, so the field holds a counterattack where it can be engaged."),
+        threat_m: (value: 1500.0, source: "estimate", confidence: estimate,
+            notes: "An enemy vehicle seen this near the flank point is a counterattack force or a flanking position; with none seen on either flank no field is fired."),
+        volleys: 2,
+    ),
     urban: (
         min_buildings: 12,
         clear_bound_m: (value: 250.0, source: "FM 3-06.11 (2002) ch. 4 (clearing by blocks); estimate", confidence: estimate, notes: "Two or three blocks of an old core or residential quarter (street lattice about 85 m in the generated towns): what a platoon of squads takes before the next bound."),
