@@ -32,6 +32,7 @@ pub enum Opt {
     MapTheme,
     UiScale,
     Volume,
+    MenuMusic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -793,12 +794,18 @@ pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
     let (oh, step) = options_geometry(screen);
     let r = modal(screen, 600.0, oh);
     let on = |b: bool| if b { "ON" } else { "OFF" }.to_owned();
-    let rows: [(&str, String, Opt, &str); 16] = [
+    let rows: [(&str, String, Opt, &str); 17] = [
         (
             "SOUND",
             s.volume_label(),
             Opt::Volume,
             "RADIO SQUELCH, DISTANT GUNFIRE AND BURSTS, HEARD FROM THE MAP CENTRE",
+        ),
+        (
+            "MENU MUSIC",
+            on(s.menu_music),
+            Opt::MenuMusic,
+            "QUIET MUSIC ON THE MENU SCREENS, NEVER IN A BATTLE (AT THE SOUND VOLUME)",
         ),
         (
             "UI SCALE",
@@ -886,10 +893,10 @@ pub fn options_buttons(screen: P2, s: &Settings) -> Vec<Button<MenuAction>> {
     out
 }
 
-/// OPTIONS rows are tighter than the menus' so that sixteen fit.
+/// OPTIONS rows are tighter than the menus' so that seventeen fit.
 const OPT_ROW_H: f32 = 32.0;
 const OPT_GAP: f32 = 4.0;
-const OPTION_ROWS: f32 = 16.0;
+const OPTION_ROWS: f32 = 17.0;
 
 /// Modal height and row pitch of OPTIONS: the rows shrink to fit a short (scaled-up) screen.
 fn options_geometry(screen: P2) -> (f32, f32) {

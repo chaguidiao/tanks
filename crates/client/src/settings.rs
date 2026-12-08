@@ -135,6 +135,8 @@ pub struct Settings {
     pub ui_scale: f32,
     /// Sound volume 0..1 (J4).
     pub volume: f32,
+    /// Quiet synthesised music on the menu screens (TODO V4); off unless chosen.
+    pub menu_music: bool,
     /// Rebound keys: (the key the game expects, the key the player presses), from `key.x = y`
     /// lines in the options file.
     pub keys: Vec<(crate::render::Key, crate::render::Key)>,
@@ -158,6 +160,7 @@ impl Default for Settings {
             map_theme: crate::style::MapTheme::NightOps,
             ui_scale: 1.0,
             volume: 0.75,
+            menu_music: false,
             keys: Vec::new(),
         }
     }
@@ -243,6 +246,7 @@ impl Settings {
                 ("grid", Some(b)) => s.grid = b,
                 ("pause_on_menu", Some(b)) => s.pause_on_menu = b,
                 ("pause_on_ready", Some(b)) => s.pause_on_ready = b,
+                ("menu_music", Some(b)) => s.menu_music = b,
                 ("volume", _) => {
                     if let Ok(n) = v.parse::<f32>()
                         && n.is_finite()
@@ -308,7 +312,7 @@ impl Settings {
     pub fn to_text(&self) -> String {
         format!(
             "# Tanks options (written by the OPTIONS screen)\n\
-             fullscreen = {}\nfps_cap = {}\nttf_font = {}\npan_speed = {}\nedge_pan = {}\ncontours = {}\ngrid = {}\npause_on_menu = {}\npause_on_ready = {}\nauto_pause = {}\nfratricide = {}\nposition_lag = {}\nmap_theme = {}\nui_scale = {}\nvolume = {}\n\
+             fullscreen = {}\nfps_cap = {}\nttf_font = {}\npan_speed = {}\nedge_pan = {}\ncontours = {}\ngrid = {}\npause_on_menu = {}\npause_on_ready = {}\nauto_pause = {}\nfratricide = {}\nposition_lag = {}\nmap_theme = {}\nui_scale = {}\nvolume = {}\nmenu_music = {}\n\
              # Key rebinding: key.<key the game uses> = <key you press>, e.g. key.m = j\n{}",
             on_off(self.fullscreen),
             self.fps_cap,
@@ -325,6 +329,7 @@ impl Settings {
             self.map_theme.key(),
             self.ui_scale,
             self.volume,
+            on_off(self.menu_music),
             self.keys
                 .iter()
                 .map(|(d, p)| format!(

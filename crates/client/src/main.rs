@@ -427,7 +427,9 @@ fn run() -> Result<(), String> {
     }
     gfx.set_scale(o.ui_scale.unwrap_or(settings.ui_scale));
     if !shot {
-        let wavs: Vec<Vec<u8>> = sfx::Sfx::ALL.iter().map(|s| sfx::wav(&sfx::synth(*s))).collect();
+        let mut wavs: Vec<Vec<u8>> = sfx::Sfx::ALL.iter().map(|s| sfx::wav(&sfx::synth(*s))).collect();
+        // Menu music (TODO V4) after the effects: sound index `Sfx::ALL.len()`.
+        wavs.push(sfx::wav(&sfx::menu_music()));
         gfx.init_audio(&wavs);
     }
 
@@ -755,6 +757,7 @@ impl App {
             Opt::Grid => s.grid = !s.grid,
             Opt::UiScale => s.next_ui_scale(),
             Opt::Volume => s.next_volume(),
+            Opt::MenuMusic => s.menu_music = !s.menu_music,
             Opt::MapTheme => {
                 s.map_theme = s.map_theme.next();
                 crate::style::set_map_theme(s.map_theme);
@@ -820,6 +823,10 @@ impl App {
     }
 
     fn tick(&mut self) -> Result<(), String> {
+        // Menu music (TODO V4): on the menu screens only, never over a map.
+        let menus = !matches!(self.screen, Screen::Map(_) | Screen::Loading(_));
+        let music = sfx::Sfx::ALL.len();
+        self.gfx.loop_sound(music, self.settings.menu_music && menus, self.settings.volume * 0.5);
         let mut inp = self.gfx.input();
         if let Some((pos, hold, frame)) = &mut self.script_rclick
             && matches!(self.screen, Screen::Map(_))

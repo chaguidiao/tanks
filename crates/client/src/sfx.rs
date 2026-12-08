@@ -150,6 +150,61 @@ pub fn at_distance(d: f64, reach_m: f64) -> f32 {
     (1.0 - d / reach_m).clamp(0.0, 1.0).powf(1.5) as f32
 }
 
+/// Optional menu music (TODO V4), synthesised like the effects: a slow, quiet loop of soft pad
+/// chords over a wind of filtered noise, in D minor (Dm, B flat, F, C; 12 s each, 48 s in all).
+/// The loop ends where it starts, so it repeats without a seam.
+pub fn menu_music() -> Vec<i16> {
+    let chord_s = 12.0f32;
+    let chords: [[f32; 4]; 4] = [
+        [73.42, 146.83, 174.61, 220.00], // D2, D3, F3, A3
+        [58.27, 116.54, 146.83, 174.61], // B flat 1, B flat 2, D3, F3
+        [87.31, 130.81, 174.61, 220.00], // F2, C3, F3, A3
+        [65.41, 130.81, 164.81, 196.00], // C2, C3, E3, G3
+    ];
+    let len = secs(chord_s * chords.len() as f32);
+    let mut v = vec![0.0f32; len];
+    let tau = std::f32::consts::TAU;
+    for (ci, chord) in chords.iter().enumerate() {
+        let start = ci as f32 * chord_s;
+        for (k, &f) in chord.iter().enumerate() {
+            // Two slightly detuned sines per note, faded in and out over 3 s, overlapping the
+            // next chord by 3 s (wrapping round to the start for the last one).
+            for detune in [-0.0025f32, 0.0025] {
+                let freq = f * (1.0 + detune);
+                let amp = if k == 0 { 0.16 } else { 0.10 };
+                let n = secs(chord_s + 3.0);
+                for i in 0..n {
+                    let t = i as f32 / RATE as f32;
+                    let env = (t / 3.0).min(1.0) * ((chord_s + 3.0 - t) / 3.0).clamp(0.0, 1.0);
+                    let idx = (secs(start) + i) % len;
+                    v[idx] += amp * env * (tau * freq * t + k as f32).sin();
+                }
+            }
+        }
+    }
+    // Wind: low-passed noise with a slow swell, the same at both ends of the loop.
+    let mut n = Noise(0x5eed_1985);
+    let mut wind: Vec<f32> = (0..len).map(|_| n.next()).collect();
+    lowpass(&mut wind, 220.0);
+    lowpass(&mut wind, 220.0);
+    for (i, x) in v.iter_mut().enumerate() {
+        let t = i as f32 / len as f32;
+        let swell = 0.5 + 0.5 * (tau * 2.0 * t).sin();
+        *x += wind[i] * 0.6 * (0.4 + 0.6 * swell);
+    }
+    lowpass(&mut v, 1800.0);
+    // The filters start from silence: fade both ends over half a second so the loop joins
+    // without a click.
+    let fade = secs(0.5);
+    for i in 0..fade {
+        let g = i as f32 / fade as f32;
+        v[i] *= g;
+        v[len - 1 - i] *= g;
+    }
+    let peak = v.iter().fold(0.0f32, |m, x| m.max(x.abs())).max(1e-6);
+    v.iter().map(|x| (x / peak * 0.5 * i16::MAX as f32) as i16).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,5 +220,15 @@ mod tests {
         let w = wav(&synth(Sfx::Tick));
         assert_eq!(&w[0..4], b"RIFF");
         assert_eq!(w.len(), 44 + synth(Sfx::Tick).len() * 2);
+    }
+    #[test]
+    fn the_menu_music_loops_quietly_without_a_seam() {
+        let m = menu_music();
+        assert_eq!(m.len(), secs(48.0));
+        let peak = m.iter().map(|x| x.unsigned_abs()).max().unwrap();
+        assert!(peak <= i16::MAX as u16 / 2 + 1, "{peak}");
+        // The last and first samples are close: the loop does not click.
+        let jump = (m[m.len() - 1] as i32 - m[0] as i32).abs();
+        assert!(jump < 2000, "{jump}");
     }
 }

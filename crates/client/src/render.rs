@@ -449,6 +449,24 @@ impl Gfx {
         }
     }
 
+    /// Keep sound `id` playing in a loop at `volume` while `on`, else stop it (TODO V4 menu music).
+    pub fn loop_sound(&mut self, id: usize, on: bool, volume: f32) {
+        let Some(voices) = self.sounds.get(id) else { return };
+        let s = voices[0];
+        // SAFETY: a loaded sound handle owned by this struct.
+        unsafe {
+            let playing = ffi::IsSoundPlaying(s);
+            if on && volume > 0.01 {
+                ffi::SetSoundVolume(s, volume.clamp(0.0, 1.0));
+                if !playing {
+                    ffi::PlaySound(s);
+                }
+            } else if playing {
+                ffi::StopSound(s);
+            }
+        }
+    }
+
     /// UI scale (0.75–2): the whole frame is drawn through a scale matrix.
     pub fn set_scale(&mut self, s: f32) {
         self.scale = s.clamp(0.5, 3.0);

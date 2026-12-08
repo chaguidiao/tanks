@@ -350,7 +350,7 @@ Added 2026-12-06 at the user's request. Manned attack aircraft and attack helico
 ## V2+ (out of scope until v1.x is done)
 - [ ] V1 Campaign layer with persistent crews and vehicle damage
 - [ ] V2 Multiplayer lockstep (sim is already deterministic)
-- [ ] V4 Optional menu music
+- [x] V4 Optional menu music **Done 2026-12-08 (wp/close):** synthesised at start-up like the effects (no asset to license): a 48 s loop of soft pad chords (Dm, B flat, F, C) over filtered wind, faded at the ends; OPTIONS row MENU MUSIC (off by default; options file `menu_music`); plays on the menu screens only, at half the sound volume. Test in `sfx.rs`; guide options table.
 
 ## Done
 - 2026-10-21: all nine items of the retired `KNOWN-ISSUES.md` (seed mismatch, class counts, database range/ERA, dead queue UI, AAR kill credit, replay path, duplicate name, ADJUST reason, M8a doc drift), except its recon-range suggestion (now E2).

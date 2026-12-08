@@ -78,6 +78,10 @@ When you leave a running game for the main menu, it is suspended and a **RESUME*
 
 | Option | Values | Notes |
 |---|---|---|
+| **SOUND** | OFF / 25-100 % | Radio squelch, distant gunfire and bursts, heard from where the map is centred. Every sound is made by the game itself |
+| **MENU MUSIC** | OFF (default) / ON | A quiet synthesised loop on the menu screens, never during a battle; at half the sound volume |
+| **UI SCALE** | 75-200 % | The size of the whole interface |
+| **MAP STYLE** | NIGHT OPS / PAPER MAP | Dark tactical display or a printed-map look |
 | **DISPLAY** | WINDOW / FULLSCREEN | Borderless fullscreen. Also <kbd>F11</kbd> |
 | **FRAME RATE** | 30 / 60 / 120 FPS / VSYNC | Cap on screen refresh. The simulation itself always runs at 20 steps per second |
 | **UI FONT** | IBM PLEX MONO / BUILT-IN | The built-in font is a fallback for very old hardware |
