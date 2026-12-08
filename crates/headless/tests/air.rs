@@ -148,7 +148,15 @@ fn attack_helicopters_in_the_defence_fight_from_their_battle_position() {
     );
     let red: Vec<_> = r.air.iter().filter(|a| a.1 == SideId(1)).map(|a| &a.2).collect();
     assert!(red.contains(&&AirReport::OnStation), "the Mi-24 pair came in: {red:?}");
-    // The Stinger team or ground fire engages helicopters that show themselves.
+    // The Mi-24s take part: the Stinger team or ground fire engages helicopters that show
+    // themselves, or (TODO AS9: firing positions that see the engagement area through the trees)
+    // they fire from their positions.
     let stinger = r.fired_by.iter().filter(|f| f.0 == "AD 1").count();
-    assert!(stinger >= 1 || r.aircraft_hit.iter().any(|c| c.starts_with("HIND")), "{:?}", r.aircraft_hit);
+    let hind_fired = r.fired_by.iter().filter(|f| f.0.starts_with("HIND")).count();
+    assert!(
+        stinger >= 1 || hind_fired >= 1 || r.aircraft_hit.iter().any(|c| c.starts_with("HIND")),
+        "{:?} {:?}",
+        r.aircraft_hit,
+        r.fired_by.iter().filter(|f| f.0.starts_with("HIND")).collect::<Vec<_>>()
+    );
 }

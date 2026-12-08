@@ -383,6 +383,9 @@ pub struct AirModel {
     pub unmasked_max_s: Stat<f64>,
     pub shots_per_position: u32,
     pub position_spacing_m: Stat<f64>,
+    /// Without a battle position, firing positions lie within this of the engagement area and
+    /// must see it from the unmask height (m; TODO AS9): the sight's identification range.
+    pub firing_range_m: Stat<f64>,
     /// Helicopters climb this far above wires to cross a power line (m), looking this far ahead
     /// (s at their speed) for wires; firing positions keep this clear of power lines (m) (AS7).
     pub wire_clearance_m: Stat<f64>,
@@ -421,6 +424,12 @@ pub struct AirSupportDoctrine {
     pub defence_trigger_m: Stat<f64>,
     /// Helicopter attack-by-fire engagement area radius around the target group (m).
     pub engagement_radius_m: Stat<f64>,
+    /// The helicopter team is given a battle position (TODO AS9) this far from the target (m),
+    /// behind the side's own defended position or the attack's support-by-fire position, so it
+    /// overlooks the engagement area across ground the side holds. None: the aircrew choose their
+    /// own firing positions.
+    #[serde(default)]
+    pub helo_standoff_m: Option<Stat<f64>>,
 }
 
 /// An air asset given to a side (`SideDef::air_support`).

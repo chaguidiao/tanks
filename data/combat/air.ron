@@ -46,6 +46,7 @@
         notes: "FM 1-112 / FM 3-04.126: limit time unmasked and shift firing positions after firing."),
     shots_per_position: 2,
     position_spacing_m: (value: 300.0, source: "estimate", confidence: estimate, notes: "Firing positions a few hundred metres apart in the battle position."),
+    firing_range_m: (value: 3000.0, source: "estimate", confidence: estimate, notes: "TADS-class day TV and first-generation FLIR identify a tank at about 3 km; a firing position farther out sees the area but cannot tell its targets. Missile reach (Hellfire about 7-8 km) is not the limit."),
     wire_clearance_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "Cross wires over the pylons or well clear above them."),
     wire_lookahead_s: (value: 12.0, source: "estimate", confidence: estimate,
         notes: "Wires are the main hazard of low flight: the crossing is planned and the climb made before the line, not at it."),

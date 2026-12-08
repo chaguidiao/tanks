@@ -205,8 +205,9 @@ fn a_slab_block_takes_at_most_four_squads() {
 /// TODO B37, F12: Red's commander attack on the town with its BMPs and tanks, unopposed (Blue
 /// keeps one tank far away and holds fire). The squads get a block-by-block clearing plan across
 /// the town, the tanks a column plan from intersection to intersection behind them; the squads
-/// clear past the first bound and the tanks never get ahead of them; after consolidation the
-/// squads remount.
+/// clear past the first bound and the tanks never get ahead of them; the objective is cleared by
+/// sectors (TODO I11), so a squad platoon done with its sector takes the third one; after
+/// consolidation the squads remount.
 #[test]
 fn red_clears_the_town_block_by_block_with_tanks_behind_the_squads() {
     use ai::scheme::{CLEAR_STEP, TOWN_STEP};
@@ -233,9 +234,9 @@ fn red_clears_the_town_block_by_block_with_tanks_behind_the_squads() {
         BLUE,
         Command::WeaponsControl { to: Addressee::Platoon(p), status: sim::view::WeaponsStatus::Hold },
     );
-    let (mut cleared_one, mut town_tanks, mut remounted) = (false, false, false);
+    let (mut cleared_one, mut town_tanks, mut remounted, mut third) = (false, false, false, false);
     let mut tanks_ahead = 0;
-    for _ in 0..200 {
+    for _ in 0..400 {
         run(&mut sim, 30.0);
         let pic = sim.perceived(red);
         let squads: Vec<_> = pic.platoons.iter().filter(|v| v.callsign.ends_with("-D")).collect();
@@ -244,6 +245,7 @@ fn red_clears_the_town_block_by_block_with_tanks_behind_the_squads() {
             if let Some(pl) = &v.plan {
                 assert!(pl.plan.steps.len() >= 3, "several clearing bounds");
                 cleared_one |= pl.passed.contains(&CLEAR_STEP);
+                third |= pl.plan.steps.first().is_some_and(|st| st.id >= CLEAR_STEP + 40);
             }
         }
         if let Some(pl) = &tank.plan
@@ -252,8 +254,14 @@ fn red_clears_the_town_block_by_block_with_tanks_behind_the_squads() {
             town_tanks = true;
             // The tanks are never past a bound the squads have not reached.
             let tank_bound = pl.cursor_id.saturating_sub(TOWN_STEP + 1);
-            let squad_bound =
-                squads.iter().filter_map(|v| v.plan.as_ref().map(|q| q.cursor_id.saturating_sub(CLEAR_STEP))).max();
+            // A squad platoon done with its sectors counts as at its far edge.
+            let squad_bound = squads
+                .iter()
+                .filter_map(|v| match &v.plan {
+                    Some(q) => Some((q.cursor_id - CLEAR_STEP) % 20),
+                    None => v.plan_done.iter().any(|d| *d >= CLEAR_STEP && *d < TOWN_STEP).then_some(u16::MAX),
+                })
+                .max();
             if pl.cursor_id > TOWN_STEP + 1 && squad_bound.is_some_and(|b| tank_bound > b) {
                 tanks_ahead += 1;
             }
@@ -272,6 +280,7 @@ fn red_clears_the_town_block_by_block_with_tanks_behind_the_squads() {
     }
     assert!(town_tanks, "the tanks have a town plan behind the squads");
     assert!(cleared_one, "the squads cleared their first bound");
+    assert!(third, "a squad platoon went on to clear the third sector");
     assert_eq!(tanks_ahead, 0, "the tanks stayed behind the squads");
     assert!(remounted, "after consolidation the squads remounted");
 }

@@ -61,6 +61,7 @@
         max_contact_age_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Aircraft find the target themselves, so an older report still gives a briefed point."),
         defence_trigger_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "Request when the enemy closes on a defended position."),
         engagement_radius_m: (value: 600.0, source: "estimate", confidence: estimate),
+        helo_standoff_m: (value: 3000.0, source: "FM 1-112 (1997) (battle positions overlooking the engagement area at stand-off, beyond the enemy's air defence; not read in full, see REFERENCES); estimate", confidence: estimate, notes: "Beyond a ZSU-23-4 or Gepard (about 2.5 km) and within the sight's identification range (about 3 km)."),
     ),
     assault: (
         assault_position_m: (value: 3000.0, source: "FM 100-2-1 (1984) ch. 5; FM 3-90 ch. 3 (attack position)", confidence: low, notes: "Between the pre-battle distance (4 km) and the battle distance (1.5 km): the platoons stop here, close up abreast and shake out together."),
@@ -128,6 +129,7 @@
         clear_hold_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "Time to search the buildings taken in a bound after the squads are in; the squad fire model does the fighting."),
         intersection_snap_m: (value: 120.0, source: "FM 3-06.11 (2002) ch. 4 (tanks overwatch intersections in support of infantry); estimate", confidence: estimate, notes: "A street junction within about a block of the bound line."),
         remount_quiet_s: (value: 180.0, source: "ATP 3-21.71 (2010) ch. 3 (consolidation and reorganisation, then mount); estimate", confidence: estimate, notes: "No enemy reported near the objective for three minutes."),
+        sector_width_m: (value: 400.0, source: "FM 3-06.11 (2002) ch. 4 (the objective is divided into sectors, a platoon to each); estimate", confidence: estimate, notes: "About one block plus the streets either side, what a platoon of squads covers abreast; a 650 m objective gives three sectors."),
     ),
     logistics: (
         ammo_threshold: (value: 0.6, source: "estimate", confidence: estimate, notes: "Logistics status reports grade a unit's ammunition GREEN / AMBER / RED / BLACK; RED (about 60 % and below) is where the unit asks for resupply before it is combat-ineffective."),

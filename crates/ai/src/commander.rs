@@ -199,10 +199,12 @@ pub struct TaskState {
     pub consolidated: bool,
     pub early: Vec<PlatoonId>,
     pub reissued: Vec<(PlatoonId, f64)>,
-    /// Built-up objective (TODO B37, F12): the squad platoons clearing it, the id of their last
-    /// bound, when a contact was last near the objective (s), and whether they have remounted.
+    /// Built-up objective (TODO B37, F12, I11): the squad platoons clearing it, its sectors, the
+    /// tank platoon following each squad platoon, when a contact was last near the objective (s),
+    /// and whether they have remounted.
     pub clearing: Vec<PlatoonId>,
-    pub clear_last: u16,
+    pub sectors: Vec<Sector>,
+    pub followers: Vec<(PlatoonId, PlatoonId)>,
     pub contact_near_obj_s: f64,
     pub remounted: bool,
     /// When the task consolidated on its objective (s).
@@ -258,7 +260,8 @@ impl TaskState {
             early: Vec::new(),
             reissued: Vec::new(),
             clearing: Vec::new(),
-            clear_last: 0,
+            sectors: Vec::new(),
+            followers: Vec::new(),
             contact_near_obj_s: 0.0,
             remounted: false,
             consolidated_s: 0.0,
@@ -270,6 +273,21 @@ impl TaskState {
         }
     }
 }
+
+/// One sector of a built-up objective (TODO I11; FM 3-06.11 (2002) ch. 4): its lateral offset
+/// from the objective's centre line, the squad platoon clearing it, its bound step ids, and
+/// whether it is cleared.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sector {
+    pub lateral_m: f64,
+    pub by: Option<PlatoonId>,
+    pub first_id: u16,
+    pub last_id: u16,
+    pub cleared: bool,
+}
+
+/// Bound step ids per sector: sector k's bounds start at `CLEAR_STEP + k * SECTOR_IDS`.
+const SECTOR_IDS: u16 = 20;
 
 #[derive(Debug, Clone)]
 pub struct Commander {
@@ -452,7 +470,25 @@ impl Commander {
         let (at, _) = best?;
         self.last_air_s = pic.time_s;
         let request = if asset.helicopter {
-            AirRequest::AttackByFire { centre: at, radius_m: r, bp: None }
+            // TODO AS9 (FM 1-112 (1997): battle positions overlooking the engagement area at
+            // stand-off): on the line from the target through the side's own defended position
+            // (or the attack's support by fire) nearest it, the stand-off distance from the
+            // target; else the aircrew pick their own.
+            let bp = ad.helo_standoff_m.as_ref().and_then(|m| {
+                let own = self
+                    .tasks
+                    .iter()
+                    .filter_map(|t| match &t.mission {
+                        Mission::Defend { centre, .. } => Some(t.defend.as_ref().map_or(*centre, |c| c.primary.centre)),
+                        Mission::Attack { .. } => t.attack.as_ref().and_then(|c| c.sbf).map(|s| s.0),
+                        _ => None,
+                    })
+                    .min_by(|a, b| dist(*a, at).total_cmp(&dist(*b, at)))?;
+                let l = dist(own, at).max(1.0);
+                let k = m.get() / l;
+                Some([at[0] + (own[0] - at[0]) * k, at[1] + (own[1] - at[1]) * k])
+            });
+            AirRequest::AttackByFire { centre: at, radius_m: r, bp }
         } else {
             // A battery with smoke marks the target for the flight (JP 3-09.3 marks).
             let mark = if pic.fire_support.iter().any(|b| b.smoke_rounds > 0) {
@@ -1234,12 +1270,29 @@ fn send_attack(
     let assault: Vec<PlatoonId> = active.iter().map(|x| x.1).filter(|p| Some(*p) != sbf).collect();
     let n = assault.len() as f64;
     let wanted = |p: &PlatoonId| only.is_none_or(|o| o.contains(p));
-    let bounds = urban.map_or(Vec::new(), |u| scheme::clearing_bounds(cx.g.map, obj, coa.dir, u.clear_bound_m.get()));
     let junctions =
         if urban.is_some() { scheme::intersections(cx.g.map, obj.centre, obj.radius_m + 200.0) } else { Vec::new() };
-    if urban.is_some() {
+    if let Some(u) = urban {
         t.clearing = squads.clone();
-        t.clear_last = CLEAR_STEP + bounds.len().saturating_sub(1) as u16;
+        // The objective's sectors (TODO I11), laid out again (with what is known of the enemy
+        // then) while every squad is still aboard.
+        let on_foot = active.iter().any(|x| matches!(Commander::troops(pic, x.1), Some((_, false))));
+        if t.sectors.is_empty() || !on_foot {
+            t.sectors = scheme::sector_offsets(obj, u)
+                .into_iter()
+                .enumerate()
+                .map(|(k, lateral_m)| Sector {
+                    lateral_m,
+                    by: None,
+                    first_id: CLEAR_STEP + k as u16 * SECTOR_IDS,
+                    last_id: CLEAR_STEP + k as u16 * SECTOR_IDS,
+                    cleared: false,
+                })
+                .collect();
+        }
+        for q in &squads {
+            assign_sector(t, cx, obj, coa.dir, u, *q, None);
+        }
     }
     let mut tank_k = 0;
     for (k, p) in assault.iter().enumerate() {
@@ -1261,15 +1314,28 @@ fn send_attack(
         if let Some(u) = urban
             && Commander::troops(pic, *p).is_none()
         {
-            // Tanks follow the squads through the town (F12), paired in turn.
+            // Tanks follow the squads through the town (F12), paired in turn, in their sector.
             let sq = squads[tank_k % squads.len()];
             tank_k += 1;
-            scheme::town_legs(&mut plan, &bounds, &junctions, sq, obj, coa.dir, u);
+            t.followers.retain(|(tk, _)| tk != p);
+            t.followers.push((*p, sq));
+            if let Some(sec) = t.sectors.iter().find(|s| s.by == Some(sq)) {
+                let bounds = scheme::clearing_bounds(cx.g.map, obj, coa.dir, u.clear_bound_m.get(), sec.lateral_m);
+                let lat = Some(sec.lateral_m);
+                scheme::town_legs(&mut plan, &bounds, &junctions, sq, sec.first_id, obj, coa.dir, lat, u);
+            }
         }
         if carrier {
             let squad_plan = match urban {
-                // Clear the objective block by block to its far edge (B37).
-                Some(u) => scheme::clearing_plan(&bounds, coa.dir, u),
+                // Clear the objective block by block to its far edge (B37), in the squads' sector
+                // (I11).
+                Some(u) => {
+                    let sq = Commander::troops(pic, *p).map(|x| x.0);
+                    let sec = t.sectors.iter().find(|s| sq.is_some() && s.by == sq).or(t.sectors.first());
+                    let (lat, first) = sec.map_or((0.0, CLEAR_STEP), |s| (s.lateral_m, s.first_id));
+                    let bounds = scheme::clearing_bounds(cx.g.map, obj, coa.dir, u.clear_bound_m.get(), lat);
+                    scheme::clearing_plan(&bounds, coa.dir, u, first)
+                }
                 None => {
                     // The squads take the near edge of the objective once they are out (plan
                     // M8F1-INFANTRY-AI §5).
@@ -1349,6 +1415,106 @@ fn send_attack(
     }
 }
 
+/// Lateral offset of `q` from the centre line of an attack along `dir` through `centre` (m, right
+/// positive).
+fn lateral_of(centre: Vec2, dir: f64, q: Vec2) -> f64 {
+    (q[0] - centre[0]) * libm::cos(dir) - (q[1] - centre[1]) * libm::sin(dir)
+}
+
+/// Give squad platoon `q` a sector of the objective to clear unless it has one still open
+/// (TODO I11; FM 3-06.11 (2002) ch. 4: sectors are assigned to platoons and cleared in turn): a
+/// sector with enemy reported in it first, then the one nearest the squads (`from`), else the
+/// centre sector outwards. The index of its sector, if any.
+fn assign_sector(
+    t: &mut TaskState,
+    cx: &Ctx,
+    obj: &ObjectiveDef,
+    dir: f64,
+    u: &sim_data::UrbanDoctrine,
+    q: PlatoonId,
+    from: Option<Vec2>,
+) -> Option<usize> {
+    if let Some(i) = t.sectors.iter().position(|s| s.by == Some(q) && !s.cleared) {
+        return Some(i);
+    }
+    let half = u.sector_width_m.as_ref().map_or(f64::INFINITY, |w| w.get() / 2.0);
+    let enemy: Vec<f64> = cx
+        .pic
+        .live_contacts()
+        .filter(|c| !c.airborne() && dist(c.pos, obj.centre) <= obj.radius_m + 200.0)
+        .map(|c| lateral_of(obj.centre, dir, c.pos))
+        .collect();
+    let at = from.map(|p| lateral_of(obj.centre, dir, p));
+    let i = (0..t.sectors.len()).filter(|&i| t.sectors[i].by.is_none() && !t.sectors[i].cleared).min_by(|&a, &b| {
+        let key = |i: usize| {
+            let s = &t.sectors[i];
+            let reported = enemy.iter().any(|l| (l - s.lateral_m).abs() <= half);
+            (!reported, at.map_or(0.0, |x| (x - s.lateral_m).abs()))
+        };
+        let (ka, kb) = (key(a), key(b));
+        ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1)).then(a.cmp(&b))
+    })?;
+    let n = scheme::clearing_bounds(cx.g.map, obj, dir, u.clear_bound_m.get(), t.sectors[i].lateral_m).len();
+    let s = &mut t.sectors[i];
+    s.by = Some(q);
+    s.last_id = s.first_id + n.saturating_sub(1) as u16;
+    Some(i)
+}
+
+/// Clearing a built-up objective by sectors (TODO I11; FM 3-06.11 (2002) ch. 4): a sector is
+/// cleared when its squads finish its last bound; one whose squads are lost is open again. Squads
+/// on foot with their sector cleared take the next open one, from its end nearer them, and the
+/// tanks following them go with them.
+fn clear_sectors(t: &mut TaskState, cx: &Ctx, active: &[(usize, PlatoonId)], obj: &ObjectiveDef, out: &mut Vec<Order>) {
+    let (pic, d) = (cx.pic, cx.d);
+    let (Some(u), Some(coa)) = (d.urban.as_ref(), t.attack.clone()) else { return };
+    if t.sectors.is_empty() {
+        return;
+    }
+    for s in t.sectors.iter_mut().filter(|s| !s.cleared) {
+        let Some(q) = s.by else { continue };
+        let last = s.last_id;
+        let done = pic.platoon(q).is_some_and(|v| {
+            v.plan_done.contains(&last)
+                || v.plan.as_ref().is_some_and(|pl| pl.cursor_id == last && pl.waiting.is_some())
+        });
+        if done {
+            s.cleared = true;
+        } else if Commander::centroid(pic, q).is_none() {
+            s.by = None;
+        }
+    }
+    let junctions = scheme::intersections(cx.g.map, obj.centre, obj.radius_m + 200.0);
+    for q in t.clearing.clone() {
+        let on_foot = active.iter().any(|(_, p)| Commander::troops(pic, *p) == Some((q, false)));
+        let Some((c, ..)) = Commander::centroid(pic, q).filter(|_| on_foot) else { continue };
+        if t.sectors.iter().any(|s| s.by == Some(q) && !s.cleared) || !t.sectors.iter().any(|s| s.by == Some(q)) {
+            continue; // still clearing its sector, or never given one (more squads than sectors)
+        }
+        let Some(i) = assign_sector(t, cx, obj, coa.dir, u, q, Some(c)) else { continue };
+        let sec = t.sectors[i].clone();
+        let mut bounds = scheme::clearing_bounds(cx.g.map, obj, coa.dir, u.clear_bound_m.get(), sec.lateral_m);
+        let mut dir = coa.dir;
+        if bounds.last().is_some_and(|l| dist(c, *l) < dist(c, bounds[0])) {
+            bounds.reverse();
+            dir = (dir + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU);
+        }
+        out.push(Order::Plan {
+            platoon: q,
+            plan: scheme::clearing_plan(&bounds, dir, u, sec.first_id),
+            start: sec.first_id,
+        });
+        for (tk, _) in t.followers.iter().filter(|f| f.1 == q) {
+            if Commander::centroid(pic, *tk).is_none() {
+                continue;
+            }
+            let mut plan = Plan { steps: Vec::new() };
+            scheme::town_legs(&mut plan, &bounds, &junctions, q, sec.first_id, obj, dir, None, u);
+            out.push(Order::Plan { platoon: *tk, plan, start: TOWN_STEP + 1 });
+        }
+    }
+}
+
 /// Attack template as plans (module doc; TODO F1, F2): choose the course of action, send each
 /// platoon its plan, then watch the picture: deploy early on contact, start the assault by code
 /// word when the platoons are in position (or under fire), re-plan while marching when a better
@@ -1396,13 +1562,11 @@ fn attack_task(
     if cx.fresh.iter().any(|c| dist(*c, obj.centre) < obj.radius_m + 1000.0) {
         t.contact_near_obj_s = pic.time_s;
     }
-    let cleared = t.clearing.iter().all(|q| {
-        pic.platoon(*q).is_none_or(|v| {
-            v.plan_done.contains(&t.clear_last)
-                || v.plan.as_ref().is_some_and(|pl| pl.cursor_id == t.clear_last && pl.waiting.is_some())
-                || Commander::centroid(pic, *q).is_none()
-        })
-    });
+    if !t.consolidated {
+        clear_sectors(t, cx, active, obj, out);
+    }
+    let cleared =
+        t.sectors.iter().all(|s| s.cleared) || t.clearing.iter().all(|q| Commander::centroid(pic, *q).is_none());
     let on_obj = if t.clearing.is_empty() { d_obj < obj.radius_m } else { cleared && d_obj < obj.radius_m };
     if on_obj || t.consolidated {
         if !t.consolidated {

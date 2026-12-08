@@ -23,7 +23,8 @@ const USAGE: &str = "usage: tanks-headless <command> [options]
   run     --scenario <id> [--seconds <s>] [--move <x,y>] [--seed <n>] [--summary]
                                                                        run a scenario headless (--summary: one CSV line;
                                                                        default --seconds: time limit + 60; --no-air: without
-                                                                       either side's air support)
+                                                                       either side's air support; --plans [--contacts]: plans
+                                                                       and contacts once a minute; --fired: every shot)
   detect  [--observer <vehicle|squad>] [--squad <id>] [--posture moving,halted,dug_in] [--ranges m,..] [--hour h]
           [--cover <landcover>] [--year y] [--trials n] [--out <csv>]   infantry time-to-detect by posture
   firefight [--shooter <squad>] [--target <squad>] [--weapons all|<name part>,..] [--posture halted,..]
@@ -645,6 +646,21 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
                         v.plan_done
                     );
                 }
+                // --contacts: the side's live contacts and their age.
+                if a.0.iter().any(|x| x == "--contacts") {
+                    for c in pic.live_contacts() {
+                        println!(
+                            "t={:7.1}s  CONTACT {s} #{} {:?} {:?} at ({:.0},{:.0}) age {:.0}s",
+                            sim.time_s(),
+                            c.id.0,
+                            c.level,
+                            c.type_name,
+                            c.pos[0],
+                            c.pos[1],
+                            sim.time_s() - c.last_report_s
+                        );
+                    }
+                }
             }
         }
         let now: Vec<_> = (0..sim.side_names().len()).map(|s| sim.commander_coas(SideId(s as u8))).collect();
@@ -670,6 +686,15 @@ fn run_scenario(data: &std::path::Path, ds: &DataSet, a: &Args) -> Result<(), St
                 );
             if show {
                 println!("t={:7.1}s  {e:?}", sim.time_s());
+            }
+            // --fired: every shot with the shooter's callsign, and what it did.
+            if !summary
+                && a.0.iter().any(|x| x == "--fired")
+                && let Event::Fired { unit, .. } | Event::ShotResult { unit, .. } = &e
+            {
+                let w = sim.truth();
+                let cs = (0..w.len()).find(|&k| w.id[k] == *unit).map_or("?", |k| w.callsign[k].as_str());
+                println!("t={:7.1}s  FIRED {cs} {e:?}", sim.time_s());
             }
         }
     }
