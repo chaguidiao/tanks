@@ -1,0 +1,219 @@
+// National doctrine pack as a mod (TODO I6; decision #5: national doctrines are data packs, never
+// code branches): the Soviet ground forces of the mid-1980s, after FM 100-2-1 (1984). It is the
+// generic-opfor baseline with the differences below, each marked "SOVIET-1985:" and sourced;
+// everything else is the baseline's and keeps its sources.
+(
+    id: "soviet-1985",
+    name: "SOVIET 1985",
+    source: "FM 100-2-1 (1984) ch. 5 and 9; baseline generic-opfor",
+    formations: [
+        (formation: column, slots: [(0.0, 0.0), (0.0, -1.0), (0.0, -2.0), (0.0, -3.0)]),
+        (formation: staggered_column, slots: [(0.0, 0.0), (0.5, -1.0), (0.0, -2.0), (0.5, -3.0)]),
+        (formation: wedge, slots: [(0.0, 0.0), (1.0, -1.0), (-1.0, -1.0), (0.0, -2.0)]),
+        (formation: vee, slots: [(0.0, 0.0), (1.0, 1.0), (-1.0, 1.0), (0.0, -1.0)]),
+        (formation: line, slots: [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (2.0, 0.0)]),
+        (formation: echelon_left, slots: [(0.0, 0.0), (-1.0, -1.0), (-2.0, -2.0), (-3.0, -3.0)]),
+        (formation: echelon_right, slots: [(0.0, 0.0), (1.0, -1.0), (2.0, -2.0), (3.0, -3.0)]),
+    ],
+    default_formation: column,
+    spacing_m: (value: 75.0, source: "FM 100-2-1 (1984): 50-100 m between tanks in battle formation", confidence: medium),
+    bound_length_m: (value: 800.0, source: "estimate", confidence: estimate),
+    overwatch_distance_m: (value: 300.0, source: "estimate", confidence: estimate),
+    report_delay_min_s: (value: 5.0, source: "estimate", confidence: estimate),
+    report_delay_max_s: (value: 20.0, source: "estimate", confidence: estimate),
+    order_delay_min_s: (value: 10.0, source: "estimate", confidence: estimate),
+    order_delay_max_s: (value: 30.0, source: "estimate", confidence: estimate),
+    engagement_range_m: (value: 2500.0, source: "estimate", confidence: estimate),
+    halt_on_contact: false,
+    bp_dispersion_m: (value: 90.0, source: "estimate", confidence: estimate),
+    no_effect_hits: (value: 3.0, source: "estimate", confidence: estimate, notes: "TC 3-20.31: the crew observes target effect and re-engages or shifts; the number of tries is ours. One or two can be bad luck (a hit on the thickest spot); three from an unchanged aspect show the round will not get through."),
+    no_effect_forget_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "A target may have turned by then, and a new aspect may expose a weaker face."),
+    prebattle_distance_m: (value: 4000.0, source: "FM 100-2-1 (1984): pre-battle formation ~4-6 km from the enemy", confidence: low),
+    battle_distance_m: (value: 1500.0, source: "FM 100-2-1 (1984): battle formation ~1-2 km from the enemy", confidence: low),
+    march_formation: column,
+    prebattle_formation: column,
+    battle_formation: line,
+    smoke_when_engaged: true,
+    break_contact_distance_m: (value: 1000.0, source: "estimate", confidence: estimate, notes: "Far enough to be out of the threat's direct-fire arc behind the screen; the drill bounds back to this distance."),
+    // TODO G6: catch-up speed above an ordered march speed, and the march speed when none is ordered at night or in fog.
+    catch_up_mps: (value: 2.78, source: "FM 55-30 (1997) ch. 3: the march order sets a catch-up speed above the march rate so gaps close; estimate", confidence: estimate, notes: "10 km/h over the ordered speed: enough to regain a slot in a minute or two without racing."),
+    limited_visibility: (
+        light_below: (value: 0.15, source: "estimate", confidence: estimate, notes: "Sun 6 degrees below the horizon (end of civil twilight, the usual start of limited visibility) on the light curve of data/combat/detection.ron."),
+        visibility_below_m: (value: 1000.0, source: "estimate", confidence: estimate, notes: "Fog or heavy dust: under a kilometre the driver and commander can no longer read the ground ahead at formation speed."),
+        speed_mps: (value: 4.17, source: "estimate", confidence: estimate, notes: "15 km/h: active-infrared driver's sights (TVN-2 class) see some tens of metres, so night marches off roads are slow. Estimate."),
+    ),
+    branch_grace_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "A branch is the course of action chosen beforehand for this contact (FM 6-0 branch; ATP 3-20.15 actions on contact: choose a course of action, then execute). The platoon still returns fire on the move. Long enough to leave a kill zone at formation speed (about 6 m/s, 300-400 m); the same as the drive-through time of the ambush drill."),
+    fire_support: (
+        danger_close_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "Beyond the unadjusted fall-of-shot error of a 155 mm mission at long range (about 60 m) with margin; real minimum safe distances for 155 mm HE in the open are of this order (ATP 3-09.42 danger close, 600 m for troops in the open, relaxed for armoured vehicles)."),
+        volleys: 5, // SOVIET-1985: FM 100-2-1 (1984) ch. 9: fire preparation and fire support of the attack in depth; more volleys per mission than the baseline (estimate within the source)
+        repeat_s: (value: 120.0, source: "estimate", confidence: estimate),
+        max_contact_age_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "Fires are unadjusted, so only fresh reports are worth a mission."),
+        smoke_volleys: 2,
+        adjust_min_m: (value: 60.0, source: "ATP 3-09.42 (2017) adjust fire: the observer spots the burst and sends a correction", confidence: estimate,
+            notes: "About one lethal radius of a 152-155 mm burst against armour: closer than this, a correction is not worth the delay."),
+        counterfire: (
+            close_threat_m: (value: 2000.0, source: "estimate: FM 3-09 (2020) ch. 3, counterfire is weighed against the fires the manoeuvre force needs now; a contact inside direct-fire range of own forces comes first", confidence: estimate,
+                notes: "About the maximum direct-fire range of the period's tanks and missiles: inside it the enemy can hurt the force at once, a firing battery only slowly."),
+            volleys: 3,
+        ),
+    ),
+    air_support: (
+        repeat_s: (value: 300.0, source: "estimate", confidence: estimate, notes: "FM 100-2-1 (1984): fire support aviation (helicopters and ground attack aircraft) supports the attack and meets the enemy's armour."),
+        max_contact_age_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Aircraft find the target themselves, so an older report still gives a briefed point."),
+        defence_trigger_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "Request when the enemy closes on a defended position."),
+        engagement_radius_m: (value: 600.0, source: "estimate", confidence: estimate),
+        helo_standoff_m: (value: 3000.0, source: "FM 1-112 (1997) (battle positions overlooking the engagement area at stand-off, beyond the enemy's air defence; not read in full, see REFERENCES); estimate", confidence: estimate, notes: "Beyond a ZSU-23-4 or Gepard (about 2.5 km) and within the sight's identification range (about 3 km)."),
+    ),
+    assault: (
+        assault_position_m: (value: 3000.0, source: "FM 100-2-1 (1984) ch. 5; FM 3-90 ch. 3 (attack position)", confidence: low, notes: "Between the pre-battle distance (4 km) and the battle distance (1.5 km): the platoons stop here, close up abreast and shake out together."),
+        in_position_m: (value: 150.0, source: "estimate", confidence: estimate),
+        sync_timeout_s: (value: 30.0, source: "SOVIET-1985: FM 100-2-1 (1984) ch. 5: the attack from the march is the preferred method; units deploy from march column into pre-battle and battle formation without halting in an assault position", confidence: low, notes: "The platoons wait only briefly for each other at the assault position."),
+    ),
+    defence: (
+        displace_contact_range_m: (value: 1000.0, source: "estimate", confidence: estimate, notes: "Displace before the attacker reaches the range at which his main guns dominate the position."),
+        displace_losses: (value: 0.25, source: "estimate", confidence: estimate, notes: "One vehicle of a three- or four-tank platoon."),
+        displace_hold_s: (value: 120.0, source: "estimate", confidence: estimate, notes: "Time to occupy the new position and re-orient before the next displacement."),
+        reserve_commit_range_m: (value: 500.0, source: "estimate", confidence: estimate, notes: "Enemy on or just short of the objective: the reserve's decisive point."),
+        reserve_commit_losses: (value: 0.25, source: "estimate", confidence: estimate, notes: "A quarter of the side out of action: the main effort is faltering."),
+        counterattack_range_m: (value: 150.0, source: "estimate", confidence: estimate, notes: "FM 3-90: counterattack to retake lost ground. The attacker is about to take the objective; he must be met before he has held it for two minutes (victory.rs). Narrower than the reserve's range, because the task has just fallen back on purpose."),
+        counterattack_hold_s: (value: 60.0, source: "estimate", confidence: estimate, notes: "Stops a task turning straight round when the trigger that made it displace is still true."),
+        hide_back_m: (value: 300.0, source: "FM 100-2-1 (1984) ch. 6: in the defence tanks wait in shelters behind their firing positions and move up as the enemy approaches", confidence: estimate),
+        hide_until_m: (value: 6000.0, source: "estimate", confidence: estimate, notes: "As the western pack; used only with an observer."),
+    ),
+    // Commander AI resupply and recovery (M8c; FM 100-2-2 (1984) on Soviet rear services).
+    coa: (
+        replan_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "FM 5-0 (2022) ch. 5: a plan is revisited when the situation changes; scoring every 30 s while marching catches a new contact or a loss within a few hundred metres of movement."),
+        replan_margin: (value: 0.15, source: "estimate", confidence: estimate, notes: "Hysteresis: a switch costs a radio order and a turn of the column, so only a clearly better course of action is worth it."),
+        max_replans: 2,
+        sbf_min_platoons: 3,
+        sbf_distance_m: (value: 1800.0, source: "FM 3-90 (2023) ch. 3 (support by fire); estimate", confidence: estimate, notes: "Inside main-gun range of the whole objective (open fire 2.5-3 km), far enough back not to be drawn into the assault."),
+        envelop_angle_deg: (value: 60.0, source: "FM 3-90 (2023) ch. 3 (envelopment); estimate", confidence: estimate, notes: "Enough to hit the defender's flank, not so far round that the assault force loses touch with the support by fire."),
+        bypass_clearance_m: (value: 1500.0, source: "FM 3-90 (2023) ch. 2 (bypass criteria); estimate", confidence: estimate, notes: "Beyond the effective range of a dug-in tank or missile team's best shot on a moving target."),
+        reverse_slope_max_m: (value: 800.0, source: "FM 3-90 (2023) ch. 6 (reverse slope defence); estimate", confidence: estimate, notes: "Positions 200-500 m behind the crest let the defender engage the enemy as he comes over it; beyond 800 m the crest is no longer the kill zone."),
+        depth_m: (value: 1000.0, source: "FM 3-90 (2023) ch. 6 (defence in depth); estimate", confidence: estimate, notes: "Far enough that one enemy force cannot engage both positions from the same ground."),
+        assault_word: "COBRA",
+        consolidate_word: "TIGER",
+        attack: (
+            frontal: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference method: the other priors are relative to it."),
+            envelop: (value: 0.0, source: "FM 3-90 (2023) ch. 3: envelopment is the preferred form of manoeuvre where the terrain allows; estimate", confidence: estimate, notes: "No prior beyond the flank feature: the flank preference is in `flank`, its cost in `time`."),
+            bypass: (value: -0.2, source: "FM 3-90 (2023) ch. 2; estimate", confidence: estimate, notes: "Passing a known enemy leaves him behind the force; worth it only when he sits on the route."),
+            exposure: (value: -1.5, source: "FM 3-90 (2023) ch. 3 (covered and concealed approaches); estimate", confidence: estimate, notes: "Utility per share of the final approach the defenders see: an approach seen end to end costs more than a route 50 % longer."),
+            time: (value: -1.0, source: "estimate", confidence: estimate, notes: "Per extra fraction of the frontal route time: tempo, and the defender's time to react."),
+            flank: (value: 0.4, source: "FM 3-90 (2023) ch. 3; FM 100-2-1 (1984) ch. 5 (envelopment of a flank); estimate", confidence: estimate, notes: "Per unit sine of the angle off the axis: attacking a flank meets weaker armour and fewer guns laid on it."),
+            threat: (value: -0.3, source: "estimate", confidence: estimate, notes: "Per known enemy position off the objective near the route."),
+            ratio: (value: 0.2, source: "FM 3-90-1 (2013) planning ratios (3:1 for a deliberate attack); estimate", confidence: estimate, notes: "Per unit of ln(own/known enemy): with superiority the direct way is acceptable."),
+        ),
+        defend: (
+            forward: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference method."),
+            reverse_slope: (value: -0.2, source: "FM 3-90 (2023) ch. 6; estimate", confidence: estimate, notes: "Gives up long-range fire; taken when the forward slope is exposed to long-range fire or the defender is outnumbered."),
+            in_depth: (value: -0.3, source: "FM 3-90 (2023) ch. 6; estimate", confidence: estimate, notes: "Splits the platoons, so less fire on the first enemy wave."),
+            far_view: (value: 0.3, source: "estimate", confidence: estimate, notes: "Long fields of fire: the forward slope's advantage."),
+            near_view: (value: 0.5, source: "estimate", confidence: estimate, notes: "The near approach must be covered from any position."),
+            exposure: (value: -1.0, source: "FM 3-90 (2023) ch. 6: reverse slope when the enemy's long-range fire or artillery dominates the forward slope; estimate", confidence: estimate),
+            outnumbered: (value: 0.3, source: "FM 3-90 (2023) ch. 6; estimate", confidence: estimate, notes: "Per unit of ln(enemy/own): a weaker defender trades ground and range for survival."),
+            obstacle_view: (value: 0.4, source: "FM 90-7 (1994) ch. 1 and ATP 3-90.8 (2014) ch. 1: an obstacle not covered by observed fire is only a delay; estimate", confidence: estimate, notes: "Per share of the own obstacle line in front of the position that it sees: about as much as the near approach, so a position that cannot watch its own belt loses to one that can."),
+        ),
+    ),
+    breach: (
+        overwatch_m: (value: 500.0, source: "FM 3-34.2 (2000) ch. 2: the support force occupies positions from which it suppresses the enemy overwatching the obstacle", confidence: estimate,
+            notes: "Far enough back to stay out of the band and its covering mines, close enough to see the point of breach and the far side."),
+        wait_timeout_s: (value: 900.0, source: "estimate", confidence: estimate,
+            notes: "A plough or roller reduces a lane in a few minutes (FM 20-32 ch. 10); after 15 minutes the breach has failed and the platoons fall back on their own drill."),
+        screen_beyond_m: (value: 250.0, source: "FM 3-34.2 (2000) ch. 2, obscure: smoke between the point of breach and the enemy's observation", confidence: estimate),
+        fires_at_m: (value: 600.0, source: "FM 3-34.2 (2000) ch. 2: suppression and obscuration are in place before the reduction starts", confidence: estimate,
+            notes: "About the time of flight plus the FDC delay ahead of a column at march speed."),
+    ),
+    obstacle_fires_m: (value: 300.0, source: "ATP 3-90.8 (2014) ch. 1: obstacles are integrated with direct and indirect fires; fires fall on the enemy held at the obstacle", confidence: estimate),
+    defence_obstacle: (
+        kind: "minefield",
+        distance_m: (value: 500.0, source: "FM 90-7 (1994) ch. 2; ATP 3-90.8 (2014) ch. 1: obstacles are sited within the direct fire of the position covering them, in the engagement area", confidence: estimate,
+            notes: "Well inside the tanks' and IFVs' effective range and beyond hand-grenade and RPG range of the position."),
+        length_m: (value: 100.0, source: "estimate", confidence: estimate,
+            notes: "A hasty protective minefield across the most likely approach, what one engineer platoon lays in about 25 minutes (obstacles.ron build rate)."),
+        quiet_m: (value: 2500.0, source: "estimate", confidence: estimate,
+            notes: "Laid while the enemy is not yet in direct-fire range of the position; once he is, the squads stay in cover."),
+    ),
+    urban: (
+        min_buildings: 12,
+        clear_bound_m: (value: 250.0, source: "FM 3-06.11 (2002) ch. 4 (clearing by blocks); estimate", confidence: estimate, notes: "Two or three blocks of an old core or residential quarter (street lattice about 85 m in the generated towns): what a platoon of squads takes before the next bound."),
+        clear_hold_s: (value: 30.0, source: "estimate", confidence: estimate, notes: "Time to search the buildings taken in a bound after the squads are in; the squad fire model does the fighting."),
+        intersection_snap_m: (value: 120.0, source: "FM 3-06.11 (2002) ch. 4 (tanks overwatch intersections in support of infantry); estimate", confidence: estimate, notes: "A street junction within about a block of the bound line."),
+        remount_quiet_s: (value: 180.0, source: "ATP 3-21.71 (2010) ch. 3 (consolidation and reorganisation, then mount); estimate", confidence: estimate, notes: "No enemy reported near the objective for three minutes."),
+        sector_width_m: (value: 400.0, source: "FM 3-06.11 (2002) ch. 4 (the objective is divided into sectors, a platoon to each); estimate", confidence: estimate, notes: "About one block plus the streets either side, what a platoon of squads covers abreast; a 650 m objective gives three sectors."),
+    ),
+    logistics: (
+        ammo_threshold: (value: 0.6, source: "estimate", confidence: estimate, notes: "Logistics status reports grade a unit's ammunition GREEN / AMBER / RED / BLACK; RED (about 60 % and below) is where the unit asks for resupply before it is combat-ineffective."),
+        fuel_threshold: (value: 0.5, source: "estimate", confidence: estimate, notes: "Refuel at half tanks in a lull rather than run dry in the next move."),
+        clear_of_contact_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "Resupply during a lull: no fresh enemy within main-gun range of the platoon."),
+        retry_s: (value: 900.0, source: "estimate", confidence: estimate, notes: "A resupply that came back short is not repeated at once; the next LOGPAC comes later."),
+    ),
+    radios: ["r168", "r123"],
+    position_reporting: ["esu_tz", "voice_map"],
+    // Combat identification aids (E10): none listed. Open sources describe no thermal panels or
+    // infrared beacons on Soviet or Russian vehicles; painted tactical markings do not help a
+    // crew identify a vehicle at gun ranges.
+    combat_id_aids: [],
+    code_words: ["HAMMER", "ANVIL", "SWORD", "SHIELD", "FALCON", "RAVEN", "COBRA", "TIGER", "EAGLE"],
+    break_off_losses: (value: 0.67, source: "estimate", confidence: estimate),
+    // Ordered march speeds (m/s): 40, 25 and 15 km/h.
+    speed_limits_mps: [
+        (value: 11.11, source: "estimate", confidence: estimate, notes: "40 km/h: a road march speed for tracked columns; the column commander sets it in the march order."),
+        (value: 6.94, source: "estimate", confidence: estimate, notes: "25 km/h: cross-country move keeping formation over rough ground."),
+        (value: 4.17, source: "estimate", confidence: estimate, notes: "15 km/h: slow, deliberate movement (less dust and noise, easier to keep station)."),
+    ],
+    // Dismounted infantry (plan M8B-INFANTRY §6).
+    infantry: (
+        security_radius_m: (value: 20.0, source: "FM 100-2-1 (1984), dismounted attack; estimate", confidence: estimate),
+        cover_search_m: (value: 50.0, source: "estimate", confidence: estimate),
+        ineffective_fraction: (value: 0.5, source: "estimate", confidence: estimate),
+        close_infantry_m: (value: 500.0, source: "estimate", confidence: estimate),
+        squad_spacing_m: (value: 50.0, source: "FM 100-2-1 (1984): dismounted platoon frontage about 100-150 m; estimate", confidence: estimate),
+        // Anti-armour ambush (plan M8B-AT-TEAMS §6). FM 100-2-1 (1984) ambush: fire is opened
+        // on command when the column is in the kill zone; Grau (1997): RPG teams in Grozny fired
+        // from upper floors and basements at 50-200 m at the flanks, rear and tops of vehicles.
+        ambush: (
+            rocket_trigger_m: (value: 200.0, source: "Grau (FMSO, 1997); FM 100-2-1 (1984) ambush; estimate", confidence: estimate,
+                notes: "Grozny hunter-killer teams fired from 50-200 m; the RPG-7's hit chance is about one half at 200 m (Isby 1988)."),
+            missile_trigger_m: (value: 2000.0, source: "FM 100-2-3 (1991): Fagot class to 2,000 m; estimate", confidence: estimate,
+                notes: "Capped by each missile's own maximum range."),
+            prefer_flank: true,
+            front_defence_m: (value: 100.0, source: "estimate (B31)", confidence: estimate,
+                notes: "Gunners are taught which faces of each vehicle type their weapon defeats (FM 3-23.25 (2001) ch. 6, vulnerable areas), not a margin. Once fired on, a gunner keeps his rounds for a flank unless the vehicle is about to overrun the position; then he fires at its tracks and sights (non-penetrating hits: damage.ron)."),
+            // Shoot and move (plan M8F1-INFANTRY-AI §5): Grau (FMSO, 1997), Grozny hunter-killer
+            // teams changed position after firing; FM 3-23.25 (2001): the backblast gives the
+            // firing position away (wording to verify).
+            displace_after_shots: (value: 2.0, source: "estimate (plan M8F1-INFANTRY-AI decision #4)", confidence: estimate),
+            displace_radius_m: (value: 250.0, source: "estimate", confidence: estimate,
+                notes: "The next house or two along the street."),
+        ),
+        // Vehicles' react to ambush (near) (plan M8F1-INFANTRY-AI §2): ATP 3-21.8 (2016) battle drill
+        // react to ambush (near): leave the kill zone at once and return fire; ATP 3-20.15 App. F
+        // react to contact and break contact (smoke, then move); Grau (FMSO, 1997): Grozny columns
+        // that halted in the street were destroyed.
+        react_ambush: (
+            close_ambush_m: (value: 400.0, source: "estimate (plan M8F1-INFANTRY-AI §2)", confidence: estimate,
+                notes: "Beyond RPG-7 class effective range (about 300 m); inside it a launch is seen and the shooter is close."),
+            reverse_m: (value: 150.0, source: "estimate", confidence: estimate,
+                notes: "Back along the ground just driven, about a village block, before fighting from there."),
+            drive_through_s: (value: 60.0, source: "estimate", confidence: estimate,
+                notes: "Time to clear a kill zone of a few hundred metres at road speed."),
+        ),
+        // Tanks and built-up ground (plan M8F1-INFANTRY-AI §3, decided 2026-10-28): FM 3-06.11 (2002)
+        // Combined Arms Operations in Urban Terrain: tanks do not enter built-up areas without
+        // dismounted infantry; they overwatch from stand-off. A leg's BUILT-UP ENTER overrides it.
+        built_up: (
+            margin_m: (value: 30.0, source: "estimate", confidence: estimate,
+                notes: "About a house plot and a street: ground the crews cannot see round."),
+            speed_factor: (value: 0.2, source: "estimate", confidence: estimate,
+                notes: "Routes accept up to about five times the distance to stay out of built-up ground."),
+            support_radius_m: (value: 300.0, source: "estimate", confidence: estimate,
+                notes: "Friendly squads on the ground this close can clear ahead of the tanks."),
+        ),
+        // Commander-AI dismount points (plan M8F1-INFANTRY-AI §4): the squads go on foot when
+        // the carriers are this close to the objective or to a fresh contact; the IFVs then
+        // overwatch from there and move up when the objective is taken.
+        dismount: (
+            attack_m: (value: 400.0, source: "FM 100-2-1 (1984) ch. 5: in a dismounted attack the motorised rifle squads dismount 300-400 m short of the enemy forward positions; estimate", confidence: estimate),
+        ),
+    ),
+)

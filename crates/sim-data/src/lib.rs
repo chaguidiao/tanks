@@ -138,9 +138,27 @@ impl DataSet {
             .filter(|p| p.exists())
             .collect();
         packs.sort();
+        // Mods (TODO I6, decision #5: national doctrines are data packs, never code branches):
+        // `mods/<mod>/doctrine/<pack>/` adds packs after the base ones, mods in name order.
+        let mut mods: Vec<PathBuf> = std::fs::read_dir(root.join("mods"))
+            .map(|rd| rd.filter_map(|e| e.ok().map(|e| e.path().join("doctrine"))).filter(|p| p.is_dir()).collect())
+            .unwrap_or_default();
+        mods.sort();
+        for m in mods {
+            let mut more: Vec<PathBuf> = std::fs::read_dir(&m)
+                .map_err(|e| DataError { path: m.clone(), message: e.to_string() })?
+                .filter_map(|e| e.ok().map(|e| e.path().join("doctrine.ron")))
+                .filter(|p| p.exists())
+                .collect();
+            more.sort();
+            packs.extend(more);
+        }
         let mut orbats = Vec::new();
         for p in packs {
             let pack = load_ron::<DoctrinePack>(&p)?;
+            if doctrine.iter().any(|d: &DoctrinePack| d.id == pack.id) {
+                return Err(DataError { path: p, message: format!("doctrine pack id '{}' is already taken", pack.id) });
+            }
             let op = p.with_file_name("orbat.ron");
             if op.exists() {
                 let mut o = load_ron::<Orbat>(&op)?;

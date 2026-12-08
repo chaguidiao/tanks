@@ -368,3 +368,22 @@ fn quick_battle_air_follows_the_year_and_brings_air_defence() {
     };
     assert_eq!(run(), run());
 }
+
+/// TODO I6: a national doctrine pack from a mod (`data/mods/soviet-1985`) loads beside the
+/// built-in ones and fields its own order of battle (T-64B and T-80B first in 1985).
+#[test]
+fn a_doctrine_pack_from_a_mod_fields_its_own_force() {
+    let ds = DataSet::load(&root()).unwrap();
+    let pack = ds.doctrine_pack("soviet-1985").expect("the mod's pack");
+    assert_eq!(pack.fire_support.as_ref().unwrap().volleys, 5);
+    assert!(ds.orbat("soviet-1985").is_some());
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    let mut p = params(m, BattleMission::Defend, 3, 1985, Mix::Tanks);
+    p.enemy.doctrine = "soviet-1985".into();
+    let s = battlegen::generate(&p, &ds, baked).unwrap();
+    check(&s, &ds, baked);
+    assert_eq!(s.sides[1].doctrine, "soviet-1985");
+    let tanks: Vec<&str> = s.sides[1].units.iter().map(|u| u.vehicle.as_str()).filter(|v| v.starts_with('t')).collect();
+    assert!(!tanks.is_empty() && tanks.iter().all(|v| *v == "t80b" || *v == "t64b"), "{tanks:?}");
+}

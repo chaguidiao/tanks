@@ -565,6 +565,8 @@ Use it to answer practical questions: *Can my 105 mm sabot kill a T-72B from the
 
 ::fig database-doctrine | crop=396,150,1164,380 | w=90 | The doctrine tab for GENERIC OPFOR, with its formation diagrams.
 
+**Doctrine mods.** National doctrines are data, not code: a folder `data/mods/<mod>/doctrine/<pack>/` with a `doctrine.ron` (and an `orbat.ron` for quick battles) adds a pack to the DOCTRINE tab, the quick battle's SIDE list and the scenario editor. The game ships one as an example, **SOVIET 1985**: the generic OPFOR with the attack from the march (platoons barely wait for each other at the assault position), heavier fire missions and T-64B and T-80B tanks first. `data/mods/README.md` says how to write one.
+
 # After-action review and replays
 
 After a battle (or at any time, <kbd>F8</kbd>), the **after-action review** replays the battle with ground truth: every vehicle of both sides where it really was, every shot as a line from shooter to target, and per-side statistics: rounds fired, hits, kills, losses, time of first contact report and hits by range band, and friendly-fire hits when the fratricide option is on.
