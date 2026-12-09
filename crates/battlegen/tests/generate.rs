@@ -406,7 +406,7 @@ fn national_packs_field_their_own_tanks() {
         ("pakistani-army", "western-combined", 2010, &["al_khalid"][..]),
         ("iranian-army", "generic-opfor", 2000, &["zulfiqar1"][..]),
         // TODO NAT9: the older fleets fill the years before the national tanks.
-        ("israeli-army", "western-combined", 1982, &["m60a3"][..]),
+        ("israeli-army", "western-combined", 1980, &["m60a3"][..]),
         ("chinese-army", "generic-opfor", 1990, &["type69_ii"][..]),
         ("pakistani-army", "western-combined", 1995, &["t80ud"][..]),
         ("iranian-army", "generic-opfor", 1982, &["t72a"][..]),
@@ -429,6 +429,36 @@ fn national_packs_field_their_own_tanks() {
             .map(|u| u.vehicle.as_str())
             .collect();
         assert!(!tank_ids.is_empty() && tank_ids.iter().all(|v| tanks.contains(v)), "{pack}: {tank_ids:?}");
+    }
+}
+
+/// TODO NAT11: national packs carry their infantry in their own carriers.
+#[test]
+fn national_packs_field_their_own_carriers() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, year, carriers) in [
+        ("german-army", 2018, &["puma"][..]),
+        ("german-army", 1995, &["marder1a3"][..]),
+        ("french-army", 2010, &["vbci"][..]),
+        ("british-army", 2000, &["warrior"][..]),
+        ("chinese-army", 2015, &["zbd04a"][..]),
+        ("israeli-army", 2012, &["namer"][..]),
+        ("turkish-army", 2000, &["acv15"][..]),
+        ("pakistani-army", 2005, &["m113a2"][..]),
+    ] {
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Mech);
+        prm.enemy.doctrine = pack.into();
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack}: {e}"));
+        check(&s, &ds, baked);
+        let ids: Vec<&str> = s.sides[1]
+            .units
+            .iter()
+            .filter(|u| u.squad.is_none() && ds.vehicle(&u.vehicle).is_some_and(|v| v.troops.is_some()))
+            .map(|u| u.vehicle.as_str())
+            .collect();
+        assert!(!ids.is_empty() && ids.iter().all(|v| carriers.contains(v)), "{pack} {year}: {ids:?}");
     }
 }
 

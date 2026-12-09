@@ -1,0 +1,17 @@
+// 40 mm pre-fragmented high-explosive round of the Bofors 40/70 (3P air burst not modelled).
+(
+    id: "he_40",
+    name: "PFHE 40 MM",
+    mirrors: "40 mm PFHE / HE-T",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1994),
+    muzzle_velocity_mps: (value: 1025.0, source: "open-source summaries (Wikipedia, Bofors 40 mm L/70, read 2026-12-09): PFHE 1,025 m/s, 880 g shell", confidence: low),
+    velocity_loss_mps_per_km: (value: 80.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 20.0, source: "estimate", confidence: estimate, notes: "Defeats only thin armour."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 6.0, source: "estimate", confidence: estimate, notes: "Burst of the shell."),
+    charge_kg: (value: 0.09, source: "open-source summaries (Wikipedia, Bofors 40 mm L/70, read 2026-12-09): 83-95 g of explosive", confidence: low),
+)

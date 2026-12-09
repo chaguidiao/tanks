@@ -1,0 +1,15 @@
+// 35 x 228 mm fin-stabilised sabot of the Bushmaster III (CV9035). The Bushmaster III article gives only the gun's 1,180 m/s; the sabot's figures are estimates.
+(
+    id: "apfsds_35",
+    name: "APFSDS-T 35 MM",
+    mirrors: "35 x 228 mm APFSDS-T",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 2005),
+    muzzle_velocity_mps: (value: 1440.0, source: "estimate: sabot rounds leave faster than the gun's quoted 1,180 m/s", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 131.0, source: "estimate: about 120 mm at 1,000 m for 35 mm APFSDS", confidence: estimate, notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support],
+)

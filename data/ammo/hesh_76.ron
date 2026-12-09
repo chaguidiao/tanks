@@ -1,0 +1,15 @@
+// 76 mm high-explosive squash head of the Scorpion's L23A1 gun, modelled like HE (it defeats light armour and buildings, not a tank's front). The Scorpion article gives 6 rounds a minute and 2,200 m.
+(
+    id: "hesh_76",
+    name: "HESH 76 MM",
+    mirrors: "L29 76 mm HESH (L23A1 gun)",
+    kind: he_frag,
+    in_service: (from: 1973),
+    muzzle_velocity_mps: (value: 533.0, source: "estimate: low-velocity 76 mm gun", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 60.0, source: "estimate: HESH spalls plates of the order of one calibre", confidence: estimate, notes: "Not penetration in the KE sense: the scab defeats thin armour only."),
+    dispersion_mrad: (value: 1.2, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 1.0, source: "estimate: HESH carries a large plastic-explosive filler", confidence: estimate),
+)

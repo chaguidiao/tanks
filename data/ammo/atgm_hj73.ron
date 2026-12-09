@@ -1,0 +1,17 @@
+// Manually guided wire missile mirroring the Chinese HJ-73 (1979), a copy of the 9M14 Malyutka, on the Type 86's launch rail.
+(
+    id: "atgm_hj73",
+    name: "ATGM HJ-73",
+    mirrors: "HJ-73 (Chinese 9M14 Malyutka)",
+    kind: heat,
+    guided: true,
+    tandem: false,
+    in_service: (from: 1979),
+    muzzle_velocity_mps: (value: 115.0, source: "open-source summaries (Wikipedia, 9M14 Malyutka, read 2026-12-09): 9M14M 115 m/s", confidence: low, notes: "Modelled as a constant mean flight speed."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustainer motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 460.0, source: "open-source summaries (Wikipedia, 9M14 Malyutka, read 2026-12-09): 9M14P 460 mm, the class of the HJ-73", confidence: estimate),
+    dispersion_mrad: (value: 0.6, source: "estimate", confidence: estimate, notes: "Manual command to line of sight, as the Malyutka (atgm_malyutka)."),
+    reload_s: (value: 50.0, source: "estimate", confidence: estimate, notes: "Reloading the launcher from inside or beside the vehicle."),
+    max_range_m: (value: 3000.0, source: "open-source summaries (Wikipedia, 9M14 Malyutka, read 2026-12-09): 500-3,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

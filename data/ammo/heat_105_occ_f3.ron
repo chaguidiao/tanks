@@ -1,0 +1,15 @@
+// 105 mm fin-stabilised HEAT of the AMX-10 RC's F2 gun.
+(
+    id: "heat_105_occ_f3",
+    name: "HEAT OCC 105 F3",
+    mirrors: "OCC 105 F3 HEAT-FS (105 x 527R)",
+    kind: heat,
+    in_service: (from: 1981),
+    muzzle_velocity_mps: (value: 1120.0, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09): 1,120 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 350.0, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09): more than 350 mm at 0 deg", confidence: low),
+    dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 8.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round; multipurpose rounds are fired at infantry and buildings."),
+    charge_kg: (value: 0.8, source: "estimate: 5.7 kg projectile (article); filler of the class", confidence: estimate),
+)

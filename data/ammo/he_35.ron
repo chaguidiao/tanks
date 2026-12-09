@@ -1,0 +1,17 @@
+// 35 x 228 mm high-explosive round of the Bushmaster III with the muzzle programmer (air burst not modelled).
+(
+    id: "he_35",
+    name: "HE-T 35 MM",
+    mirrors: "35 x 228 mm HE (programmable)",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 2005),
+    muzzle_velocity_mps: (value: 1180.0, source: "open-source summaries (Wikipedia, Bushmaster III, read 2026-12-09): 1,180 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 90.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 15.0, source: "estimate", confidence: estimate, notes: "Defeats only thin armour."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 5.0, source: "estimate", confidence: estimate, notes: "Burst of the shell."),
+    charge_kg: (value: 0.1, source: "estimate", confidence: estimate),
+)

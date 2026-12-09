@@ -1,0 +1,15 @@
+// 40 mm fin-stabilised sabot of the Bofors 40/70B (CV9040). The Bofors article gives no figures for it; values are estimates.
+(
+    id: "apfsds_40",
+    name: "APFSDS-T 40 MM",
+    mirrors: "40 x 365R mm APFSDS-T (CV9040)",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1994),
+    muzzle_velocity_mps: (value: 1450.0, source: "estimate", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 152.0, source: "estimate: about 140 mm at 1,000 m for 40 mm APFSDS", confidence: estimate, notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support],
+)

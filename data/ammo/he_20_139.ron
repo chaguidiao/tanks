@@ -1,0 +1,17 @@
+// 20 x 139 mm high-explosive incendiary round of the Rh 202 and M693 F2 guns, fired in bursts.
+(
+    id: "he_20_139",
+    name: "HEI 20 X 139 MM",
+    mirrors: "20 x 139 mm HEI",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1972),
+    muzzle_velocity_mps: (value: 1044.0, source: "open-source summaries (Wikipedia, Rheinmetall Mk 20 Rh-202, read 2026-12-09): 1,044 m/s with HEI (AMX-10P: 1,050 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 120.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 10.0, source: "estimate", confidence: estimate, notes: "Defeats only thin armour."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 2000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 3.0, source: "estimate", confidence: estimate, notes: "Burst of the shell."),
+    charge_kg: (value: 0.01, source: "estimate", confidence: estimate),
+)

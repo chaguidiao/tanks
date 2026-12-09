@@ -14,6 +14,14 @@ decisions); open work is in `docs/TODO.md`.
 - Each nation is a mod pack in the quick battle's SIDE list (GERMAN ARMY, FRENCH ARMY, ...): the
   base doctrine unchanged, a national tank platoon. A mod pack can now inherit another pack's
   doctrine with `inherit.ron` (`data/mods/README.md`). DESIGN.md §14 #95.
+- Cold War workhorses: M60A1, M60A3 TTS, M48A5, CHIEFTAIN MK 11, T-55AM, T-62M, T-80U, T-80UD,
+  TYPE 59 and TYPE 69-II, with 100 mm and 115 mm ammunition and the 9M117 gun-launched missiles.
+  The national packs field them before their modern tanks.
+- National infantry carriers and scouts: MARDER 1A3, PUMA, LUCHS, WARRIOR, SCORPION, CV9040,
+  CV9035, AMX-10P, VBCI, AMX-10 RC, CENTAURO, BMP-3, ZBD-04A, TYPE 86, BTR-80, BTR-82A, NAMER,
+  M113A2 and ACV-15, with their autocannon rounds, MILAN and HJ-73. Each national pack's mech,
+  engineer and scout platoons now use them. DESIGN.md §14 #96; sources in
+  `docs/plans/NAT-RESEARCH.md`.
 
 ## 0.5.0 (2026-12-09)
 

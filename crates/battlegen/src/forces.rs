@@ -206,7 +206,8 @@ mod tests {
         assert!(f.len() <= MAX_ENEMY_PLATOONS + 1);
     }
 
-    /// Era is data: a 1980 Blue tank platoon gets the A0, a 2005 one the A2; no IFV before 1981.
+    /// Era is data: a 1980 Blue tank platoon gets the A0, a 2005 one the A2; the mech platoon rides
+    /// the M113A2 before the Bradley (1981; TODO NAT11) and has no carrier before 1979.
     #[test]
     fn templates_fill_with_the_vehicle_in_service() {
         let ds = ds();
@@ -214,7 +215,9 @@ mod tests {
         let t = blue.template("tank").unwrap();
         assert_eq!(vehicle_for(t, 1980, &ds).as_deref(), Some("m1"));
         assert_eq!(vehicle_for(t, 2005, &ds).as_deref(), Some("m1a2_sep"));
-        assert!(spec(blue.template("mech").unwrap(), None, 1980, &ds).is_err());
+        assert_eq!(spec(blue.template("mech").unwrap(), None, 1980, &ds).unwrap().vehicle, "m113a2");
+        assert_eq!(spec(blue.template("mech").unwrap(), None, 1985, &ds).unwrap().vehicle, "m2_bradley");
+        assert!(spec(blue.template("mech").unwrap(), None, 1978, &ds).is_err());
         assert_eq!(blue.callsign(2, 3), "2-3");
         assert_eq!(ds.orbat("generic-opfor").unwrap().callsign(21, 2), "212");
     }

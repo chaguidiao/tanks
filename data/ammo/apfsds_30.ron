@@ -1,0 +1,15 @@
+// 30 mm fin-stabilised sabot of the MK 30-2 class (Puma), modelled as a flat figure scaled by velocity. The 2A42 article gives the Mecar M929 30 mm APFSDS: 235 g, 1,260 m/s, more than 50 mm at 60 deg at 1,000 m.
+(
+    id: "apfsds_30",
+    name: "APFSDS-T 30 MM",
+    mirrors: "30 mm APFSDS-T (MK 30-2 / M929 class)",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 2010),
+    muzzle_velocity_mps: (value: 1260.0, source: "open-source summaries (Wikipedia, Shipunov 2A42, read 2026-12-09): M929 1,260 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 110.0, source: "open-source summaries (Wikipedia, Shipunov 2A42, read 2026-12-09): M929 more than 50 mm at 60 deg at 1,000 m (100 mm along the line of sight); muzzle figure back-calculated", confidence: low, notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support],
+)

@@ -1,0 +1,16 @@
+// 105 mm APFSDS mirroring the French OFL 105 F3 (1987) of the AMX-10 RC's medium-pressure F2 gun: 3.8 kg projectile at 1,400 m/s, defeating the NATO single heavy target (150 mm at 60 deg) at 1,200 m.
+(
+    id: "apfsds_105_ofl_f3",
+    name: "APFSDS OFL 105 F3",
+    mirrors: "OFL 105 F3 (105 x 527R, AMX-10 RC)",
+    kind: apfsds,
+    in_service: (from: 1987),
+    muzzle_velocity_mps: (value: 1400.0, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09): 1,400 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 75.0, source: "estimate", confidence: estimate),
+    rod_length_mm: (value: 349.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 24.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 270.0, source: "estimate from the AMX-10 RC article: 300 mm along the line of sight at 1,200 m, about 270 mm at 2,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

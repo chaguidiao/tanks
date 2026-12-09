@@ -1,6 +1,6 @@
 // IRANIAN ARMY order of battle (mod): the generic-opfor templates with a national tank platoon. Vehicles
-// fill a template preferred first: the first in service at the side's year. The other platoons
-// keep the base pack's vehicles until national carriers and scouts are in the data.
+// fill a template preferred first: the first in service at the side's year. Carriers and scouts:
+// the nation's own first (TODO NAT11), the base pack's where it has none in the data yet.
 (
     side_name: "RED",
     vehicle_callsign: "{p}{v}",

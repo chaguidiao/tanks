@@ -1,0 +1,17 @@
+// Wire-guided SACLOS missile mirroring the MILAN 2 (1984), on the Marder's turret launcher.
+(
+    id: "atgm_milan2",
+    name: "ATGM MILAN 2",
+    mirrors: "MILAN 2 (115 mm warhead with standoff probe)",
+    kind: heat,
+    guided: true,
+    tandem: false,
+    in_service: (from: 1984, to: 1992),
+    muzzle_velocity_mps: (value: 170.0, source: "open-source summaries (Wikipedia, MILAN, read 2026-12-09): maximum speed 200 m/s; mean taken lower", confidence: low, notes: "Modelled as a constant mean flight speed."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustainer motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 750.0, source: "estimate: of the order of 750-800 mm for the MILAN 2 (no figure on the article)", confidence: estimate),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "SACLOS wire guidance, as the TOW."),
+    reload_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "Reloading the launcher from inside or beside the vehicle."),
+    max_range_m: (value: 2000.0, source: "open-source summaries (Wikipedia, MILAN, read 2026-12-09): 200-2,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

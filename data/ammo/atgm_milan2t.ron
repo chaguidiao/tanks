@@ -1,0 +1,17 @@
+// Wire-guided SACLOS missile mirroring the MILAN 2T (1993), with a tandem warhead against reactive armour.
+(
+    id: "atgm_milan2t",
+    name: "ATGM MILAN 2T",
+    mirrors: "MILAN 2T (tandem)",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 1993),
+    muzzle_velocity_mps: (value: 170.0, source: "open-source summaries (Wikipedia, MILAN, read 2026-12-09): maximum speed 200 m/s; mean taken lower", confidence: low, notes: "Modelled as a constant mean flight speed."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustainer motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 800.0, source: "estimate: of the order of 800 mm behind reactive armour (no figure on the article)", confidence: estimate),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "SACLOS wire guidance, as the TOW."),
+    reload_s: (value: 20.0, source: "estimate", confidence: estimate, notes: "Reloading the launcher from inside or beside the vehicle."),
+    max_range_m: (value: 2000.0, source: "open-source summaries (Wikipedia, MILAN, read 2026-12-09): 200-2,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

@@ -1,0 +1,17 @@
+// 100 mm HE-FRAG mirroring the 3OF32 of the BMP-3's 2A70 low-pressure gun (also the Chinese copy on the ZBD-04A).
+(
+    id: "hefrag_100_3of32",
+    name: "HE-FRAG 3OF32",
+    mirrors: "3OF32 (3UOF17) 100 mm HE-FRAG",
+    kind: he_frag,
+    in_service: (from: 1987),
+    muzzle_velocity_mps: (value: 250.0, source: "open-source summaries (Wikipedia, 2A70, read 2026-12-09): 250 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 20.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 60.0, source: "estimate", confidence: estimate, notes: "Blast and fragments defeat light armour only; the article calls the shell underfilled."),
+    dispersion_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "A slow, high-trajectory shell."),
+    max_range_m: (value: 4000.0, source: "open-source summaries (Wikipedia, 2A70, read 2026-12-09): 0.3-4.0 km", confidence: low),
+    reload_s: (value: 7.0, source: "open-source summaries (Wikipedia, 2A70, read 2026-12-09): 8-10 rounds per minute", confidence: low),
+    preferred_vs: [ifv, recon, infantry, support],
+    lethal_radius_m: (value: 7.0, source: "open-source summaries (Wikipedia, 2A70, read 2026-12-09): area of destruction 160 m2 (radius about 7 m)", confidence: low),
+    charge_kg: (value: 1.5, source: "estimate", confidence: estimate),
+)

@@ -11,7 +11,7 @@
             prefer: ["t90a", "t72b", "t72a", "t80b", "t64b", "t80u", "t80ud", "t62m", "t55am"],
             source: "FM 100-2-3 (1991) ch. 4: tank platoon of three tanks"),
         (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
-            prefer: ["bmp2", "bmp1"],
+            prefer: ["bmp2", "bmp1", "bmp3", "btr82a", "btr80"],
             squad_types: ["mr_squad"], squads: 3,
             source: "FM 100-2-3 (1991) ch. 4: motorised rifle platoon of three BMPs, one squad each"),
         (id: "recon", name: "RECON PATROL", role: recon, vehicles: 2,

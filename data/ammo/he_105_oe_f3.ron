@@ -1,0 +1,15 @@
+// 105 mm high-explosive shell of the AMX-10 RC's F2 gun (7.2 kg projectile).
+(
+    id: "he_105_oe_f3",
+    name: "HE OE 105 F3",
+    mirrors: "OE 105 F3 HE (105 x 527R)",
+    kind: he_frag,
+    in_service: (from: 1981),
+    muzzle_velocity_mps: (value: 800.0, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09): 800 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 90.0, source: "estimate: blast and fragments defeat light armour only", confidence: estimate, notes: "Not penetration in the KE sense."),
+    dispersion_mrad: (value: 0.7, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 15.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 1.4, source: "estimate: about a fifth of the 7.2 kg projectile", confidence: estimate),
+)

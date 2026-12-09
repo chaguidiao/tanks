@@ -1,0 +1,15 @@
+// 20 x 139 mm sabot round of the Rh 202 and M693 F2 guns, fired in bursts. The AMX-10P article gives the latest AP round 1,300 m/s and 20 mm of armour at 60 deg; the range of that figure is not given (taken as 1,000 m).
+(
+    id: "apds_20",
+    name: "APDS-T 20 MM",
+    mirrors: "20 x 139 mm APDS-T (DM43 / M693 AP class)",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1972),
+    muzzle_velocity_mps: (value: 1300.0, source: "open-source summaries (Wikipedia, AMX-10P, read 2026-12-09): latest AP 1,300 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 120.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 49.0, source: "open-source summaries (Wikipedia, AMX-10P, read 2026-12-09): 20 mm at 60 deg (40 mm along the line of sight), taken at 1,000 m; muzzle figure back-calculated", confidence: low, notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 1500.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support],
+)
