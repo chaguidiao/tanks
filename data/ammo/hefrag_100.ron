@@ -1,0 +1,15 @@
+// 100 mm HE-FRAG of the OF-412 class (15.6 kg shell) for the D-10 and the Chinese 100 mm guns.
+(
+    id: "hefrag_100",
+    name: "HE-FRAG 100 (OF-412 CLASS)",
+    mirrors: "OF-412 class 100 mm HE-FRAG",
+    kind: he_frag,
+    in_service: (from: 1950),
+    muzzle_velocity_mps: (value: 900.0, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 900 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 100.0, source: "estimate: blast and fragments defeat light armour only", confidence: estimate, notes: "Not penetration in the KE sense: blast and fragments defeat light armour only."),
+    dispersion_mrad: (value: 0.7, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 18.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 1.5, source: "estimate: no filler figure on the D-10 page", confidence: estimate),
+)

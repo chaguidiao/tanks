@@ -1,0 +1,111 @@
+# National vehicles: research notes (TODO NAT9-NAT11)
+
+Figures as the Wikipedia articles gave them when read on 2026-12-09 (English Wikipedia; the
+long articles were read verbatim for roughly the first 40,000 characters and as extracts after
+that, marked [extract]). Only what an article states is listed; everything else in the data is
+`estimate`. These notes are the working record behind the `source` strings in `data/`.
+
+## Batch A — Cold War workhorses (NAT9)
+
+### Chieftain (article *Chieftain (tank)*)
+- Infobox (family, spec heading Mk 5): 55 long tons (56 t); hull 7.5 m; width 3.66 m; height 2.9 m; crew 4.
+- Leyland L60 multifuel, 750 hp (560 kW); road 40 km/h (Mk 1-3), 43 km/h (Mk 5); fuel 890 L; road range 500 km.
+- L11A5 120 mm rifled; up to 64 projectiles (charge stowage 36 for APDS rounds), wet charge bins.
+- Coax L8A1 7.62 mm. LF-2 laser rangefinder from the Mk 3/3 (±10 m at 10 km). Sights 1x/10x, x15 from Mk 5.
+- Armour: glacis 127 mm at 72°; up to 195 mm, 388 mm along the line of sight; cast turret up to 280 mm.
+- Mk 10/11: Totem Pole programme (IFCS, TOGS); Mk 10 = Mk 7, Mk 11 = Mk 8 after Totem Pole; Stillbrew armour on many, 1984-86 [extract]. "Some examples (but not the majority) had the IR searchlight replaced with TOGS."
+- Not given: cross-country speed, gradient, trench, step, fording, elevation, traverse, smoke.
+
+### T-55 (article *T-54/T-55*; infobox is the T-55, not the T-55AM)
+- 36 t; 9.00 m with gun; width 3.37 m; height 2.40 m; crew 4; D-10T 100 mm rifled (43 rounds).
+- V-55 581 hp (433 kW); max speed 51 km/h; fuel 580 L internal + 320 L external; range 325 km.
+- Armour: turret front 205, sides 130, rear 60, roof 30; hull front 120 mm at 60°; upper sides 79; rear 60.
+- KTD-1/KTD-2 laser rangefinder from 1974. 3BM8 APDS 275 mm at 2 km (1967). BK5M HEAT 390 mm.
+- T-55AM (BDD, Volna, Bastion): not described on the page.
+
+### T-62 (article *T-62*; infobox is the base T-62)
+- 37 t; hull 6.63 m; width 3.30 m; height 2.40 m; crew 4; V-55V 581 hp (433 kW), later 620 hp.
+- Road 50 km/h; cross-country 40 km/h; fuel 960 L; 115 mm U-5TS (2A20) smoothbore; −6°/+16°; 40 rounds.
+- Coax PKT 2,500 rounds. Gunner TSh-2B-41 x4/x7. Armour: turret front 214 (242 after 1972), sides 153, rear 97, roof 40; hull front 102 mm at 60°; upper sides 79; rear 46.
+- T-62M (Obyekt 166M, 1983) [extract]: BDD on glacis and turret front; Volna (KTD-2 laser, BV-62 computer, Meteor-M1 stabiliser, TShSM-41U); 9K116-2 Sheksna firing the 9M117 through the gun (sight is night sight or missile sight, not both); V-55U 620 hp; two more rounds.
+
+### Type 59 / Type 69 (articles *Type 59 tank*, *Type 69 tank*)
+- Type 59: 36 t; hull 6.04 m; width 3.27 m; height 2.59 m; 12150L 520 hp (390 kW); 50 km/h; fuel 815 L + 400 L external; 100 mm rifled; 34 rounds; −4°/+17°; traverse 360° in 21 s; coax Type 59T, 3,500 rounds; turret 39-100 mm, glacis 99 mm. Accepted 1959; vertical stabilisation on later models; IR searchlight retrofitted. Type 59-I: laser rangefinder, Type 69-II gun.
+- Type 69: 36.7 t; hull 6.24 m; width 3.3 m; height 2.80 m; 12150L-7 580 hp (430 kW); 50 km/h; range 440 km. Type 69-II (1982): 100 mm rifled, TSFC two-axis stabilisation, Type 70 gunner's sight, TCRLA laser rangefinder, BCLA ballistic computer, smoke grenade launchers, armoured skirts. No rounds, traverse or elevation given.
+
+### M60 (article *M60 tank*; infobox M60A1)
+- M60A1: 47.6 t (105,000 lb, table); hull 6.946 m; width 3.631 m; height 3.27 m over the cupola; AVDS-1790-2 750 bhp (560 kW); road 48 km/h, cross-country 19 km/h; fuel 1,457 L; range 500 km; M68 105 mm; 63 rounds; traverse 16 s; 60 % grade, 2.6 m trench, 0.9 m wall, 1.2 m fording without kit; glacis 109 mm at 65° (258 mm along the line of sight), turret front about 250 mm. AOS stabilisation from 1972; RISE Passive (passive night sights, VEESS) from about 1977.
+- M60A3: 52.0 t (114,600 lb); 63 rounds; traverse 16 s; laser rangefinder, M21 ballistic computer, crosswind sensor; produced 1978-1983; M60A3 TTS with the AN/VSG-2 thermal sight (1,391 M60A1 RISE converted to TTS in 1984 [extract]). Elevation +20/−10 or +19/−9 (columns unmapped).
+- Magach 6/7 (Israeli M60/M60A1/A3 with Blazer ERA, later passive armour): no figures.
+
+### M48 (article *M48 Patton*)
+- M48A5: 105 mm M68; AVDS-1790 750 hp (560 kW); 48 km/h; fuel 1,100 L; range 499 km; coax M219; glacis 110 mm at 60° (220 mm along the line of sight), turret front 178 mm. Table rows unmapped [extract]: 60 % grade, 2.6 m trench, 0.9 m wall, elevation +20/−9 or +19/−9, traverse 10 or 15 s, 54-64 rounds.
+
+### T-80U / T-80UD (article *T-80*)
+- T-80U: 46 t; hull 7 m; width 3.603 m; height 2.202 m; GTD-1250 1,250 hp (919 kW); 70 km/h, 48 km/h cross-country; fuel 1,100 L internal; 2A46M-1, 45 rounds and 6 9M119 Refleks; 1A46 fire control (laser, computer, 1G46 sight); Kontakt-5 (Russian claim: 780 mm against APFSDS, 1,320 mm against HEAT for the turret front); Kontakt-5 cuts an M829A1-class rod by 38 %. T-80U(M) of the 1990s: TO1-PO2 Agava thermal sight. Autoloader 28 rounds [extract].
+- T-80UD: 6TD 1,000 hp; fords 1.8 m; about 500 built 1987-1991; in service from 1987.
+
+### Rounds (articles *D-10 tank gun*, *U-5TS*, *125 mm smoothbore ammunition*, *9M117 Bastion*, *9M119 Svir/Refleks*, *M829*)
+- 100 mm 3BM8 APDS: 1,415 m/s; 290 mm at 0° at 1,900 m. 3BM20 APFSDS: 475 mm × 38 mm (12.5:1), 1,480 m/s. 3BM25: 1980s, no figures. Chinese Type 1959 APFSDS row: 1,435 m/s, 100 mm at 65° at 2 km. BR-412 APHE 895 m/s, 150 mm at 1 km. HEAT 3BK17M: no figures.
+- 9M117 Bastion: laser beam-riding, 1981 (T-55 round 3UBK10-1 with the 9K116-1, 1983); average 300 m/s (375 max); 4,000 m in about 12 s; 100-4,000 m (T-55); 550 mm behind ERA (600 mm on the D-10 page); 9M117M 600 mm.
+- 115 mm (U-5TS page; penetrations are Lanz-Odermatt estimates on the page): 3BM21 (1975) 1,600 m/s, 330 mm at 2 km; 3BM28 (1978) DU 30 × 326 mm, 1,650 m/s, 350 mm at 2 km; 3BM36 (1988) DU 28 × 380 mm, 1,650 m/s, 385 mm at 2 km. 115 mm missile: 3UBK10-2 (9K116-2 Sheksna), range 4,000 m.
+- 125 mm: 3BM42 (1986) 532 mm 17:1, 1,700 m/s, 520 mm at 2 km; 3BM46 (1991) DU 546 mm 21.8:1, 1,700 m/s, ~660 mm at 2 km; 3BM59 (2016) DU 640 mm, 1,650 m/s, 315-330 mm at 60° at 2 km; 3BM60 (2016) tungsten, 1,660 m/s, 300 mm at 60°. 3BK18M HEAT (about 1978) 905 m/s, 550 mm. 3OF26 850 m/s, 3.4 kg A-IX-2 [extract].
+- 9M119 Svir (T-72B, 1985): 75-4,000 m, 11.7 s to 4 km; Refleks (1992): 75-5,000 m, 17.6 s to 5 km; tandem 700-900 mm.
+- 120 mm M829A3 (2003): 1,555 m/s; DU 630 mm rod + 100 mm tip, 25 mm; 680-720 mm (Lanz-Odermatt estimate on the page). M829A4: type classified 2015, no figures.
+
+## Batch B — modern tanks of more nations (NAT10, later)
+
+### PT-91 Twardy (article *PT-91 Twardy*)
+- 45.9 t; hull 6.95 m; width 3.59 m; height 2.19 m; S-12U 850 hp (630 kW); 60 km/h; fuel 1,000 L; 2A46 (D-81TM) 125 mm, 42 rounds; 8-10 rounds/min; crew 3; coax PKT 2,000 rounds.
+- Drawa-1T fire control with El-Op TES thermal (202 thermal sights delivered); early tanks Drawa with night sight. Obra-1 laser warning; 24 grenade launchers.
+- ERAWA-1/2: 394 tiles over 9 m²; cuts HEAT jet depth 50-70 % and APFSDS 30-40 % (page claim). In service 1995 (first 20 in 1993-94).
+
+### T-84 Oplot-M (article *T-84*)
+- 51 t; hull 7.075 m; width 3.4 m; height 2.8 m; 6TD-2E 1,200 hp (895 kW); road 70 km/h, off road 45 km/h; fuel 1,140 L; gradient 32°, side slope 25°; KBA-3 125 mm; 46 rounds, 28 in the autoloader; crew 3; coax 1,250 rounds.
+- PNK-6 commander's panoramic sight, PTT-2 thermal (detection to 8 km), LIO-V computer. Duplet ERA; Varta soft kill (laser warning, IR jammer, aerosol). In service 2009 (lead says 2008). Gun-launched laser-guided missile to 5,000 m, tandem.
+
+### Arjun (article *Arjun (tank)*)
+- Mk 1: 58.5 t; width 3.85 m; height 2.32 m (turret roof); MTU MB 838 Ka-501 1,400 hp (1,030 kW); ~70 km/h road, 40 km/h cross-country; fuel 1,610 L; fording 2.15 m unprepared; 120 mm rifled; 42 rounds (APFSDS and HESH); 6-8 rounds/min; crew 4; coax MAG 7.62 mm; 12 smoke grenades.
+- Gunner's sight with laser, day and thermal channels; independent commander's panoramic sight with thermal. In service 2004.
+
+### Others read (article figures; see the article for detail)
+- T-72B3 (*T-72*): V-92S2F 1,130 hp (840 kW) for the B3 obr. 2016; the 2011 B3 had Sosna-U, 2A46M-2, Kontakt-5, Refleks [extract]; family fuel 1,200 L, 60 km/h, reverse 4 km/h; upgrade from 2010.
+- T-90M (*T-90*): from 2019 (deliveries April 2020); 2A46M-5, 43 rounds; V-92S2F 1,130 hp (831 kW); 60 km/h; Relikt, Kalina fire control [extract]. T-90 family: width 3.78 m, height 2.22 m, hull 6.86 m.
+- T-80BVM (*T-80*) [extract]: 2017; Relikt, Sosna-U, 2A46M-4, Refleks-M, 3BM59/60 autoloader.
+- M1A2 SEPv3 (*M1 Abrams*): 66.8 t; hull 7.93 m; width 3.66 m; height 2.44 m; AGT1500 1,120 kW; 67 km/h governed; fuel 1,909 L; 40 rounds; +20/−10; traverse 9 s; IFLIR in the gunner's sight and the CITV; Trophy on the turret sides (four brigades by January 2021 [extract]); prototypes tested from 2015.
+- Leopard 2A7 (*Leopard 2*): first handed over December 2014; Attica thermal in the commander's optics; 2A7V 66.5 t; no APS on 2A7/2A7V.
+- Strv 122 (*Stridsvagn 122*): 62.5 t; width 3.75 m; height 3.0 m; MB 873 1,103 kW; 68 km/h; fuel 1,200 L; fording 1.4 m; 42 rounds; GALIX; in service 1997.
+- C1 Ariete (*Ariete*): 54 t; width 3.61 m; height 2.45 m; Fiat MTCA 937 kW; 65 km/h; 60 % grade; fording 1.25 m; OTO Breda 120 mm L44, 42 rounds (15 ready); TURMS fire control, SP-T-694 commander's panoramic sight; in service 1995.
+- K2 (*K2 Black Panther*): 56 t; hull 7.5 m; width 3.6 m; height 2.4 m (2.0 m lowest); 1,500 hp (1,103 kW); 70 km/h, 50 km/h cross-country; fuel 1,296 L; CN08 120 mm L55; 40 rounds (16 in the bustle autoloader), 10 rounds/min; coax 12,000 rounds; in service June 2014; K279 APFSDS 1,760 m/s.
+- K1A1 (*K1 tank*): 53.2 t; width 3.60 m; height 2.25 m; MB 871 1,200 hp (890 kW); 65 km/h, 40 km/h cross-country; 60 % / 30 % slopes, 1.1 m wall, 2.74 m trench, 1.2 m fording; KM256 120 mm, 32 rounds; −10° with kneeling; KGPS gunner's sight with thermal, KCPS commander's sight [extract]; in service 2001; K276 APFSDS 600 mm at 2.5 km [extract].
+- Type 10 (*Type 10*): 44 t standard (48 t full); width 3.24 m; height 2.30 m; 8VA34WTK 1,200 hp; 70 km/h both ways; JSW 120 mm L44 with autoloader, a round every 3.5 s; in service January 2012. Type 90: article unreachable (404) on 2026-12-09.
+
+## Batch C — national IFVs, carriers and scouts (NAT11)
+
+- Marder 1A3 (*Marder (infantry fighting vehicle)*): 33.5 t (text: 35,000 kg); 6.79 × 3.24 × 2.98 m; MTU MB 833 Ea-500 441 kW; 65 km/h (75 km/h early); fuel 652 L; range 520 km; fording 1.5 m unprepared; 3 crew + 6 dismounts (MILAN fit); Rh 202 20 mm, 1,250 rounds, −17°/+65°, traverse 60°/s; MILAN (4 missiles), fitted 1977-79; coax MG3 5,000 rounds; six 76 mm smoke dischargers; PERI-Z11 2x/6x, thermal 2x/8x from 1A2; A3 armour against the 30 mm 2A42; A3 to the army from November 1989.
+- Spähpanzer Luchs (*Spähpanzer Luchs*): 19.5 t; 7.74 × 2.98 × 2.84 m; OM 403A 390 hp (diesel); 90 km/h; range 730 km; 8x8, all axles steer; rear driver; crew 4; Rh 202 20 mm; coax MG3; thermal from the 1986 A1 refit; amphibious to 1986; 1975-2009.
+- Namer (*Namer*): 60+ t; AVDS-1790-9AR 1,200 hp (895 kW); range 500 km; 3 crew + 9; Samson RCWS 12.7 mm, FN MAG, 60 mm mortar; 12 smoke grenades; Trophy on new-built vehicles from 2016; in service from late 2008. (Infobox road speed 85.2 km/h looks wrong; not used.)
+- M113 (*M113 armored personnel carrier*): infobox (unlabelled) 12.3 t; 4.863 × 2.686 × 2.5 m; 6V53T 275 hp (205 kW); 67.6 km/h; swims 5.8 km/h; range 480 km; 28-44 mm 5083 aluminium; crew 2 + 11; M2 12.7 mm. M113A2 (1979) 11,740 kg; M113A3 1987 [extract]. Table [extract]: 60 % grade, 0.6 m wall, 1.7 m trench.
+- ACV-15 (*FNSS ACV-15*): 14 t; 5.26 × 2.83 × 2.88 m; 6V-53T 300 hp; 65 km/h; fuel 416 L; range 490 km; 3 + 8; 25 mm Sharpshooter turret, coax 7.62 mm; protection to 14.5 mm AP; amphibious; delivered from 1992.
+
+### Autocannon and missile rounds
+- Rh 202 20 mm: 880-1,030 rounds/min; HEI 1,044 m/s, AP 1,100 m/s; APDS 108 g.
+- M242 25 mm: 100/200 rounds/min; M791 APDS-T 1,345 m/s; M792 HEI-T 1,100 m/s to 2,200 m.
+- 30 mm (2A42/2A72 page): 3UBR8 APDS 1,120 m/s, 25 mm at 60° at 1,500 m; 3UOF8 HEI 960 m/s, 49 g A-IX-2; 2A72 300-330 rounds/min.
+- Bofors 40/70: HE 1,005 m/s (964 g); PFHE 1,025 m/s; 240-330 rounds/min. Bushmaster III 35 mm: 1,180 m/s, 200 rounds/min.
+- 2A70 100 mm: 3OF32 HE-FRAG 250 m/s, 0.3-4 km; 3OF70 355 m/s to 6.5 km; 8-10 rounds/min; 9M117 550 mm, 9M117M1 Arkan 750 mm to 5.5 km.
+- MILAN: 1972 (MILAN 1), MILAN 2 1984, 2T 1993, MILAN 3 1996; 200-2,000 m; 200 m/s max; SACLOS wire. Spike-LR: 1997; 200-4,000 m; over 700 mm; tandem; fibre-optic. HJ-73: 1979 (MCLOS), later SACLOS versions; Malyutka family 115-130 m/s, 500-3,000 m, 9M14P 460 mm.
+- BMP-3 (*BMP-3*): 18.7 t; 7.14 × 3.2 × 2.4 m; UTD-29M 500 hp (375 kW); 72 km/h road, 45 km/h off road, 10 km/h swimming; range 600 km; 3 + 7; 2A70 100 mm, 40 rounds (22 in the autoloader) and 8 9M117; −5°/+60°; 2A72 30 mm, 500 rounds (300 HEI, 200 AP-T), 350-400 rounds/min; coax PKT 2,000 + two bow PKT; six 902V Tucha; 1K13-2 sight, 1D16-3 laser; thermal (Vesna-K/SOZH-M) optional from 2005; hull front 22 mm steel + 60 mm aluminium, sides 43 mm aluminium; front proof against 30 mm at 200 m; in service 1987.
+- ZBD-04A (*ZBD-04*): 24 t; 7.2 × 3.2 × 2.5 m; 670 hp (500 kW) reported; 75 km/h; range 500 km; 3 + 7; 100 mm, 30 rounds incl. missiles (3UBK10 derivative, 4,000 m, 600 mm); −8°/+60°; 10 rounds/min; ZPT-99 30 mm 500 rounds, 300 rounds/min; coax 5.8 mm QJT-88; 10 smoke dischargers; improved thermal and commander's independent thermal; front claimed against 30 mm. ZBD-04 in service 1999-2004 (page inconsistent).
+- Type 86 / ZBD-86 (*Type 86 (infantry fighting vehicle)*): 13.3 t; 6.74 × 2.97 × 2.16 m; 6V150 (UTD-20 copy), 298 (kW or hp); 65 km/h; 8 km/h swimming; range 500 km; 3 + 8; 73 mm gun; HJ-73 launcher; PLA service 1992. ZBD-86A (2000): 30 mm, thermal sight, HJ-73C.
+- BTR-80 (*BTR-80*): 13.6 t; 7.7 × 2.9 × 2.41 m; KamAZ-7403 260 hp (190 kW); 80-90 km/h; swims 10 km/h; range 600 km; 8x8; 3 + 7; 14.5 mm KPVT + PKT, +60°; six 902V; hull 10 mm, turret 7 mm, front against 12.7 mm AP at 100 m; 1986 (adopted 1985). BTR-82A: 2A72 30 mm (BTR-80A: 300 rounds, AP-T 2,000 m, HEI 4,000 m), TKN-4GA-02, 300 hp; adopted early 2013.
+- Warrior (*FV510 Warrior*): 25.4 t; 6.3 × 3.03 × 2.8 m; Perkins Condor V8 550 hp (410 kW); 75 km/h road, 50 km/h off road; range 660 km; 3 + 7; L21A1 RARDEN 30 mm, non-stabilised; coax L94A1; 2 × 4 66 mm dischargers; image intensifier sights, BGTI thermal later (350 vehicles by 2007); first handed over May 1987.
+- Scorpion (*FV101 Scorpion*): 8.074 t; hull 4.79 m; 2.134 × 2.102 m; Jaguar J60 petrol (power not given), later Cummins 190 hp; 72.5 km/h; range 756 km; crew 3; 76 mm L23A1, +35/−10, 6 rounds/min, 2,200 m, HE/HESH/smoke/canister, 40-42 rounds; coax 7.62 mm, 3,000 rounds; image intensifier sights; 12.7 mm aluminium (front proof against 14.5 mm at 200 m); 1973-1994 (British service).
+- CV90 (*Combat Vehicle 90*): family 6.8 × 3.2 × 2.8 m; 3 + 7-8; Scania DSI14 550 hp (Mk 0); 70 km/h; 1994-. CV9040: Bofors 40/70B, coax 7.62 mm, six 76 mm launchers; 234 rounds and −8°/+35° (table [extract]); UTAAS sight with thermal; protection against 14.5 mm all round, 30 mm APFSDS from CV9040B. CV9035 Mk III: Bushmaster III 35 mm with muzzle programmer; Netherlands and Denmark (Mk IIIa, 2005 order).
+- AMX-10P (*AMX-10P*): 14.2 t; 5.778 × 2.78 × 1.87 m (hull); HS-115-2 205 kW; 65 km/h; swims 7 km/h; fuel 528 L; range 600 km; 3 + 8; 20 mm M693, 800 rounds, 740 rounds/min; HE 1,050 m/s, AP 1,300 m/s (20 mm at 60°); coax 7.62 mm, 2,000 rounds; no night sights as standard; deliveries 1973.
+- VBCI (*VBCI*): 28.5 t; 7.6 × 2.98 × 3 m; Renault 550 hp (410 kW); 100 km/h; range 750 km; 8x8; 2 + 9; M811 25 mm, 400 rounds/min, stabilised; laser rangefinder, thermal camera; protection against 14.5 mm API; 2008.
+- AMX-10 RC (*AMX-10 RC*): 15.8 t (16.6 t with add-on armour); hull 6.24 m; 2.78 × 2.56 m; Baudouin 6F11 SRX 190 kW governed; 85 km/h road, 40 km/h off road; range 800 km; 6x6 skid-steered; crew 4; 105 mm F2 L/47, 38 rounds, not stabilised; OFL 105 F3 APFSDS 1,400 m/s (1987; NATO single heavy target at 1,200 m), OCC 105 F3 HEAT 1,120 m/s (>350 mm), OE 105 F3 HE 800 m/s; coax 7.62 mm, 4,000 rounds; 4 GALIX; COTAC, DIVT-13 LLTV later CASTOR thermal; front against 23 mm API at 300 m; 1981.
+- Centauro (*Centauro (Tank destroyer)*): 24 t; 7.85 × 2.94 × 2.73 m; Iveco VTCA 520 hp (390 kW); 108 km/h; range 800 km; 60 % grade; fording 1.5 m; 8x8, turning radius 9 m; crew 4; Oto Melara 105 mm L/52, stabilised, 40 rounds; coax 7.62 mm; TURMS with thermal; front against 25 mm; 1991.
+- 105 mm notes: Scorpion 90 Cockerill rounds are not used (Scorpion has the 76 mm).
+- Puma (*Puma (German infantry fighting vehicle)*): 31.4 t (level A), 43.0 t (level C); 7.4 × 3.7 × 3.1 m (turret roof); MT 892 800 kW; 70 km/h; fuel 900 L; range 600 km; 3 + 6; MK 30-2/ABM 30 mm, 200 rounds/min, 400 rounds (200 ready), APFSDS-T and KETF air burst; S1: Spike-LR (MELLS), 2 missiles; coax MG4 5.56 mm, 2,000 rounds; 8 smoke grenades; MUSS soft kill [extract]; stabilised PERI commander's sight with thermal [extract]; front above STANAG 4569 level 6, 14.5 mm all round; in service 24 June 2015.
+- RARDEN (*RARDEN*): 30 × 170 mm; 90 rounds/min; 3-round clips; APDS 1,175 m/s; APSE and HEI 1,070 m/s; 2,000 m. Mauser MK 30: no English article.

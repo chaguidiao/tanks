@@ -1,0 +1,15 @@
+// 100 mm full-calibre armour-piercing shell of the BR-412 class (and the Chinese copies), modelled as plain shot: the small burster's effect is not modelled.
+(
+    id: "ap_100_br412",
+    name: "AP 100 (BR-412 CLASS)",
+    mirrors: "BR-412 class 100 mm APHE",
+    kind: apds,
+    in_service: (from: 1950),
+    muzzle_velocity_mps: (value: 895.0, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 895 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 172.0, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 150 mm at 0 deg at 1,000 m; muzzle figure back-calculated", confidence: low,
+        notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    max_range_m: (value: 2000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt],
+)

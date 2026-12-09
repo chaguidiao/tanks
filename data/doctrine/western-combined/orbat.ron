@@ -7,7 +7,7 @@
     source: "ATP 3-20.15 (2025) ch. 1 and FM 17-15 (1996) ch. 1 (tank platoon); FM 3-21.71 (2002) ch. 1 (Bradley platoon); FM 17-98 (1999) ch. 1 (scout sections)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 4,
-            prefer: ["m1a2_sep", "m1a1", "m1"],
+            prefer: ["m1a2_sep", "m1a1", "m1", "m60a3", "m60a1", "m48a5"],
             source: "ATP 3-20.15 (2025) ch. 1: four tanks in two sections"),
         (id: "mech", name: "MECH PLATOON", role: mech, vehicles: 4,
             prefer: ["m2_bradley"],

@@ -1,0 +1,16 @@
+// 100 mm APFSDS mirroring the Soviet 3BM25 of the 1980s for the D-10T2S. The D-10 article says it improved on the 3BM20 (475 x 38 mm sub-projectile, 1,480 m/s) without figures; the rest is estimate.
+(
+    id: "apfsds_100_3bm25",
+    name: "APFSDS 3BM25",
+    mirrors: "3BM25 100 mm APFSDS",
+    kind: apfsds,
+    in_service: (from: 1983),
+    muzzle_velocity_mps: (value: 1480.0, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 1,480 m/s for the 3BM20 the round follows", confidence: low),
+    velocity_loss_mps_per_km: (value: 100.0, source: "estimate: as the 3BM8's drop, a little lower", confidence: estimate),
+    rod_length_mm: (value: 398.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 30.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 330.0, source: "estimate: of the order of 300-350 mm at 2 km for late 100 mm APFSDS", confidence: low),
+    preferred_vs: [mbt],
+)

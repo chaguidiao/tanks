@@ -1,0 +1,15 @@
+// 115 mm HEAT of the BK4/BK4M class for the U-5TS. The T-62 article names the round without figures; values are estimates of the class.
+(
+    id: "heat_115",
+    name: "HEAT 115 (BK4M CLASS)",
+    mirrors: "BK4M class 115 mm HEAT",
+    kind: heat,
+    in_service: (from: 1962),
+    muzzle_velocity_mps: (value: 950.0, source: "estimate: 115 mm HEAT class", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 440.0, source: "estimate: between the 100 mm BK5M (390 mm) and the 125 mm 3BK14 (450 mm)", confidence: low),
+    dispersion_mrad: (value: 0.6, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 8.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round; multipurpose rounds are fired at infantry and buildings."),
+    charge_kg: (value: 1.3, source: "estimate: 115 mm HEAT class", confidence: estimate),
+)

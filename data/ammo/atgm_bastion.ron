@@ -1,0 +1,20 @@
+// Gun-launched laser-beam-riding missile mirroring the 9M117 Bastion fired from the 100 mm D-10T2S of the T-55AM (3UBK10-1, 9K116-1, commissioned 1983).
+(
+    id: "atgm_bastion",
+    name: "ATGM 9M117 BASTION",
+    mirrors: "9M117 Bastion (3UBK10-1)",
+    kind: heat,
+    guided: true,
+    beam_riding: true,
+    tandem: true,
+    stow: main_gun, // racked and loaded like a main-gun round
+    in_service: (from: 1983),
+    muzzle_velocity_mps: (value: 300.0, source: "open-source summaries (Wikipedia, 9M117 Bastion, read 2026-12-09): 300 m/s average, about 12 s to 4,000 m", confidence: low,
+        notes: "Modelled as a constant mean flight speed."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 550.0, source: "open-source summaries (Wikipedia, 9M117 Bastion, read 2026-12-09): 550 mm RHAe average after ERA", confidence: low),
+    dispersion_mrad: (value: 0.25, source: "estimate", confidence: estimate, notes: "Laser beam riding tracks well; same order as SACLOS wire guidance (as atgm_refleks)."),
+    reload_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "Loading plus the gunner holding the sight to impact (as atgm_refleks)."),
+    max_range_m: (value: 4000.0, source: "open-source summaries (Wikipedia, 9M117 Bastion, read 2026-12-09): 100-4,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

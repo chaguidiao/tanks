@@ -1,0 +1,15 @@
+// 105 mm APDS of the M392/L52 class, the M68 and L7 guns' sabot round before the M735 (1979). The L7 article gives the APDS's effective range as 1,800 m; the figures are estimates.
+(
+    id: "apds_105_m392",
+    name: "APDS M392",
+    mirrors: "M392A2 (L52 class) 105 mm APDS",
+    kind: apds,
+    in_service: (from: 1960),
+    muzzle_velocity_mps: (value: 1478.0, source: "estimate: the L7's APDS class", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 80.0, source: "estimate: a short, light sub-projectile sheds speed fast", confidence: estimate),
+    flat_penetration_mm: (value: 335.0, source: "estimate: about 300 mm at 1,000 m for 105 mm APDS of the class; muzzle figure back-calculated", confidence: low,
+        notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 0.35, source: "estimate", confidence: estimate),
+    max_range_m: (value: 2000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt],
+)

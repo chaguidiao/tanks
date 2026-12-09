@@ -1,0 +1,16 @@
+// 125 mm APFSDS mirroring the Soviet 3BM46 'Svinets' (1991), a depleted-uranium monoblock rod. With the article's rod the model gives about 540 mm at 2 km against the article's ~660 mm (as for the 3BM42, TODO NAT8); the article's figure is kept as the reference.
+(
+    id: "apfsds_125_3bm46",
+    name: "APFSDS 3BM46",
+    mirrors: "3BM46 Svinets (3VBM20)",
+    kind: apfsds,
+    in_service: (from: 1991),
+    muzzle_velocity_mps: (value: 1700.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 1,700 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 70.0, source: "estimate", confidence: estimate),
+    rod_length_mm: (value: 546.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 546 mm", confidence: low),
+    rod_diameter_mm: (value: 25.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): from the 546 mm length and 21.84:1 ratio", confidence: low),
+    rod_density_g_cm3: (value: 18.6, source: "depleted-uranium alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.22, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 660.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): about 660 mm at 0 deg at 2,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

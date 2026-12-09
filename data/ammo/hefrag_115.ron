@@ -1,0 +1,15 @@
+// 115 mm HE-FRAG of the OF-18 class for the U-5TS (named in the T-62 article without figures).
+(
+    id: "hefrag_115",
+    name: "HE-FRAG 115 (OF-18 CLASS)",
+    mirrors: "OF-18 class 115 mm HE-FRAG",
+    kind: he_frag,
+    in_service: (from: 1962),
+    muzzle_velocity_mps: (value: 905.0, source: "estimate: 115 mm HE class", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 110.0, source: "estimate: blast and fragments defeat light armour only", confidence: estimate, notes: "Not penetration in the KE sense: blast and fragments defeat light armour only."),
+    dispersion_mrad: (value: 0.7, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 19.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 2.5, source: "estimate: between the 100 mm and 125 mm HE fillers", confidence: estimate),
+)

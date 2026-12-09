@@ -8,9 +8,9 @@
     source: "FM 100-2-3 (1991) ch. 4 (tank and motorised rifle platoons, reconnaissance patrols); TC 7-100.4 (2015)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 4,
-            prefer: ["zulfiqar1", "t72a"],
+            prefer: ["zulfiqar1", "t72a", "chieftain", "m60a1", "m48a5", "type69_ii", "type59"],
             source: "estimate: a tank platoon of four tanks after the Army's 1970s US-pattern organisation (estimate)",
-            notes: "Iran's licence-built T-72S is not modelled; the T-72A stands in for it. The Chieftain and M60 fleets are not modelled."),
+            notes: "Iran's licence-built T-72S is not modelled; the T-72A stands in for it. The Chieftain Mk 11 stands in for Iran's Mk 3/5 (without Stillbrew or TOGS in reality)."),
         (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
             prefer: ["bmp2", "bmp1"],
             squad_types: ["mr_squad"], squads: 3,

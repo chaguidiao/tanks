@@ -1,0 +1,16 @@
+// 115 mm APFSDS mirroring the Soviet 3BM28 (1978), a depleted-uranium rod.
+(
+    id: "apfsds_115_3bm28",
+    name: "APFSDS 3BM28",
+    mirrors: "3BM28 115 mm APFSDS",
+    kind: apfsds,
+    in_service: (from: 1978),
+    muzzle_velocity_mps: (value: 1650.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 1,650 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 95.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 95 m/s per 1,000 m", confidence: low),
+    rod_length_mm: (value: 326.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 326 mm", confidence: low),
+    rod_diameter_mm: (value: 30.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 30 mm average", confidence: low),
+    rod_density_g_cm3: (value: 18.6, source: "depleted-uranium alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 350.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 350 mm at 0 deg at 2,000 m (a Lanz-Odermatt estimate on the page)", confidence: low),
+    preferred_vs: [mbt],
+)

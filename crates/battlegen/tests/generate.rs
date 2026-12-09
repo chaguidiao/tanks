@@ -405,6 +405,12 @@ fn national_packs_field_their_own_tanks() {
         ("turkish-army", "western-combined", 2015, &["m60t"][..]),
         ("pakistani-army", "western-combined", 2010, &["al_khalid"][..]),
         ("iranian-army", "generic-opfor", 2000, &["zulfiqar1"][..]),
+        // TODO NAT9: the older fleets fill the years before the national tanks.
+        ("israeli-army", "western-combined", 1982, &["m60a3"][..]),
+        ("chinese-army", "generic-opfor", 1990, &["type69_ii"][..]),
+        ("pakistani-army", "western-combined", 1995, &["t80ud"][..]),
+        ("iranian-army", "generic-opfor", 1982, &["t72a"][..]),
+        ("british-army", "western-combined", 1984, &["chieftain"][..]),
     ] {
         let p = ds.doctrine_pack(pack).unwrap_or_else(|| panic!("{pack}"));
         let b = ds.doctrine_pack(base).unwrap();

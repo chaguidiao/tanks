@@ -1,0 +1,20 @@
+// Gun-launched laser-beam-riding missile of the 9K116-2 Sheksna system for the 115 mm gun of the T-62M: the 9M117 with guide rings for the larger bore.
+(
+    id: "atgm_sheksna",
+    name: "ATGM 9M117-1 SHEKSNA",
+    mirrors: "9K116-2 Sheksna (3UBK10-2)",
+    kind: heat,
+    guided: true,
+    beam_riding: true,
+    tandem: true,
+    stow: main_gun, // racked and loaded like a main-gun round
+    in_service: (from: 1983),
+    muzzle_velocity_mps: (value: 300.0, source: "open-source summaries (Wikipedia, 9M117 Bastion, read 2026-12-09): the same missile as the 9M117, 300 m/s average", confidence: low,
+        notes: "Modelled as a constant mean flight speed."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 550.0, source: "open-source summaries (Wikipedia, 9M117 Bastion, read 2026-12-09): the 9M117's 550 mm RHAe after ERA", confidence: low),
+    dispersion_mrad: (value: 0.25, source: "estimate", confidence: estimate, notes: "Laser beam riding tracks well; same order as SACLOS wire guidance (as atgm_refleks)."),
+    reload_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "Loading plus the gunner holding the sight to impact (as atgm_refleks)."),
+    max_range_m: (value: 4000.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 4,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

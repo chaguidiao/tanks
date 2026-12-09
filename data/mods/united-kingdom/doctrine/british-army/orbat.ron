@@ -8,7 +8,7 @@
     source: "ATP 3-20.15 (2025) ch. 1 and FM 17-15 (1996) ch. 1 (tank platoon); FM 3-21.71 (2002) ch. 1 (Bradley platoon); FM 17-98 (1999) ch. 1 (scout sections)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 3,
-            prefer: ["challenger2", "challenger1"],
+            prefer: ["challenger2", "challenger1", "chieftain"],
             source: "open-source organisation summaries (Wikipedia, armoured regiment (British Army), 2026): a troop of three tanks (low)"),
         (id: "mech", name: "MECH PLATOON", role: mech, vehicles: 4,
             prefer: ["m2_bradley"],

@@ -1,0 +1,15 @@
+// 100 mm APDS mirroring the Soviet 3BM8, with a tungsten-carbide core, for the D-10T gun (from 1967).
+(
+    id: "apds_100_3bm8",
+    name: "APDS 3BM8",
+    mirrors: "3BM8 100 mm APDS",
+    kind: apds,
+    in_service: (from: 1967),
+    muzzle_velocity_mps: (value: 1415.0, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 1,415 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 106.5, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 106.5 m/s per 1,000 m", confidence: low),
+    flat_penetration_mm: (value: 395.0, source: "open-source summaries (Wikipedia, D-10 tank gun, read 2026-12-09): 290 mm at 0 deg at 1,900 m; muzzle figure back-calculated with the page's velocity drop", confidence: low,
+        notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 0.35, source: "estimate", confidence: estimate),
+    max_range_m: (value: 2500.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt],
+)

@@ -1,0 +1,16 @@
+// 115 mm APFSDS mirroring the Soviet 3BM21 (1975) for the U-5TS: a steel rod with a tungsten-carbide tip.
+(
+    id: "apfsds_115_3bm21",
+    name: "APFSDS 3BM21",
+    mirrors: "3BM21 115 mm APFSDS",
+    kind: apfsds,
+    in_service: (from: 1975),
+    muzzle_velocity_mps: (value: 1600.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 1,600 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 128.5, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 128.5 m/s per 1,000 m", confidence: low),
+    rod_length_mm: (value: 538.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 32.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 14.0, source: "estimate: effective density of a steel rod with a tungsten-carbide tip and piercing cap; the model cannot reach the page's penetration with plain steel", confidence: estimate),
+    dispersion_mrad: (value: 0.35, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 330.0, source: "open-source summaries (Wikipedia, U-5TS, read 2026-12-09): 330 mm at 0 deg at 2,000 m (a Lanz-Odermatt estimate on the page)", confidence: low),
+    preferred_vs: [mbt],
+)

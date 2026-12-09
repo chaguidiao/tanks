@@ -1,0 +1,15 @@
+// 120 mm APDS mirroring the British L15 family, the Chieftain's sabot round before the L23 APFSDS.
+(
+    id: "apds_120_l15",
+    name: "APDS L15A4",
+    mirrors: "L15A4 120 mm APDS (rifled)",
+    kind: apds,
+    in_service: (from: 1965),
+    muzzle_velocity_mps: (value: 1370.0, source: "open-source summaries (Wikipedia, Royal Ordnance L11, read 2026-12-09): 1,370 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 80.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 400.0, source: "open-source summaries (Wikipedia, Royal Ordnance L11, read 2026-12-09): 355 mm at 0 deg at 1,000 m; muzzle figure back-calculated with the estimated velocity loss", confidence: low,
+        notes: "Muzzle figure; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    max_range_m: (value: 2500.0, source: "estimate", confidence: estimate),
+    preferred_vs: [mbt],
+)

@@ -8,9 +8,9 @@
     source: "FM 100-2-3 (1991) ch. 4 (tank and motorised rifle platoons, reconnaissance patrols); TC 7-100.4 (2015)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 3,
-            prefer: ["type99a", "type99", "type96a"],
+            prefer: ["type99a", "type99", "type96a", "type69_ii", "type59"],
             source: "open-source organisation summaries: a PLA tank platoon of three tanks (low)",
-            notes: "No tank in this pack is in service before 2001: the older Type 59/69/88 fleets are not modelled."),
+            notes: "The Type 88 and Type 80 fleets are not modelled; before 2001 the pack fields the Type 69-II and Type 59."),
         (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
             prefer: ["bmp2", "bmp1"],
             squad_types: ["mr_squad"], squads: 3,

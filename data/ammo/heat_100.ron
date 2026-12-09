@@ -1,0 +1,15 @@
+// 100 mm HEAT of the BK5M class for the D-10 and the Chinese 100 mm guns.
+(
+    id: "heat_100",
+    name: "HEAT 100 (BK5M CLASS)",
+    mirrors: "BK5M class 100 mm HEAT",
+    kind: heat,
+    in_service: (from: 1964),
+    muzzle_velocity_mps: (value: 900.0, source: "estimate: of the order of 900 m/s for 100 mm HEAT", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 390.0, source: "open-source summaries (Wikipedia, T-54/T-55, read 2026-12-09): BK5M penetrated 390 mm", confidence: low),
+    dispersion_mrad: (value: 0.6, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 8.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round; multipurpose rounds are fired at infantry and buildings."),
+    charge_kg: (value: 1.0, source: "estimate: 100 mm HEAT class", confidence: estimate),
+)

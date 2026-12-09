@@ -8,9 +8,9 @@
     source: "ATP 3-20.15 (2025) ch. 1 and FM 17-15 (1996) ch. 1 (tank platoon); FM 3-21.71 (2002) ch. 1 (Bradley platoon); FM 17-98 (1999) ch. 1 (scout sections)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 3,
-            prefer: ["al_khalid"],
+            prefer: ["al_khalid", "t80ud", "type69_ii", "type59"],
             source: "estimate: a troop of three tanks after the British-pattern regimental organisation (estimate)",
-            notes: "No tank in this pack is in service before 2001: the Type 59/69/85 and T-80UD fleets are not modelled."),
+            notes: "The Type 85-IIAP is not modelled; before 2001 the pack fields the T-80UD (from 1997 in Pakistan; its in-service date in the data is the Soviet 1987), Type 69-II and Type 59."),
         (id: "mech", name: "MECH PLATOON", role: mech, vehicles: 4,
             prefer: ["m2_bradley"],
             squad_types: ["rifle_squad_b"], squads: 3,
