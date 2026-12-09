@@ -1,0 +1,15 @@
+// 105 mm HEAT mirroring the German DM12A1, the Bundeswehr's licensed equivalent of the US M456 (heat_105).
+(
+    id: "heat_105_dm12",
+    name: "HEAT DM12 (105)",
+    mirrors: "DM12A1 105 mm HEAT-T",
+    kind: heat,
+    in_service: (from: 1970),
+    muzzle_velocity_mps: (value: 1173.0, source: "same class as the M456 (heat_105): about 1,170 m/s", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 400.0, source: "open-source estimates for 105 mm HEAT (range ~380-430 mm RHA); same class as heat_105", confidence: low),
+    dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 8.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round; multipurpose rounds are fired at infantry and buildings."),
+    charge_kg: (value: 1.0, source: "estimate: same class as heat_105 (M456)", confidence: estimate),
+)

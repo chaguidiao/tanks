@@ -1,0 +1,15 @@
+// 125 mm HE-FRAG of the Chinese 125 mm guns, a design of the same class as the Soviet 3OF19 (hefrag_125); no public designation or figures, so it takes that round's values.
+(
+    id: "hefrag_125_cn",
+    name: "HE-FRAG 125 (CHINESE)",
+    mirrors: "Chinese 125 mm HE-FRAG",
+    kind: he_frag,
+    in_service: (from: 1997),
+    muzzle_velocity_mps: (value: 850.0, source: "same class as hefrag_125", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 120.0, source: "estimate: same class as hefrag_125", confidence: estimate, notes: "Not penetration in the KE sense: blast and fragments defeat light armour only."),
+    dispersion_mrad: (value: 0.7, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 20.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 3.4, source: "estimate: same class as hefrag_125", confidence: estimate),
+)

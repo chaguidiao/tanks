@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the Turkish MKE 120 mm APFSDS-T for the Altay's L55 gun. Only promotional figures are public; all values are estimates of the modern L55 class.
+(
+    id: "apfsds_120_mke",
+    name: "APFSDS MKE 120",
+    mirrors: "MKE 120 mm APFSDS-T (L55)",
+    kind: apfsds,
+    in_service: (from: 2023),
+    muzzle_velocity_mps: (value: 1700.0, source: "estimate: modern L55 tungsten round", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 60.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 654.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 24.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 600.0, source: "estimate: the modern L55 tungsten class (~550-680 mm RHA at 2 km)", confidence: low),
+    preferred_vs: [mbt],
+)

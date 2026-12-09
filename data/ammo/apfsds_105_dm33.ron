@@ -1,0 +1,16 @@
+// 105 mm APFSDS mirroring the German DM33 (tungsten, late 1980s), fired by the Leopard 1A5's L7A3.
+(
+    id: "apfsds_105_dm33",
+    name: "APFSDS DM33 (105)",
+    mirrors: "DM33 105 mm APFSDS-T",
+    kind: apfsds,
+    in_service: (from: 1987),
+    muzzle_velocity_mps: (value: 1500.0, source: "open-source summaries (Wikipedia, Leopard 1, read 2026-12-09): about 1,500 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 70.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 467.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 27.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 390.0, source: "open-source summaries (Wikipedia, Leopard 1, read 2026-12-09): about 419 mm at 100 m; taken to about 390 mm at 2 km (estimate). The page gives the round as the Israeli M413 Hetz-7", confidence: low),
+    preferred_vs: [mbt],
+)

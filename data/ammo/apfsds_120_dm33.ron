@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the German DM33 (tungsten, 1987-88), from the L44 gun.
+(
+    id: "apfsds_120_dm33",
+    name: "APFSDS DM33",
+    mirrors: "DM33 120 mm APFSDS-T",
+    kind: apfsds,
+    in_service: (from: 1988),
+    muzzle_velocity_mps: (value: 1650.0, source: "open-source summaries (Wikipedia, Rheinmetall Rh-120, read 2026-12-09): L44 APFSDS 1,530-1,650 m/s; the upper figure", confidence: low),
+    velocity_loss_mps_per_km: (value: 62.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 501.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 26.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.22, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 470.0, source: "open-source summaries (Wikipedia, Rheinmetall Rh-120, read 2026-12-09): 470 mm of steel armour at 2,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

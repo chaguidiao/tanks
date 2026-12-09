@@ -1264,6 +1264,22 @@ mod tests {
             "apfsds_125a",
             "apfsds_120b",
             "apfsds_125c",
+            "apfsds_105_dm33",
+            "apfsds_120_dm23",
+            "apfsds_120_dm33",
+            "apfsds_120_dm53",
+            "apfsds_105_ofl_f1",
+            "apfsds_120_ofl_f1",
+            "apfsds_120_l23",
+            "apfsds_120_l26",
+            "apfsds_120_l27",
+            "apfsds_125_dtw",
+            "apfsds_125_dtc10",
+            "apfsds_105_m111",
+            "apfsds_120_m711",
+            "apfsds_120_m338",
+            "apfsds_120_mke",
+            "apfsds_125_naiza",
         ] {
             let a = ds.ammo(id).unwrap();
             let p = penetration_mm(&ds.penetration, a, velocity_at(a, 2000.0));

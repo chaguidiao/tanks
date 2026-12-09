@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the British L27A1 'CHARM 3' (depleted uranium, 1999), from the Challenger 2's L30A1.
+(
+    id: "apfsds_120_l27",
+    name: "APFSDS L27 CHARM 3",
+    mirrors: "L27A1 CHARM 3 (rifled)",
+    kind: apfsds,
+    in_service: (from: 1999),
+    muzzle_velocity_mps: (value: 1650.0, source: "open-source summaries (Wikipedia, Royal Ordnance L30, read 2026-12-09): 1,650 m/s, marked dubious on the page", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 564.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 24.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 18.6, source: "depleted-uranium alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 540.0, source: "estimate: a longer depleted-uranium rod than the L26, which the L11 article puts about 25 % above the L23 when fired from the L30 (about 430 mm)", confidence: low),
+    preferred_vs: [mbt],
+)

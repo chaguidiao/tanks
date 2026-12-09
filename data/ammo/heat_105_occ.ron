@@ -1,0 +1,15 @@
+// 105 mm HEAT mirroring the French OCC 105 F1 ('obus G'): a spin-stabilised shell whose charge sits in an inner body on bearings, so the spin does not spoil the jet.
+(
+    id: "heat_105_occ",
+    name: "HEAT OCC 105 F1",
+    mirrors: "OCC 105 F1 (obus G)",
+    kind: heat,
+    in_service: (from: 1966),
+    muzzle_velocity_mps: (value: 1000.0, source: "estimate: no figure in the AMX-30 article", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 400.0, source: "open-source summaries (Wikipedia, AMX-30, read 2026-12-09): up to 400 mm of steel armour", confidence: low),
+    dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 8.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round; multipurpose rounds are fired at infantry and buildings."),
+    charge_kg: (value: 0.78, source: "open-source summaries (Wikipedia, AMX-30, read 2026-12-09): 780 g of hexolite", confidence: low),
+)

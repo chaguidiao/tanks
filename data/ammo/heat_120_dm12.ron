@@ -1,0 +1,15 @@
+// 120 mm multipurpose HEAT mirroring the German DM12A1 (the design the US M830, heat_120a, derives from).
+(
+    id: "heat_120_dm12",
+    name: "HEAT-MP DM12",
+    mirrors: "DM12A1 120 mm HEAT-MP-T",
+    kind: heat,
+    in_service: (from: 1980),
+    muzzle_velocity_mps: (value: 1140.0, source: "same class as the M830 (heat_120a): about 1,140 m/s", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 480.0, source: "open-source estimates for 120 mm HEAT-MP (range ~430-500 mm RHA); same class as heat_120a", confidence: low),
+    dispersion_mrad: (value: 0.5, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round; multipurpose rounds are fired at infantry and buildings."),
+    charge_kg: (value: 1.6, source: "estimate: same class as heat_120a (M830)", confidence: estimate),
+)

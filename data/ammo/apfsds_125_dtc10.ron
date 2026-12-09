@@ -1,0 +1,16 @@
+// 125 mm APFSDS mirroring the Chinese DTC10-125 class (tungsten, about 2010), for the Type 99A and Type 96B. Public figures are few and mostly promotional; all values are estimates.
+(
+    id: "apfsds_125_dtc10",
+    name: "APFSDS DTC10-125",
+    mirrors: "DTC10-125 (Chinese 125 mm)",
+    kind: apfsds,
+    in_service: (from: 2010),
+    muzzle_velocity_mps: (value: 1760.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 1,760 m/s (figures the page says come from a leak)", confidence: low),
+    velocity_loss_mps_per_km: (value: 62.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 726.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 23.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 680.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 220 mm at 71.12 deg against 4340 steel at 2 km, about 680 mm along the line of sight", confidence: low),
+    preferred_vs: [mbt],
+)

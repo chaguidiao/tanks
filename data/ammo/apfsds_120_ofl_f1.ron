@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the French OFL 120 F1 (tungsten, early 1990s), fired by the Leclerc's CN120-26/52 (52 calibres).
+(
+    id: "apfsds_120_ofl_f1",
+    name: "APFSDS OFL 120 F1",
+    mirrors: "OFL 120 F1",
+    kind: apfsds,
+    in_service: (from: 1992),
+    muzzle_velocity_mps: (value: 1790.0, source: "open-source summaries (Wikipedia, CN120-26, read 2026-12-09): APFSDS 1,790 m/s from the 52-calibre gun", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 591.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 24.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 580.0, source: "open-source estimates (range ~540-620 mm RHA at 2 km)", confidence: low),
+    preferred_vs: [mbt],
+)

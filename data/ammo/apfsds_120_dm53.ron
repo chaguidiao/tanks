@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the German DM53 (tungsten, about 2001), from the longer L55 gun. The L44 fires it about 70 m/s slower; only L55 tanks carry it here.
+(
+    id: "apfsds_120_dm53",
+    name: "APFSDS DM53",
+    mirrors: "DM53 120 mm APFSDS-T (L55)",
+    kind: apfsds,
+    in_service: (from: 2001),
+    muzzle_velocity_mps: (value: 1750.0, source: "open-source summaries (Wikipedia, Rheinmetall Rh-120, read 2026-12-09): 1,750 m/s from the L55", confidence: low),
+    velocity_loss_mps_per_km: (value: 58.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 810.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 21.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.18, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 750.0, source: "open-source summaries (Wikipedia, Leopard 2, read 2026-12-09): up to 750 mm RHAe at 2,000 m; rod diameter chosen so the fitted rod has the 38:1 length to diameter the Rh-120 article gives", confidence: low),
+    preferred_vs: [mbt],
+)

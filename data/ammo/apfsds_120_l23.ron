@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the British L23A1 (tungsten, 1985), fired from the rifled L11A5 with a separate bagged charge.
+(
+    id: "apfsds_120_l23",
+    name: "APFSDS L23A1",
+    mirrors: "L23A1 120 mm APFSDS-T (rifled)",
+    kind: apfsds,
+    in_service: (from: 1985),
+    muzzle_velocity_mps: (value: 1534.0, source: "estimate: no figure in the Royal Ordnance L11 article", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 70.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 375.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 26.7, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 345.0, source: "estimate: what the model gives for the rod in the Royal Ordnance L11 article (read 2026-12-09): a 3.69 kg tungsten monobloc of 14:1 length to diameter, i.e. 26.7 mm by 374 mm", confidence: low),
+    preferred_vs: [mbt],
+)

@@ -1,0 +1,16 @@
+// 105 mm APFSDS mirroring the Israeli M111 'Hetz' (tungsten, about 1978), fired from the M68 105 mm gun of the Merkava Mk 1 and Mk 2.
+(
+    id: "apfsds_105_m111",
+    name: "APFSDS M111 HETZ",
+    mirrors: "M111 Hetz (105 mm)",
+    kind: apfsds,
+    in_service: (from: 1978),
+    muzzle_velocity_mps: (value: 1455.0, source: "estimate: as the M735 class it derives from", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 75.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 441.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 29.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 360.0, source: "estimate (range ~330-390 mm RHA at 2 km): the Rh-120 article (read 2026-12-09) reports Soviet trials in which it perforated a T-72's glacis but not its turret", confidence: low),
+    preferred_vs: [mbt],
+)

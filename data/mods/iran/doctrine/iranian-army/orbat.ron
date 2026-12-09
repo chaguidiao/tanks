@@ -1,0 +1,40 @@
+// IRANIAN ARMY order of battle (mod): the generic-opfor templates with a national tank platoon. Vehicles
+// fill a template preferred first: the first in service at the side's year. The other platoons
+// keep the base pack's vehicles until national carriers and scouts are in the data.
+(
+    side_name: "RED",
+    vehicle_callsign: "{p}{v}",
+    first_platoon: 21,
+    source: "FM 100-2-3 (1991) ch. 4 (tank and motorised rifle platoons, reconnaissance patrols); TC 7-100.4 (2015)",
+    templates: [
+        (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 4,
+            prefer: ["zulfiqar1", "t72a"],
+            source: "estimate: a tank platoon of four tanks after the Army's 1970s US-pattern organisation (estimate)",
+            notes: "Iran's licence-built T-72S is not modelled; the T-72A stands in for it. The Chieftain and M60 fleets are not modelled."),
+        (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
+            prefer: ["bmp2", "bmp1"],
+            squad_types: ["mr_squad"], squads: 3,
+            source: "FM 100-2-3 (1991) ch. 4: motorised rifle platoon of three BMPs, one squad each"),
+        (id: "recon", name: "RECON PATROL", role: recon, vehicles: 2,
+            prefer: ["brm3k", "brdm2"],
+            source: "FM 100-2-3 (1991) ch. 4: reconnaissance patrols of two to three vehicles ahead of the main body",
+            notes: "Two vehicles (estimate within the source's range)."),
+        (id: "eng", name: "ENGINEER PLATOON", role: mech, vehicles: 2,
+            prefer: ["bmp2", "bmp1"],
+            squad_types: ["engineer_squad_r"], squads: 2,
+            source: "FM 100-2-3 (1991) ch. 4: a sapper platoon with the regiment's attack, mine-clearing and obstacle teams",
+            notes: "Two squads in two carriers (estimate). Soviet sappers rode BTRs; the BMP stands in as the carrier in the data."),
+    ],
+    batteries: ["sph152_btry"],
+    // Plan AIR-SUPPORT §8; FM 100-2-1 (1984): Hind and Frogfoot support the attack; the
+    // regimental air defence battery's guns and missiles cover the manoeuvre units.
+    aircraft: ["ka52", "mi24v", "su25"],
+    // Artillery reconnaissance radars: Zoopark-1 from 1989, ARK-1 Rys from 1977.
+    radars: ["zoopark1", "ark1"],
+    // TODO D13e: KMT-6 plough and KMT-7 roller on the lead tanks (FM 100-2-1 (1984) ch. 11: mine
+    // ploughs and rollers on the leading tanks of the attack, sappers following).
+    engineers: (template: "eng", kits: ["plough_r", "roller_r"],
+        source: "FM 100-2-1 (1984) ch. 11; FM 100-2-3 (1991) ch. 4"),
+    air_defence: ["tunguska", "zsu23_4", "manpads_r"],
+    mines: ["at_full_width", "at_pressure"],
+)

@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the Israeli M711 class (tungsten, about 1990), for the Merkava Mk 3's MG251.
+(
+    id: "apfsds_120_m711",
+    name: "APFSDS M711",
+    mirrors: "IMI M711 120 mm APFSDS-T",
+    kind: apfsds,
+    in_service: (from: 1989),
+    muzzle_velocity_mps: (value: 1650.0, source: "estimate: same class as other 120 mm L44 tungsten rounds", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 62.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 542.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 26.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.22, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 500.0, source: "open-source estimates (range ~460-540 mm RHA at 2 km)", confidence: low),
+    preferred_vs: [mbt],
+)

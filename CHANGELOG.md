@@ -4,6 +4,17 @@ All notable changes to Tanks (working title). Dates are release dates. Per-featu
 sources and the reasons behind each decision are in `docs/DESIGN.md` (§13.1 status, §14
 decisions); open work is in `docs/TODO.md`.
 
+## Unreleased
+
+### National tank fleets
+- Seventeen main battle tanks from eight nations: LEOPARD 1A5, 2A4 and 2A6 (Germany); AMX-30B2
+  and LECLERC (France); CHALLENGER 1 and 2 (UK); TYPE 96A, 99 and 99A (China); MERKAVA MK 2, 3
+  and 4 (Israel, the Mk 4 with Trophy from 2011); M60T and ALTAY (Turkey); AL-KHALID (Pakistan);
+  ZULFIQAR-1 (Iran). Twenty-three new rounds, including the rifled British 120 mm with HESH.
+- Each nation is a mod pack in the quick battle's SIDE list (GERMAN ARMY, FRENCH ARMY, ...): the
+  base doctrine unchanged, a national tank platoon. A mod pack can now inherit another pack's
+  doctrine with `inherit.ron` (`data/mods/README.md`). DESIGN.md §14 #95.
+
 ## 0.5.0 (2026-12-09)
 
 The first major release after 0.1.3. It covers the M8 capability phases (engineers,

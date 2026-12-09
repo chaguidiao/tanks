@@ -1,0 +1,8 @@
+// National order of battle as a mod (decision #5: national forces are data packs, never code
+// branches). The doctrine is the western-combined pack's, unchanged; only the order of battle differs.
+(
+    id: "french-army",
+    name: "FRENCH ARMY",
+    base: "western-combined",
+    source: "national tank fleet: data/vehicles; order of battle: orbat.ron beside this file",
+)

@@ -389,6 +389,43 @@ fn a_doctrine_pack_from_a_mod_fields_its_own_force() {
     assert!(!tanks.is_empty() && tanks.iter().all(|v| *v == "t80b" || *v == "t64b"), "{tanks:?}");
 }
 
+/// National orders of battle (mods with `inherit.ron`): each keeps its base doctrine and fields
+/// its own tanks in a year they are in service.
+#[test]
+fn national_packs_field_their_own_tanks() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, base, year, tanks) in [
+        ("german-army", "western-combined", 2005, &["leopard2a6"][..]),
+        ("french-army", "western-combined", 1987, &["amx30b2"][..]),
+        ("british-army", "western-combined", 2003, &["challenger2"][..]),
+        ("chinese-army", "generic-opfor", 2015, &["type99a"][..]),
+        ("israeli-army", "western-combined", 1995, &["merkava3"][..]),
+        ("turkish-army", "western-combined", 2015, &["m60t"][..]),
+        ("pakistani-army", "western-combined", 2010, &["al_khalid"][..]),
+        ("iranian-army", "generic-opfor", 2000, &["zulfiqar1"][..]),
+    ] {
+        let p = ds.doctrine_pack(pack).unwrap_or_else(|| panic!("{pack}"));
+        let b = ds.doctrine_pack(base).unwrap();
+        assert_eq!(p.spacing_m.get(), b.spacing_m.get(), "{pack} keeps {base}'s doctrine");
+        assert!(p.source.contains(base), "{pack}: {}", p.source);
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
+        prm.enemy.doctrine = pack.into();
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack}: {e}"));
+        check(&s, &ds, baked);
+        let tank_ids: Vec<&str> = s.sides[1]
+            .units
+            .iter()
+            .filter(|u| {
+                u.squad.is_none() && ds.vehicle(&u.vehicle).is_some_and(|v| v.class == sim_data::VehicleClass::Mbt)
+            })
+            .map(|u| u.vehicle.as_str())
+            .collect();
+        assert!(!tank_ids.is_empty() && tank_ids.iter().all(|v| tanks.contains(v)), "{pack}: {tank_ids:?}");
+    }
+}
+
 /// TODO V1: a platoon short of its losses takes the field with fewer vehicles.
 #[test]
 fn a_platoon_count_fields_that_many_vehicles() {

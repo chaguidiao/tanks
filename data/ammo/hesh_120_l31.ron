@@ -1,0 +1,15 @@
+// 120 mm high-explosive squash head mirroring the British L31 family. Its plastic filler flattens on the armour and drives a scab off the inside: it wrecks light armour, buildings and field works but does not defeat a modern tank's front, and is modelled like HE.
+(
+    id: "hesh_120_l31",
+    name: "HESH L31",
+    mirrors: "L31 120 mm HESH (rifled)",
+    kind: he_frag,
+    in_service: (from: 1965),
+    muzzle_velocity_mps: (value: 670.0, source: "open-source summaries (Wikipedia, Royal Ordnance L11, read 2026-12-09): 670 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 150.0, source: "open-source summaries (Wikipedia, Royal Ordnance L11, read 2026-12-09): spalls the back of a 150 mm plate sloped at 60 deg at 1,000 yd; laminate and spaced armour defeat it", confidence: estimate, notes: "Not penetration in the KE sense: the scab defeats thin armour; on a tank it is a non-penetrating hit."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 15.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 4.0, source: "estimate: no filler mass in the L11 or L30 articles; HESH shells carry a large plastic-explosive filler", confidence: estimate),
+)

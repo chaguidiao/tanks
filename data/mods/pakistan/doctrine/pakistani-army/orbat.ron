@@ -1,0 +1,42 @@
+// PAKISTANI ARMY order of battle (mod): the western-combined templates with a national tank platoon. Vehicles
+// fill a template preferred first: the first in service at the side's year. The other platoons
+// keep the base pack's vehicles until national carriers and scouts are in the data.
+(
+    side_name: "BLUE",
+    vehicle_callsign: "{p}-{v}",
+    first_platoon: 1,
+    source: "ATP 3-20.15 (2025) ch. 1 and FM 17-15 (1996) ch. 1 (tank platoon); FM 3-21.71 (2002) ch. 1 (Bradley platoon); FM 17-98 (1999) ch. 1 (scout sections)",
+    templates: [
+        (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 3,
+            prefer: ["al_khalid"],
+            source: "estimate: a troop of three tanks after the British-pattern regimental organisation (estimate)",
+            notes: "No tank in this pack is in service before 2001: the Type 59/69/85 and T-80UD fleets are not modelled."),
+        (id: "mech", name: "MECH PLATOON", role: mech, vehicles: 4,
+            prefer: ["m2_bradley"],
+            squad_types: ["rifle_squad_b"], squads: 3,
+            source: "FM 3-21.71 (2002) ch. 1: four Bradleys carrying the platoon's dismounts",
+            notes: "The dismounted element is modelled as three squads, one per carrier from vehicle 1, as in m8b-dismounts; the fourth carrier keeps its seats free (estimate)."),
+        (id: "recon", name: "SCOUT SECTION", role: recon, vehicles: 2,
+            prefer: ["m3_bradley", "scimitar"],
+            source: "FM 17-98 (1999) ch. 1: scout sections of two or three vehicles",
+            notes: "Two vehicles: the smallest section that can keep one observing while the other moves."),
+        (id: "eng", name: "ENGINEER PLATOON", role: mech, vehicles: 2,
+            prefer: ["m2_bradley"],
+            squad_types: ["engineer_squad_b"], squads: 2,
+            source: "FM 3-34.2 (2000) ch. 2 and FM 5-10 (1993): a combat engineer platoon of three squads supports a task force's breach",
+            notes: "Two squads in two carriers (estimate: the part of the platoon with one task force). US engineer squads rode M113s; the M2 stands in as the carrier in the data."),
+    ],
+    batteries: ["sph155_btry"],
+    mines: ["at_full_width", "at_pressure"],
+    // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
+    // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
+    aircraft: ["ah64d", "ah64a", "ah1f", "a10c", "a10a"],
+    air_defence: ["m163", "manpads_b"],
+    // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.
+    radars: ["tpq36", "tpq37"],
+    // TODO D13e: a side given engineers (quick battle ENGINEERS) takes the engineer platoon and
+    // fits the line charge, plough and roller to its first tank platoon (FM 3-34.2 (2000) ch. 2:
+    // a plough and a roller with each lead tank company, the MICLIC with the breach force).
+    engineers: (template: "eng", kits: ["miclic_b", "plough_b", "roller_b"],
+        source: "FM 3-34.2 (2000) ch. 2; FM 90-13-1 (1991)"),
+)
