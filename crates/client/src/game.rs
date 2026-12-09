@@ -313,6 +313,13 @@ pub struct Game {
     quasi: Option<PlatoonId>,
     /// Shift was held at the start of this frame.
     shift_held: bool,
+    /// AI CMD was pressed once: the next press hands the side over (playtest 2026-12-09 H2).
+    ai_armed: bool,
+    /// The commander AI had the player's side at some point: shown with the assists.
+    ai_used: bool,
+    /// The mission-end panel is up (set by the map screen): the clock stays stopped behind it
+    /// (playtest 2026-12-09 M9).
+    pub end_panel_open: bool,
     /// Ground point under the cursor when a right click would give an order (ghost order).
     ghost: Option<[f64; 2]>,
     /// The tool just started with Shift held: its result is appended to the platoon's orders.
@@ -340,6 +347,8 @@ pub struct Game {
     radio_char_w: Cell<f32>,
     /// Contacts the side has seen destroyed, kept after they drop out of the picture.
     kills_seen: BTreeSet<sim::view::ContactId>,
+    /// Platoons whose route is held (reported once on the radio; playtest 2026-12-09 M3).
+    held_seen: BTreeSet<PlatoonId>,
     /// Sounds of this frame for the map screen to play (J4): what, and where on the map (None =
     /// on the radio, heard at full volume).
     pub sfx: Vec<(crate::sfx::Sfx, Option<[f64; 2]>)>,
@@ -432,6 +441,9 @@ impl Game {
             draft: Vec::new(),
             quasi: None,
             shift_held: false,
+            ai_armed: false,
+            ai_used: false,
+            end_panel_open: false,
             ghost: None,
             append_tool: false,
             rmb: None,
@@ -448,6 +460,7 @@ impl Game {
             radio_back: 0,
             radio_char_w: Cell::new(style::FONT_S as f32 * 0.5),
             kills_seen: BTreeSet::new(),
+            held_seen: BTreeSet::new(),
             sfx: Vec::new(),
             burst_heard: f64::NEG_INFINITY,
             pause_last: [None; 2],
@@ -974,7 +987,26 @@ impl Game {
         if n > 0 {
             let seen: Vec<_> = self.picture().contacts.iter().filter(|c| c.destroyed).map(|c| c.id).collect();
             self.kills_seen.extend(seen);
+            self.report_held();
             self.check_ready();
+        }
+    }
+
+    /// A platoon whose move was held without the player's HALT (its contact drill) says so once,
+    /// with how to continue (playtest 2026-12-09 M3).
+    fn report_held(&mut self) {
+        let held: Vec<(PlatoonId, String)> = self
+            .picture()
+            .platoons
+            .iter()
+            .filter(|p| p.task == "HALTED, ROUTE HELD")
+            .map(|p| (p.id, p.callsign.clone()))
+            .collect();
+        self.held_seen.retain(|p| held.iter().any(|h| h.0 == *p));
+        for (p, cs) in held {
+            if self.held_seen.insert(p) {
+                self.radio(format!("{cs}: HALTED, ROUTE HELD. RESUME (H) TO CONTINUE."));
+            }
         }
     }
 
@@ -1061,8 +1093,7 @@ impl Game {
         if inp.hit(Key::F(9)) {
             a.push(GameAction::AutoCommander);
         }
-        let drawing_line =
-            matches!(&self.tool, Tool::Graphic { kind: DrawKind::PhaseLine, points } if !points.is_empty());
+        let drawing_line = matches!(&self.tool, Tool::Graphic { kind: DrawKind::PhaseLine, .. });
         let air_ea = matches!(self.tool, Tool::RequestAir { ea: Some(_), .. });
         if inp.hit(Key::Enter) {
             if drawing_line || air_ea || !self.draft.is_empty() || self.plan.is_some() {
@@ -1376,7 +1407,7 @@ impl Game {
                 Tool::BuildObstacle { kind, a: Some(_) } => self.tool = Tool::BuildObstacle { kind, a: None },
                 Tool::Graphic { kind: DrawKind::PhaseLine, points } if points.len() >= 2 => {
                     self.add_phase_line(points);
-                    self.tool = Tool::Graphic { kind: DrawKind::PhaseLine, points: vec![] };
+                    self.tool = Tool::None;
                 }
                 Tool::Graphic { kind: DrawKind::Objective, points } if !points.is_empty() => {
                     self.tool = Tool::Graphic { kind: DrawKind::Objective, points: vec![] };
@@ -1428,10 +1459,15 @@ impl Game {
     }
 
     fn act(&mut self, a: GameAction, fx: &mut GameFx) {
+        if a != GameAction::AutoCommander {
+            self.ai_armed = false;
+        }
         match a {
             GameAction::Pause => {
                 if self.planning {
                     self.radio("PLANNING PHASE: EXECUTE (ENTER) TO START THE CLOCK.".into());
+                } else if self.end_panel_open {
+                    self.paused = true;
                 } else {
                     self.paused = !self.paused;
                     self.pause_reason = None;
@@ -1450,17 +1486,49 @@ impl Game {
             GameAction::AutoCommander => {
                 if self.sim.has_commander(self.side) {
                     let on = !self.sim.ai_on(self.side);
+                    // Handing the side over re-tasks every platoon: the first press only asks.
+                    if on && !self.ai_armed {
+                        self.ai_armed = true;
+                        self.radio(
+                            "AI CMD: THE COMMANDER AI WILL TAKE YOUR SIDE AND RE-TASK EVERY PLATOON. PRESS AI CMD AGAIN TO CONFIRM."
+                                .into(),
+                        );
+                        return;
+                    }
+                    self.ai_armed = false;
+                    self.ai_used |= on;
                     self.sim.submit_immediate(self.side, sim::Command::AutoCommander { on });
                     self.sim.settle();
                     self.radio(
-                        if on { "AUTO: THE COMMANDER AI HAS YOUR SIDE." } else { "AUTO OFF: YOU HAVE COMMAND." }.into(),
+                        if on {
+                            "AI CMD: THE COMMANDER AI HAS YOUR SIDE."
+                        } else {
+                            "AI CMD OFF: YOU HAVE COMMAND. THE AI'S LAST ORDERS STAND; CHECK EACH PLATOON."
+                        }
+                        .into(),
                     );
                 }
             }
+            // Shift+click adds or removes a platoon (playtest 2026-12-09 H4); a plain click on a
+            // grouped selection selects that platoon alone.
+            GameAction::SelectPlatoon(p) if self.shift_held && self.sel_platoon.is_some() => {
+                let mut ps: Vec<PlatoonId> = self.sel_platoon.into_iter().chain(self.followers()).collect();
+                match ps.iter().position(|q| *q == p) {
+                    Some(i) if ps.len() > 1 => {
+                        ps.remove(i);
+                    }
+                    Some(_) => {}
+                    None => ps.push(p),
+                }
+                self.select_platoons(&ps);
+                self.draft.clear();
+            }
             GameAction::SelectPlatoon(p) => {
-                if self.sel_platoon == Some(p) {
+                if self.sel_platoon == Some(p) && self.followers().is_empty() {
                     fx.center_on = self.selection_centre();
                 } else {
+                    self.also.clear();
+                    self.also_of = None;
                     self.sel_platoon = Some(p);
                     self.sel_unit = self.picture().platoon(p).and_then(|v| v.members.first().copied());
                     self.draft.clear();
@@ -1581,6 +1649,9 @@ impl Game {
                     } else {
                         self.order(Command::Halt { to });
                         self.radio(format!("TO {cs}: HALT."));
+                        if let Addressee::Platoon(p) = to {
+                            self.held_seen.insert(p);
+                        }
                     }
                     let busy = self.has_plan(to);
                     if self.order_mode == OrderMode::Now && (resume || busy) {
@@ -1703,10 +1774,14 @@ impl Game {
             Cmd::AirReturn => self.return_air(None),
             Cmd::RadiusDown if matches!(self.tool, Tool::RequestAir { .. }) => self.air_cycle_mark(),
             Cmd::RadiusUp if matches!(self.tool, Tool::RequestAir { .. }) => self.air_toggle_danger(),
+            // Enter finishes the phase line and closes the tool, so the next Enter is EXECUTE as
+            // the guide says (playtest 2026-12-09 H5); with fewer than two points it just closes.
             Cmd::Send => match self.tool.clone() {
-                Tool::Graphic { kind: DrawKind::PhaseLine, points } if points.len() >= 2 => {
-                    self.add_phase_line(points);
-                    self.tool = Tool::Graphic { kind: DrawKind::PhaseLine, points: vec![] };
+                Tool::Graphic { kind: DrawKind::PhaseLine, points } => {
+                    if points.len() >= 2 {
+                        self.add_phase_line(points);
+                    }
+                    self.tool = Tool::None;
                 }
                 _ if self.plan.is_some() && self.draft.is_empty() => self.send_plan(),
                 _ => self.send_route(),
@@ -2217,7 +2292,10 @@ impl Game {
         let exchange = if a > 0 { format!("{:.1}", b as f64 / a as f64) } else { "NO OWN LOSSES".into() };
         let pic = self.sim.perceived(self.side);
         let fired: u32 = pic.own.iter().map(|u| u.full_load.saturating_sub(u.ammo)).sum();
-        let assists = self.scenario.assists.names();
+        let mut assists = self.scenario.assists.names();
+        if self.ai_used {
+            assists.push("AI COMMAND");
+        }
         vec![
             format!(
                 "VEHICLES LOST   {} {a}/{an}   {} {b}/{bn}   EXCHANGE {exchange}",
@@ -2229,7 +2307,12 @@ impl Game {
                 self.sim.time_s() / 60.0,
                 if assists.is_empty() { "NONE".to_owned() } else { assists.join(", ") }
             ),
-            "SAME BATTLE AI AGAINST AI, MANY TIMES: SETUP, THEN RUN BATCH".into(),
+            // An operation battle has no SETUP (playtest 2026-12-09 M8).
+            if self.scenario.generated.as_ref().is_some_and(|g| g.operation.is_some()) {
+                String::new()
+            } else {
+                "SAME BATTLE AI AGAINST AI, MANY TIMES: SETUP, THEN RUN BATCH".into()
+            },
         ]
     }
 
@@ -3119,12 +3202,18 @@ impl Game {
                 Button::new(
                     Rect::new(0.0, 0.0, 0.0, 0.0),
                     Look::Bar,
-                    if on { "AUTO ON" } else { "AUTO" },
+                    if on {
+                        "AI CMD ON"
+                    } else if self.ai_armed {
+                        "AI CMD?"
+                    } else {
+                        "AI CMD"
+                    },
                     GameAction::AutoCommander,
                 )
                 .key("F9")
-                .tip("HAND YOUR SIDE TO ITS COMMANDER AI (THE SCENARIO'S PLAN), OR TAKE IT BACK")
-                .active(on),
+                .tip("HAND YOUR WHOLE SIDE TO ITS COMMANDER AI (PRESS TWICE), OR TAKE IT BACK; SHOWN WITH THE ASSISTS")
+                .active(on || self.ai_armed),
             );
         }
         bar.push(
@@ -3713,7 +3802,7 @@ impl Game {
             }
             if squads.is_empty() && !trucks {
                 head.push((
-                    format!("UP {up}/{}   MAIN GUN {rounds}/{full} RDS   FUEL LOW {fuel}", members.len()),
+                    format!("UP {up}/{}   MAIN GUN {rounds}/{full} RDS   LOWEST FUEL {fuel}", members.len()),
                     if up < members.len() { style::AMBER } else { style::TEXT },
                 ));
             }
@@ -3767,6 +3856,8 @@ impl Game {
         }
         for m in members {
             let label = match &m.squad {
+                // A destroyed vehicle's speed and rounds mean nothing (the value says DESTROYED).
+                _ if m.condition == Condition::Destroyed => m.callsign.clone(),
                 Some(s) => format!("{:<5} {}/{} MEN {}", m.callsign, s.strength.0, s.strength.1, s.posture.label()),
                 None => match &m.cargo {
                     Some(c) => format!(
@@ -4077,7 +4168,16 @@ impl Game {
         let side = &self.sim.side_names()[self.side.0 as usize];
         // After the top-bar buttons: the AUTO button (F3) takes room when the side has a plan.
         let auto_w = if self.sim.has_commander(self.side) {
-            hud::text_w(if self.sim.ai_on(self.side) { "AUTO ON" } else { "AUTO" }, style::FONT_S) + 20.0
+            hud::text_w(
+                if self.sim.ai_on(self.side) {
+                    "AI CMD ON"
+                } else if self.ai_armed {
+                    "AI CMD?"
+                } else {
+                    "AI CMD"
+                },
+                style::FONT_S,
+            ) + 20.0
         } else {
             0.0
         };
@@ -4094,7 +4194,7 @@ impl Game {
             e if e > -12.0 => "NAUTICAL TWILIGHT",
             _ => "NIGHT",
         };
-        let mut wx = format!("{sky}  {}  VIS {}", w.label, format::distance(w.visibility_m));
+        let mut wx = format!("{sky}  {}  WX VIS {}", w.label, format::distance(w.visibility_m));
         if w.precipitation_mm_h > 0.0 {
             wx.push_str(&format!("  {:.0} MM/H", w.precipitation_mm_h));
         }
@@ -4104,7 +4204,7 @@ impl Game {
         // Between the left bar and the map-screen buttons on the right (about 500 px); shortened,
         // then left out, on narrow screens (small windows, large UI scale).
         let room = screen[0] - 500.0 - wx_x;
-        let short = format!("VIS {}", format::distance(w.visibility_m));
+        let short = format!("WX VIS {}", format::distance(w.visibility_m));
         if f.text_width(&wx, style::FONT_S) <= room {
             f.text(&wx, wx_x, 10.0, style::FONT_S, style::TEXT_DIM);
         } else if f.text_width(&short, style::FONT_S) <= room {
@@ -4853,7 +4953,9 @@ fn air_text(cs: &str, report: &sim::AirReport) -> String {
         R::NoTally { callsign } => format!("{callsign}: NO TALLY, RE-ATTACKING."),
         R::AbortFriendlies { callsign } => format!("{callsign}: ABORTING, FRIENDLIES."),
         R::Aborted => format!("{cs}: ABORT, ABORT, ABORT. COPY."),
-        R::Off { callsign, passes_left } => format!("{callsign}: OFF, {passes_left} PASSES REMAINING."),
+        R::Off { callsign, passes_left } => {
+            format!("{callsign}: OFF, {passes_left} {} REMAINING.", if *passes_left == 1 { "PASS" } else { "PASSES" })
+        }
         R::Winchester => format!("{cs}: WINCHESTER, RETURNING."),
         R::Bingo => format!("{cs}: BINGO, RETURNING."),
         R::Returning => format!("{cs}: RETURNING."),

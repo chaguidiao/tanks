@@ -11,6 +11,15 @@ reconnaissance and communications, the commander AI, plans and control), air sup
 real-world maps, the quick battle generator and the OPERATION campaign. The planned 0.1.4 was
 folded into it.
 
+### Playtest fixes (2026-12-09)
+- Scenario and map lists scroll; the briefing opens with each operation battle and is in the
+  Esc menu of every game; AUTO is now **AI CMD** and asks for a second press; Shift+click in
+  the roster adds a platoon; Enter after a phase line closes the tool (the next Enter is
+  EXECUTE); RESUME sits last in the main menu; MOVE TO on a contact; a held route is reported
+  on the radio; the order preview says when a point is off the map; Space no longer restarts
+  the clock behind the mission-end panel; HUD panels are opaque. See
+  `docs/PLAYTEST-2026-12-09.md` and TODO PT2.
+
 ### New ways to play
 - **QUICK BATTLE**: pick a map (or generate a new one from a recipe and seed), a mission
   (attack, defend, meeting engagement, reconnaissance in force, delay, defend against waves), a

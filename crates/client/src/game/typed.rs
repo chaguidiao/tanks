@@ -309,7 +309,11 @@ pub fn parse(text: &str, dir: &Directory, code_words: &[String]) -> Result<Parse
             }
             (cmds, "RESUPPLY AT THE NEAREST SUPPLY POINT".into())
         }
-        v => return Err(format!("UNKNOWN ORDER {v}")),
+        v => {
+            return Err(format!(
+                "UNKNOWN ORDER {v}: USE MOVE, OCCUPY, HALT, RESUME, WEAPONS, SMOKE, BREAK CONTACT, DISMOUNT, MOUNT, FORMATION, RESUPPLY"
+            ));
+        }
     };
     Ok(Parsed { cmds, code_word: None, echo: format!("TO {who}: {what}.") })
 }

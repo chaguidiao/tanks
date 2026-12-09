@@ -675,7 +675,7 @@ impl QuickSetup {
             Field::Strength => auto.map_or("-".into(), |a| {
                 let r = battlegen::forces::ratio(p.mission, a.strength);
                 let ratio = if r >= 1.0 { format!("{r:.1}:1") } else { format!("1:{:.1}", 1.0 / r) };
-                format!("{} ({ratio})", a.strength.label())
+                format!("{} ({ratio} VEHICLES)", a.strength.label())
             }),
             Field::Mix => auto.map_or("-".into(), |a| a.mix.label().into()),
             Field::ETank => auto.and_then(|a| a.tank.clone()).map_or("AUTO".into(), |v| self.vehicle_name(&v)),

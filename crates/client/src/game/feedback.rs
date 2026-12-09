@@ -158,7 +158,11 @@ impl Game {
     /// The point a right click would order to, when the cursor is on plain ground with a
     /// selection and nothing else (tool, menu, hold) is using it.
     pub(super) fn compute_ghost(&self, inp: &Input, cam: &Camera, over_ui: bool) -> Option<[f64; 2]> {
-        let idle = self.tool == Tool::None && self.menu.is_none() && self.rmb.is_none() && self.aar.is_none();
+        let idle = self.tool == Tool::None
+            && self.menu.is_none()
+            && self.rmb.is_none()
+            && self.aar.is_none()
+            && !self.end_panel_open;
         if !idle || over_ui || self.addressee().is_none() || self.menu_target(cam, inp.mouse) != MenuTarget::Ground {
             return None;
         }
@@ -191,15 +195,29 @@ impl Game {
             text.push_str(&format!(" · ~{}:{:02}", t as u64 / 60, t as u64 % 60));
         }
         let replaces = !self.shift_held && self.sel_platoon.is_some() && !self.platoon_points().is_empty();
-        if replaces {
+        // Off the map the order would be refused: say so instead of a distance (playtest
+        // 2026-12-09 M5).
+        let off = !self.on_map(to);
+        if off {
+            text = "OFF THE MAP: ORDER REFUSED".into();
+        } else if replaces {
             text.push_str(" · REPLACES PLAN");
         } else if self.shift_held {
             text.push_str(&format!(" · ADD CP {}", self.append_index()));
         }
         let q = cam.to_screen(to);
         let w = f.text_width(&text, style::FONT_S) + 8.0;
-        f.rect(q[0] + 14.0, q[1] + 10.0, w, 14.0, style::PANEL);
-        f.text(&text, q[0] + 18.0, q[1] + 12.0, style::FONT_S, if replaces { style::AMBER } else { style::TEXT_DIM });
+        // Keep the label on screen: left of the cursor near the right edge.
+        let x = if q[0] + 14.0 + w > cam.screen[0] - 4.0 { q[0] - 14.0 - w } else { q[0] + 14.0 };
+        f.rect(x, q[1] + 10.0, w, 14.0, style::PANEL);
+        let col = if off {
+            style::HOSTILE
+        } else if replaces {
+            style::AMBER
+        } else {
+            style::TEXT_DIM
+        };
+        f.text(&text, x + 4.0, q[1] + 12.0, style::FONT_S, col);
     }
 
     /// Straight-line travel time of the selection's lead vehicle (an estimate: no pathfinding).

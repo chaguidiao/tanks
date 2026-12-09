@@ -4,7 +4,8 @@
 use crate::render::Rgba;
 
 pub const BG: Rgba = Rgba(10, 14, 16, 255);
-pub const PANEL: Rgba = Rgba(14, 20, 22, 235);
+/// Opaque, so map overlays never show through the HUD (playtest 2026-12-09 M6).
+pub const PANEL: Rgba = Rgba(14, 20, 22, 255);
 pub const PANEL_EDGE: Rgba = Rgba(60, 80, 70, 255);
 pub const TEXT: Rgba = Rgba(170, 196, 168, 255);
 pub const TEXT_DIM: Rgba = Rgba(110, 130, 112, 255);

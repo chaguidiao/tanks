@@ -48,6 +48,8 @@ pub enum ScreenAction {
     Setup,
     /// Operation battle (TODO V1): hand the result back to the operation.
     Operation,
+    /// Show the scenario's briefing again (handled by the app as an overlay).
+    Briefing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,6 +186,23 @@ impl MapScreen {
         }
     }
 
+    /// The game's scenario name and briefing (Esc menu BRIEFING, the start of an operation
+    /// battle; playtest 2026-12-09 H3).
+    pub fn briefing(&self) -> Option<(String, String)> {
+        match &self.mode {
+            Mode::Game { game, .. } => Some((
+                game.scenario.name.to_uppercase(),
+                game.scenario.briefing.clone().unwrap_or_else(|| "NO BRIEFING FOR THIS SCENARIO.".into()),
+            )),
+            _ => None,
+        }
+    }
+
+    /// An operation battle: its briefing opens with the map.
+    pub fn is_operation(&self) -> bool {
+        matches!(&self.mode, Mode::Game { game, .. } if game.scenario.generated.as_ref().is_some_and(|g| g.operation.is_some()))
+    }
+
     /// Screen title (top bar, menus).
     pub fn title(&self) -> String {
         match &self.mode {
@@ -207,11 +226,12 @@ impl MapScreen {
         match &self.mode {
             Mode::Game { game, from_editor, .. } => {
                 let mut v = vec![
+                    ("BRIEFING", ScreenAction::Briefing, ""),
                     ("AFTER-ACTION REVIEW", ScreenAction::Aar, "F8"),
                     ("RESTART SCENARIO", ScreenAction::Restart, ""),
                 ];
                 if game.aar.is_some() {
-                    v[0].0 = "CLOSE AFTER-ACTION REVIEW";
+                    v[1].0 = "CLOSE AFTER-ACTION REVIEW";
                 }
                 if from_editor.is_some() {
                     v.push(("BACK TO SCENARIO EDITOR", ScreenAction::BackToEditor, "F9"));
@@ -470,6 +490,7 @@ impl MapScreen {
                 }
             }
             ScreenAction::Save => self.save(ctx),
+            ScreenAction::Briefing => {}
             ScreenAction::Restart => self.restart(ctx),
             ScreenAction::Aar => {
                 if let Mode::Game { game, .. } = &mut self.mode {
@@ -713,10 +734,11 @@ impl MapScreen {
         };
         let mut req = None;
         match &mut self.mode {
-            Mode::Game { game, from_editor, .. } => {
+            Mode::Game { game, from_editor, end_closed } => {
                 if inp.hit(Key::F(9)) && from_editor.is_some() {
                     return Some(Request::BackToEditor);
                 }
+                game.end_panel_open = game.ended.is_some() && !*end_closed && game.aar.is_none();
                 let fx = game.update(inp, &self.cam, over_ui || in_minimap, game_click);
                 if let Some(c) = fx.center_on {
                     self.cam.centre = c;

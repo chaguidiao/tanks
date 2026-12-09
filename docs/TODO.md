@@ -200,6 +200,35 @@ Evidence and context: `docs/PLAYTEST-2026-11-06.md`. Worked through 2026-11-06, 
 - [x] PT32 Guide screenshots retaken 2026-11-07 for start-up framing, radio, legend, briefing and the scenario list. The shot scripts no longer rely on a platoon being selected at start; pins and crops checked on every figure
 - [x] PT28 Hand-checked 2026-11-29 (user). The list was: RECOVER (`O`), tank smoke rounds, engine smoke, contingency firing, branches, night and fog in the client, MARKET TOWN and the delay scenarios, terrain editor save, GL 2.1 build, fullscreen, edge pan
 
+## PT2 — Playtest findings (2026-12-09, version 0.5.0)
+Evidence: `docs/PLAYTEST-2026-12-09.md` (IDs H1–H5, M1–M16 there). Client fixes done 2026-12-09 on `release-0.5.0`; no sim change, golden hash unchanged.
+
+- [x] H1 Scenario and map lists scroll with the selection (Up/Down, wheel over the list), MORE ABOVE / MORE BELOW marks; guide scenario table lists both air scenarios
+- [x] H2 AUTO renamed **AI CMD**, two presses to hand over (the first asks on the radio), taking it back says the AI's orders stand, the result lists AI COMMAND with the assists
+- [ ] H2 follow-ups: a radio summary of what the AI changed when command comes back; keep the top bar from shifting when a scenario has no plan for the player's side
+- [x] H3 The briefing opens with each operation battle; BRIEFING in the Esc menu of every game
+- [x] H4 Shift+click on a roster row adds/removes a platoon; a plain click on a grouped selection selects that platoon alone
+- [x] H5 Enter (or RMB) finishes a phase line and closes the tool, so the next Enter is EXECUTE; Enter with fewer than two points closes it
+- [x] M1 RESUME is the last main-menu item (others never move) and is not offered after ENDEX
+- [x] M2 MOVE TO in the contact context menu
+- [x] M3 A platoon whose route is held without the player's HALT says so once on the radio, with RESUME (H)
+- [ ] M4 Line from each platoon to its battle position / route while planning
+- [x] M5 The ghost order line says OFF THE MAP: ORDER REFUSED off the map, its label stays on screen, and it is hidden behind the mission-end panel
+- [x] M6 HUD panels opaque: map overlays no longer show through
+- [ ] M7 OPERATION screen: map preview and briefing in the empty space, -/+ on NEXT MISSION and MAP, say when a replacement came up
+- [x] M8 The RUN BATCH hint is not shown at the end of an operation battle
+- [x] M9 Space does not restart the clock behind the mission-end panel
+- [ ] M10 Wrecks and last contacts kept on the map after the battle (or a WRECKS layer)
+- [ ] M11 Warn when most tanks of a BP are MASKED; relabel TURRET-DOWN for what the crew sees (`ai::position`)
+- [ ] M12 Smoke launched from a set BP when engaged: check ATP 3-20.15 for the defence and add a per-leg setting (sim, hash)
+- [ ] M13 HOLD THE VILLAGE too easy (Red fired 1 round): check with seeds 1–4 before tuning
+- [ ] M14 AUTO-PAUSE default for newcomers (CONTACT, LOSS?) without stopping scripted screenshot runs
+- [ ] M15 CAS: report what a pass hit; target marker and ABORT for a request made in planning
+- [x] M16 Quick battle strength value says the ratio is in vehicles
+- [x] Low: roster row of a destroyed vehicle shows no speed/rounds; `1 PASS REMAINING`; typed-order error lists the verbs; `LOWEST FUEL` on the platoon panel; top bar `WX VIS`; briefing counts squads (no more `3 UNKNOWN`), a side with no units reads NO UNITS
+- [ ] Low, still open: label collisions at default zoom, wheel zoom step, `[`/`]` double meaning, COBRA mark in the AAR, tooltips over batch results and the operation status, quick-battle objective ring beside the village, square viewshed edge, plan draft starting at the last group move, ATZ-5 turret drawing and sight height, squad symbols under carriers, scenario preview without objective/forces, main menu order (tutorial under SCENARIOS)
+- [ ] Hand play of the fixes above (release scope rule)
+
 ## M8d — Engineers and obstacles
 Plan: `docs/plans/M8D-ENGINEERS.md` (agreed 2026-11-24, DESIGN.md §14 #40). **Done 2026-11-24 except D4** (DESIGN.md §13.1 M8d).
 - [x] D1 Obstacles (ditch, wire, traps, abatis) as map features with run-time passage cost — §11, TERRAIN.md §5.7. Done 2026-11-24: a scenario layer per side (decision #1), stops and slows in physics, per-side planning rasters, sighting, react-to-obstacle drill

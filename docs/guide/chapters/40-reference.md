@@ -180,7 +180,7 @@
 | <kbd>1</kbd>–<kbd>4</kbd> | Time compression ×1, ×2, ×4, ×8 |
 | <kbd>F8</kbd> | After-action review (<kbd>Ctrl</kbd>+<kbd>R</kbd> there saves a replay) |
 | <kbd>/</kbd> | Typed order line ({{ch:Typed orders}}) |
-| <kbd>F9</kbd> | Back to the scenario editor (play test only) |
+| <kbd>F9</kbd> | Back to the scenario editor (play test only); in a scenario with a plan for your side, **AI CMD**: hand your side to the commander AI (press twice) or take it back |
 
 ## Menus and database
 
@@ -266,6 +266,8 @@ Vehicles carry their real designations. Numbers are from public sources or are m
 | MECHANISED ASSAULT | `cw-mech-assault` | 1990, 09:00 | uplands | 4 M1A1, 3 M2 BRADLEY with rifle squads, 155 mm battery | 5 motor-rifle squads, RPG-29 and Metis teams, 3 BMP-2 in a hamlet |
 | ENGINEERS FORWARD | `cw-engineers-forward` | 1987, 08:30 | demo | 7 M1A1 (plough, roller), M728 CEV, 3 M2 BRADLEY with engineer squads, 155 mm battery | 3 T-72A, 3 BMP-2, 2 squads in a village behind a minefield, ditch and wire |
 | HOLD AFTER THE MARCH | `cw-hold-after-march` | 1988, 06:30 | uplands | 8 M1A1 (8 rounds each), 3 M2 BRADLEY, 2 supply trucks, 1 M88A1, supply point | 9 T-72A, then 15 T-72B and 6 BMP-2, 152 mm battery |
+| HELICOPTERS IN THE DEFENCE | `air-helo-defence` | 1987, 06:00 | uplands | 8 M1, 3 M2 BRADLEY, a Stinger team, 2 AH-64A on call | 19 T-72, 6 BMP-2, ZSU-23-4, Strela-10, an Igla team, 2 Mi-24V |
+| CAS IN THE ATTACK | `air-cas-attack` | 1987, 08:00 | uplands | 8 M1, 3 M2 BRADLEY, 155 mm battery, 2 A-10A on call | 10 T-72, 3 BMP-2, ZSU-23-4, Strela-10 in a village |
 
 # Troubleshooting
 

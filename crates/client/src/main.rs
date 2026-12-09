@@ -279,6 +279,8 @@ enum Overlay {
     Options { over_pause: bool },
     /// Unsaved edits would be lost.
     Confirm(Leave),
+    /// The game's briefing (Esc menu BRIEFING; opens with an operation battle).
+    Briefing,
     /// Key rebinding (J15), opened from OPTIONS.
     Keys(keys::KeysScreen),
 }
@@ -599,7 +601,7 @@ impl App {
                     d.sides
                         .iter()
                         .map(|s| {
-                            let is_squad = |u: &&sim_data::UnitDef| self.ds.squad(&u.vehicle).is_some();
+                            let is_squad = |u: &&sim_data::UnitDef| u.squad.is_some();
                             let squads = s.units.iter().filter(is_squad).count();
                             let vehicles = s.units.iter().filter(|u| !is_squad(u)).map(|u| u.vehicle.as_str());
                             let force = menu::force_summary(vehicles, |v| self.ds.vehicle(v).map(|v| v.class));
@@ -808,7 +810,7 @@ impl App {
         self.overlay = None;
         let s = std::mem::replace(&mut self.screen, Screen::Main);
         if let (Screen::Map(ms), Leave::MainMenu) = (s, to)
-            && matches!(ms.mode, mapscreen::Mode::Game { .. })
+            && matches!(&ms.mode, mapscreen::Mode::Game { game, .. } if game.ended.is_none())
         {
             self.suspended = Some(ms);
         }
@@ -947,6 +949,7 @@ impl App {
             Overlay::Options { .. } => menu::options_buttons(screen, &self.settings),
             Overlay::Confirm(_) => menu::confirm_buttons(screen),
             Overlay::Keys(_) => Vec::new(),
+            Overlay::Briefing => menu::briefing_buttons(screen),
         };
         let key = menu::nav(&mut b, &mut self.focus, inp);
         let a = key.or_else(|| hud::clicked(&b, inp.mouse, inp.left_pressed));
@@ -954,6 +957,11 @@ impl App {
         match (o, a) {
             (Overlay::Pause, Some(MenuAction::Resume)) | (Overlay::Pause, None) if back || a.is_some() => {
                 self.overlay = None;
+            }
+            (Overlay::Briefing, _) if back || a.is_some() || inp.hit(Key::Enter) => self.overlay = None,
+            (Overlay::Pause, Some(MenuAction::Screen(mapscreen::ScreenAction::Briefing))) => {
+                self.overlay = Some(Overlay::Briefing);
+                self.focus = None;
             }
             (Overlay::Pause, Some(MenuAction::Screen(sa))) => {
                 self.overlay = None;
@@ -1075,7 +1083,7 @@ impl App {
                 }
             }
             Screen::Scenarios(l) => {
-                menu::list_keys(inp, &mut l.sel, l.entries.len());
+                menu::list_keys(inp, screen, &mut l.sel, l.entries.len());
                 let b = l.buttons(screen);
                 let a = hud::clicked(&b, inp.mouse, inp.left_pressed)
                     .or(inp.hit(Key::Enter).then_some(MenuAction::Start))
@@ -1100,7 +1108,7 @@ impl App {
                 }
             }
             Screen::Maps(l) => {
-                menu::list_keys(inp, &mut l.sel, l.entries.len());
+                menu::list_keys(inp, screen, &mut l.sel, l.entries.len());
                 let b = l.buttons(screen);
                 let a = hud::clicked(&b, inp.mouse, inp.left_pressed)
                     .or(inp.hit(Key::Enter).then_some(MenuAction::Start))
@@ -1153,7 +1161,13 @@ impl App {
                     })
                 });
                 match opened {
-                    Ok(ms) => self.go(Screen::Map(Box::new(ms))),
+                    Ok(ms) => {
+                        let brief = ms.is_operation();
+                        self.go(Screen::Map(Box::new(ms)));
+                        if brief {
+                            self.overlay = Some(Overlay::Briefing);
+                        }
+                    }
                     Err(e) => ld.error = Some(e.to_uppercase()),
                 }
             }
@@ -1277,6 +1291,14 @@ impl App {
                     menu::draw_buttons(f, &focused(menu::options_buttons(screen, settings)), mouse, screen);
                 }
                 Some(Overlay::Keys(k)) => k.draw(f, inp, settings),
+                Some(Overlay::Briefing) => {
+                    if let Screen::Map(ms) = sc
+                        && let Some((title, text)) = ms.briefing()
+                    {
+                        menu::draw_briefing(f, screen, &title, &text);
+                        menu::draw_buttons(f, &focused(menu::briefing_buttons(screen)), mouse, screen);
+                    }
+                }
                 Some(Overlay::Confirm(_)) => {
                     menu::draw_confirm(f, screen);
                     menu::draw_buttons(f, &focused(menu::confirm_buttons(screen)), mouse, screen);

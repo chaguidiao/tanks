@@ -300,6 +300,8 @@ impl Game {
                 });
                 let eng = MenuItem::new("ENGAGE", MenuAct::Engage(id)).key("A");
                 let sm = MenuItem::new("SMOKE ROUNDS ON", MenuAct::SmokeRoundAt).key("N");
+                // Moving onto a contact's position (playtest 2026-12-09 M2).
+                let mv = MenuItem::new("MOVE TO", MenuAct::MoveHere(self.current_speed()));
                 let v = vec![
                     if self.unarmed_selected() {
                         eng.disabled("NOT A FIGHTING VEHICLE")
@@ -308,6 +310,7 @@ impl Game {
                     } else {
                         eng.disabled("NO VEHICLE SELECTED")
                     },
+                    if sel.is_some() { mv } else { mv.disabled(no_unit) },
                     self.fire_item("CALL FOR FIRE ON"),
                     self.air_menu_item("REQUEST AIR ON"),
                     if self.smoke_rounds(sel) > 0 { sm } else { sm.disabled("NO SMOKE ROUNDS") },

@@ -128,7 +128,7 @@ Start with **HOLD THE VILLAGE** (1990): two tank platoons defend a crossroads vi
 ## Help, the screen menu and quitting
 
 - <kbd>F7</kbd> (or **HELP** in the top bar) shows the keyboard and mouse reference for the current screen.
-- <kbd>Esc</kbd> backs out of whatever you are doing: a pending click, a tool, a selection. When there is nothing left to cancel, it opens the **screen menu**: resume, after-action review, restart, options, help, main menu, quit. <kbd>F10</kbd> opens the menu directly.
+- <kbd>Esc</kbd> backs out of whatever you are doing: a pending click, a tool, a selection. When there is nothing left to cancel, it opens the **screen menu**: resume, briefing (read the scenario's briefing again), after-action review, restart, options, help, main menu, quit. <kbd>F10</kbd> opens the menu directly.
 
 ::fig g-help | crop=448,266,704,370 | w=85 | The in-game key reference (<kbd>F7</kbd>). {{ch:Keyboard and mouse reference}} has the same list with explanations.
 
@@ -263,7 +263,7 @@ That delay is why **pre-planned orders** are so valuable: a plan or contingency 
 | A platoon | LMB on any of its vehicles, or on its row in the order of battle |
 | The next platoon | <kbd>Tab</kbd> |
 | A single vehicle | <kbd>Ctrl</kbd>+LMB on it, or LMB on its row in the selection panel |
-| Several platoons | <kbd>Shift</kbd>+LMB adds or removes a platoon; or drag a box on empty ground (<kbd>Shift</kbd> adds to the selection) |
+| Several platoons | <kbd>Shift</kbd>+LMB (on the map or a roster row) adds or removes a platoon; or drag a box on empty ground (<kbd>Shift</kbd> adds to the selection). A plain click on a roster row selects that platoon alone |
 | A saved group | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> stores the selection; <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>9</kbd> recalls it |
 | Nothing | <kbd>Esc</kbd> (when no tool is active), or LMB on empty ground |
 
@@ -490,7 +490,7 @@ A **phase line** is a line on the map with a name, used to coordinate and to rep
 
 1. Press <kbd>G</kbd>, then choose **PHASE LINE**.
 2. Click three or four points across the approach.
-3. Press <kbd>Enter</kbd> (or RMB) to finish. It is named **PL RED**, the next one **PL BLUE**, and so on.
+3. Press <kbd>Enter</kbd> (or RMB) to finish; the tool closes, so the next <kbd>Enter</kbd> is EXECUTE. It is named **PL RED**, the next one (<kbd>G</kbd> again) **PL BLUE**, and so on.
 
 Spot reports will now tell you where contacts are relative to it (`300 M BEYOND PL RED`), and you can make orders wait for "enemy crosses PL RED".
 

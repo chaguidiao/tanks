@@ -435,9 +435,6 @@ fn main_col(screen: P2) -> (f32, f32, f32) {
 pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuAction>> {
     let (x, y, w) = main_col(screen);
     let mut items = Vec::new();
-    if let Some(s) = suspended {
-        items.push((lang::f("main.resume", &[("name", &short(s, 24))]), MenuAction::Resume, ""));
-    }
     items.extend([
         (lang::t("main.quick").to_owned(), MenuAction::Quick, ""),
         (lang::t("main.operation").to_owned(), MenuAction::Operation, ""),
@@ -460,10 +457,13 @@ pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuActio
         lang::t("main.options.tip"),
         lang::t("main.quit.tip"),
     ];
+    // RESUME goes last, so the other items never move (playtest 2026-12-09 M1).
+    if let Some(s) = suspended {
+        items.push((lang::f("main.resume", &[("name", &short(s, 24))]), MenuAction::Resume, ""));
+    }
     let mut b = column(x, y, w, items);
-    let n = b.len();
     for (k, t) in tips.iter().enumerate() {
-        b[n - tips.len() + k].tip = (*t).to_owned();
+        b[k].tip = (*t).to_owned();
     }
     b
 }
@@ -483,7 +483,7 @@ pub fn draw_main(f: &mut Frame, bd: &Backdrop, screen: P2, status: &str) {
     f.text(lang::t("title.sub"), x + 4.0, y - 86.0, style::FONT_M, style::AMBER);
     f.line([x + 4.0, y - 30.0], [x + 380.0, y - 30.0], 1.0, style::PANEL_EDGE);
     if !status.is_empty() {
-        f.text(status, x, y + 9.0 * (ROW_H + ROW_GAP) + 16.0, style::FONT_S, style::HOSTILE);
+        f.text(status, x, y + 10.0 * (ROW_H + ROW_GAP) + 16.0, style::FONT_S, style::HOSTILE);
     }
     let hint = lang::t("main.hint");
     f.text(hint, x, screen[1] - 56.0, style::FONT_S, style::TEXT_DIM);
@@ -505,14 +505,16 @@ fn detail_frame(screen: P2) -> Rect {
 /// List rows, BACK and the confirm button.
 fn list_buttons(screen: P2, rows: Vec<(String, String)>, sel: usize, go: &str, go_ok: bool) -> Vec<Button<MenuAction>> {
     let l = list_frame(screen);
+    let (first, cap) = list_window(screen, rows.len(), sel);
     let mut out: Vec<Button<MenuAction>> = rows
         .into_iter()
         .enumerate()
+        .skip(first)
+        .take(cap)
         .map(|(k, (label, value))| {
-            let r = Rect::new(l.x + 8.0, l.y + 34.0 + k as f32 * (LIST_ROW_H + 4.0), l.w - 16.0, LIST_ROW_H);
+            let r = Rect::new(l.x + 8.0, l.y + 34.0 + (k - first) as f32 * (LIST_ROW_H + 4.0), l.w - 16.0, LIST_ROW_H);
             Button::new(r, Look::Row, label, MenuAction::Pick(k)).value(value).active(k == sel)
         })
-        .filter(|b| b.r.y + b.r.h <= l.y + l.h)
         .collect();
     let y = screen[1] - 80.0;
     out.push(menu_button(Rect::new(40.0, y, 200.0, ROW_H), lang::t("list.back"), MenuAction::Back, "ESC"));
@@ -521,16 +523,40 @@ fn list_buttons(screen: P2, rows: Vec<(String, String)>, sel: usize, go: &str, g
     out
 }
 
-/// Up/Down move the list selection; Enter is the confirm button (handled by the caller).
-pub fn list_keys(inp: &Input, sel: &mut usize, n: usize) {
+/// The rows of a list of `n` that fit its frame: `(first, count)`. The window follows the
+/// selection, so a long list scrolls as the selection moves (playtest 2026-12-09 H1).
+fn list_window(screen: P2, n: usize, sel: usize) -> (usize, usize) {
+    let l = list_frame(screen);
+    let cap = (((l.h - 34.0 + 4.0) / (LIST_ROW_H + 4.0)).floor() as usize).max(1);
+    let first = if sel >= cap { sel + 1 - cap } else { 0 };
+    (first.min(n.saturating_sub(cap)), cap)
+}
+
+/// "MORE ABOVE" / "MORE BELOW" marks for a list that does not fit its frame.
+fn list_more(f: &mut Frame, screen: P2, n: usize, sel: usize) {
+    let l = list_frame(screen);
+    let (first, cap) = list_window(screen, n, sel);
+    if first > 0 {
+        f.text(&format!("{first} MORE ABOVE"), l.x + l.w - 150.0, l.y + 10.0, style::FONT_S, style::AMBER);
+    }
+    let below = n.saturating_sub(first + cap);
+    if below > 0 {
+        f.text(&format!("{below} MORE BELOW (WHEEL)"), l.x + 12.0, l.y + l.h + 6.0, style::FONT_S, style::AMBER);
+    }
+}
+
+/// Up/Down and the mouse wheel over the list move the list selection; Enter is the confirm
+/// button (handled by the caller).
+pub fn list_keys(inp: &Input, screen: P2, sel: &mut usize, n: usize) {
     if n == 0 {
         return;
     }
-    if inp.hit(Key::Down) {
-        *sel = (*sel + 1) % n;
+    let over = list_frame(screen).contains(inp.mouse);
+    if inp.hit(Key::Down) || (over && inp.wheel < 0.0) {
+        *sel = (*sel + 1).min(n - 1);
     }
-    if inp.hit(Key::Up) {
-        *sel = (*sel + n - 1) % n;
+    if inp.hit(Key::Up) || (over && inp.wheel > 0.0) {
+        *sel = sel.saturating_sub(1);
     }
 }
 
@@ -578,6 +604,7 @@ impl ScenarioList {
         let l = list_frame(screen);
         panel(f, l);
         f.text(&format!("SCENARIOS ({})", self.entries.len()), l.x + 12.0, l.y + 10.0, style::FONT, style::TEXT_DIM);
+        list_more(f, screen, self.entries.len(), self.sel);
         if self.entries.is_empty() {
             f.text(lang::t("select.none"), l.x + 12.0, l.y + 40.0, style::FONT_S, style::HOSTILE);
         }
@@ -638,7 +665,7 @@ impl ScenarioList {
                     if k > 0 && self.purpose == Purpose::Play {
                         "STRENGTH UNKNOWN"
                     } else {
-                        e.forces.get(k).map_or("", String::as_str)
+                        e.forces.get(k).map(String::as_str).filter(|f| !f.is_empty()).unwrap_or("NO UNITS")
                     },
                     s.doctrine.to_uppercase(),
                     role
@@ -715,6 +742,7 @@ impl MapList {
         let l = list_frame(screen);
         panel(f, l);
         f.text(&format!("MAPS ({})", self.entries.len()), l.x + 12.0, l.y + 10.0, style::FONT, style::TEXT_DIM);
+        list_more(f, screen, self.entries.len(), self.sel);
         let d = detail_frame(screen);
         panel(f, d);
         let Some(e) = self.entries.get(self.sel) else { return };
@@ -942,6 +970,37 @@ pub fn draw_pause(f: &mut Frame, screen: P2, title: &str, n_items: usize) {
     panel(f, r);
     f.text("MENU", r.x + 20.0, r.y + 16.0, style::FONT, style::TEXT_DIM);
     f.text(&short(title, 34), r.x + 20.0, r.y + 32.0, style::FONT_S, style::AMBER);
+}
+
+fn briefing_frame(screen: P2) -> Rect {
+    modal(screen, 760.0, (screen[1] - 160.0).min(620.0))
+}
+
+pub fn briefing_buttons(screen: P2) -> Vec<Button<MenuAction>> {
+    let r = briefing_frame(screen);
+    vec![menu_button(
+        Rect::new(r.x + r.w - 250.0, r.y + r.h - 20.0 - ROW_H, 230.0, ROW_H),
+        "CONTINUE",
+        MenuAction::Back,
+        "ENTER",
+    )]
+}
+
+/// The scenario's briefing over the map (playtest 2026-12-09 H3).
+pub fn draw_briefing(f: &mut Frame, screen: P2, title: &str, text: &str) {
+    let r = briefing_frame(screen);
+    f.rect(0.0, 0.0, screen[0], screen[1], Rgba(0, 0, 0, 140));
+    panel(f, r);
+    f.text("BRIEFING", r.x + 20.0, r.y + 16.0, style::FONT, style::TEXT_DIM);
+    f.text(&short(title, 50), r.x + 20.0, r.y + 36.0, style::FONT_L, style::AMBER);
+    let mut y = r.y + 76.0;
+    for l in wrap(f, text, style::FONT_S, r.w - 40.0) {
+        if y > r.y + r.h - 40.0 - ROW_H {
+            return;
+        }
+        f.text(&l, r.x + 20.0, y, style::FONT_S, style::TEXT);
+        y += 18.0;
+    }
 }
 
 pub fn confirm_buttons(screen: P2) -> Vec<Button<MenuAction>> {
