@@ -103,6 +103,11 @@ pub struct DataSet {
     pub terrain: TerrainData,
 }
 
+/// A pack folder holds either a full `doctrine.ron` or an `inherit.ron` naming a base pack.
+fn is_pack(doctrine_ron: &Path) -> bool {
+    doctrine_ron.exists() || doctrine_ron.with_file_name("inherit.ron").exists()
+}
+
 fn ron_files(dir: &Path) -> Result<Vec<PathBuf>, DataError> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
         .map_err(|e| DataError { path: dir.to_owned(), message: e.to_string() })?
@@ -135,7 +140,7 @@ impl DataSet {
         let mut packs: Vec<PathBuf> = std::fs::read_dir(&ddir)
             .map_err(|e| DataError { path: ddir.clone(), message: e.to_string() })?
             .filter_map(|e| e.ok().map(|e| e.path().join("doctrine.ron")))
-            .filter(|p| p.exists())
+            .filter(|p| is_pack(p))
             .collect();
         packs.sort();
         // Mods (TODO I6, decision #5: national doctrines are data packs, never code branches):
@@ -148,14 +153,36 @@ impl DataSet {
             let mut more: Vec<PathBuf> = std::fs::read_dir(&m)
                 .map_err(|e| DataError { path: m.clone(), message: e.to_string() })?
                 .filter_map(|e| e.ok().map(|e| e.path().join("doctrine.ron")))
-                .filter(|p| p.exists())
+                .filter(|p| is_pack(p))
                 .collect();
             more.sort();
             packs.extend(more);
         }
         let mut orbats = Vec::new();
         for p in packs {
-            let pack = load_ron::<DoctrinePack>(&p)?;
+            let pack = if p.exists() {
+                load_ron::<DoctrinePack>(&p)?
+            } else {
+                // A pack that only fields a different force (a national order of battle) names
+                // the pack whose doctrine it keeps unchanged (`inherit.ron`).
+                let ip = p.with_file_name("inherit.ron");
+                let i = load_ron::<PackInherit>(&ip)?;
+                let Some(base) = doctrine.iter().find(|d: &&DoctrinePack| d.id == i.base) else {
+                    return Err(DataError {
+                        path: ip,
+                        message: format!(
+                            "base doctrine pack '{}' is not loaded (built-in packs and mods earlier in name order only)",
+                            i.base
+                        ),
+                    });
+                };
+                DoctrinePack {
+                    id: i.id,
+                    name: i.name,
+                    source: format!("{}; doctrine of {}: {}", i.source, base.id, base.source),
+                    ..base.clone()
+                }
+            };
             if doctrine.iter().any(|d: &DoctrinePack| d.id == pack.id) {
                 return Err(DataError { path: p, message: format!("doctrine pack id '{}' is already taken", pack.id) });
             }

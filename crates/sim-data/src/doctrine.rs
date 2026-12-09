@@ -45,6 +45,17 @@ pub struct FormationDef {
     pub slots: Vec<(f64, f64)>,
 }
 
+/// `inherit.ron`: a pack that keeps another pack's doctrine unchanged and fields its own order of
+/// battle (`orbat.ron` beside it), e.g. a national tank fleet (decision #5: data, never code).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PackInherit {
+    pub id: String,
+    pub name: String,
+    /// Id of a built-in pack, or of a mod pack loaded earlier (mods load in name order).
+    pub base: String,
+    pub source: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DoctrinePack {
     pub id: String,

@@ -9,5 +9,11 @@ National doctrines are packs, never code (DESIGN.md decision #5). Start from a b
 differently, and give every changed number a `source` and `confidence` like the rest of the data.
 `soviet-1985` is the example: the generic OPFOR with three marked differences (`SOVIET-1985:`).
 
+A pack that only fields a different force keeps another pack's doctrine unchanged: put an
+`inherit.ron` (`id`, `name`, `base`, `source`) in place of `doctrine.ron`, and the `orbat.ron`
+beside it. `base` is a built-in pack or a mod pack loaded earlier. The national packs (`germany`,
+`france`, `united-kingdom`, `israel`, `china`, `turkey`, `pakistan`, `iran`) are built this way:
+each is its base pack's order of battle with a national tank platoon.
+
 A pack appears in the quick battle's SIDE list (with its order of battle) and can be named in a
 scenario side's `doctrine:`.
