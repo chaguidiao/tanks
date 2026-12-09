@@ -22,6 +22,11 @@ decisions); open work is in `docs/TODO.md`.
   M113A2 and ACV-15, with their autocannon rounds, MILAN and HJ-73. Each national pack's mech,
   engineer and scout platoons now use them. DESIGN.md §14 #96; sources in
   `docs/plans/NAT-RESEARCH.md`.
+- Modern tanks of more nations: T-72B3, T-80BVM, T-90M, M1A2 SEPV3, LEOPARD 2A7, K2 BLACK
+  PANTHER, K1A1, TYPE 90, TYPE 10, STRV 122, C1 ARIETE, PT-91 TWARDY, T-84 OPLOT-M and ARJUN MK 1,
+  with their rounds (3BM59/60, Refleks-M, M829A4, K279, Type 10 APFSDS and others). New national
+  packs: RUSSIAN, KOREAN, JAPANESE, SWEDISH, ITALIAN, POLISH, UKRAINIAN and INDIAN ARMY.
+  DESIGN.md §14 #97.
 
 ## 0.5.0 (2026-12-09)
 

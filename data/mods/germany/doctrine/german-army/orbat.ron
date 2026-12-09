@@ -8,7 +8,7 @@
     source: "ATP 3-20.15 (2025) ch. 1 and FM 17-15 (1996) ch. 1 (tank platoon); FM 3-21.71 (2002) ch. 1 (Bradley platoon); FM 17-98 (1999) ch. 1 (scout sections)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 4,
-            prefer: ["leopard2a6", "leopard2a4", "leopard1a5"],
+            prefer: ["leopard2a7", "leopard2a6", "leopard2a4", "leopard1a5"],
             source: "open-source organisation summaries (Wikipedia, Panzerbataillon, 2026): a tank platoon (Panzerzug) of four tanks (low)"),
         (id: "mech", name: "MECH PLATOON", role: mech, vehicles: 4,
             prefer: ["puma", "marder1a3", "m113a2"],

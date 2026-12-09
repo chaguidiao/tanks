@@ -12,7 +12,8 @@ differently, and give every changed number a `source` and `confidence` like the 
 A pack that only fields a different force keeps another pack's doctrine unchanged: put an
 `inherit.ron` (`id`, `name`, `base`, `source`) in place of `doctrine.ron`, and the `orbat.ron`
 beside it. `base` is a built-in pack or a mod pack loaded earlier. The national packs (`germany`,
-`france`, `united-kingdom`, `israel`, `china`, `turkey`, `pakistan`, `iran`) are built this way:
+`france`, `united-kingdom`, `israel`, `china`, `turkey`, `pakistan`, `iran`, `russia`, `korea`,
+`japan`, `sweden`, `italy`, `poland`, `ukraine`, `india`) are built this way:
 each is its base pack's order of battle with a national tank platoon.
 
 A pack appears in the quick battle's SIDE list (with its order of battle) and can be named in a

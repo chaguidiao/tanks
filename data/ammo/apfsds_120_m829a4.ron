@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the US M829A4 (type classified October 2015, full-rate production early 2016). The M829 article gives no figures; values are estimates of a longer rod than the M829A3's.
+(
+    id: "apfsds_120_m829a4",
+    name: "APFSDS M829A4",
+    mirrors: "M829A4 (depleted uranium, data-link)",
+    kind: apfsds,
+    in_service: (from: 2017),
+    muzzle_velocity_mps: (value: 1600.0, source: "estimate: the M829A3's 1,555 m/s (M829 article) or a little more", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 60.0, source: "McCoy, Modern Exterior Ballistics (1999), long-rod drag; estimate", confidence: estimate),
+    rod_length_mm: (value: 903.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 25.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 18.6, source: "depleted-uranium alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.16, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 800.0, source: "estimate: above the M829A2/A3 class (apfsds_120b, 720 mm); no public figure", confidence: low),
+    preferred_vs: [mbt],
+)

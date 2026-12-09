@@ -1,0 +1,16 @@
+// 120 mm fin-stabilised sabot of the Indian Arjun's rifled gun (locally 'FSAPDS'). The article gives no figures (the Mk 2 round with a longer tungsten rod is reported better); values are estimates.
+(
+    id: "apfsds_120_arjun",
+    name: "APFSDS FSAPDS (ARJUN)",
+    mirrors: "Arjun 120 mm FSAPDS Mk 1 (rifled)",
+    kind: apfsds,
+    in_service: (from: 2004),
+    muzzle_velocity_mps: (value: 1600.0, source: "estimate: rifled 120 mm L/55-class gun", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 65.0, source: "estimate", confidence: estimate),
+    rod_length_mm: (value: 600.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 26.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.22, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 520.0, source: "estimate: of the class of the British L26/L27 (no public figure)", confidence: low),
+    preferred_vs: [mbt],
+)

@@ -1,0 +1,15 @@
+// 120 mm high-explosive squash head of the Arjun's rifled gun, of the British L31 class (hesh_120_l31); no figures on the article.
+(
+    id: "hesh_120_arjun",
+    name: "HESH 120 (ARJUN)",
+    mirrors: "Arjun 120 mm HESH (rifled)",
+    kind: he_frag,
+    in_service: (from: 2004),
+    muzzle_velocity_mps: (value: 670.0, source: "estimate: as the L31 (hesh_120_l31)", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 50.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 150.0, source: "estimate: as the L31 (hesh_120_l31)", confidence: estimate, notes: "Not penetration in the KE sense: the scab defeats thin armour; on a tank it is a non-penetrating hit."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 15.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 4.0, source: "estimate: as the L31", confidence: estimate),
+)

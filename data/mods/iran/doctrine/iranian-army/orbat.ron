@@ -12,7 +12,7 @@
             source: "estimate: a tank platoon of four tanks after the Army's 1970s US-pattern organisation (estimate)",
             notes: "Iran's licence-built T-72S is not modelled; the T-72A stands in for it. The Chieftain Mk 11 stands in for Iran's Mk 3/5 (without Stillbrew or TOGS in reality)."),
         (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
-            prefer: ["bmp2", "bmp1"],
+            prefer: ["bmp2", "bmp1", "bmp3", "btr82a", "btr80"],
             squad_types: ["mr_squad"], squads: 3,
             source: "FM 100-2-3 (1991) ch. 4: motorised rifle platoon of three BMPs, one squad each"),
         (id: "recon", name: "RECON PATROL", role: recon, vehicles: 2,

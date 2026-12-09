@@ -411,6 +411,16 @@ fn national_packs_field_their_own_tanks() {
         ("pakistani-army", "western-combined", 1995, &["t80ud"][..]),
         ("iranian-army", "generic-opfor", 1982, &["t72a"][..]),
         ("british-army", "western-combined", 1984, &["chieftain"][..]),
+        // TODO NAT10: batch B packs.
+        ("german-army", "western-combined", 2020, &["leopard2a7"][..]),
+        ("russian-army", "generic-opfor", 2021, &["t90m"][..]),
+        ("korean-army", "western-combined", 2016, &["k2"][..]),
+        ("japanese-army", "western-combined", 2015, &["type10"][..]),
+        ("swedish-army", "western-combined", 2000, &["strv122"][..]),
+        ("italian-army", "western-combined", 2000, &["ariete"][..]),
+        ("polish-army", "western-combined", 2000, &["pt91"][..]),
+        ("ukrainian-army", "generic-opfor", 2015, &["t84_oplot_m"][..]),
+        ("indian-army", "generic-opfor", 2010, &["arjun"][..]),
     ] {
         let p = ds.doctrine_pack(pack).unwrap_or_else(|| panic!("{pack}"));
         let b = ds.doctrine_pack(base).unwrap();

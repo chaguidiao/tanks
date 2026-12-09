@@ -8,7 +8,7 @@
     source: "FM 100-2-3 (1991) ch. 4 (tank and motorised rifle platoons, reconnaissance patrols); TC 7-100.4 (2015)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 3,
-            prefer: ["t90a", "t72b", "t72a", "t80b", "t64b", "t80u", "t80ud", "t62m", "t55am"],
+            prefer: ["t90a", "t72b", "t72a", "t80b", "t64b", "t80u", "t80ud", "t62m", "t55am", "t90m", "t80bvm", "t72b3"],
             source: "FM 100-2-3 (1991) ch. 4: tank platoon of three tanks"),
         (id: "mech", name: "MR PLATOON", role: mech, vehicles: 3,
             prefer: ["bmp2", "bmp1", "bmp3", "btr82a", "btr80"],

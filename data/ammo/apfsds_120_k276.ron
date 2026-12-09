@@ -1,0 +1,16 @@
+// 120 mm APFSDS mirroring the Korean K276 for the K1A1's KM256: the K1 article (extract) gives 600 mm at 2,500 m.
+(
+    id: "apfsds_120_k276",
+    name: "APFSDS K276",
+    mirrors: "K276 APFSDS-T (KM256 L44)",
+    kind: apfsds,
+    in_service: (from: 2001),
+    muzzle_velocity_mps: (value: 1700.0, source: "estimate: L44 tungsten class", confidence: estimate),
+    velocity_loss_mps_per_km: (value: 62.0, source: "estimate", confidence: estimate),
+    rod_length_mm: (value: 680.0, source: "fitted so the model reproduces the reference penetration; open sources give no rod geometry", confidence: estimate),
+    rod_diameter_mm: (value: 24.0, source: "estimate", confidence: estimate),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 620.0, source: "open-source summaries (Wikipedia, K1 tank, read 2026-12-09): 600 mm at 2,500 m (extract); about 620 mm at 2,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

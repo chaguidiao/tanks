@@ -1,0 +1,20 @@
+// Gun-launched laser-guided missile of the T-84 Oplot-M's KBA-3: the T-84 article gives a tandem warhead and 5,000 m against armour and hovering helicopters, without a name or penetration (the name and the rest are estimates).
+(
+    id: "atgm_kombat",
+    name: "ATGM KOMBAT",
+    mirrors: "Kombat gun-launched missile (125 mm, Ukraine)",
+    kind: heat,
+    guided: true,
+    beam_riding: true,
+    tandem: true,
+    stow: main_gun, // racked and loaded like a main-gun round
+    in_service: (from: 2009),
+    muzzle_velocity_mps: (value: 350.0, source: "estimate: as the 9M119 class", confidence: low,
+        notes: "Modelled as a constant mean flight speed."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 750.0, source: "estimate: a tandem 125 mm missile of the class", confidence: low),
+    dispersion_mrad: (value: 0.25, source: "estimate", confidence: estimate, notes: "Laser beam riding tracks well; same order as SACLOS wire guidance (as atgm_refleks)."),
+    reload_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "Loading plus the gunner holding the sight to impact (as atgm_refleks)."),
+    max_range_m: (value: 5000.0, source: "open-source summaries (Wikipedia, T-84, read 2026-12-09): within 5,000 m", confidence: low),
+    preferred_vs: [mbt],
+)

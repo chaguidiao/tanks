@@ -1,0 +1,16 @@
+// 125 mm APFSDS mirroring the Russian 3BM60 'Svinets-2' (2016), the tungsten twin of the 3BM59.
+(
+    id: "apfsds_125_3bm60",
+    name: "APFSDS 3BM60 SVINETS-2",
+    mirrors: "3BM60 Svinets-2 (3VBM23)",
+    kind: apfsds,
+    in_service: (from: 2016),
+    muzzle_velocity_mps: (value: 1660.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 1,660 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    rod_length_mm: (value: 640.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 640 mm", confidence: low),
+    rod_diameter_mm: (value: 22.5, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): from the 640 mm length and 28-29:1 ratio", confidence: low),
+    rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
+    dispersion_mrad: (value: 0.18, source: "estimate", confidence: estimate),
+    reference_penetration_2km_mm: (value: 600.0, source: "open-source summaries (Wikipedia, 125 mm smoothbore ammunition, read 2026-12-09): 300 mm at 60 deg at 2,000 m against 260 BHN steel, about 600 mm along the line of sight", confidence: low),
+    preferred_vs: [mbt],
+)
