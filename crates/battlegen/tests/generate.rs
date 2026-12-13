@@ -525,6 +525,46 @@ fn national_packs_fly_their_own_helicopters() {
     }
 }
 
+/// TODO NAT14: a national side facing enemy aircraft takes its own nation's air defence for the
+/// year (vehicle or missile team).
+#[test]
+fn national_packs_field_their_own_air_defence() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, year, ad) in [
+        ("german-army", 1990, "gepard"),
+        ("german-army", 2015, "manpads_b"),
+        ("french-army", 1985, "roland_amx30"),
+        ("french-army", 2000, "manpads_fr"),
+        ("british-army", 1980, "manpads_uk"),
+        ("british-army", 1987, "tracked_rapier"),
+        ("british-army", 2005, "stormer_hvm"),
+        ("italian-army", 2000, "sidam25"),
+        ("japanese-army", 1990, "type87"),
+        ("korean-army", 2005, "k30"),
+        ("swedish-army", 1990, "manpads_se"),
+        ("chinese-army", 1995, "manpads_cn"),
+        ("chinese-army", 2010, "pgz95"),
+        ("pakistani-army", 2000, "manpads_pk"),
+        ("iranian-army", 2010, "manpads_ir"),
+        ("polish-army", 2020, "manpads_pl"),
+    ] {
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
+        prm.enemy.doctrine = pack.into();
+        prm.player.air = true;
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack} {year}: {e}"));
+        check(&s, &ds, baked);
+        let got: Vec<&str> = s.sides[1]
+            .units
+            .iter()
+            .filter(|u| u.platoon.as_deref() == Some("AD"))
+            .map(|u| u.squad.as_deref().unwrap_or(u.vehicle.as_str()))
+            .collect();
+        assert_eq!(got, [ad], "{pack} {year}");
+    }
+}
+
 /// TODO V1: a platoon short of its losses takes the field with fewer vehicles.
 #[test]
 fn a_platoon_count_fields_that_many_vehicles() {

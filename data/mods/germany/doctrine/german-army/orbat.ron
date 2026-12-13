@@ -31,7 +31,8 @@
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
     // National attack helicopters (TODO NAT13): German Army: the PAH-1 (1980) then the Tiger UHT (2013). Fixed wing: the base pack's until TODO NAT16.
     aircraft: ["tiger_uht", "pah1", "a10c", "a10a"],
-    air_defence: ["m163", "manpads_b"],
+    // National air defence (TODO NAT14): the Gepard (1976-2010), then Stinger teams (the Roland was corps air defence: data only).
+    air_defence: ["gepard", "manpads_b"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.
     radars: ["tpq36", "tpq37"],
     // TODO D13e: a side given engineers (quick battle ENGINEERS) takes the engineer platoon and

@@ -32,7 +32,8 @@
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
     // National attack helicopters (TODO NAT13): Swedish Army: the Hkp 9A with HeliTOW, 1987-1998. Fixed wing: the base pack's until TODO NAT16.
     aircraft: ["hkp9a", "a10c", "a10a"],
-    air_defence: ["m163", "manpads_b"],
+    // National air defence (TODO NAT14): RBS 70 teams.
+    air_defence: ["manpads_se"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.
     radars: ["tpq36", "tpq37"],
     // TODO D13e: a side given engineers (quick battle ENGINEERS) takes the engineer platoon and

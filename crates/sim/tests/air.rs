@@ -664,3 +664,126 @@ fn every_attack_helicopter_fights() {
     }
     assert!(silent.is_empty(), "{silent:?}");
 }
+
+/// TODO NAT14: every national air defence vehicle and missile team, in the first year of each of
+/// its weapons, engages aircraft attacking the position it covers. A unit with a missile is tried
+/// against an A-10 pass on a tank platoon beside it (as
+/// `air_defence_over_the_target_makes_low_passes_costly`), up to four seeds; a gun-only unit
+/// against Mi-24s firing from a battle position within its gun range, since a gun's reaction is
+/// longer than a low jet pass lasts (the ZSU-23-4 control behaves the same). The national types use
+/// the same mechanism as the ZSU-23-4 and the Stinger team.
+#[test]
+fn every_national_air_defence_unit_engages_attacking_aircraft() {
+    let ds = data();
+    let vehicles = [
+        "zsu23_4",
+        "gepard",
+        "type87",
+        "roland_marder",
+        "roland_amx30",
+        "tracked_rapier",
+        "stormer_hvm",
+        "avenger",
+        "tor_m1",
+        "k30",
+        "pgz95",
+        "sidam25",
+    ];
+    let teams = [
+        "manpads_fr",
+        "manpads_uk",
+        "manpads_se",
+        "manpads_cn",
+        "manpads_pk",
+        "manpads_ir",
+        "manpads_pl",
+        "manpads_jp",
+        "manpads_kr",
+    ];
+    let mut cases: Vec<(&str, bool, i32)> = Vec::new();
+    for v in vehicles {
+        let d = ds.vehicle(v).unwrap_or_else(|| panic!("{v}"));
+        for w in &d.air_defence.as_ref().unwrap().weapons {
+            cases.push((v, false, w.in_service.from.max(d.in_service.from).max(1981)));
+        }
+    }
+    for t in teams {
+        let d = ds.squad(t).unwrap_or_else(|| panic!("{t}"));
+        for w in &d.anti_air {
+            cases.push((t, true, w.in_service.from.max(1981)));
+        }
+    }
+    cases.sort();
+    cases.dedup();
+    let ad_unit = |id: &str, team: bool, at: [f64; 2]| {
+        if team { squad("AD1", id, at, Some("AD"), None) } else { unit("AD1", id, at, 180.0, Some("AD")) }
+    };
+    // An A-10 pass on three tanks with the unit beside them; shots by the unit.
+    let jet = |id: &str, team: bool, year: i32, seed: u64| {
+        let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+        let mut red: Vec<_> = (0..3)
+            .map(|i| unit(&format!("R{i}"), "t72a", [1800.0 + 150.0 * i as f64, 3000.0], 180.0, Some("1")))
+            .collect();
+        red.push(ad_unit(id, team, [2000.0, 3300.0]));
+        let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [2000.0, 300.0], 0.0, Some("1"))], red);
+        sc.date = (year, 6, 1);
+        sc.seed = seed;
+        let mut a = assign("HOG", if year <= 2010 { "a10a" } else { "a10c" }, [2000.0, -9000.0]);
+        a.sorties = 1;
+        sc.sides[0].air_support = vec![a];
+        let mut sim = Sim::new(&sc, ds.clone(), map).unwrap_or_else(|e| panic!("{id} {year}: {e:?}"));
+        sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+        let ev = run(&mut sim, 900.0);
+        let ad = sim.truth().id[4];
+        ev.iter().filter(|e| matches!(e, Event::Fired { unit, .. } if *unit == ad)).count()
+    };
+    // Mi-24s attacking two tanks from behind a ridge; the unit 1 km from their battle position.
+    let helo = |id: &str, team: bool, year: i32| {
+        let map = map(&ds, 1000, 1000, "grassland", ridge);
+        let blue = vec![
+            unit("B1", "m1", [1900.0, 3500.0], 180.0, Some("1")),
+            unit("B2", "m1", [2100.0, 3500.0], 180.0, Some("1")),
+            ad_unit(id, team, [2000.0, 2800.0]),
+        ];
+        let mut sc = scenario(12 * 3600, blue, vec![unit("R1", "t72a", [400.0, 400.0], 0.0, Some("1"))]);
+        sc.date = (year, 6, 1);
+        sc.sides[1].air_support = vec![assign("ROTOR", "mi24v", [2000.0, -3000.0])];
+        let mut sim = Sim::new(&sc, ds.clone(), map).unwrap_or_else(|e| panic!("{id} {year}: {e:?}"));
+        let ids: Vec<_> = (0..4).map(|k| sim.truth().id[k]).collect();
+        for (k, &u) in ids.iter().enumerate().filter(|(k, _)| *k != 2) {
+            sim.submit_immediate(
+                if k < 3 { BLUE } else { RED },
+                Command::WeaponsControl { to: sim::Addressee::Unit(u), status: sim::view::WeaponsStatus::Hold },
+            );
+        }
+        let req = AirRequest::AttackByFire { centre: [2000.0, 3500.0], radius_m: 400.0, bp: Some([2000.0, 1780.0]) };
+        sim.submit_immediate(RED, Command::RequestAir { asset: 0, request: req });
+        let ev = run(&mut sim, 1500.0);
+        ev.iter().filter(|e| matches!(e, Event::Fired { unit, to, .. } if *unit == ids[2] && to[1] < 2300.0)).count()
+    };
+    let mut silent = Vec::new();
+    for (id, team, year) in cases {
+        let missile = if team {
+            true
+        } else {
+            ds.vehicle(id)
+                .unwrap()
+                .air_defence
+                .as_ref()
+                .unwrap()
+                .weapons
+                .iter()
+                .any(|w| w.in_service.contains(year) && w.kind == sim_data::AirWeaponKind::Missile)
+        };
+        let shots = if missile {
+            (1..=4u64).map(|s| jet(id, team, year, s)).find(|&n| n > 0).unwrap_or(0)
+        } else {
+            helo(id, team, year)
+        };
+        eprintln!("{id} {year} ({}): {shots} shots", if missile { "jet pass" } else { "helicopters" });
+        if shots == 0 {
+            silent.push(format!("{id} {year}"));
+        }
+    }
+    assert!(silent.is_empty(), "{silent:?}");
+}

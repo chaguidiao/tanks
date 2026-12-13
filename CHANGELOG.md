@@ -35,6 +35,10 @@ decisions); open work is in `docs/TODO.md`.
   (China), MI-24P and MI-28N, with the HOT, HOT 2, HOT 3, PARS 3 LR, HJ-8E, HJ-10 and UMTAS
   missiles. A national side in a quick battle with AIR SUPPORT now calls in its own nation's
   helicopters. DESIGN.md §14 #98.
+- National air defence: GEPARD, ROLAND (Marder and AMX-30), TRACKED RAPIER, STORMER HVM, TYPE 87,
+  K30 BIHO, PGZ-95, SIDAM 25, AVENGER and TOR-M1, and national missile teams (Mistral, Blowpipe,
+  Javelin, Starstreak, RBS 70, HN-5, QW-1/2, Anza, Misagh, Grom, Piorun, Type 91, Chiron). A
+  national side facing enemy aircraft now brings its own nation's air defence. DESIGN.md §14 #99.
 
 ## 0.5.0 (2026-12-09)
 

@@ -1,0 +1,18 @@
+// 35 x 228 mm armour-piercing discarding-sabot round of the Oerlikon KDA (Gepard 20 APDS rounds per
+// gun, Wikipedia, Flakpanzer Gepard (read December 2026); Type 87 1,385 m/s, Wikipedia, Type 87
+// self-propelled anti-aircraft gun (read December 2026)). Penetration an estimate below the later
+// APFSDS.
+(
+    id: "apds_35_kda",
+    name: "APDS 35 MM (KDA)",
+    mirrors: "35 x 228 mm APDS-T (Oerlikon KDA)",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1970),
+    muzzle_velocity_mps: (value: 1385.0, source: "Wikipedia, Type 87 self-propelled anti-aircraft gun (read December 2026): 1,385 m/s (APDS)", confidence: low),
+    velocity_loss_mps_per_km: (value: 70.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 90.0, source: "estimate", confidence: estimate, notes: "Tungsten-core sabot of the 1970s, below the 35 mm APFSDS row's 131 mm; scaled by (v/v0)^2 with range."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 2500.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support],
+)

@@ -1,0 +1,62 @@
+// Korean man-portable air defence team with the KP-SAM Chiron on its tripod (ROK Army late 2005;
+// two-colour seeker; 7 km, 4 km altitude, Mach 2.5; two men with the tripod; development tests
+// claim a 90 % hit ratio, a 2021 report a 24 % firing failure rate). Wikipedia, KP-SAM Chiron (read
+// December 2026).
+(
+    id: "manpads_kr",
+    name: "AD TEAM (CHIRON)",
+    mirrors: "ROK Army KP-SAM Chiron team (tripod)",
+    in_service: (from: 2005),
+    men: 2,
+    weapons: [
+        (name: "RIFLES", count: 2,
+            rounds_per_burst: (value: 3.0, source: "as for the rifle squad", confidence: low),
+            burst_interval_s: (value: 10.0, source: "as for the rifle squad", confidence: low),
+            max_range_m: (value: 500.0, source: "FM 3-22.9 (2008)", confidence: medium),
+            dispersion_mrad: (value: 6.0, source: "as for the rifle squad", confidence: low),
+            bursts: 50),
+    ],
+    sensors: [
+        (name: "EYES", kind: optical, in_service: (from: 1900),
+            cycles_per_mrad: (value: 1.7, source: "estimate: visual acuity of about 1 arcminute per detail", confidence: estimate)),
+        (name: "BINOCULARS", kind: optical, in_service: (from: 1900),
+            field_of_view_deg: (value: 8.5, source: "open-source summaries (6x30 and 7x50 military binoculars, 2026): 7-8.5 deg", confidence: low),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate)),
+    ],
+    signature: (
+        moving: (
+            width_m: (value: 1.2, source: "estimate (plan M8B-AT-TEAMS §4: a smaller group than a squad)", confidence: estimate, notes: "Three men carrying the launcher and rounds."),
+            height_m: (value: 1.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.5, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.6, source: "estimate", confidence: estimate)),
+        halted: (
+            width_m: (value: 0.8, source: "estimate", confidence: estimate),
+            height_m: (value: 0.6, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.15, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.7, source: "estimate", confidence: estimate)),
+        dug_in: (
+            width_m: (value: 0.6, source: "estimate", confidence: estimate),
+            height_m: (value: 0.3, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.06, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.5, source: "estimate", confidence: estimate)),
+        in_building: (
+            width_m: (value: 0.6, source: "estimate as for a squad: a window", confidence: estimate),
+            height_m: (value: 0.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.1, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.5, source: "estimate", confidence: estimate)),
+    ),
+    dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
+    anti_air: [
+        (name: "KP-SAM CHIRON", in_service: (from: 2005), kind: missile,
+            min_range_m: (value: 500.0, source: "estimate", confidence: estimate),
+            max_range_m: (value: 7000.0, source: "Wikipedia, KP-SAM Chiron (read December 2026): 7 km", confidence: low),
+            max_alt_m: (value: 4000.0, source: "Wikipedia, KP-SAM Chiron (read December 2026): 4 km", confidence: low),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and make ready."),
+            hit_near: (value: 0.55, source: "estimate", confidence: estimate, notes: "Between the claimed hit ratio and the reported failure rate; estimate."),
+            speed_mps: (value: 850.0, source: "Wikipedia, KP-SAM Chiron (read December 2026): Mach 2.5 (851 m/s)", confidence: low),
+            guidance: infrared,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Blast-fragmentation or hit-to-kill warhead: beats any aircraft protection."),
+            setup_s: (value: 15.0, source: "estimate", confidence: estimate, notes: "Tripod launcher.")),
+    ],
+)

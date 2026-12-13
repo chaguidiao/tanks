@@ -36,6 +36,7 @@
     // ploughs and rollers on the leading tanks of the attack, sappers following).
     engineers: (template: "eng", kits: ["plough_r", "roller_r"],
         source: "FM 100-2-1 (1984) ch. 11; FM 100-2-3 (1991) ch. 4"),
-    air_defence: ["tunguska", "zsu23_4", "manpads_r"],
+    // National air defence (TODO NAT14): the ZSU-23-4, then HN-5 and Misagh teams (1987).
+    air_defence: ["manpads_ir", "zsu23_4"],
     mines: ["at_full_width", "at_pressure"],
 )

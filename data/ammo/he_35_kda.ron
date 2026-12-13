@@ -1,0 +1,21 @@
+// 35 x 228 mm high-explosive incendiary round of the Oerlikon KDA twin guns on the Gepard and the
+// Type 87 (proximity or impact fuze; the air burst against aircraft is in the air defence row).
+// Wikipedia, Flakpanzer Gepard (read December 2026): 1,440 m/s muzzle velocity quoted for the gun,
+// 320 AA rounds per gun; Wikipedia, Type 87 self-propelled anti-aircraft gun (read December 2026):
+// 1,175 m/s HEI.
+(
+    id: "he_35_kda",
+    name: "HEI 35 MM (KDA)",
+    mirrors: "35 x 228 mm HEI-T (Oerlikon KDA)",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1970),
+    muzzle_velocity_mps: (value: 1175.0, source: "Wikipedia, Type 87 self-propelled anti-aircraft gun (read December 2026): 1,175 m/s (HEI/SAPHEI)", confidence: low),
+    velocity_loss_mps_per_km: (value: 90.0, source: "estimate", confidence: estimate, notes: "As the 35 mm HE row."),
+    flat_penetration_mm: (value: 15.0, source: "estimate", confidence: estimate, notes: "Defeats only thin armour."),
+    dispersion_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Burst dispersion folded into one sampled error."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate, notes: "Against ground targets."),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 5.0, source: "estimate", confidence: estimate, notes: "As the 35 mm HE row."),
+    charge_kg: (value: 0.1, source: "estimate", confidence: estimate),
+)

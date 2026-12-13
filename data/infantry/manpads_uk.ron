@@ -1,0 +1,86 @@
+// British man-portable air defence team: Blowpipe (1975-1985, radio command flown by thumbstick;
+// Falklands about two kills from some 95 firings), Javelin (1984, SACLOS: no infrared seeker for
+// flares to decoy), Starstreak (laser beam riding; shoulder and lightweight launchers in use from
+// 2000). Wikipedia, Blowpipe (missile) (read December 2026); Wikipedia, Javelin (surface-to-air
+// missile) (read December 2026); Wikipedia, Starstreak (read December 2026). The Stormer HVM
+// vehicle is preferred from 1997.
+(
+    id: "manpads_uk",
+    name: "AD TEAM (UK)",
+    mirrors: "British Army Blowpipe / Javelin / Starstreak detachment",
+    in_service: (from: 1975),
+    men: 2,
+    weapons: [
+        (name: "RIFLES", count: 2,
+            rounds_per_burst: (value: 3.0, source: "as for the rifle squad", confidence: low),
+            burst_interval_s: (value: 10.0, source: "as for the rifle squad", confidence: low),
+            max_range_m: (value: 500.0, source: "FM 3-22.9 (2008)", confidence: medium),
+            dispersion_mrad: (value: 6.0, source: "as for the rifle squad", confidence: low),
+            bursts: 50),
+    ],
+    sensors: [
+        (name: "EYES", kind: optical, in_service: (from: 1900),
+            cycles_per_mrad: (value: 1.7, source: "estimate: visual acuity of about 1 arcminute per detail", confidence: estimate)),
+        (name: "BINOCULARS", kind: optical, in_service: (from: 1900),
+            field_of_view_deg: (value: 8.5, source: "open-source summaries (6x30 and 7x50 military binoculars, 2026): 7-8.5 deg", confidence: low),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate)),
+    ],
+    signature: (
+        moving: (
+            width_m: (value: 1.2, source: "estimate (plan M8B-AT-TEAMS §4: a smaller group than a squad)", confidence: estimate, notes: "Three men carrying the launcher and rounds."),
+            height_m: (value: 1.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.5, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.6, source: "estimate", confidence: estimate)),
+        halted: (
+            width_m: (value: 0.8, source: "estimate", confidence: estimate),
+            height_m: (value: 0.6, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.15, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.7, source: "estimate", confidence: estimate)),
+        dug_in: (
+            width_m: (value: 0.6, source: "estimate", confidence: estimate),
+            height_m: (value: 0.3, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.06, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.5, source: "estimate", confidence: estimate)),
+        in_building: (
+            width_m: (value: 0.6, source: "estimate as for a squad: a window", confidence: estimate),
+            height_m: (value: 0.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.1, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.5, source: "estimate", confidence: estimate)),
+    ),
+    dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
+    anti_air: [
+        (name: "BLOWPIPE", in_service: (from: 1975, to: 1983), kind: missile,
+            min_range_m: (value: 500.0, source: "Wikipedia, Blowpipe (missile) (read December 2026): 0.5 km", confidence: low),
+            max_range_m: (value: 3500.0, source: "Wikipedia, Blowpipe (missile) (read December 2026): 3.5 km effective", confidence: low),
+            max_alt_m: (value: 2000.0, source: "estimate", confidence: estimate),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and make ready."),
+            hit_near: (value: 0.15, source: "estimate", confidence: estimate, notes: "Manual command guidance proved poor in the Falklands (Wikipedia, Blowpipe (missile) (read December 2026))."),
+            speed_mps: (value: 500.0, source: "Wikipedia, Blowpipe (missile) (read December 2026): Mach 1.5", confidence: low),
+            guidance: command,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Blast-fragmentation or hit-to-kill warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "As the Stinger team: gripstock, IFF and seeker ready.")),
+        (name: "JAVELIN", in_service: (from: 1984, to: 1999), kind: missile,
+            min_range_m: (value: 300.0, source: "Wikipedia, Javelin (surface-to-air missile) (read December 2026): 300 m", confidence: low),
+            max_range_m: (value: 4500.0, source: "Wikipedia, Javelin (surface-to-air missile) (read December 2026): 4,500 m against jets (5,500 m against helicopters)", confidence: low),
+            max_alt_m: (value: 3000.0, source: "estimate", confidence: estimate),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and make ready."),
+            hit_near: (value: 0.35, source: "estimate", confidence: estimate, notes: "SACLOS: a big step from Blowpipe, below the infrared homers."),
+            speed_mps: (value: 580.0, source: "Wikipedia, Javelin (surface-to-air missile) (read December 2026): Mach 1.7+", confidence: low),
+            guidance: command,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Blast-fragmentation or hit-to-kill warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "As the Stinger team: gripstock, IFF and seeker ready.")),
+        (name: "STARSTREAK", in_service: (from: 2000), kind: missile,
+            min_range_m: (value: 300.0, source: "Wikipedia, Starstreak (read December 2026): 0.3 km", confidence: low),
+            max_range_m: (value: 7000.0, source: "Wikipedia, Starstreak (read December 2026): 7 km", confidence: low),
+            max_alt_m: (value: 7000.0, source: "Wikipedia, Starstreak (read December 2026): ceiling 7 km", confidence: low),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and make ready."),
+            hit_near: (value: 0.6, source: "estimate", confidence: estimate, notes: "Three darts riding the laser; no flare decoy."),
+            speed_mps: (value: 1000.0, source: "Wikipedia, Starstreak (read December 2026): over Mach 3", confidence: low),
+            guidance: command,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Blast-fragmentation or hit-to-kill warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "As the Stinger team: gripstock, IFF and seeker ready.")),
+    ],
+)

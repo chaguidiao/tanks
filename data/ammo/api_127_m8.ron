@@ -1,0 +1,17 @@
+// 12.7 x 99 mm (.50 BMG) armour-piercing incendiary round (M8 class) of the M2 and M3P machine guns:
+// the Avenger's gun.
+(
+    id: "api_127_m8",
+    name: "API .50 CAL",
+    mirrors: "12.7x99 mm M8 API",
+    kind: apds,
+    stow: autocannon,
+    in_service: (from: 1945),
+    muzzle_velocity_mps: (value: 880.0, source: "open-source summaries of the .50 BMG M8 (about 880-890 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 200.0, source: "estimate", confidence: estimate, notes: "As the 12.7 mm B-32 row."),
+    flat_penetration_mm: (value: 20.0, source: "estimate", confidence: estimate, notes: "About as the 12.7x108 mm B-32 row."),
+    dispersion_mrad: (value: 3.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 1500.0, source: "estimate", confidence: estimate),
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate, notes: "One 'round' is a short burst."),
+    preferred_vs: [recon, support, aircraft],
+)

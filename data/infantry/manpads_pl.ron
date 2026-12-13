@@ -1,0 +1,72 @@
+// Polish man-portable air defence team: Grom (by 1995, cooled infrared seeker; Polish press report
+// 9 hits from 12 fired in Georgia 2008, unverified) and Piorun (deliveries 2019). Wikipedia, PZR
+// Grom (read December 2026); Wikipedia, Piorun (missile) (read December 2026).
+(
+    id: "manpads_pl",
+    name: "AD TEAM (GROM)",
+    mirrors: "Polish Army Grom / Piorun team",
+    in_service: (from: 1995),
+    men: 2,
+    weapons: [
+        (name: "RIFLES", count: 2,
+            rounds_per_burst: (value: 3.0, source: "as for the rifle squad", confidence: low),
+            burst_interval_s: (value: 10.0, source: "as for the rifle squad", confidence: low),
+            max_range_m: (value: 500.0, source: "FM 3-22.9 (2008)", confidence: medium),
+            dispersion_mrad: (value: 6.0, source: "as for the rifle squad", confidence: low),
+            bursts: 50),
+    ],
+    sensors: [
+        (name: "EYES", kind: optical, in_service: (from: 1900),
+            cycles_per_mrad: (value: 1.7, source: "estimate: visual acuity of about 1 arcminute per detail", confidence: estimate)),
+        (name: "BINOCULARS", kind: optical, in_service: (from: 1900),
+            field_of_view_deg: (value: 8.5, source: "open-source summaries (6x30 and 7x50 military binoculars, 2026): 7-8.5 deg", confidence: low),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate)),
+    ],
+    signature: (
+        moving: (
+            width_m: (value: 1.2, source: "estimate (plan M8B-AT-TEAMS §4: a smaller group than a squad)", confidence: estimate, notes: "Three men carrying the launcher and rounds."),
+            height_m: (value: 1.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.5, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.6, source: "estimate", confidence: estimate)),
+        halted: (
+            width_m: (value: 0.8, source: "estimate", confidence: estimate),
+            height_m: (value: 0.6, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.15, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.7, source: "estimate", confidence: estimate)),
+        dug_in: (
+            width_m: (value: 0.6, source: "estimate", confidence: estimate),
+            height_m: (value: 0.3, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.06, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 0.5, source: "estimate", confidence: estimate)),
+        in_building: (
+            width_m: (value: 0.6, source: "estimate as for a squad: a window", confidence: estimate),
+            height_m: (value: 0.8, source: "estimate", confidence: estimate),
+            man_area_m2: (value: 0.1, source: "estimate as for a squad", confidence: estimate),
+            eye_height_m: (value: 1.5, source: "estimate", confidence: estimate)),
+    ),
+    dig_in_s: (value: 1200.0, source: "estimate as for a squad", confidence: estimate),
+    anti_air: [
+        (name: "GROM", in_service: (from: 1995, to: 2018), kind: missile,
+            min_range_m: (value: 500.0, source: "estimate", confidence: estimate),
+            max_range_m: (value: 5500.0, source: "Wikipedia, PZR Grom (read December 2026): 5.5 km", confidence: low),
+            max_alt_m: (value: 3500.0, source: "Wikipedia, PZR Grom (read December 2026): 3.5 km", confidence: low),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and make ready."),
+            hit_near: (value: 0.5, source: "estimate", confidence: estimate, notes: "Igla class; the Georgian claims are unverified."),
+            speed_mps: (value: 650.0, source: "Wikipedia, PZR Grom (read December 2026): 650 m/s", confidence: low),
+            guidance: infrared,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Blast-fragmentation or hit-to-kill warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "As the Stinger team: gripstock, IFF and seeker ready.")),
+        (name: "PIORUN", in_service: (from: 2019), kind: missile,
+            min_range_m: (value: 400.0, source: "Wikipedia, Piorun (missile) (read December 2026): 400 m", confidence: low),
+            max_range_m: (value: 6500.0, source: "Wikipedia, Piorun (missile) (read December 2026): 6.5 km", confidence: low),
+            max_alt_m: (value: 4000.0, source: "Wikipedia, Piorun (missile) (read December 2026): 4 km", confidence: low),
+            rounds: 2,
+            interval_s: (value: 25.0, source: "estimate", confidence: estimate, notes: "Reload a fresh missile tube and make ready."),
+            hit_near: (value: 0.6, source: "estimate", confidence: estimate),
+            speed_mps: (value: 660.0, source: "Wikipedia, Piorun (missile) (read December 2026): 660 m/s", confidence: low),
+            guidance: infrared,
+            penetration_mm: (value: 150.0, source: "estimate", confidence: estimate, notes: "Blast-fragmentation or hit-to-kill warhead: beats any aircraft protection."),
+            setup_s: (value: 10.0, source: "estimate", confidence: estimate, notes: "As the Stinger team: gripstock, IFF and seeker ready.")),
+    ],
+)
