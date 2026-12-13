@@ -29,7 +29,8 @@
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
-    aircraft: ["ah64d", "ah64a", "ah1f", "a10c", "a10a"],
+    // National attack helicopters (TODO NAT13): Army Air Corps: the Lynx TOW (1981), the Apache AH1 (2005-2024); the AH-64D row stands in for the AH-64E after 2024. Fixed wing: the base pack's until TODO NAT16.
+    aircraft: ["apache_ah1", "lynx_ah7", "ah64d", "a10c", "a10a"],
     air_defence: ["m163", "manpads_b"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.
     radars: ["tpq36", "tpq37"],

@@ -28,6 +28,14 @@ decisions); open work is in `docs/TODO.md`.
   packs: RUSSIAN, KOREAN, JAPANESE, SWEDISH, ITALIAN, POLISH, UKRAINIAN and INDIAN ARMY.
   DESIGN.md §14 #97.
 
+### National air support and air defence
+- National attack helicopters: PAH-1 and TIGER UHT (Germany), GAZELLE HOT and TIGER HAD
+  (France), LYNX AH.7 and APACHE AH1 (UK), A129 MANGUSTA (Italy), T129 ATAK and AH-1W (Turkey),
+  AH-1J (Iran), AH-1S (Japan, Korea, Pakistan, Turkey, Israel), HKP 9A (Sweden), Z-9W and Z-10
+  (China), MI-24P and MI-28N, with the HOT, HOT 2, HOT 3, PARS 3 LR, HJ-8E, HJ-10 and UMTAS
+  missiles. A national side in a quick battle with AIR SUPPORT now calls in its own nation's
+  helicopters. DESIGN.md §14 #98.
+
 ## 0.5.0 (2026-12-09)
 
 The first major release after 0.1.3. It covers the M8 capability phases (engineers,

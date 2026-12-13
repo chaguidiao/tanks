@@ -1,0 +1,19 @@
+// Wire-guided SACLOS anti-tank missile mirroring the first HOT (fielded 1978) of the PAH-1 and the
+// Gazelle. Wikipedia, HOT (missile) (read December 2026): 5 kg HEAT, 75-4,000 m, 240 m/s maximum,
+// 17.3 s to maximum range.
+(
+    id: "atgm_hot",
+    name: "HOT",
+    mirrors: "Euromissile HOT (HOT 1)",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1978, to: 1984),
+    muzzle_velocity_mps: (value: 231.0, source: "Wikipedia, HOT (missile) (read December 2026): average speed 231 m/s (17.3 s to 4 km)", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 800.0, source: "Wikipedia, HOT (missile) (read December 2026): 800 mm (estimate in the article's variants table)", confidence: low, notes: "Single shaped charge."),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "SACLOS wire guidance, as the TOW and MILAN."),
+    reload_s: (value: 12.0, source: "estimate", confidence: estimate, notes: "Next missile from the pod; the gunner keeps the sight on target to impact."),
+    min_range_m: (value: 75.0, source: "Wikipedia, HOT (missile) (read December 2026): 75 m", confidence: low),
+    max_range_m: (value: 4000.0, source: "Wikipedia, HOT (missile) (read December 2026): 4,000 m", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

@@ -1,0 +1,19 @@
+// HOT 3 (in service 1998): 6.48 kg tandem warhead built to defeat reactive armour. Wikipedia, HOT
+// (missile) (read December 2026).
+(
+    id: "atgm_hot3",
+    name: "HOT 3",
+    mirrors: "Euromissile HOT 3",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 1998),
+    muzzle_velocity_mps: (value: 231.0, source: "Wikipedia, HOT (missile) (read December 2026): average speed 231 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 1250.0, source: "Wikipedia, HOT (missile) (read December 2026): 1,250 mm (estimate in the article's variants table)", confidence: low),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "SACLOS wire guidance, as the TOW and MILAN."),
+    reload_s: (value: 12.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 75.0, source: "Wikipedia, HOT (missile) (read December 2026): 75 m", confidence: low),
+    max_range_m: (value: 4300.0, source: "Wikipedia, HOT (missile) (read December 2026): 4,300 m", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

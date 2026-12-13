@@ -1,0 +1,61 @@
+// Chinese Army attack helicopter mirroring the Z-10: 23 mm cannon, up to 16 anti-tank missiles
+// (eight a usual load here), nose FLIR, TV and laser designator. Wikipedia, Changhe Z-10 (read
+// December 2026): entered Army Aviation service 2009; 230 km/h cruise; 38 mm armoured glass; rotor
+// blades proof against 12.7 mm; flares and chaff. Before the HJ-10 (2011) the load is the HJ-8E
+// (estimate).
+(
+    id: "z10",
+    name: "Z-10",
+    mirrors: "CAIC (Changhe) Z-10 (PLA Army Aviation)",
+    in_service: (from: 2009),
+    kind: helicopter,
+    length_m: (value: 14.2, source: "Wikipedia, Changhe Z-10 (read December 2026): 14.2 m (figure from the article's specification table, read in summary only)", confidence: low),
+    span_m: (value: 13.0, source: "Wikipedia, Changhe Z-10 (read December 2026): rotor 13 m (figure from the article's specification table, read in summary only)", confidence: low),
+    height_m: (value: 3.85, source: "Wikipedia, Changhe Z-10 (read December 2026): 3.85 m (figure from the article's specification table, read in summary only)", confidence: low),
+    fuselage_width_m: (value: 1.0, source: "estimate", confidence: estimate, notes: "Slim stepped-tandem fuselage."),
+    sight_height_m: (value: 1.8, source: "estimate", confidence: estimate, notes: "WXG1006 nose sight."),
+    crew: 2,
+    sensors: [
+        (name: "WXG1006 TV", kind: optical, in_service: (from: 2009),
+            field_of_view_deg: (value: 3.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 8.0, source: "estimate", confidence: estimate)),
+        (name: "WXG1006 FLIR", kind: thermal, in_service: (from: 2009),
+            field_of_view_deg: (value: 8.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 4.5, source: "estimate", confidence: estimate)),
+        (name: "CREW (CANOPY)", kind: optical, in_service: (from: 2009),
+            cycles_per_mrad: (value: 1.5, source: "estimate", confidence: estimate)),
+    ],
+    fire_control: (
+        laser_rangefinder: true,
+        laser_range_error_m: (value: 10.0, source: "estimate", confidence: estimate),
+        estimated_range_error_fraction: (value: 0.1, source: "estimate", confidence: estimate),
+        ballistic_error_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Flexible gun on a hovering or flying aircraft."),
+        aim_error_mrad: (value: 0.3, source: "estimate", confidence: estimate, notes: "Stabilised sight on a hovering aircraft."),
+        moving_error_mrad: (value: 2.0, source: "estimate", confidence: estimate),
+        lead_error_fraction: (value: 0.3, source: "estimate", confidence: estimate),
+        lay_time_s: (value: 3.0, source: "estimate", confidence: estimate, notes: "Slew the sight onto a new target."),
+        lase_time_s: (value: 1.0, source: "estimate", confidence: estimate),
+    ),
+    gun: "23 MM / HJ-10",
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate),
+    turret_traverse_rad_s: (value: 1.2, source: "estimate", confidence: estimate),
+    max_engagement_range_m: (value: 10000.0, source: "Wikipedia, HJ-10 (read December 2026): 10 km", confidence: low),
+    loads: [
+        (name: "ANTI-ARMOUR", in_service: (from: 2011), items: [(ammo: "atgm_hj10", count: 8), (ammo: "he_23", count: 20)]),
+        (name: "ANTI-ARMOUR", in_service: (from: 2009, to: 2010), items: [(ammo: "atgm_hj8e", count: 8), (ammo: "he_23", count: 20)]),
+    ],
+    protection_mm: (value: 14.0, source: "Wikipedia, Changhe Z-10 (read December 2026): 38 mm armoured glass, rotor blades proof against 12.7 mm", confidence: low, notes: "As the Mi-24V row: proof against heavy machine guns, not 23 mm."),
+    flight: (
+        cruise_mps: (value: 64.0, source: "Wikipedia, Changhe Z-10 (read December 2026): cruise 230 km/h", confidence: low),
+        attack_mps: (value: 20.0, source: "estimate", confidence: estimate, notes: "Nap-of-the-earth speed among cover (FM 1-112 terrain flight)."),
+        clearance_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "FM 3-04 terrain flight: nap of the earth as low as cover allows."),
+        climb_mps: (value: 5.0, source: "estimate", confidence: estimate),
+        turn_rate_rad_s: (value: 0.5, source: "estimate", confidence: estimate),
+        playtime_s: (value: 2400.0, source: "estimate", confidence: estimate, notes: "Range 800 km (Wikipedia, Changhe Z-10 (read December 2026))."),
+        turnaround_s: (value: 2400.0, source: "estimate", confidence: estimate, notes: "Fly to the FARP, rearm and refuel, fly back."),
+        response_s: (value: 900.0, source: "estimate", confidence: estimate, notes: "From a holding area or alert: about 15 min."),
+        masked_hover_m: (value: 4.0, source: "estimate", confidence: estimate, notes: "Behind the mask with the rotor below the crest."),
+        unmask_m: (value: 25.0, source: "estimate", confidence: estimate, notes: "High enough for the sight to see over a crest a few metres above the hover point."),
+    ),
+    flares: (in_service: (from: 2009), factor: (value: 0.35, source: "estimate", confidence: estimate, notes: "YH-96 warning suite with 6 x 4 dispensers (Wikipedia, Changhe Z-10 (read December 2026)).")),
+)

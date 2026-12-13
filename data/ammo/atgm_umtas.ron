@@ -1,0 +1,21 @@
+// UMTAS: imaging-infrared fire-and-forget (and fire-and-update) missile of the T129 ATAK.
+// Wikipedia, UMTAS (read December 2026): production from 2017, tandem HEAT, 500-8,000 m, 37.5 kg.
+// No penetration or speed in the article.
+(
+    id: "atgm_umtas",
+    name: "UMTAS",
+    mirrors: "Roketsan UMTAS",
+    kind: heat,
+    guided: true,
+    fire_and_forget: true,
+    tandem: true,
+    in_service: (from: 2017),
+    muzzle_velocity_mps: (value: 250.0, source: "estimate", confidence: estimate, notes: "No speed in the article; as the PARS 3 LR row."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 1000.0, source: "estimate", confidence: estimate, notes: "Tandem warhead of a 37.5 kg missile, the class of the Hellfire L and PARS 3 LR; no figure published."),
+    dispersion_mrad: (value: 0.25, source: "estimate", confidence: estimate),
+    reload_s: (value: 6.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 500.0, source: "Wikipedia, UMTAS (read December 2026): 500 m", confidence: low),
+    max_range_m: (value: 8000.0, source: "Wikipedia, UMTAS (read December 2026): 8,000 m", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

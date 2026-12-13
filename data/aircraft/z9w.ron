@@ -1,0 +1,58 @@
+// Chinese armed helicopter mirroring the Z-9W with HJ-8 missiles: gyro-stabilised roof-mounted
+// sight, night sight under the nose. Wikipedia, Harbin Z-9 (read December 2026): Z-9W introduced
+// 2005; HJ-8 named for the Z-9WA and the Z-9B pylons. Dimensions are the Z-9B's; the load is four
+// missiles (estimate).
+(
+    id: "z9w",
+    name: "Z-9W",
+    mirrors: "Harbin Z-9W / Z-9WA armed helicopter (PLA)",
+    in_service: (from: 2005),
+    kind: helicopter,
+    length_m: (value: 12.11, source: "Wikipedia, Harbin Z-9 (read December 2026): 12.11 m (Z-9B)", confidence: low),
+    span_m: (value: 11.94, source: "Wikipedia, Harbin Z-9 (read December 2026): rotor 11.94 m (Z-9B)", confidence: low),
+    height_m: (value: 4.01, source: "Wikipedia, Harbin Z-9 (read December 2026): 4.01 m (Z-9B)", confidence: low),
+    fuselage_width_m: (value: 1.8, source: "estimate", confidence: estimate, notes: "Utility cabin."),
+    sight_height_m: (value: 3.0, source: "estimate", confidence: estimate, notes: "Roof-mounted sight."),
+    crew: 2,
+    sensors: [
+        (name: "ROOF SIGHT", kind: optical, in_service: (from: 2005),
+            field_of_view_deg: (value: 4.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 6.0, source: "estimate", confidence: estimate)),
+        (name: "NIGHT SIGHT", kind: thermal, in_service: (from: 2005),
+            field_of_view_deg: (value: 10.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 3.0, source: "estimate", confidence: estimate, notes: "Low-light TV and infrared unit; estimate.")),
+        (name: "CREW (CANOPY)", kind: optical, in_service: (from: 2005),
+            cycles_per_mrad: (value: 1.5, source: "estimate", confidence: estimate)),
+    ],
+    fire_control: (
+        laser_rangefinder: true,
+        laser_range_error_m: (value: 10.0, source: "estimate", confidence: estimate),
+        estimated_range_error_fraction: (value: 0.1, source: "estimate", confidence: estimate),
+        ballistic_error_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Flexible gun on a hovering or flying aircraft."),
+        aim_error_mrad: (value: 0.35, source: "estimate", confidence: estimate, notes: "Stabilised sight on a hovering aircraft."),
+        moving_error_mrad: (value: 2.0, source: "estimate", confidence: estimate),
+        lead_error_fraction: (value: 0.3, source: "estimate", confidence: estimate),
+        lay_time_s: (value: 3.0, source: "estimate", confidence: estimate, notes: "Slew the sight onto a new target."),
+        lase_time_s: (value: 1.0, source: "estimate", confidence: estimate),
+    ),
+    gun: "HJ-8E",
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate),
+    turret_traverse_rad_s: (value: 1.2, source: "estimate", confidence: estimate),
+    max_engagement_range_m: (value: 4000.0, source: "Wikipedia, HJ-8 (read December 2026): up to 4 km", confidence: low),
+    loads: [
+        (name: "ANTI-ARMOUR", in_service: (from: 2005), items: [(ammo: "atgm_hj8e", count: 4)]),
+    ],
+    protection_mm: (value: 4.0, source: "estimate", confidence: estimate, notes: "Utility helicopter."),
+    flight: (
+        cruise_mps: (value: 72.0, source: "Wikipedia, Harbin Z-9 (read December 2026): cruise 260 km/h (Z-9B)", confidence: low),
+        attack_mps: (value: 20.0, source: "estimate", confidence: estimate, notes: "Nap-of-the-earth speed among cover (FM 1-112 terrain flight)."),
+        clearance_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "FM 3-04 terrain flight: nap of the earth as low as cover allows."),
+        climb_mps: (value: 4.0, source: "estimate", confidence: estimate),
+        turn_rate_rad_s: (value: 0.5, source: "estimate", confidence: estimate),
+        playtime_s: (value: 3000.0, source: "estimate", confidence: estimate, notes: "Endurance 5 h (Z-9B)."),
+        turnaround_s: (value: 2400.0, source: "estimate", confidence: estimate, notes: "Fly to the FARP, rearm and refuel, fly back."),
+        response_s: (value: 900.0, source: "estimate", confidence: estimate, notes: "From a holding area or alert: about 15 min."),
+        masked_hover_m: (value: 4.0, source: "estimate", confidence: estimate),
+        unmask_m: (value: 22.0, source: "estimate", confidence: estimate),
+    ),
+)

@@ -1,0 +1,22 @@
+// PARS 3 LR: infrared fire-and-forget missile of the Tiger UHT, targets found with the mast sight
+// (deliveries from 2012). Wikipedia, PARS 3 LR (read December 2026): 9 kg tandem HEAT, over 1,000
+// mm behind ERA, up to 8 km, 1,044 km/h maximum. Its top-attack mode is not modelled (direct
+// attack).
+(
+    id: "atgm_pars3",
+    name: "PARS 3 LR",
+    mirrors: "PARS 3 LR (Trigat-LR)",
+    kind: heat,
+    guided: true,
+    fire_and_forget: true,
+    tandem: true,
+    in_service: (from: 2012),
+    muzzle_velocity_mps: (value: 250.0, source: "estimate", confidence: estimate, notes: "Mean below the 290 m/s maximum (Wikipedia, PARS 3 LR (read December 2026)); no average given."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 1000.0, source: "Wikipedia, PARS 3 LR (read December 2026): 1,000+ mm RHA after ERA", confidence: low),
+    dispersion_mrad: (value: 0.25, source: "estimate", confidence: estimate, notes: "Imaging infrared seeker, as the Hellfire L row."),
+    reload_s: (value: 6.0, source: "estimate", confidence: estimate, notes: "Rapid ripple fire of a fire-and-forget missile."),
+    min_range_m: (value: 1000.0, source: "estimate", confidence: estimate, notes: "No minimum range given; as the Vikhr row."),
+    max_range_m: (value: 8000.0, source: "Wikipedia, PARS 3 LR (read December 2026): up to 8 km", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

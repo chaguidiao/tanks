@@ -1,4 +1,4 @@
-# National vehicles: research notes (TODO NAT9-NAT11)
+# National vehicles: research notes (TODO NAT9-NAT15)
 
 Figures as the Wikipedia articles gave them when read on 2026-12-09 (English Wikipedia; the
 long articles were read verbatim for roughly the first 40,000 characters and as extracts after
@@ -109,3 +109,18 @@ that, marked [extract]). Only what an article states is listed; everything else 
 - 105 mm notes: Scorpion 90 Cockerill rounds are not used (Scorpion has the 76 mm).
 - Puma (*Puma (German infantry fighting vehicle)*): 31.4 t (level A), 43.0 t (level C); 7.4 × 3.7 × 3.1 m (turret roof); MT 892 800 kW; 70 km/h; fuel 900 L; range 600 km; 3 + 6; MK 30-2/ABM 30 mm, 200 rounds/min, 400 rounds (200 ready), APFSDS-T and KETF air burst; S1: Spike-LR (MELLS), 2 missiles; coax MG4 5.56 mm, 2,000 rounds; 8 smoke grenades; MUSS soft kill [extract]; stabilised PERI commander's sight with thermal [extract]; front above STANAG 4569 level 6, 14.5 mm all round; in service 24 June 2015.
 - RARDEN (*RARDEN*): 30 × 170 mm; 90 rounds/min; 3-round clips; APDS 1,175 m/s; APSE and HEI 1,070 m/s; 2,000 m. Mauser MK 30: no English article.
+
+## Batch D — national attack helicopters (NAT13)
+
+Wikipedia articles read 2026-12-13 (figures marked "summary" came from the reader's summary of the specification tables and are `low` or `estimate` in the data):
+- Bo 105 PAH-1 (*MBB Bo 105*): 212 delivered 1979-1984; up to six HOT; no night combat capability (the Phase 2 roof thermal sight for HOT 2 was cancelled 1993); retired as the Tiger arrived. Hkp 9A: 21 Bo 105CB3 with four HeliTOW, anti-tank role 1987-1998 (summary). Bo 105CB rotor 9.84 m, 242 km/h (summary).
+- Tiger (*Eurocopter Tiger*): introduced 2003; fuselage armoured against small arms and 23 mm; flares, chaff, MILDS; 13 m rotor. UHT: mast-mounted Osiris (TV, thermal, laser), PARS 3 LR or HOT 3, 2 x 4; first firing in German service 4 May 2013. HAD: roof-mounted Strix, GIAT 30 with up to 450 rounds, HOT 3, Hellfire (France), Spike-ER (Spain); deliveries from 2007; 13.85 m, 3.84 m, cruise 271 km/h, endurance 2.5 h (summary).
+- Gazelle (*Aérospatiale Gazelle*): SA 342M with four HOT and the APX M397 sight; Viviane thermal on later aircraft; entry year not given (1980 estimate).
+- Lynx (*Westland Lynx*): AH.1 in AAC service 1979, eight TOW (from 1981, summary), three-man crew with a door gunner, retired 2018; dimensions are the Super Lynx table's (summary).
+- Apache AH1 (*AgustaWestland Apache*): first regiment operational May 2005, retired 25 March 2024; CRV7 rockets in place of Hydra (not modelled); HIDAS.
+- A129 (*Agusta A129 Mangusta*): deliveries 1990; TOW the main anti-tank weapon; CBT adds the M197 20 mm turret (gun load from 2003 is an estimate); blades withstand 23 mm; 12.28 m, rotor 11.9 m, cruise 229 km/h (summary).
+- T129 (*TAI/AgustaWestland T129 ATAK*): first nine T129A inducted May 2014 without guided missiles; T129B up to eight UMTAS; 20 mm with 500 rounds; ASELFLIR-300T; 14.54 m, rotor 11.9 m (summary).
+- AH-1W (*Bell AH-1 SuperCobra*): Turkey bought ten in the early 1990s, transferred to the Navy April 2022 (summary). AH-1J International: 202 bought by Iran in 1971, 62 TOW-capable.
+- Z-10 (*Changhe Z-10*): Army Aviation service 2009; 290 km/h maximum, 230 km/h cruise; 800 km range; 23 mm cannon; up to 16 anti-tank missiles; 38 mm armoured glass, blades proof against 12.7 mm; 6 x 4 dispensers. Z-9W (*Harbin Z-9*): introduced 2005; roof-mounted sight; HJ-8 named for the Z-9WA and Z-9B pylons; Z-9B 12.11 m, rotor 11.94 m, cruise 260 km/h, 5 h.
+- Mi-28N (*Mil Mi-28*): accepted October 2009; 2A42 30 mm; up to 16 Ataka, eight "a more normal load"; 40 S-8; cabin withstands 12.7 mm AP and 20 mm fragments; radar above the rotor; 2 h (summary). Mi-24P (*Mil Mi-24*): fixed twin-barrel GSh-30K; Shturm in pairs; entry year not given (1981 estimate).
+- Missiles: HOT (*HOT (missile)*): first fielded 1978, HOT 2 1985, HOT 3 1998; 800 / 900 / 1,250 mm (the article's estimates); 75-4,000 m (HOT 3 4,300 m); 240 m/s maximum, 17.3 s to maximum range. PARS 3 LR: deliveries from 2012; fire and forget, IR; 9 kg tandem, 1,000+ mm behind ERA; up to 8 km; 1,044 km/h. HJ-8E (*HJ-8*): mid-1990s; 800-1,100 mm; up to 4 km; 220 m/s maximum. HJ-10 (*HJ-10*): certified 2011; fibre-optic man in the loop with TV/IIR seeker; tandem, 1,400 mm behind ERA; 3-10 km; cruise 150 m/s, attack 230-250 m/s. UMTAS: production 2017; IIR fire and forget; tandem; 500-8,000 m; 37.5 kg; no penetration or speed given. TOW-2A (1987, tandem, 900 mm behind ERA) was read but not added: changing the TOW-2 dates would move every Bradley.

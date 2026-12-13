@@ -472,6 +472,59 @@ fn national_packs_field_their_own_carriers() {
     }
 }
 
+/// TODO NAT13: with AIR SUPPORT on, a national pack's helicopter team flies its own nation's type
+/// for the year (a pack with none in service gets no helicopter), with a load for the year whose
+/// rounds are all in service; the battle validates.
+#[test]
+fn national_packs_fly_their_own_helicopters() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, year, helo) in [
+        ("german-army", 1990, Some("pah1")),
+        ("german-army", 2020, Some("tiger_uht")),
+        ("german-army", 1979, None),
+        ("french-army", 1990, Some("gazelle_hot")),
+        ("french-army", 2020, Some("tiger_had")),
+        ("british-army", 1990, Some("lynx_ah7")),
+        ("british-army", 2010, Some("apache_ah1")),
+        ("italian-army", 2000, Some("a129")),
+        ("turkish-army", 2000, Some("ah1w")),
+        ("turkish-army", 2018, Some("t129")),
+        ("japanese-army", 2010, Some("ah1s")),
+        ("swedish-army", 1990, Some("hkp9a")),
+        ("swedish-army", 2005, None),
+        ("chinese-army", 2007, Some("z9w")),
+        ("chinese-army", 2015, Some("z10")),
+        ("chinese-army", 1990, None),
+        ("iranian-army", 1990, Some("ah1j")),
+        ("russian-army", 2010, Some("mi28n")),
+        ("ukrainian-army", 1995, Some("mi24p")),
+    ] {
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
+        prm.enemy.doctrine = pack.into();
+        prm.enemy.air = true;
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack}: {e}"));
+        check(&s, &ds, baked);
+        let got = s.sides[1]
+            .air_support
+            .iter()
+            .filter_map(|a| ds.aircraft(&a.aircraft))
+            .find(|a| a.kind == sim_data::AirKind::Helicopter);
+        assert_eq!(got.map(|a| a.id.as_str()), helo, "{pack} {year}");
+        if let Some(a) = got {
+            let load = a.load_for(None, year).unwrap_or_else(|| panic!("{pack} {year}: no load"));
+            for l in &load.items {
+                assert!(
+                    ds.ammo(&l.ammo).unwrap().in_service.contains(year),
+                    "{pack} {year}: {} out of service",
+                    l.ammo
+                );
+            }
+        }
+    }
+}
+
 /// TODO V1: a platoon short of its losses takes the field with fewer vehicles.
 #[test]
 fn a_platoon_count_fields_that_many_vehicles() {

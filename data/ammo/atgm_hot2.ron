@@ -1,0 +1,18 @@
+// HOT 2 (1985): larger 150 mm warhead on the same motor and guidance. Wikipedia, HOT (missile)
+// (read December 2026).
+(
+    id: "atgm_hot2",
+    name: "HOT 2",
+    mirrors: "Euromissile HOT 2",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1985, to: 1997),
+    muzzle_velocity_mps: (value: 231.0, source: "Wikipedia, HOT (missile) (read December 2026): average speed 231 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 900.0, source: "Wikipedia, HOT (missile) (read December 2026): 900 mm (estimate in the article's variants table)", confidence: low, notes: "Single shaped charge."),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "SACLOS wire guidance, as the TOW and MILAN."),
+    reload_s: (value: 12.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 75.0, source: "Wikipedia, HOT (missile) (read December 2026): 75 m", confidence: low),
+    max_range_m: (value: 4000.0, source: "Wikipedia, HOT (missile) (read December 2026): 4,000 m", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

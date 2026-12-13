@@ -1,0 +1,20 @@
+// HJ-8E: wire-guided SACLOS missile, the helicopter and vehicle version of the mid-1990s
+// (Wikipedia, HJ-8 (read December 2026): in service mid-1990s, 800-1,100 mm at 0 degrees, 24.5 kg,
+// up to 4,000 m, 220 m/s maximum; it can defeat reactive armour).
+(
+    id: "atgm_hj8e",
+    name: "HJ-8E",
+    mirrors: "HJ-8E (Red Arrow 8E)",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 1995),
+    muzzle_velocity_mps: (value: 200.0, source: "estimate", confidence: estimate, notes: "Mean below the 220 m/s maximum (Wikipedia, HJ-8 (read December 2026))."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 950.0, source: "Wikipedia, HJ-8 (read December 2026): 800-1,100 mm RHA at 0 degrees; middle taken", confidence: low),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "SACLOS wire guidance, as the TOW and MILAN."),
+    reload_s: (value: 12.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 100.0, source: "estimate", confidence: estimate, notes: "The article's effective range starts at 0.1 km for the HJ-8."),
+    max_range_m: (value: 4000.0, source: "Wikipedia, HJ-8 (read December 2026): up to 4,000 m", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

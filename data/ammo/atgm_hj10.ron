@@ -1,0 +1,21 @@
+// HJ-10 (AFT-10, certified 2011): fibre-optic, man-in-the-loop missile with a TV and
+// imaging-infrared seeker, of the Z-10. Wikipedia, HJ-10 (read December 2026): tandem HEAT, 1,400
+// mm behind ERA, 3-10 km, cruise 150 m/s, attack 230-250 m/s. The operator flies it to impact, so
+// it is modelled as a command-guided missile (not fire and forget).
+(
+    id: "atgm_hj10",
+    name: "HJ-10",
+    mirrors: "HJ-10 (AFT-10)",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 2011),
+    muzzle_velocity_mps: (value: 170.0, source: "estimate", confidence: estimate, notes: "Mostly at the 150 m/s cruise speed with a faster terminal dive (Wikipedia, HJ-10 (read December 2026))."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "A sustainer motor holds the mean flight speed."),
+    flat_penetration_mm: (value: 1400.0, source: "Wikipedia, HJ-10 (read December 2026): 1,400 mm behind ERA", confidence: low),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate, notes: "Seeker video in the loop: tighter than a wire SACLOS missile."),
+    reload_s: (value: 10.0, source: "estimate", confidence: estimate),
+    min_range_m: (value: 3000.0, source: "Wikipedia, HJ-10 (read December 2026): 3-10 km in the specification table", confidence: low),
+    max_range_m: (value: 10000.0, source: "Wikipedia, HJ-10 (read December 2026): 10 km", confidence: low),
+    preferred_vs: [mbt, ifv],
+)

@@ -32,11 +32,15 @@ fn assign(cs: &str, aircraft: &str, base: [f64; 2]) -> AirAssign {
 }
 
 fn helo_sim(year: i32, red: Vec<sim_data::UnitDef>) -> Sim {
+    helo_sim_with("ah64a", year, red)
+}
+
+fn helo_sim_with(aircraft: &str, year: i32, red: Vec<sim_data::UnitDef>) -> Sim {
     let ds = data();
     let map = map(&ds, 1000, 1000, "grassland", ridge);
     let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [400.0, 400.0], 0.0, Some("1"))], red);
     sc.date = (year, 6, 1);
-    sc.sides[0].air_support = vec![assign("SABRE", "ah64a", [2000.0, -2000.0])];
+    sc.sides[0].air_support = vec![assign("SABRE", aircraft, [2000.0, -2000.0])];
     let mut sim = Sim::new(&sc, ds, map).unwrap();
     // The tank on our side holds fire: the helicopters do the killing.
     let id = sim.truth().id[0];
@@ -616,4 +620,47 @@ fn helicopters_climb_over_power_lines() {
     let pos = &sim.perceived(BLUE).air[0].positions;
     assert!(!pos.is_empty());
     assert!(pos.iter().all(|p| (p[1] - 1000.0).abs() >= 60.0), "firing positions clear of the wires: {pos:?}");
+}
+
+/// TODO NAT13: every attack helicopter in the data, in the first year of each of its loads, flies
+/// an attack by fire on a tank platoon: a load with guided missiles strikes home, a gun and rocket
+/// load at least fires (the national types use the same mechanism as the AH-64; a load whose
+/// rounds are out of service, or a missile the crew cannot fire from its positions, would leave
+/// it silent).
+#[test]
+fn every_attack_helicopter_fights() {
+    let ds = data();
+    let mut silent = Vec::new();
+    for a in ds.aircraft.iter().filter(|a| a.kind == sim_data::AirKind::Helicopter) {
+        let mut years: Vec<i32> =
+            a.loads.iter().map(|l| (l.in_service.from.max(a.in_service.from) + 1).max(1980)).collect();
+        years.sort();
+        years.dedup();
+        for year in years {
+            let load = a.load_for(None, year).unwrap();
+            let guided = load.items.iter().any(|l| ds.ammo(&l.ammo).is_some_and(|x| x.guided));
+            let red: Vec<_> = (0..4)
+                .map(|i| unit(&format!("R{i}"), "t72a", [1700.0 + 200.0 * i as f64, 3400.0], 180.0, Some("1")))
+                .collect();
+            let mut sim = helo_sim_with(&a.id, year, red);
+            for k in 1..5 {
+                let id = sim.truth().id[k];
+                sim.submit_immediate(
+                    RED,
+                    Command::WeaponsControl { to: sim::Addressee::Unit(id), status: sim::view::WeaponsStatus::Hold },
+                );
+            }
+            let req = AirRequest::AttackByFire { centre: [2000.0, 3400.0], radius_m: 500.0, bp: None };
+            sim.submit_immediate(BLUE, Command::RequestAir { asset: 0, request: req });
+            let ev = run(&mut sim, 1500.0);
+            let tank = sim.truth().id[0];
+            let shots = ev.iter().filter(|e| matches!(e, Event::Fired { unit, .. } if *unit != tank)).count();
+            let hits = ev.iter().filter(|e| matches!(e, Event::Fired { unit, hit: true, .. } if *unit != tank)).count();
+            eprintln!("{} {year} {}: {shots} shots, {hits} hits", a.id, load.name);
+            if (guided && hits == 0) || shots == 0 {
+                silent.push(format!("{} {year}: {shots} shots, {hits} hits", a.id));
+            }
+        }
+    }
+    assert!(silent.is_empty(), "{silent:?}");
 }
