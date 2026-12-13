@@ -97,7 +97,7 @@ When you leave a running game for the main menu, it is suspended and a **RESUME*
 Options are stored in a small text file: `~/.config/tanks/settings.cfg` on Linux, the equivalent configuration folder elsewhere, or the path in the `TANKS_CONFIG` environment variable. The path is shown at the bottom of the options screen.
 
 <div class="tip" markdown="1">
-For your first games, set **AUTO-PAUSE** to **CONTACT, LOSS**. The game then stops when a fight starts or you lose a vehicle, so you can look at the situation and react calmly; the top bar says why it stopped. New contacts stop the clock only after a quiet minute, not for every tank of the same attack.
+**AUTO-PAUSE** starts at **CONTACT, LOSS** for a new player (an options file from an earlier version keeps its setting). The game then stops when a fight starts or you lose a vehicle, so you can look at the situation and react calmly; the top bar says why it stopped. New contacts stop the clock only after a quiet minute, not for every tank of the same attack.
 </div>
 
 ## Choosing a scenario

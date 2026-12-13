@@ -154,7 +154,9 @@ impl Default for Settings {
             grid: true,
             pause_on_menu: true,
             pause_on_ready: false,
-            auto_pause: AutoPause::Off,
+            // A newcomer's first game stops at first contact and at a loss (playtest 2026-12-09
+            // M14); `parse` keeps OFF for an options file written before this default.
+            auto_pause: AutoPause::ContactLoss,
             fratricide: Tri::Scenario,
             position_lag: Tri::Scenario,
             map_theme: crate::style::MapTheme::NightOps,
@@ -229,7 +231,8 @@ impl Settings {
     }
 
     pub fn parse(text: &str) -> Self {
-        let mut s = Self::default();
+        // An existing options file keeps its owner's choice: one without the key had OFF.
+        let mut s = Self { auto_pause: AutoPause::Off, ..Self::default() };
         for line in text.lines() {
             let Some((k, v)) = line.split_once('=') else { continue };
             let (k, v) = (k.trim(), v.trim());
@@ -388,6 +391,16 @@ mod tests {
         assert!(replay_dir_for(None).ends_with("tanks/replays"));
     }
 
+    /// M14: a new player gets auto-pause on contact and loss; an existing options file without
+    /// the key keeps OFF, and one with it keeps its value.
+    #[test]
+    fn auto_pause_is_on_for_newcomers_only() {
+        assert_eq!(Settings::default().auto_pause, AutoPause::ContactLoss);
+        assert_eq!(Settings::parse("fullscreen = false\n").auto_pause, AutoPause::Off);
+        let s = Settings { auto_pause: AutoPause::Contact, ..Settings::default() };
+        assert_eq!(Settings::parse(&s.to_text()).auto_pause, AutoPause::Contact);
+    }
+
     #[test]
     fn round_trip() {
         let s = Settings { fullscreen: true, fps_cap: 0, edge_pan: true, grid: false, ..Settings::default() };
@@ -425,7 +438,7 @@ mod tests {
     #[test]
     fn junk_is_ignored() {
         let s = Settings::parse("fullscreen = maybe\nfps_cap = 7\nnoise\npan_speed = 1200\nfuture_key = 3");
-        assert_eq!(s, Settings { pan_speed: 1200.0, ..Settings::default() });
+        assert_eq!(s, Settings { pan_speed: 1200.0, auto_pause: AutoPause::Off, ..Settings::default() });
     }
 
     #[test]

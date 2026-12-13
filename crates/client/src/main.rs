@@ -413,6 +413,10 @@ fn run() -> Result<(), String> {
     let ds = Arc::new(DataSet::load(&data_dir).map_err(|e| e.to_string())?);
     let shot = o.screenshot.is_some();
     let mut settings = if shot { Settings::default() } else { Settings::load() };
+    // Scripted runs (CLI game options, screenshots) never stop themselves (M14).
+    if o.direct() || shot {
+        settings.auto_pause = crate::settings::AutoPause::Off;
+    }
     if let Some(t) = o.map_style.as_deref().and_then(crate::style::MapTheme::from_key) {
         settings.map_theme = t;
     }
