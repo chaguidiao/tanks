@@ -7,9 +7,9 @@
     in_service: (from: 1986),
     muzzle_velocity_mps: (value: 1700.0, source: "open-source estimates", confidence: low),
     velocity_loss_mps_per_km: (value: 80.0, source: "estimate", confidence: estimate, notes: "Shorter, lower L/D rod sheds more velocity."),
-    rod_length_mm: (value: 450.0, source: "open-source estimates", confidence: low),
+    rod_length_mm: (value: 498.0, source: "fitted so the model gives the reference penetration (TODO NAT8); open-source estimates gave about 450 mm", confidence: estimate),
     rod_diameter_mm: (value: 26.0, source: "open-source estimates", confidence: low),
     rod_density_g_cm3: (value: 17.6, source: "tungsten heavy alloy density", confidence: medium),
     dispersion_mrad: (value: 0.3, source: "estimate", confidence: estimate),
-    reference_penetration_2km_mm: (value: 470.0, source: "open-source estimates (range ~450-500 mm)", confidence: low),
+    reference_penetration_2km_mm: (value: 520.0, source: "Wikipedia, 125 mm smoothbore ammunition (read 2026-12-09): 520 mm at 2 km", confidence: low, notes: "Was 470 mm (open-source estimates, ~450-500 mm) before TODO NAT8."),
 )

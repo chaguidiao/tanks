@@ -49,6 +49,9 @@ decisions); open work is in `docs/TODO.md`.
 - LAHAT for the Merkava Mk 3 and Mk 4 and the GP125 for the Type 99 and 99A (gun-launched
   missiles). WORKSHOP modules for the Leopard 2, Merkava and Challenger families. DESIGN.md §14
   #102.
+- The 3BM42 and 3BM22 sabots (T-72, T-64, T-80 families) now penetrate 520 and 420 mm at 2 km, as
+  the *125 mm smoothbore ammunition* article gives (were 470 and 380). Balance batch: 7 of 184
+  authored battles change, Blue losses +1 %.
 
 ## 0.5.0 (2026-12-09)
 
