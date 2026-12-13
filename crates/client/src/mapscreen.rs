@@ -838,7 +838,9 @@ impl MapScreen {
     /// Wheel zooms about the cursor; middle-drag, arrow keys or the screen edge pan.
     fn camera(&mut self, inp: &Input, settings: &Settings, wheel: bool, arrows: bool) {
         if wheel && inp.wheel != 0.0 {
-            self.cam.zoom_at(inp.mouse, if inp.wheel > 0.0 { 1.0 / 1.25 } else { 1.25 });
+            // 1.5x a notch: from the whole map to a platoon in about five (playtest 2026-12-09:
+            // 1.25x was too small a step).
+            self.cam.zoom_at(inp.mouse, if inp.wheel > 0.0 { 1.0 / 1.5 } else { 1.5 });
         }
         if inp.middle_down {
             self.cam.pan_px(inp.mouse_delta);

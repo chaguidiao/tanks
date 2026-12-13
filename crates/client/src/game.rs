@@ -768,6 +768,11 @@ impl Game {
 
     /// Scenario objectives; the one victory depends on has a second ring (DESIGN.md §2.1).
     fn draw_objectives(&self, f: &mut Frame, cam: &Camera) {
+        self.draw_objectives_labelled(f, cam, &mut Vec::new());
+    }
+
+    /// Objectives, their labels taking places in `labels` so later labels step out of the way.
+    fn draw_objectives_labelled(&self, f: &mut Frame, cam: &Camera, labels: &mut Vec<P2>) {
         let decisive = self.scenario.victory.as_ref().and_then(|v| v.objective.as_deref());
         for o in &self.scenario.objectives {
             let p = cam.to_screen(o.centre);
@@ -776,13 +781,11 @@ impl Game {
             if decisive == Some(o.name.as_str()) {
                 f.circle_lines(p, r + 3.0, style::AMBER);
             }
-            f.text(
-                &format!("OBJ {}", o.name.to_uppercase()),
-                p[0] - r * 0.7,
-                p[1] - r - 16.0,
-                style::FONT,
-                style::AMBER,
-            );
+            let (lx, ly) = (p[0] - r * 0.7, p[1] - r - 16.0);
+            // The label is wider than the usual clash width: reserve both halves.
+            labels.push([lx, ly]);
+            labels.push([lx + 50.0, ly]);
+            f.text(&format!("OBJ {}", o.name.to_uppercase()), lx, ly, style::FONT, style::AMBER);
         }
     }
 
@@ -2655,15 +2658,20 @@ impl Game {
     fn viewshed(&self, at: [f64; 2]) -> (Vec<u8>, usize, usize, f64, f64, f64) {
         let map = self.sim.map();
         let g = Ground::new(map, &self.sim.data().terrain);
-        let step = 8.0;
-        let (vs, ox, oy) = terrain::los::viewshed(&g, at, self.eye_height(), 2.4, 3000.0, step);
+        let (step, radius) = (8.0, 3000.0);
+        let (vs, ox, oy) = terrain::los::viewshed(&g, at, self.eye_height(), 2.4, radius, step);
         let (w, h) = (vs.w, vs.h);
         let mut rgba = vec![0u8; w * h * 4];
         for j in 0..h {
             for i in 0..w {
                 let v = vs.get(i, j);
                 let k = ((h - 1 - j) * w + i) * 4;
-                let c: [u8; 4] = if v == 0 {
+                // Beyond the radius is out of range, not hidden: clear, so the edge is a circle
+                // (playtest 2026-12-09, low list).
+                let (x, y) = (ox + (i as f64 + 0.5) * step - at[0], oy + (j as f64 + 0.5) * step - at[1]);
+                let c: [u8; 4] = if x.hypot(y) > radius {
+                    [0, 0, 0, 0]
+                } else if v == 0 {
                     [60, 10, 10, 120]
                 } else if v < 200 {
                     [140, 120, 40, 50]
@@ -2732,7 +2740,9 @@ impl Game {
             return;
         }
         let pic = self.picture();
-        self.draw_objectives(f, cam);
+        // Labels step down out of each other's way (objectives, BPs, contacts, units).
+        let mut labels: Vec<P2> = Vec::new();
+        self.draw_objectives_labelled(f, cam, &mut labels);
         let pl = self.last_phase_line().map(|g| g.id);
         for g in &pic.graphics {
             symbols::graphic(f, cam, g, Some(g.id) == pl && self.order_mode == OrderMode::OnEnemyCrossing);
@@ -2740,7 +2750,10 @@ impl Game {
         for g in &self.graphics {
             match &g.kind {
                 GraphicKind::Bp { centre, radius, facing, label } => {
-                    symbols::battle_position(f, cam, *centre, *radius, *facing, label, g.acknowledged);
+                    symbols::battle_position(f, cam, *centre, *radius, *facing, "", g.acknowledged);
+                    let a = cam.to_screen(*centre);
+                    let y = free_label_y(&mut labels, a[0] + 6.0, a[1] + 6.0);
+                    f.text(label, a[0] + 6.0, y, style::FONT, style::FRIENDLY);
                 }
                 // Sent, not yet received: dashed (DESIGN.md §10.3).
                 GraphicKind::Route { points } => {
@@ -2894,8 +2907,6 @@ impl Game {
                 f.circle(cam.to_screen(s.to), 3.0, Rgba(250, 230, 160, a));
             }
         }
-        // Labels step down out of each other's way.
-        let mut labels: Vec<P2> = Vec::new();
         // Contacts.
         for c in &pic.contacts {
             let p = cam.to_screen(c.pos);
@@ -3051,8 +3062,22 @@ impl Game {
             }
             let followers = self.followers();
             let (pos, hdg) = self.interp(u.id, u.pos, u.heading);
-            let p = cam.to_screen(pos);
+            let mut p = cam.to_screen(pos);
             let squad = u.squad.as_ref();
+            // A squad standing by its carrier is drawn beside it, with a leader line, so the
+            // two symbols do not sit on each other (playtest 2026-12-09, low list).
+            if let Some(c) = squad
+                .filter(|s| s.posture != sim::view::SquadPosture::Mounted)
+                .and_then(|s| s.carrier)
+                .and_then(|c| pic.unit(c))
+            {
+                let q = cam.to_screen(c.pos);
+                if (q[0] - p[0]).hypot(q[1] - p[1]) < 14.0 {
+                    let moved = [q[0] - 18.0, q[1] + 16.0];
+                    f.line(p, moved, 1.0, Rgba(style::FRIENDLY.0, style::FRIENDLY.1, style::FRIENDLY.2, 120));
+                    p = moved;
+                }
+            }
             if squad.is_some_and(|s| s.posture == sim::view::SquadPosture::Mounted) {
                 continue; // inside its carrier, which shows the troops aboard
             }

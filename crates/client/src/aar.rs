@@ -396,7 +396,9 @@ impl AarView {
                 let xs = x0 + (x1 - x0) * (*t / tmax) as f32;
                 let c = if side.0 == 0 { style::AMBER } else { style::HOSTILE };
                 f.line([xs, y - 4.0], [xs, y - 12.0], 1.5, c);
-                f.text(name, xs + 3.0, y - 20.0, style::FONT, c);
+                // Say what the mark is and whose (playtest 2026-12-09: a bare red COBRA).
+                let who = names.get(side.0 as usize).map_or(String::new(), |n| format!(" ({n})"));
+                f.text(&format!("CODE WORD {name}{who}"), xs + 3.0, y - 20.0, style::FONT, c);
             }
         }
         let t = rec.frames.get(self.index).map_or(0.0, |f| f.t);

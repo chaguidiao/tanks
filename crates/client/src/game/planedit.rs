@@ -495,8 +495,12 @@ impl Game {
         Some(match &v.plan {
             Some(pv) => PlanDraft::new(p, pv.plan.clone(), Some(pv.cursor_id), Some(pv.cursor_id), pv.passed.clone()),
             None => {
+                // Only a route being driven is edited; a halted platoon's held route (a contact
+                // drill, a HALT) would make the old destination CP 1 (playtest 2026-12-09).
+                let moving = !v.held && !v.idle && !v.route.is_empty();
+                let wp: &[[f64; 2]] = if moving { &v.waypoints } else { &[] };
                 let steps: Vec<PlanStep> =
-                    v.waypoints.iter().enumerate().map(|(i, &at)| PlanStep::new(i as u16 + 1, at)).collect();
+                    wp.iter().enumerate().map(|(i, &at)| PlanStep::new(i as u16 + 1, at)).collect();
                 let sel = steps.last().map(|s| s.id);
                 PlanDraft::new(p, Plan { steps }, sel, None, Vec::new())
             }

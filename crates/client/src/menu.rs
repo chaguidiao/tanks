@@ -394,9 +394,11 @@ pub fn modal(screen: P2, w: f32, h: f32) -> Rect {
     Rect::new(((screen[0] - w) / 2.0).round(), ((screen[1] - h) / 2.0).round(), w, h)
 }
 
+/// Menu screens: the tooltip sits on the bottom line, over the help text, so it never covers
+/// what the screen shows beside the rows (playtest 2026-12-09: batch results, operation status).
 pub fn draw_buttons<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2, screen: P2) {
     hud::draw(f, buttons, mouse);
-    hud::tooltip(f, buttons, mouse, screen);
+    hud::tooltip_at(f, buttons, mouse, [40.0, screen[1] - 36.0], screen);
 }
 
 // ---------------------------------------------------------------- title
@@ -435,10 +437,11 @@ fn main_col(screen: P2) -> (f32, f32, f32) {
 pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuAction>> {
     let (x, y, w) = main_col(screen);
     let mut items = Vec::new();
+    // SCENARIOS first: the tutorial is its first entry (playtest 2026-12-09, low list).
     items.extend([
+        (lang::t("main.scenarios").to_owned(), MenuAction::Play, ""),
         (lang::t("main.quick").to_owned(), MenuAction::Quick, ""),
         (lang::t("main.operation").to_owned(), MenuAction::Operation, ""),
-        (lang::t("main.scenarios").to_owned(), MenuAction::Play, ""),
         (lang::t("main.scenario_editor").to_owned(), MenuAction::EditScenario, ""),
         (lang::t("main.terrain_editor").to_owned(), MenuAction::EditTerrain, ""),
         (lang::t("main.workshop").to_owned(), MenuAction::Workshop, ""),
@@ -447,9 +450,9 @@ pub fn main_buttons(screen: P2, suspended: Option<&str>) -> Vec<Button<MenuActio
         (lang::t("main.quit").to_owned(), MenuAction::Quit, ""),
     ]);
     let tips = [
+        lang::t("main.scenarios.tip"),
         lang::t("main.quick.tip"),
         lang::t("main.operation.tip"),
-        lang::t("main.scenarios.tip"),
         lang::t("main.scenario_editor.tip"),
         lang::t("main.terrain_editor.tip"),
         lang::t("main.workshop.tip"),
@@ -700,7 +703,13 @@ impl ScenarioList {
         y += 22.0;
         let side = (d.y + d.h - 24.0 - y).clamp(0.0, 300.0);
         if side > 120.0 {
-            pv.draw(f, &def.map.id, Rect::new(x + w - side, y, side, side));
+            let r = Rect::new(x + w - side, y, side, side);
+            pv.draw(f, &def.map.id, r);
+            // Objective, own units and the enemy's direction over the relief (playtest
+            // 2026-12-09, low list).
+            if def.map.size_m > 0.0 {
+                crate::quick::draw_overlay(f, def, r);
+            }
         }
         let text = def.briefing.as_deref().unwrap_or("NO BRIEFING. SEE THE SCENARIO FILE FOR NOTES.");
         let bw = if side > 120.0 { w - side - 20.0 } else { w };

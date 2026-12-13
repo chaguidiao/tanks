@@ -55,14 +55,15 @@ The window is 1600 × 900. <kbd>F11</kbd> toggles borderless fullscreen at any t
 
 ## The title screen and main menu
 
-The game opens on a title screen: press any key. The **main menu** has eight entries:
+The game opens on a title screen: press any key. The **main menu** has nine entries:
 
 ::fig main | crop=100,140,460,470 | w=55 | The main menu. Every menu works with the mouse or with <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd> and <kbd>Esc</kbd>.
 
 | Entry | Opens |
 |---|---|
+| **SCENARIOS** | The authored scenarios with their briefings, the tutorial first (next section) |
 | **QUICK BATTLE** | Set up a battle of your own on a built-in map: mission, year, forces, support; the game places both sides ({{ch:Quick battles and the workshop}}) |
-| **SCENARIOS** | The authored scenarios with their briefings (next section) |
+| **OPERATION** | One force through a chain of generated battles ({{ch:Operations}}) |
 | **SCENARIO EDITOR** | Place units, objectives and batteries, set the date, time, weather and victory conditions, then play-test ({{ch:The editors}}) |
 | **TERRAIN EDITOR** | Raise and lower ground, draw rivers, roads, forests and buildings ({{ch:The editors}}) |
 | **WORKSHOP** | Configure a vehicle: main gun, sights, fire control, armour, ERA, engine and ammunition load ({{ch:Quick battles and the workshop}}) |
@@ -70,7 +71,7 @@ The game opens on a title screen: press any key. The **main menu** has eight ent
 | **OPTIONS** | Display and control settings (below) |
 | **QUIT** | Leaves the game |
 
-When you leave a running game for the main menu, it is suspended and a **RESUME** entry appears at the top. Starting another scenario discards the suspended one.
+When you leave a running game for the main menu, it is suspended and a **RESUME** entry appears at the bottom (the other entries never move). Starting another scenario discards the suspended one.
 
 ## Options
 

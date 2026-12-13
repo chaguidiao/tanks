@@ -442,6 +442,20 @@ pub fn tooltip<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2, screen: P2) {
     f.text(&text, x + 8.0, y + 5.0, style::FONT_S, style::TEXT);
 }
 
+/// The hovered button's tooltip at a fixed place (`at`: top left), wrapped to the screen width.
+pub fn tooltip_at<A>(f: &mut Frame, buttons: &[Button<A>], mouse: P2, at: P2, screen: P2) {
+    let Some(b) = hovered(buttons, mouse) else { return };
+    if b.tip.is_empty() {
+        return;
+    }
+    let text =
+        if b.key.is_empty() { b.tip.clone() } else { format!("{}   [{}]", b.tip, crate::render::shown_key(b.key)) };
+    let w = (f.text_width(&text, style::FONT_S) + 16.0).min(screen[0] - at[0] - 8.0);
+    f.rect(at[0], at[1], w, 22.0, style::TOOLTIP);
+    f.rect_lines(at[0], at[1], w, 22.0, style::TEXT_DIM);
+    f.text(&text, at[0] + 8.0, at[1] + 5.0, style::FONT_S, style::TEXT);
+}
+
 /// One row of a context menu: a leaf with an action, or a submenu.
 #[derive(Debug, Clone)]
 pub struct MenuItem<A> {

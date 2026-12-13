@@ -493,7 +493,7 @@ fn run() -> Result<(), String> {
             "edit-terrain" => app.screen = Screen::Maps(app.map_list()),
             "database" => {
                 app.screen = Screen::Main;
-                app.database = Some(database::Database::new(false));
+                app.database = Some(database::Database::opened(&app.ds, false));
             }
             "options" => {
                 app.screen = Screen::Main;
@@ -1085,7 +1085,7 @@ impl App {
                     }
                     Some(MenuAction::EditScenario) => self.go(Screen::Scenarios(self.scenario_list(Purpose::Edit))),
                     Some(MenuAction::EditTerrain) => self.go(Screen::Maps(self.map_list())),
-                    Some(MenuAction::Database) => self.database = Some(database::Database::new(false)),
+                    Some(MenuAction::Database) => self.database = Some(database::Database::opened(&self.ds, false)),
                     Some(MenuAction::Options) => {
                         self.overlay = Some(Overlay::Options { over_pause: false });
                         self.focus = None;

@@ -108,6 +108,9 @@ pub struct Dims {
     pub width: f64,
     pub height: f64,
     pub hull_height: f64,
+    /// Drawn with a turret above the hull roof: not trucks or recovery vehicles (playtest
+    /// 2026-12-09: the ATZ-5 had one).
+    pub turret: bool,
 }
 
 impl Dims {
@@ -118,6 +121,7 @@ impl Dims {
             width: d.width_m.get(),
             height: d.height_m.get(),
             hull_height: d.hull_height_m.get(),
+            turret: !matches!(v.class, sim_data::VehicleClass::Support | sim_data::VehicleClass::Recovery),
         }
     }
 }
@@ -1621,6 +1625,13 @@ impl Database {
         Self { tab: Tab::Vehicles, sel: [0; 8], scroll: 0.0, year: None, compare: None, from_pause }
     }
 
+    /// Open on the first main battle tank (the list is alphabetical; it began on a fuel truck).
+    pub fn opened(ds: &DataSet, from_pause: bool) -> Self {
+        let mut d = Self::new(from_pause);
+        d.sel[0] = ds.vehicles.iter().position(|v| v.class == sim_data::VehicleClass::Mbt).unwrap_or(0);
+        d
+    }
+
     /// Open on a vehicle or squad type (the game's selected-unit card).
     pub fn vehicle(ds: &DataSet, id: &str, from_pause: bool) -> Self {
         let mut d = Self::new(from_pause);
@@ -1932,18 +1943,21 @@ fn draw_silhouette(f: &mut Frame, x: f32, y: f32, w: f32, a: &Dims, b: Option<&D
         let (l, hh, h, wd) =
             (d.length as f32 * scale, d.hull_height as f32 * scale, d.height as f32 * scale, d.width as f32 * scale);
         let tl = l * 0.4;
-        let boxes = [
-            (x + 4.0, base - hh, l, hh),
-            (x + 4.0 + l * 0.38, base - h, tl, (h - hh).max(1.0)),
-            (ox2, mid - wd / 2.0, l, wd),
-        ];
+        // Without a turret the body is drawn to the full height (cab, tank body, crane).
+        let body = if d.turret { hh } else { h };
+        let mut boxes = vec![(x + 4.0, base - body, l, body), (ox2, mid - wd / 2.0, l, wd)];
+        if d.turret {
+            boxes.push((x + 4.0 + l * 0.38, base - h, tl, (h - hh).max(1.0)));
+        }
         for (rx, ry, rw, rh) in boxes {
             if fill {
                 f.rect(rx, ry, rw, rh, Rgba(col.0, col.1, col.2, 80));
             }
             f.rect_lines(rx, ry, rw, rh, col);
         }
-        f.circle_lines([ox2 + l * 0.58, mid], (wd * 0.32).min(tl * 0.6), col);
+        if d.turret {
+            f.circle_lines([ox2 + l * 0.58, mid], (wd * 0.32).min(tl * 0.6), col);
+        }
     };
     draw(f, a, true, style::FRIENDLY);
     if let Some(b) = b {
