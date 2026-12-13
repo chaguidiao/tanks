@@ -684,6 +684,8 @@ pub enum PlatoonReport {
         hull_down: u8,
         turret_down: u8,
         exposed: u8,
+        /// Hull hidden, but the sight sees less than half of the threat (M11).
+        partial: u8,
         facing: f64,
     },
     /// Battle drill "react to contact": halted and engaging towards `toward`.

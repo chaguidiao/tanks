@@ -235,7 +235,7 @@ Evidence: `docs/PLAYTEST-2026-12-09.md` (IDs H1–H5, M1–M16 there). Client fi
 - [x] M8 The RUN BATCH hint is not shown at the end of an operation battle
 - [x] M9 Space does not restart the clock behind the mission-end panel
 - [x] M10 Wrecks and last contacts kept on the map after the battle (or a WRECKS layer) **Done 2026-12-13**: the game keeps every contact as last reported (client memory, from the side's own picture, so fog of war holds); after ENDEX the ones the picture has aged out are drawn dimmed, `WRECK T-72B` or `LAST SEEN 06:19:57`; a WRECKS top-bar toggle (on by default) appears once the battle is over
-- [ ] M11 Warn when most tanks of a BP are MASKED; relabel TURRET-DOWN for what the crew sees (`ai::position`)
+- [x] M11 Warn when most tanks of a BP are MASKED; relabel TURRET-DOWN for what the crew sees (`ai::position`) **Done 2026-12-13**: `Candidate::note` follows ATP 3-20.15 ch. 5: TURRET-DOWN only for a turret-down order; a hull-hidden position whose sight sees under half the threat is PARTIAL VIEW; MASKED = sees none of it; the SET IN BP report lists only the groups present (new `partial` count) and ends `MOST TANKS MASKED: NO FIELD OF FIRE.` when more than half are masked. Guide text updated (figure `g-set` keeps the old label until the next screenshot pass). Golden hash unchanged
 - [ ] M12 Smoke launched from a set BP when engaged: check ATP 3-20.15 for the defence and add a per-leg setting (sim, hash)
 - [ ] M13 HOLD THE VILLAGE too easy (Red fired 1 round): check with seeds 1–4 before tuning
 - [ ] M14 AUTO-PAUSE default for newcomers (CONTACT, LOSS?) without stopping scripted screenshot runs

@@ -1197,19 +1197,25 @@ fn occupy_step(p: &mut Platoon, ctx: &mut Ctx, d: &DoctrinePack) {
     }
     let all_set = p.bp.iter().all(|(k, _)| !ctx.world.can_move(*k) || ctx.world.ai[*k].as_ref().is_some_and(|a| a.set));
     if all_set {
-        let (mut hd, mut td, mut ex, mut masked) = (0u8, 0u8, 0u8, 0u8);
+        let (mut hd, mut td, mut ex, mut masked, mut partial) = (0u8, 0u8, 0u8, 0u8, 0u8);
+        let turret_down = kind == PositionKind::TurretDown;
         for (k, c) in &p.bp {
-            match c.note() {
+            let note = c.note(turret_down);
+            match note {
                 "HULL-DOWN" => hd += 1,
                 "TURRET-DOWN" => td += 1,
                 "MASKED" => masked += 1,
+                "PARTIAL VIEW" => partial += 1,
                 _ => ex += 1,
             }
             if let Some(ai) = ctx.world.ai[*k].as_mut() {
-                ai.position_note = Some(c.note().to_owned());
+                ai.position_note = Some(note.to_owned());
             }
         }
         p.order = PlatoonOrder::Occupy { centre, radius, facing, kind, assigned: true, reported: true };
-        ctx.report(p, PlatoonReport::SetInPosition { hull_down: hd, turret_down: td, exposed: ex, masked, facing });
+        ctx.report(
+            p,
+            PlatoonReport::SetInPosition { hull_down: hd, turret_down: td, exposed: ex, masked, partial, facing },
+        );
     }
 }

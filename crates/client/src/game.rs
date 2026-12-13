@@ -4813,12 +4813,23 @@ pub fn radio_text(e: &Event, pic: &PerceivedWorld, game: &Game) -> Option<String
                 }
                 PlatoonReport::Repaired { vehicle } => format!("{vehicle}: REPAIRED AT UMCP, OPERATIONAL."),
                 PlatoonReport::BeyondRepair { vehicle } => format!("{cs}: {vehicle} BEYOND REPAIR, EVACUATING."),
-                PlatoonReport::SetInPosition { hull_down, turret_down, exposed, masked, facing } => {
-                    let masked = if *masked > 0 { format!(", {masked} MASKED") } else { String::new() };
-                    format!(
-                        "{cs}: SET IN BP. {hull_down} HULL-DOWN, {turret_down} TURRET-DOWN, {exposed} EXPOSED{masked}. ORIENTED {} MILS.",
-                        format::mils(*facing)
-                    )
+                PlatoonReport::SetInPosition { hull_down, turret_down, exposed, masked, partial, facing } => {
+                    // Only the groups present, hull-down always (M11); a warning when most of
+                    // the platoon cannot see the threat.
+                    let mut parts = vec![format!("{hull_down} HULL-DOWN")];
+                    for (n, what) in [
+                        (*turret_down, "TURRET-DOWN"),
+                        (*partial, "PARTIAL VIEW"),
+                        (*exposed, "EXPOSED"),
+                        (*masked, "MASKED"),
+                    ] {
+                        if n > 0 {
+                            parts.push(format!("{n} {what}"));
+                        }
+                    }
+                    let total = hull_down + turret_down + partial + exposed + masked;
+                    let warn = if 2 * *masked > total { " MOST TANKS MASKED: NO FIELD OF FIRE." } else { "" };
+                    format!("{cs}: SET IN BP. {}. ORIENTED {} MILS.{warn}", parts.join(", "), format::mils(*facing))
                 }
                 PlatoonReport::Contact { at, toward } => format!(
                     "{cs}: CONTACT, DIRECTION {}, {}.{} ACTION, ENGAGING.",

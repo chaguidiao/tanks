@@ -283,7 +283,7 @@ The vehicle **status card** shows:
 | Row | Meaning |
 |---|---|
 | Condition, crew | **OPERATIONAL**, **M-KILL** (can't move), **F-KILL** (can't shoot) or **DESTROYED**; crew members fit (`CREW 4/4`) |
-| **TASK** | What it is doing. In a battle position: **HULL-DOWN**, **TURRET-DOWN**, **EXPOSED** or **MASKED** ({{ch:Terrain analysis}}) |
+| **TASK** | What it is doing. In a battle position: **HULL-DOWN**, **PARTIAL VIEW**, **TURRET-DOWN** (when ordered), **EXPOSED** or **MASKED** ({{ch:Terrain analysis}}) |
 | **GRID**, **HDG** | Position and hull heading in mils |
 | **SPEED** | Current speed, with the road speed limit in brackets |
 | **FUEL** | Percentage and litres |
@@ -350,7 +350,7 @@ A **battle position** (BP) is an area where a platoon sets up to fight, facing t
 
 The platoon leader then searches the circle for the best spot for each tank: hull hidden from the threat but gun and sights able to see it (**hull-down**), spread out as far as the ground allows (good spots can bring tanks as close as about 40 m), with the gun able to depress far enough. `MASKED` in the report means a tank cannot see the threat from its spot at all: move it or use a bigger circle. When all tanks are in place the radio says, for example:
 
-`2: SET IN BP. 0 HULL-DOWN, 4 TURRET-DOWN, 0 EXPOSED. ORIENTED 0800 MILS.`
+`2: SET IN BP. 0 HULL-DOWN, 4 PARTIAL VIEW. ORIENTED 0800 MILS.`
 
 How many positions are truly hull-down depends on the ground. Flat crop fields give few, ridges and folds give many. If the report says mostly **EXPOSED**, look for better ground ({{ch:Terrain analysis}}).
 
@@ -453,7 +453,7 @@ The radio net is your eyes and ears. Reports follow military brevity: who is spe
 | `2-2: UPDATE, T-72B, GRID 045 058, DIRECTION 0079, 1.4 KM.` | 2-2 has a better look at a known contact: it's a T-72B |
 | `1-3: TARGET HIT.` / `1-3: TARGET DESTROYED.` | Result of 1-3's shot |
 | `2-4: HIT, NO PENETRATION.` | 2-4 was hit but the armour held |
-| `1: SET IN BP. 0 HULL-DOWN, 2 TURRET-DOWN, 2 EXPOSED. ORIENTED 0800 MILS.` | 1st Platoon is in its battle position, and how well hidden |
+| `1: SET IN BP. 0 HULL-DOWN, 2 PARTIAL VIEW, 2 EXPOSED. ORIENTED 0800 MILS.` | 1st Platoon is in its battle position, and how well hidden (only the groups present; `MOST TANKS MASKED: NO FIELD OF FIRE` when more than half cannot see the threat) |
 | `1: CONTACT, DIRECTION 0050, 1.6 KM. ACTION, ENGAGING.` | The platoon is executing the contact drill |
 | `1: CP 2. WAITING HAMMER.` | 1st Platoon reached checkpoint 2 and waits for the code word HAMMER |
 | `ALL STATIONS, CODE WORD HAMMER.` | You sent the code word |
@@ -500,7 +500,7 @@ Spot reports will now tell you where contacts are relative to it (`300 M BEYOND 
 
 Press <kbd>Enter</kbd> (**EXECUTE**). The platoons move into their positions. Use **X4** or **X8** while nothing happens. After about two minutes the radio reports both platoons **SET IN BP**.
 
-::fig g-set | crop=400,330,560,330 | w=75 | Both platoons set at 06:02. Each vehicle row in the selection panel shows its position quality (here **TURRET-DOWN**).
+::fig g-set | crop=400,330,560,330 | w=75 | Both platoons set at 06:02. Each vehicle row in the selection panel shows its position quality (here **PARTIAL VIEW**).
 
 ## Step 5: Wait, and drop to X1 when contact comes
 

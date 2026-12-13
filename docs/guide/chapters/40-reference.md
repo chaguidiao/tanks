@@ -277,7 +277,7 @@ Vehicles carry their real designations. Numbers are from public sources or are m
 | "Cannot find data/ directory" | Keep `data/` next to the executable, or set `TANKS_DATA` to its path |
 | The first start of a scenario takes long | The map is being generated and baked. It happens once per map |
 | My order does nothing | Check the radio: was it acknowledged (`ROGER, OUT`)? In planning, did you press EXECUTE? Is the platoon halted (**RESUME**)? |
-| A platoon doesn't fire | Check **WEAPONS** (HOLD?), the range, and whether its crews can see the target (LOS). A **TURRET-DOWN** or **MASKED** position may not see the threat |
+| A platoon doesn't fire | Check **WEAPONS** (HOLD?), the range, and whether its crews can see the target (LOS). A **PARTIAL VIEW**, **TURRET-DOWN** or **MASKED** position may not see the threat |
 | A right click opened a menu instead of moving | You held the button a little too long (over 0.25 s) or clicked on an object (own unit, contact, graphic, checkpoint) |
 | I can't adjust artillery | ADJUST needs observed bursts: impacts within 1.5 km of one of your vehicles |
 | The clock doesn't run while I edit | **PAUSE ON MENU** is on (the default): the clock stops while a menu is open or a plan is being edited |

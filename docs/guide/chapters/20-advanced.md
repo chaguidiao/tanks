@@ -496,7 +496,7 @@ A tank behind a gentle crest can choose how much of itself to show:
 - **Hide:** completely behind cover, waiting.
 - **Exposed:** the whole vehicle is visible.
 
-When a platoon occupies a battle position, each tank reports what it found. On the selection panel and status card the task reads **HULL-DOWN** (hull hidden, sight sees most of the threat area), **TURRET-DOWN** (hull hidden, sight sees less than half of it), **EXPOSED** (hull visible, sight sees the threat area) or **MASKED** (hull visible and the view is blocked). Plenty of EXPOSED or MASKED means the battle position is on poor ground: move it.
+When a platoon occupies a battle position, each tank reports what it found. On the selection panel and status card the task reads **HULL-DOWN** (hull hidden, sight sees most of the threat area), **PARTIAL VIEW** (hull hidden, sight sees less than half of it), **TURRET-DOWN** (a turret-down order: hidden, the commander observing), **EXPOSED** (hull visible) or **MASKED** (the sight sees none of the threat area). Plenty of EXPOSED or MASKED means the battle position is on poor ground: move it; the platoon's report warns `MOST TANKS MASKED: NO FIELD OF FIRE` when more than half are masked.
 
 **Gun depression** matters on reverse slopes: Western tanks can lower their guns about 9–10° below horizontal, Soviet-lineage designs only 4–6°. A position that works for an M1 may not work for a T-72.
 

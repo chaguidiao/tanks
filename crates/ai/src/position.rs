@@ -37,12 +37,18 @@ pub struct Candidate {
 }
 
 impl Candidate {
-    pub fn note(&self) -> &'static str {
-        match (self.hull_hidden, self.coverage >= 0.5) {
-            (true, true) => "HULL-DOWN",
-            (true, false) => "TURRET-DOWN",
-            (false, true) => "EXPOSED",
-            (false, false) => "MASKED",
+    /// What the crew reports the position as, in ATP 3-20.15 (2025) ch. 5 terms (playtest
+    /// 2026-12-09 M11): HULL-DOWN when the hull is hidden and the gunner's sight sees most of the
+    /// threat; TURRET-DOWN only for a turret-down order (the vehicle hidden, the commander
+    /// observing); PARTIAL VIEW when the hull is hidden but the sight sees less than half of the
+    /// threat; MASKED when it sees none of it; EXPOSED when the hull can be seen.
+    pub fn note(&self, turret_down_order: bool) -> &'static str {
+        match (self.hull_hidden, self.coverage) {
+            (true, c) if c >= 0.5 => "HULL-DOWN",
+            (true, _) if turret_down_order => "TURRET-DOWN",
+            (_, c) if c <= 0.0 => "MASKED",
+            (true, _) => "PARTIAL VIEW",
+            (false, _) => "EXPOSED",
         }
     }
 }
