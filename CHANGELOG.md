@@ -39,6 +39,10 @@ decisions); open work is in `docs/TODO.md`.
   K30 BIHO, PGZ-95, SIDAM 25, AVENGER and TOR-M1, and national missile teams (Mistral, Blowpipe,
   Javelin, Starstreak, RBS 70, HN-5, QW-1/2, Anza, Misagh, Grom, Piorun, Type 91, Chiron). A
   national side facing enemy aircraft now brings its own nation's air defence. DESIGN.md §14 #99.
+- National artillery: PZH 2000, M109A3G, AS-90, AUF1, CAESAR, ARCHER, FH77, K9, T-155 FIRTINA,
+  TYPE 99, TYPE 75, KRAB, 2S19 MSTA-S, PLZ-05 and DANA batteries with their own range, rate of fire
+  and time in and out of action. National sides now fire their own nation's guns. DESIGN.md §14
+  #100.
 
 ## 0.5.0 (2026-12-09)
 

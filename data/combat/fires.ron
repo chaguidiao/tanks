@@ -77,6 +77,593 @@
                 front_m: (value: 400.0, source: "estimate: as the RAAMS mission (FM 20-32 (1998) ch. 7)", confidence: estimate),
                 depth_m: (value: 200.0, source: "estimate: as the RAAMS mission", confidence: estimate),
             )),
+        // German 155 mm L52 battery of the Panzerhaubitze 2000. Wikipedia, Panzerhaubitze 2000
+        // (read December 2026): in service 1998; 30 km with the standard DM121 round (40 km base
+        // bleed); 3 rounds in 9 s, 10 rounds per minute; 60 rounds carried; loading, laying and
+        // clearing fully automated. Four guns modelled as the 155 mm row.
+        (id: "pzh2000_btry", name: "PZH 2000 BATTERY", mirrors: "Panzerhaubitze 2000 battery (4 guns modelled)",
+            in_service: (from: 1998),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 30000, source: "Wikipedia, Panzerhaubitze 2000 (read December 2026): 30 km with the DM121 boat-tail round", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Automated laying and digital fire control: quicker than the 155 mm row's 75 s."),
+            volley_interval_s: (value: 6, source: "Wikipedia, Panzerhaubitze 2000 (read December 2026): 10 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 60 rounds per gun (Wikipedia, Panzerhaubitze 2000 (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 110, smoke_rounds: 24, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 280, source: "estimate", confidence: estimate, notes: "No in- and out-of-action times in the article; as the AS-90's under a minute each; plus about 160 s for march order and an 800 m move."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // German 155 mm battery of the M109A3G (586 conversion kits bought 1983, 24 km with the
+        // Rheinmetall barrel; Wikipedia, M109 howitzer (read December 2026)). Retirement 2007 from
+        // the article's summary only (low). Rate and load as the M109A2 (36 rounds).
+        (id: "m109a3g_btry", name: "M109A3G BATTERY", mirrors: "M109A3G battery (Bundeswehr, 4 guns modelled)",
+            in_service: (from: 1983, to: 2007),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 24000, source: "Wikipedia, M109 howitzer (read December 2026): 24 km with the new Rheinmetall barrel", confidence: low),
+            fdc_delay_s: (value: 75, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            volley_interval_s: (value: 15, source: "estimate", confidence: estimate, notes: "As the 155 mm row: about 4 rounds per minute per gun."),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 36 rounds per gun (Wikipedia, M109 howitzer (read December 2026): M109A2); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 66, smoke_rounds: 15, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 400, source: "estimate", confidence: estimate, notes: "Conventionally laid: slower into and out of action than the M109A6 row."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // British 155 mm L39 battery of the AS-90. Wikipedia, AS-90 (read December 2026): first
+        // deployed 1993, British use ended with the 2024-2025 transfer to Ukraine; 24.7 km; 3
+        // rounds in under 10 s, 6 rounds per minute intense, 2 sustained; 48 rounds; in and out of
+        // action in under a minute; autonomous navigation and autolaying.
+        (id: "as90_btry", name: "AS-90 BATTERY", mirrors: "AS-90 battery (Royal Artillery, 4 guns modelled)",
+            in_service: (from: 1993, to: 2024),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 24700, source: "Wikipedia, AS-90 (read December 2026): 24.7 km", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Autonomous navigation and laying."),
+            volley_interval_s: (value: 10, source: "Wikipedia, AS-90 (read December 2026): 6 rounds per minute intense", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 48 rounds per gun (Wikipedia, AS-90 (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 89, smoke_rounds: 19, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 280, source: "estimate", confidence: estimate, notes: "Wikipedia, AS-90 (read December 2026): in and out of action in less than a minute; plus about 160 s for march order and an 800 m move."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // French 155 mm L39 battery of the AMX-30 AuF1 with its bustle autoloader. Wikipedia,
+        // AMX-30 AuF1 (read December 2026): 1977, out of French service by 2025; 23 km (28 km RAP);
+        // 8 rounds per minute; crew 4; a battery of eight deployed to Bosnia 1995. Rounds carried
+        // not given (42, the published figure, as an estimate).
+        (id: "auf1_btry", name: "AUF1 BATTERY", mirrors: "AMX-30 AuF1 (GCT 155 mm) battery (4 of 8 guns modelled)",
+            in_service: (from: 1977, to: 2024),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 23000, source: "Wikipedia, AMX-30 AuF1 (read December 2026): 23,000 m conventional", confidence: low),
+            fdc_delay_s: (value: 75, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            volley_interval_s: (value: 8, source: "Wikipedia, AMX-30 AuF1 (read December 2026): 8 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 42 rounds per gun (estimate: not in the article); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 77, smoke_rounds: 17, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 400, source: "estimate", confidence: estimate, notes: "Laid conventionally before the AuF1 T's inertial navigation."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // French 155 mm L52 truck-mounted battery of the CAESAR. Wikipedia, CAESAR self-propelled
+        // howitzer (read December 2026): 2008; 4.5-40 km with the ERFB round; 6 rounds per minute;
+        // 18 rounds on the gun; ready to fire in about 60 s, away about 40 s after the last shot;
+        // SIGMA 30 inertial navigation and ballistic computer.
+        (id: "caesar_btry", name: "CAESAR BATTERY", mirrors: "CAESAR 6x6 battery (French Army, 4 guns modelled)",
+            in_service: (from: 2008),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row; the article's 4.5 km is the low end of the ERFB round's band, not the gun's minimum."),
+            max_range_m: (value: 40000, source: "Wikipedia, CAESAR self-propelled howitzer (read December 2026): ERFB to 40 km", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Autonomous navigation and ballistic computer."),
+            volley_interval_s: (value: 10, source: "Wikipedia, CAESAR self-propelled howitzer (read December 2026): 6 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 18 rounds per gun (Wikipedia, CAESAR self-propelled howitzer (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 33, smoke_rounds: 7, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 260, source: "estimate", confidence: estimate, notes: "Wikipedia, CAESAR self-propelled howitzer (read December 2026): about 60 s into action, 40 s out; plus about 160 s for march order and an 800 m move."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Swedish 155 mm L52 wheeled battery of the Archer. Wikipedia, Archer artillery system
+        // (read December 2026): in Swedish service 1 February 2016; HE below 30 km; 21 rounds in 3
+        // minutes from the automatic magazine; ready to shoot in 20 s, out of action in 20 s; Sigma
+        // 30 inertial navigation.
+        (id: "archer_btry", name: "ARCHER BATTERY", mirrors: "Archer battery (Swedish Army, 4 guns modelled)",
+            in_service: (from: 2016),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 30000, source: "Wikipedia, Archer artillery system (read December 2026): HE below 30 km", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Autonomous navigation and fire control."),
+            volley_interval_s: (value: 9, source: "Wikipedia, Archer artillery system (read December 2026): 21 rounds in 3 minutes", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 21 rounds per gun (Wikipedia, Archer artillery system (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 39, smoke_rounds: 8, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 200, source: "estimate", confidence: estimate, notes: "Wikipedia, Archer artillery system (read December 2026): 20 s in, 20 s out; plus about 160 s for march order and an 800 m move."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Swedish 155 mm L38 towed battery of the FH77. Wikipedia, Haubits FH77 (read December
+        // 2026): produced 1978-1984, about 220 delivered to Sweden 1979-1984; effective 21 km (24
+        // km base bleed); 4 rounds in 9 s, 6 in 25 s, 3 per minute sustained for 20 minutes; moves
+        // itself at 6 km/h on its auxiliary engine. Replaced by the Archer from 2016 (estimate from
+        // that date).
+        (id: "fh77_btry", name: "FH77 BATTERY", mirrors: "Haubits FH77 battery (towed, Swedish Army, 4 guns modelled)",
+            in_service: (from: 1979, to: 2016),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 21000, source: "Wikipedia, Haubits FH77 (read December 2026): effective 21 km", confidence: low),
+            fdc_delay_s: (value: 75, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            volley_interval_s: (value: 12, source: "Wikipedia, Haubits FH77 (read December 2026): 6 rounds in 25 s, 3 per minute sustained; between the two", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // Load as the base row: no figure for the rounds carried..
+            he_rounds: 72, smoke_rounds: 16, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 900, source: "estimate", confidence: estimate, notes: "A towed gun: limber, hook up, move and emplace; slower than any self-propelled row."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Korean 155 mm L52 battery of the K9 Thunder. Wikipedia, K9 Thunder (read December 2026):
+        // 1999; 41 km with the K307 base-bleed HE (18 km with the old KM107); 3 rounds in 15 s, 6-8
+        // rounds per minute for 3 minutes, 2-3 sustained; 48 rounds; ready to fire in 30-60 s, away
+        // in 30 s; inertial navigation.
+        (id: "k9_btry", name: "K9 BATTERY", mirrors: "K9 Thunder battery (ROK Army, 4 guns modelled)",
+            in_service: (from: 1999),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 41000, source: "Wikipedia, K9 Thunder (read December 2026): 41 km with the K307 base-bleed HE", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Inertial navigation and automatic fire control."),
+            volley_interval_s: (value: 9, source: "Wikipedia, K9 Thunder (read December 2026): 6-8 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 48 rounds per gun (Wikipedia, K9 Thunder (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 89, smoke_rounds: 19, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 250, source: "estimate", confidence: estimate, notes: "Wikipedia, K9 Thunder (read December 2026): 30-60 s into action, 30 s out; plus about 160 s for march order and an 800 m move."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Turkish 155 mm L52 battery of the T-155 Firtina, the K9 built with Turkish fire control.
+        // Wikipedia, T-155 Fırtına (read December 2026): 281 delivered 2005-2010; up to 40 km
+        // depending on ammunition; 48 rounds; opens fire within 30 s; ASELSAN inertial navigation.
+        // Rate as the K9 row (not in the article).
+        (id: "firtina_btry", name: "T-155 FIRTINA BATTERY", mirrors: "T-155 Firtina battery (Turkish Army, 4 guns modelled)",
+            in_service: (from: 2005),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 40000, source: "Wikipedia, T-155 Fırtına (read December 2026): maximum 40 km", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Inertial navigation and automatic fire control."),
+            volley_interval_s: (value: 9, source: "estimate", confidence: estimate, notes: "As the K9 row."),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 48 rounds per gun (Wikipedia, T-155 Fırtına (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 89, smoke_rounds: 19, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 220, source: "estimate", confidence: estimate, notes: "Wikipedia, T-155 Fırtına (read December 2026): opens fire within 30 s; out of action as the K9; plus about 160 s for march order and an 800 m move."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Japanese 155 mm L52 battery of the Type 99. Wikipedia, Type 99 155 mm self-propelled
+        // howitzer (read December 2026): procured from 1999; 30 km standard (40 km base bleed); 6
+        // rounds per minute; automatic loading of shells and charges; crew 4. Rounds carried not
+        // given (load as the base row).
+        (id: "type99_btry", name: "TYPE 99 BATTERY", mirrors: "Type 99 155 mm SP howitzer battery (JGSDF, 4 guns modelled)",
+            in_service: (from: 1999),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 30000, source: "Wikipedia, Type 99 155 mm self-propelled howitzer (read December 2026): 30 km standard", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Modern digital fire control (estimate)."),
+            volley_interval_s: (value: 10, source: "Wikipedia, Type 99 155 mm self-propelled howitzer (read December 2026): 6 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // Load as the base row: no figure for the rounds carried..
+            he_rounds: 72, smoke_rounds: 16, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 300, source: "estimate", confidence: estimate, notes: "As the 155 mm row: no figures in the article."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Japanese 155 mm L30 battery of the Type 75. Wikipedia, Type 75 155 mm self-propelled
+        // howitzer (read December 2026): standardised 1975, all retired by March 2014; effective 19
+        // km with HE (24 km rocket-assisted); 6 rounds per minute from two 9-round drums; 28
+        // rounds; crew 6.
+        (id: "type75_btry", name: "TYPE 75 BATTERY", mirrors: "Type 75 155 mm SP howitzer battery (JGSDF, 4 guns modelled)",
+            in_service: (from: 1975, to: 2013),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 19000, source: "Wikipedia, Type 75 155 mm self-propelled howitzer (read December 2026): effective 19,000 m with HE", confidence: low),
+            fdc_delay_s: (value: 75, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            volley_interval_s: (value: 10, source: "Wikipedia, Type 75 155 mm self-propelled howitzer (read December 2026): 6 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 28 rounds per gun (Wikipedia, Type 75 155 mm self-propelled howitzer (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 52, smoke_rounds: 11, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 400, source: "estimate", confidence: estimate, notes: "Laid conventionally."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Polish 155 mm L52 battery of the AHS Krab. Wikipedia, AHS Krab (read December 2026):
+        // first serial guns April 2016; 30 km base bleed; 18 rounds in 3 minutes, 2 per minute
+        // sustained; 40 rounds; four guns per battery; Topaz fire control.
+        (id: "krab_btry", name: "KRAB BATTERY", mirrors: "AHS Krab battery (Polish Land Forces, 4 guns)",
+            in_service: (from: 2016),
+            tubes: 4,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 30000, source: "Wikipedia, AHS Krab (read December 2026): 30 km base bleed", confidence: low),
+            fdc_delay_s: (value: 60, source: "estimate", confidence: estimate, notes: "Topaz digital fire control."),
+            volley_interval_s: (value: 10, source: "Wikipedia, AHS Krab (read December 2026): 18 rounds in 3 minutes", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // 40 rounds per gun (Wikipedia, AHS Krab (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 74, smoke_rounds: 16, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 300, source: "estimate", confidence: estimate, notes: "As the 155 mm row: no figures in the article."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Soviet and Russian 152 mm L47 battery of the 2S19 Msta-S. Wikipedia, 2S19 Msta-S (read
+        // December 2026): 1989; 24.7 km with the standard round (29 km base bleed); 6-8 rounds per
+        // minute with the automatic loader; 50 rounds; semi-automatic laying (1P22). Six guns as
+        // the 152 mm row.
+        (id: "msta_btry", name: "2S19 MSTA-S BATTERY", mirrors: "2S19 Msta-S battery (6 guns)",
+            in_service: (from: 1989),
+            tubes: 6,
+            min_range_m: (value: 1500, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            max_range_m: (value: 24700, source: "Wikipedia, 2S19 Msta-S (read December 2026): 24.7 km standard round", confidence: low),
+            fdc_delay_s: (value: 80, source: "estimate", confidence: estimate, notes: "Semi-automatic laying: between the 152 mm row's 90 s and a Western automated battery."),
+            volley_interval_s: (value: 9, source: "Wikipedia, 2S19 Msta-S (read December 2026): 6-8 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            tof_per_km_s: (value: 3.9, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            range_error_frac: (value: 0.005, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            deflection_error_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            range_bias_frac: (value: 0.006, source: "estimate", confidence: estimate, notes: "As the 152 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 2.0, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            adjust_delay_s: (value: 25, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            // 50 rounds per gun (Wikipedia, 2S19 Msta-S (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 138, smoke_rounds: 30, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1800, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 4,
+                displace_s: (value: 450, source: "estimate", confidence: estimate, notes: "Semi-automatic laying: quicker than the 2S3 row's 600 s; the article's 22 min deployment is from the march."),
+                move_m: (value: 600, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 152 mm row's PTM-3-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "152 MM MINING ROUND (PTM-3)",
+                in_service: (from: 1985),
+                mine: "at_scatterable_r",
+                rounds: 24,
+                mines_per_round: (value: 3.0, source: "estimate", confidence: estimate,
+                    notes: "A 152 mm cargo shell carries a payload like the 155 mm RAAMS shell's (nine mines of about 1.7 kg); the PTM-3 weighs about 5 kg (open-source summaries), so about three to a shell."),
+                front_m: (value: 400.0, source: "estimate: as the RAAMS mission (FM 20-32 (1998) ch. 7)", confidence: estimate),
+                depth_m: (value: 200.0, source: "estimate: as the RAAMS mission", confidence: estimate),
+            )),
+        // Chinese 155 mm L52 battery of the PLZ-05. Wikipedia, PLZ-05 (read December 2026): PLA
+        // service 2008; 39-40 km with the ERFB base-bleed round; 4 rounds in 15 s, 8-10 per minute,
+        // 3-5 sustained; fully automatic loader; deployed with the crew inside. Six guns as the
+        // PLA's 152 mm row; rounds carried not given.
+        (id: "plz05_btry", name: "PLZ-05 BATTERY", mirrors: "PLZ-05 battery (PLA, 6 guns modelled)",
+            in_service: (from: 2008),
+            tubes: 6,
+            min_range_m: (value: 2000, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            max_range_m: (value: 39000, source: "Wikipedia, PLZ-05 (read December 2026): ERFB-BB 39 km", confidence: low),
+            fdc_delay_s: (value: 70, source: "estimate", confidence: estimate, notes: "Automated loading and digital fire control (estimate)."),
+            volley_interval_s: (value: 7, source: "Wikipedia, PLZ-05 (read December 2026): 8-10 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.6, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_error_frac: (value: 0.004, source: "FM 6-40 / firing tables: range probable error about 0.3 per cent of range at medium charges, sigma 1.48 x PE", confidence: low, notes: "As the 155 mm row."),
+            deflection_error_mrad: (value: 1.2, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            range_bias_frac: (value: 0.004, source: "estimate", confidence: estimate, notes: "As the 155 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // Load as the base row: no figure for the rounds carried..
+            he_rounds: 72, smoke_rounds: 16, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+                loads: 2),
+            displace: (
+                after_missions: 4,
+                displace_s: (value: 300, source: "estimate", confidence: estimate, notes: "As the 155 mm row: 'deployed full-automatically' (Wikipedia, PLZ-05 (read December 2026))."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 155 mm row's RAAMS-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "RAAMS (M741 / M718)",
+                in_service: (from: 1980),
+                mine: "at_scatterable",
+                rounds: 24,
+                mines_per_round: (value: 9.0, source: "FM 20-32 (1998) ch. 7: each 155 mm RAAMS projectile carries nine anti-tank mines", confidence: medium),
+                front_m: (value: 400.0, source: "FM 20-32 (1998) ch. 7: artillery-delivered minefields are planned as 200 m or 400 m squares; estimate of the square used", confidence: low),
+                depth_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "The battery's sheaf spreads the mines over a few hundred metres in depth; a band half as deep as wide keeps the linear density honest."),
+            )),
+        // Czechoslovak 152 mm wheeled battery of the vz. 77 Dana, also with the Polish Army.
+        // Wikipedia, 152 mm SpGH DANA (read December 2026): accepted 1981; 18 km with the HE round,
+        // 20 km with the long-range HE (152-EOFd); 4 rounds per minute with the autoloader; 36 in
+        // the autoloader, up to 60 in total; no autonomous laying (panoramic telescope and
+        // collimator).
+        (id: "dana_btry", name: "DANA BATTERY", mirrors: "vz. 77 Dana battery (6 guns)",
+            in_service: (from: 1981),
+            tubes: 6,
+            min_range_m: (value: 1500, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            max_range_m: (value: 20000, source: "Wikipedia, 152 mm SpGH DANA (read December 2026): 20 km with the 152-EOFd round", confidence: low),
+            fdc_delay_s: (value: 90, source: "estimate", confidence: estimate, notes: "As the 152 mm row: conventional laying."),
+            volley_interval_s: (value: 15, source: "Wikipedia, 152 mm SpGH DANA (read December 2026): 4 rounds per minute", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            tof_per_km_s: (value: 3.9, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            range_error_frac: (value: 0.005, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            deflection_error_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            range_bias_frac: (value: 0.006, source: "estimate", confidence: estimate, notes: "As the 152 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 2.0, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            adjust_delay_s: (value: 25, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            // 60 rounds per gun (Wikipedia, 152 mm SpGH DANA (read December 2026)); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 166, smoke_rounds: 36, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1800, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 4,
+                displace_s: (value: 600, source: "estimate", confidence: estimate, notes: "As the 2S3 row: laid conventionally."),
+                move_m: (value: 600, source: "estimate", confidence: estimate, notes: "As the base row."),
+            ),
+            // Scatterable mines: the 152 mm row's PTM-3-class round; national holdings not sourced (estimate).
+            mines: (
+                name: "152 MM MINING ROUND (PTM-3)",
+                in_service: (from: 1985),
+                mine: "at_scatterable_r",
+                rounds: 24,
+                mines_per_round: (value: 3.0, source: "estimate", confidence: estimate,
+                    notes: "A 152 mm cargo shell carries a payload like the 155 mm RAAMS shell's (nine mines of about 1.7 kg); the PTM-3 weighs about 5 kg (open-source summaries), so about three to a shell."),
+                front_m: (value: 400.0, source: "estimate: as the RAAMS mission (FM 20-32 (1998) ch. 7)", confidence: estimate),
+                depth_m: (value: 200.0, source: "estimate: as the RAAMS mission", confidence: estimate),
+            )),
     ],
     effects: (
         direct_radius_m: (value: 6.0, source: "estimate: a 150 mm shell has to land within a few metres to hit a vehicle's roof or tracks", confidence: estimate),

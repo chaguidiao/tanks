@@ -26,7 +26,8 @@
             source: "FM 3-34.2 (2000) ch. 2 and FM 5-10 (1993): a combat engineer platoon of three squads supports a task force's breach",
             notes: "Two squads in two carriers (estimate: the part of the platoon with one task force). US engineer squads rode M113s; the M2 stands in as the carrier in the data."),
     ],
-    batteries: ["sph155_btry"],
+    // National artillery (TODO NAT15): the towed FH77 (1979), the Archer (2016).
+    batteries: ["archer_btry", "fh77_btry"],
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).

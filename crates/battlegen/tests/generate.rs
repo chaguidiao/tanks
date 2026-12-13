@@ -565,6 +565,39 @@ fn national_packs_field_their_own_air_defence() {
     }
 }
 
+/// TODO NAT15: a national side's battery is its own nation's for the year.
+#[test]
+fn national_packs_fire_their_own_artillery() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, year, battery) in [
+        ("german-army", 1990, "m109a3g_btry"),
+        ("german-army", 2010, "pzh2000_btry"),
+        ("french-army", 1990, "auf1_btry"),
+        ("french-army", 2015, "caesar_btry"),
+        ("british-army", 2000, "as90_btry"),
+        ("british-army", 2025, "archer_btry"),
+        ("turkish-army", 2010, "firtina_btry"),
+        ("korean-army", 2005, "k9_btry"),
+        ("japanese-army", 1990, "type75_btry"),
+        ("japanese-army", 2010, "type99_btry"),
+        ("swedish-army", 2000, "fh77_btry"),
+        ("swedish-army", 2020, "archer_btry"),
+        ("chinese-army", 2015, "plz05_btry"),
+        ("russian-army", 2000, "msta_btry"),
+        ("polish-army", 1990, "dana_btry"),
+        ("polish-army", 2020, "krab_btry"),
+    ] {
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
+        prm.enemy.doctrine = pack.into();
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack} {year}: {e}"));
+        check(&s, &ds, baked);
+        let got: Vec<&str> = s.sides[1].fire_support.iter().map(|b| b.battery.as_str()).collect();
+        assert_eq!(got, [battery], "{pack} {year}");
+    }
+}
+
 /// TODO V1: a platoon short of its losses takes the field with fewer vehicles.
 #[test]
 fn a_platoon_count_fields_that_many_vehicles() {

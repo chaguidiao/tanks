@@ -528,3 +528,29 @@ fn a_battery_displaces_after_its_missions() {
     let rep = fire_reports(&run_events(&mut sim, 5.0));
     assert!(matches!(rep[0].1, FireReport::Accepted { .. }), "{rep:?}");
 }
+
+/// TODO NAT15: every battery in the data, in a year it is in service, accepts an HE mission at
+/// 5.2 km with the ETA its own data gives (FDC delay plus time of flight) and fires both volleys
+/// (the national batteries use the same mechanism as the M109A6 and 2S3 rows).
+#[test]
+fn every_battery_fires_a_mission_by_its_own_figures() {
+    let (ds, m) = world();
+    let target = [500.0, 5700.0];
+    for b in &ds.fires.batteries {
+        let year = (b.in_service.from + 1).max(1981);
+        let mut sc = with_battery(scenario(NOON, vec![], vec![]), None, None);
+        sc.sides[0].fire_support[0].battery = b.id.clone();
+        sc.date = (year, 6, 1);
+        let mut sim = Sim::new(&sc, ds.clone(), m.clone()).unwrap_or_else(|e| panic!("{}: {e:?}", b.id));
+        call(&mut sim, target, FireKind::He, 2);
+        let rep = fire_reports(&run_events(&mut sim, 300.0));
+        let eta = match rep.first().map(|r| r.1) {
+            Some(FireReport::Accepted { eta_s }) => eta_s,
+            r => panic!("{}: expected acceptance, got {r:?}", b.id),
+        };
+        let want = b.fdc_delay_s.get() + b.tof_base_s.get() + b.tof_per_km_s.get() * 5.2;
+        assert!((eta - want).abs() < 0.5, "{}: eta {eta}, want {want}", b.id);
+        let splash = rep.iter().filter(|(_, r)| matches!(r, FireReport::Splash)).count();
+        assert_eq!(splash, 2, "{}: {rep:?}", b.id);
+    }
+}

@@ -25,7 +25,8 @@
             source: "FM 100-2-3 (1991) ch. 4: a sapper platoon with the regiment's attack, mine-clearing and obstacle teams",
             notes: "Two squads in two carriers (estimate). Soviet sappers rode BTRs; the BMP stands in as the carrier in the data."),
     ],
-    batteries: ["sph152_btry"],
+    // National artillery (TODO NAT15): 152 mm guns, the PLZ-05 (2008).
+    batteries: ["plz05_btry", "sph152_btry"],
     // Plan AIR-SUPPORT §8; FM 100-2-1 (1984): Hind and Frogfoot support the attack; the
     // regimental air defence battery's guns and missiles cover the manoeuvre units.
     // National attack helicopters (TODO NAT13): PLA Army Aviation: the Z-9W (2005) then the Z-10 (2009); no attack helicopter before. Fixed wing: the base pack's until TODO NAT16.

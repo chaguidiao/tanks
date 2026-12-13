@@ -140,3 +140,19 @@ Wikipedia articles read 2026-12-13:
 - SIDAM 25 (*SIDAM 25*): production from 1987; crew 3; 12.5 t; 160 kW; 68 km/h; 4 x 25 mm KBA, 150 HE per gun and 40 APDS; about 2,500 m; 38 mm aluminium; optronic fire control, no radar.
 - Lvkv 90 (*Combat Vehicle 90*): PS-95 radar, 40 mm with programmable rounds; no dates or figures for the variant: not added. Pantsir-S1 (adopted by the Ground Forces November 2012, 18 km missiles, 2 x 30 mm to 4 km; object defence on a truck) and Crotale (Air Force airfield defence) not added.
 - Missile teams: Mistral (1990; Mistral 2 1998; Mistral 3 2013, 8 km, 6 km, 930 m/s; commander and shooter; reaction 5 s). Blowpipe (1975-1985; MCLOS; 0.5-3.5 km; Mach 1.5; Falklands about two kills from some 95 firings). Javelin (1984; SACLOS; 300-4,500 m, 5,500 m against helicopters; Mach 1.7+; Starburst from 1993). Starstreak (shoulder and LML in use from 2000). RBS 70 (1977; Mk2 1990; BOLIDE from 2005; beam riding; Mk1/Mk2 5-6 km and 3,000 m, BOLIDE 8 km and 6 km; Mach 1.6 then Mach 2). HN-5A (1984; 0.8-4.4 km; 50-2,500 m; 500 m/s; Pakistan 100 by 1987, Iran 500 1986-88). QW-1 (initial capability 1992; 0.5-5 km; to 4,000 m), QW-2 (1998; 6 km); about 600 m/s. Anza Mk-I (January 1990; 1.2-4.2 km; 500 m/s), Mk-II (September 1994; 0.5-5 km; 30-4,000 m; 600 m/s), Mk-III (2006; 6 km). Misagh-1 (production May 1993; 6 km; 5 km; 700 m/s), Misagh-2 (2005, mass production 2006; 850 m/s). Grom (by 1995; 5.5 km; 3.5 km; 650 m/s; press reports 9 hits of 12 in Georgia, unverified), Piorun (2019; 0.4-6.5 km; 4 km; 660 m/s). Type 91 (1994; Mach 1.9; range not given). KP-SAM Chiron (late 2005; 7 km; 4 km; Mach 2.5; tripod with two men).
+
+## Batch G — national artillery batteries (NAT15)
+
+Wikipedia articles read 2026-12-13 (*Dana (howitzer)* and *FH77* returned 404; *152 mm SpGH DANA* and *Haubits FH77* read instead):
+- PzH 2000: 1998; L52; 30 km DM121, 40 km base bleed, 54 km V-LAP; 3 rounds in 9 s, 10 per minute; 60 rounds; loading, laying and clearing automated; crew 5.
+- AS-90: first deployed 1993; British use ended 2024-2025; 24.7 km (L39); 3 rounds in under 10 s, 6 per minute for 3 minutes, 2 sustained; 48 rounds; in and out of action under a minute; autonomous navigation and autolaying; 24 guns per regiment.
+- AMX-30 AuF1 (*GCT 155mm*): 1977, out of French service by 2025; 23 km (28 km RAP); 8 rounds per minute; crew 4; a battery of eight in Bosnia 1995.
+- CAESAR: 2008; L52; ERFB band 4.5-40 km; 6 rounds per minute; 18 rounds; about 60 s into action, 40 s out; SIGMA 30 inertial navigation.
+- K9: 1999; L52; 18 km KM107, 41 km K307 base bleed, 54 km K333; 3 rounds in 15 s, 6-8 per minute for 3 minutes, 2-3 sustained; 48 rounds; 30-60 s into action, 30 s out. T-155 Firtina: 281 delivered 2005-2010; up to 40 km; 48 rounds (30 turret, 18 hull); opens fire within 30 s.
+- M109: A2 1979 (36 rounds), A2/A3 18.1 km HE; A3G conversion kits bought 1983, 24 km with the Rheinmetall barrel; K55 1,180 built 1985-1996.
+- 2S19 Msta-S: 1989; L47; 24.7 km standard, 29 km base bleed; 6-8 rounds per minute; 50 rounds; semi-automatic laying (1P22).
+- PLZ-05: PLA 2008; L52; 39-40 km ERFB-BB; 4 rounds in 15 s, 8-10 per minute, 3-5 sustained; automatic loader; crew 4.
+- AHS Krab: April 2016; L52; 30 km base bleed; 18 rounds in 3 minutes, 2 per minute sustained; 40 rounds; four guns per battery.
+- vz. 77 Dana: accepted 1981 (Poland also an operator); 18 km HE, 20 km 152-EOFd; 4 rounds per minute; 36 in the autoloader, 60 in total; no autonomous laying.
+- Type 99: 1999; L52; 30 km standard, 40 km base bleed; 6 rounds per minute; crew 4. Type 75: 1975-2014; L30; 19 km HE (24 km RAP); 6 per minute; 28 rounds; crew 6.
+- FH77: about 220 to Sweden 1979-1984; effective 21 km, 24 km base bleed; 4 rounds in 9 s, 6 in 25 s, 3 per minute for 20 minutes; self-moving at 6 km/h. Archer: Swedish service 1 February 2016; HE below 30 km; 21 rounds in 3 minutes; 20 s in, 20 s out; Sigma 30; UK bought 14 in 2023.

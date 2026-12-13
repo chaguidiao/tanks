@@ -24,7 +24,8 @@
             source: "FM 100-2-3 (1991) ch. 4: a sapper platoon with the regiment's attack, mine-clearing and obstacle teams",
             notes: "Two squads in two carriers (estimate). Soviet sappers rode BTRs; the BMP stands in as the carrier in the data."),
     ],
-    batteries: ["sph152_btry"],
+    // National artillery (TODO NAT15): the 2S3, the 2S19 Msta-S (1989).
+    batteries: ["msta_btry", "sph152_btry"],
     // Plan AIR-SUPPORT §8; FM 100-2-1 (1984): Hind and Frogfoot support the attack; the
     // regimental air defence battery's guns and missiles cover the manoeuvre units.
     // National attack helicopters (TODO NAT13): Russian Army Aviation: the Mi-24V, the Mi-28N (2009) and the Ka-52 (2011). Fixed wing: the base pack's until TODO NAT16.
