@@ -1,0 +1,61 @@
+// RAF close air support aircraft mirroring the Harrier GR3: two 30 mm ADEN gun pods, SNEB rocket
+// pods of 18, bombs; laser ranger and marked-target seeker. Wikipedia, Hawker Siddeley Harrier
+// (read December 2026): RAF service from 1 April 1969; flares and chaff on the Falklands aircraft;
+// the last first-generation Harrier left RAF service in 1994 (Wikipedia, British Aerospace Harrier
+// II (read December 2026)). The RAF's 540 lb bomb is taken as the Mk 82 row; BL755 cluster bombs
+// are not modelled.
+(
+    id: "harrier_gr3",
+    name: "HARRIER GR3",
+    mirrors: "Hawker Siddeley Harrier GR3 (RAF)",
+    in_service: (from: 1969, to: 1994),
+    kind: fixed_wing,
+    length_m: (value: 14.27, source: "Wikipedia, Hawker Siddeley Harrier (read December 2026): 14.27 m (read in summary only)", confidence: low),
+    span_m: (value: 7.75, source: "Wikipedia, Hawker Siddeley Harrier (read December 2026): 7.75 m (read in summary only)", confidence: low),
+    height_m: (value: 3.63, source: "Wikipedia, Hawker Siddeley Harrier (read December 2026): 3.63 m (read in summary only)", confidence: low),
+    fuselage_width_m: (value: 2.0, source: "estimate", confidence: estimate),
+    sight_height_m: (value: 2.0, source: "estimate", confidence: estimate, notes: "Pilot eye height above the fuselage bottom."),
+    crew: 1,
+    sensors: [
+        (name: "PILOT (CANOPY)", kind: optical, in_service: (from: 1969),
+            cycles_per_mrad: (value: 1.6, source: "estimate", confidence: estimate)),
+        (name: "LRMTS LASER RANGER", kind: optical, in_service: (from: 1976),
+            field_of_view_deg: (value: 6.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 4.0, source: "estimate", confidence: estimate, notes: "Laser rangefinder with an optical sight; estimate.")),
+    ],
+    fire_control: (
+        laser_rangefinder: true,
+        laser_range_error_m: (value: 10.0, source: "estimate", confidence: estimate),
+        estimated_range_error_fraction: (value: 0.1, source: "estimate", confidence: estimate),
+        ballistic_error_mrad: (value: 1.0, source: "estimate", confidence: estimate),
+        aim_error_mrad: (value: 0.6, source: "estimate", confidence: estimate),
+        moving_error_mrad: (value: 2.0, source: "estimate", confidence: estimate),
+        lead_error_fraction: (value: 0.3, source: "estimate", confidence: estimate),
+        lay_time_s: (value: 3.0, source: "estimate", confidence: estimate),
+        lase_time_s: (value: 1.0, source: "estimate", confidence: estimate),
+    ),
+    gun: "2 X ADEN 30 MM",
+    reload_s: (value: 1.0, source: "estimate", confidence: estimate, notes: "Unused: jets release on attack passes (plan §3)."),
+    turret_traverse_rad_s: (value: 1.0, source: "estimate", confidence: estimate, notes: "Unused."),
+    max_engagement_range_m: (value: 5000.0, source: "estimate", confidence: estimate, notes: "Unused."),
+    loads: [
+        (name: "GENERAL", in_service: (from: 1969), items: [(ammo: "hei_30_aden", count: 200), (ammo: "bomb_mk82", count: 4), (ammo: "rkt_68_sneb", count: 36)]),
+        (name: "ROCKETS", in_service: (from: 1969), items: [(ammo: "hei_30_aden", count: 200), (ammo: "rkt_68_sneb", count: 72)]),
+    ],
+    protection_mm: (value: 5.0, source: "estimate", confidence: estimate, notes: "No armour beyond the airframe; estimate."),
+    flight: (
+        cruise_mps: (value: 245.0, source: "Wikipedia, Hawker Siddeley Harrier (read December 2026): 1,176 km/h at sea level (read in summary only)", confidence: low, notes: "Three quarters of the 1176 km/h maximum for the transit (as the A-10 and Su-25 rows take theirs below the maximum)."),
+        attack_mps: (value: 200.0, source: "estimate", confidence: estimate, notes: "As the Su-25 row."),
+        clearance_m: (value: 60.0, source: "estimate", confidence: estimate),
+        climb_mps: (value: 40.0, source: "estimate", confidence: estimate),
+        turn_rate_rad_s: (value: 0.25, source: "estimate", confidence: estimate),
+        playtime_s: (value: 900.0, source: "estimate", confidence: estimate, notes: "As the Su-25 row."),
+        turnaround_s: (value: 5400.0, source: "estimate", confidence: estimate),
+        response_s: (value: 900.0, source: "estimate", confidence: estimate),
+        ip_m: (value: 9000.0, source: "estimate", confidence: estimate),
+        popup_m: (value: 4500.0, source: "estimate", confidence: estimate),
+        apex_m: (value: 700.0, source: "estimate", confidence: estimate),
+        passes: 2,
+    ),
+    flares: (in_service: (from: 1982), factor: (value: 0.5, source: "estimate", confidence: estimate, notes: "Flare and chaff dispensers from the Falklands (Wikipedia, Hawker Siddeley Harrier (read December 2026)).")),
+)

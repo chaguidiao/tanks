@@ -31,8 +31,8 @@
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
-    // National attack helicopters (TODO NAT13): ROK Army: the AH-1S (the AH-64E is not modelled). Fixed wing: the base pack's until TODO NAT16.
-    aircraft: ["ah1s", "a10c", "a10a"],
+    // National attack helicopters (TODO NAT13): ROK Army: the AH-1S (the AH-64E is not modelled). Fixed wing (TODO NAT16): the F-5E, the F-16, the base pack's A-10 as allied air support otherwise.
+    aircraft: ["ah1s", "f16", "f5e", "a10c", "a10a"],
     // National air defence (TODO NAT14): the K30 Biho (1999), Chiron teams otherwise.
     air_defence: ["k30", "manpads_kr"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.

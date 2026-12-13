@@ -1,0 +1,27 @@
+// 27 x 145 mm high-explosive round of the Mauser BK-27: the German Alpha Jet's centreline gun pod
+// (150 rounds) and the Gripen's internal gun (120 rounds). Wikipedia, Dassault/Dornier Alpha Jet and
+// Saab JAS 39 Gripen (read December 2026).
+(
+    id: "hei_27_bk27",
+    name: "HE 27 MM (BK-27)",
+    mirrors: "27 x 145 mm HE (Mauser BK-27)",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1975),
+    muzzle_velocity_mps: (value: 1020.0, source: "open-source summaries of the BK-27 (about 1,000-1,100 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 120.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 15.0, source: "estimate", confidence: estimate, notes: "HE: light armour only."),
+    dispersion_mrad: (value: 2.5, source: "estimate", confidence: estimate),
+    max_range_m: (value: 1800.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support, infantry],
+    lethal_radius_m: (value: 3.5, source: "estimate", confidence: estimate),
+    delivery: (
+        mode: gun,
+        dive_deg: (value: 20.0, source: "estimate", confidence: estimate),
+        release_m: (value: 1200.0, source: "estimate", confidence: estimate),
+        per_pass: 1,
+        burst_s: (value: 1.5, source: "estimate", confidence: estimate),
+        rate_rps: (value: 28.0, source: "open-source summaries: about 1,700 rounds per minute", confidence: low),
+        risk_m: (value: 150.0, source: "estimate", confidence: estimate),
+    ),
+)

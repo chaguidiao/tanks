@@ -1,0 +1,55 @@
+// Strike and attack aircraft mirroring the SEPECAT Jaguar A (French Air Force): two 30 mm DEFA
+// cannon with up to 150 rounds each, SNEB rocket pods, bombs. Wikipedia, SEPECAT Jaguar (read
+// December 2026): French service 1973 to 1 July 2005. Bombs taken as the Mk 82 row. A separate row
+// per nation because the service dates differ (aircraft dates are not per nation).
+(
+    id: "jaguar_a",
+    name: "JAGUAR A",
+    mirrors: "SEPECAT Jaguar A (French Air Force)",
+    in_service: (from: 1973, to: 2005),
+    kind: fixed_wing,
+    length_m: (value: 16.83, source: "Wikipedia, SEPECAT Jaguar (read December 2026): 16.83 m (read in summary only)", confidence: low),
+    span_m: (value: 8.69, source: "Wikipedia, SEPECAT Jaguar (read December 2026): 8.69 m (read in summary only)", confidence: low),
+    height_m: (value: 4.89, source: "Wikipedia, SEPECAT Jaguar (read December 2026): 4.89 m (read in summary only)", confidence: low),
+    fuselage_width_m: (value: 2.0, source: "estimate", confidence: estimate),
+    sight_height_m: (value: 2.0, source: "estimate", confidence: estimate, notes: "Pilot eye height above the fuselage bottom."),
+    crew: 1,
+    sensors: [
+        (name: "PILOT (CANOPY)", kind: optical, in_service: (from: 1973),
+            cycles_per_mrad: (value: 1.6, source: "estimate", confidence: estimate)),
+    ],
+    fire_control: (
+        laser_rangefinder: false,
+        laser_range_error_m: (value: 10.0, source: "estimate", confidence: estimate),
+        estimated_range_error_fraction: (value: 0.1, source: "estimate", confidence: estimate),
+        ballistic_error_mrad: (value: 1.0, source: "estimate", confidence: estimate),
+        aim_error_mrad: (value: 0.6, source: "estimate", confidence: estimate),
+        moving_error_mrad: (value: 2.0, source: "estimate", confidence: estimate),
+        lead_error_fraction: (value: 0.3, source: "estimate", confidence: estimate),
+        lay_time_s: (value: 3.0, source: "estimate", confidence: estimate),
+        lase_time_s: (value: 1.0, source: "estimate", confidence: estimate),
+    ),
+    gun: "2 X DEFA 30 MM",
+    reload_s: (value: 1.0, source: "estimate", confidence: estimate, notes: "Unused: jets release on attack passes (plan §3)."),
+    turret_traverse_rad_s: (value: 1.0, source: "estimate", confidence: estimate, notes: "Unused."),
+    max_engagement_range_m: (value: 5000.0, source: "estimate", confidence: estimate, notes: "Unused."),
+    loads: [
+        (name: "GENERAL", in_service: (from: 1973), items: [(ammo: "hei_30_aden", count: 300), (ammo: "bomb_mk82", count: 4), (ammo: "rkt_68_sneb", count: 36)]),
+    ],
+    protection_mm: (value: 5.0, source: "estimate", confidence: estimate, notes: "No armour beyond the airframe; estimate."),
+    flight: (
+        cruise_mps: (value: 281.0, source: "Wikipedia, SEPECAT Jaguar (read December 2026): 1,350 km/h at sea level (read in summary only)", confidence: low, notes: "Three quarters of the 1350 km/h maximum for the transit (as the A-10 and Su-25 rows take theirs below the maximum)."),
+        attack_mps: (value: 220.0, source: "estimate", confidence: estimate),
+        clearance_m: (value: 60.0, source: "estimate", confidence: estimate),
+        climb_mps: (value: 40.0, source: "estimate", confidence: estimate),
+        turn_rate_rad_s: (value: 0.25, source: "estimate", confidence: estimate),
+        playtime_s: (value: 900.0, source: "estimate", confidence: estimate, notes: "As the Su-25 row."),
+        turnaround_s: (value: 5400.0, source: "estimate", confidence: estimate),
+        response_s: (value: 900.0, source: "estimate", confidence: estimate),
+        ip_m: (value: 9000.0, source: "estimate", confidence: estimate),
+        popup_m: (value: 4500.0, source: "estimate", confidence: estimate),
+        apex_m: (value: 700.0, source: "estimate", confidence: estimate),
+        passes: 2,
+    ),
+    flares: (in_service: (from: 1980), factor: (value: 0.5, source: "estimate", confidence: estimate, notes: "ECM pods named in the article; flares an estimate.")),
+)

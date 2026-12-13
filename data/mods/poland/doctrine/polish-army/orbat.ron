@@ -31,8 +31,8 @@
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
-    // National attack helicopters (TODO NAT13): Polish Army: the Mi-24W, the export Mi-24V. Fixed wing: the base pack's until TODO NAT16.
-    aircraft: ["mi24v", "a10c", "a10a"],
+    // National attack helicopters (TODO NAT13): Polish Army: the Mi-24W, the export Mi-24V. Fixed wing (TODO NAT16): the Su-22M4 (1984-2025), then the F-16, the base pack's A-10 as allied air support otherwise.
+    aircraft: ["mi24v", "su22m4", "f16", "a10c", "a10a"],
     // National air defence (TODO NAT14): the ZSU-23-4, then Grom (1995) and Piorun (2019) teams.
     air_defence: ["manpads_pl", "zsu23_4"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.

@@ -1,4 +1,4 @@
-# National vehicles: research notes (TODO NAT9-NAT15)
+# National vehicles: research notes (TODO NAT5, NAT9-NAT16)
 
 Figures as the Wikipedia articles gave them when read on 2026-12-09 (English Wikipedia; the
 long articles were read verbatim for roughly the first 40,000 characters and as extracts after
@@ -156,3 +156,26 @@ Wikipedia articles read 2026-12-13 (*Dana (howitzer)* and *FH77* returned 404; *
 - vz. 77 Dana: accepted 1981 (Poland also an operator); 18 km HE, 20 km 152-EOFd; 4 rounds per minute; 36 in the autoloader, 60 in total; no autonomous laying.
 - Type 99: 1999; L52; 30 km standard, 40 km base bleed; 6 rounds per minute; crew 4. Type 75: 1975-2014; L30; 19 km HE (24 km RAP); 6 per minute; 28 rounds; crew 6.
 - FH77: about 220 to Sweden 1979-1984; effective 21 km, 24 km base bleed; 4 rounds in 9 s, 6 in 25 s, 3 per minute for 20 minutes; self-moving at 6 km/h. Archer: Swedish service 1 February 2016; HE below 30 km; 21 rounds in 3 minutes; 20 s in, 20 s out; Sigma 30; UK bought 14 in 2023.
+
+## Batch E — national attack jets (NAT16)
+
+Wikipedia articles read 2026-12-13 (most specification figures from the reader's summary of the tables, marked in the data):
+- Harrier GR3 (*Hawker Siddeley Harrier*): RAF from 1 April 1969; two 30 mm ADEN pods; SNEB pods of 18; bombs, BL755, LGBs; INS, HUD, LRMTS; flares and chaff on the Falklands aircraft; 14.27 m, 7.75 m, 3.63 m; 1,176 km/h at sea level. Last first-generation RAF Harrier 1994 (*British Aerospace Harrier II*).
+- Harrier GR7/GR9 (*British Aerospace Harrier II*): GR7 August 1990; Maverick, Paveway II/III/IV, CRV7 or SNEB, 540 and 1,000 lb bombs; nose FLIR; TIALD from 1998, Sniper 2007; ZEUS ECM, missile approach warning; retired by the 2010 review; 14.12 m, 9.25 m, 3.56 m; 1,065 km/h.
+- Alpha Jet A (*Dassault/Dornier Alpha Jet*): Luftwaffe light attack; BK-27 centreline pod (150 rounds); SNEB, CRV7, BL755, Maverick; Luftwaffe deliveries from 1979, last 1998; 13.23 m, 9.11 m, 4.19 m; 1,000 km/h at sea level.
+- Jaguar (*SEPECAT Jaguar*): introduced 1973; French service to 1 July 2005; Indian Air Force from 1979, the only current operator; two 30 mm DEFA (150 rounds each); SNEB, bombs, AS-30L; 16.83 m, 8.69 m, 4.89 m; 1,350 km/h at sea level.
+- Su-22M4 (*Sukhoi Su-17*): first Polish aircraft 28 August 1984, retired September 2025 (summary); two NR-30 (80 rounds each); Klyon-54 laser rangefinder; S-8, Kh-25ML, Kh-29L, bombs; pilot armour removed; 19.02 m, 13.68 m, 5.12 m; 1,400 km/h at sea level.
+- MiG-27ML (*Mikoyan MiG-27*): Indian service 1985, ML kits 1986, last squadron retired 27 December 2019; GSh-6-30 (260 rounds); laser rangefinder; added cockpit armour; FAB, S-8, Kh-25ML, Kh-29L; flares for Afghanistan; MiG-27K 17.08 m, 13.97 m, 5 m; 1,350 km/h at sea level.
+- Su-25SM (*Sukhoi Su-25*): some aircraft upgraded 2012; PrNK-25SM nav-attack suite three times as precise; new HUD; L150 warning receiver; two guided missiles against two targets per pass.
+- A-4N (*Douglas A-4 Skyhawk*): Israeli service early 1973, retired 13 December 2015 (summary); two 20 mm Colt Mk 12, 200 rounds per gun on the A-4M family.
+- AMX (*AMX International AMX*): first unit November 1989, retired 5 April 2024; M61; Mk 82 with Opher kits; JDAM after the 2005 ACOL upgrade; Litening with Paveway from 2011; duplicated systems, cockpit armour discounted; 13.23 m, 8.87 m, 4.55 m.
+- Q-5 (*Nanchang Q-5*): from 1970, PLA Air Force to 2017; Pakistan A-5C 1983-2011; two 23 mm (100 rounds each); nose laser rangefinder; Q-5IA flares; 15.65 m, 9.68 m, 4.33 m.
+- F-16 (*General Dynamics F-16 Fighting Falcon*): M61A1 with 500 rounds; Paveway II/III, Maverick, Hydra, Zuni; LANTIRN, Litening, Sniper; Turkey 1987 (summary); 15.06 m, 9.96 m, 4.9 m; cruise 933 km/h.
+- Mitsubishi F-1: operational late 1977, retired March 2006; JM61A1 with 750 rounds; Mk 82, M117, 70 mm rockets; 17.86 m, 7.88 m, 4.48 m. F-2: in service 2000; JM61A2; Mk 82, JDAM / laser JDAM, rockets; J/AAQ-2 FLIR; 15.52 m, 10.8 m.
+- AJ 37 Viggen (*Saab 37 Viggen*): first unit 21 June 1971, withdrawn November 2005; ADEN pods; 135 mm rockets, 120 kg bombs, Rb 05 and Rb 75 (Maverick); BOZ-100 pod. JAS 39 Gripen: 1996; BK-27 with 120 rounds; Maverick, GBU-12, Mk 82; 14.9 m, 8.4 m, 4.5 m; Mach 1.2 at sea level.
+- F-5E (*Northrop F-5*): Iran's first F-5E/F squadron January 1974 (summary); Korea 1974-75, retiring by 2027; two M39 with 280 rounds each; Mk 80 bombs, rockets, Maverick after 1995.
+
+## NAT5 — gun-launched missiles
+
+- LAHAT (*LAHAT*): 1991; semi-active laser homing, designated by the firing tank or another; tandem HEAT, up to 800 mm; 6-8 km from the ground; 285-300 m/s maximum, 14 s to 4 km; top attack at over 30 degrees; 13 kg. Fired by the Merkava Mk 3 and Mk 4 120 mm guns (*Merkava*).
+- Chinese 125 mm missile (*Type 99 tank*): the Type 99 fires the tandem GP125, similar to the Russian Invar, up to 5 km; the Type 99A an Invar-type missile. *9M119 Svir/Refleks*: China produced the Refleks for the Type 99. *Type 96 tank*: the gun fires missiles, none named. No speed or penetration figures.

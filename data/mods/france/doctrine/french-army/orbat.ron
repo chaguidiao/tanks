@@ -31,8 +31,8 @@
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
-    // National attack helicopters (TODO NAT13): French Army: the Gazelle HOT (1980) then the Tiger HAD (2007). Fixed wing: the base pack's until TODO NAT16.
-    aircraft: ["tiger_had", "gazelle_hot", "a10c", "a10a"],
+    // National attack helicopters (TODO NAT13): French Army: the Gazelle HOT (1980) then the Tiger HAD (2007). Fixed wing (TODO NAT16): the Jaguar A (1973-2005), the base pack's A-10 as allied air support otherwise.
+    aircraft: ["tiger_had", "gazelle_hot", "jaguar_a", "a10c", "a10a"],
     // National air defence (TODO NAT14): the AMX-30 Roland (1977), then Mistral teams (1990).
     air_defence: ["manpads_fr", "roland_amx30"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.

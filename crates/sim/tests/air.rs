@@ -787,3 +787,60 @@ fn every_national_air_defence_unit_engages_attacking_aircraft() {
     }
     assert!(silent.is_empty(), "{silent:?}");
 }
+
+/// TODO NAT16: every attack jet in the data, with each of its loads in the load's first year,
+/// flies a close air support pass on a tank platoon: it runs in and acquires the target (up to
+/// three seeds). The national types use the same mechanism as the A-10 and Su-25.
+#[test]
+fn every_attack_jet_flies_a_pass_with_each_load() {
+    let ds = data();
+    let mut failed = Vec::new();
+    for a in ds.aircraft.iter().filter(|a| a.kind == sim_data::AirKind::FixedWing) {
+        for l in &a.loads {
+            let year = l.in_service.from.max(a.in_service.from).max(1981);
+            if !a.in_service.contains(year) || !l.in_service.contains(year) {
+                continue;
+            }
+            let mut ok = false;
+            for seed in 1..=3u64 {
+                let map = map(&ds, 1000, 1000, "grassland", |_, _| 0.0);
+                let red: Vec<_> = (0..3)
+                    .map(|i| unit(&format!("R{i}"), "t72a", [1800.0 + 150.0 * i as f64, 3000.0], 180.0, Some("1")))
+                    .collect();
+                let mut sc = scenario(12 * 3600, vec![unit("B1", "m1", [2000.0, 600.0], 0.0, Some("1"))], red);
+                sc.date = (year, 6, 1);
+                sc.seed = seed;
+                let mut asg = assign("HOG", &a.id, [2000.0, -9000.0]);
+                asg.sorties = 1;
+                asg.load = Some(l.name.clone());
+                sc.sides[0].air_support = vec![asg];
+                let mut sim = Sim::new(&sc, ds.clone(), map).unwrap_or_else(|e| panic!("{} {year}: {e:?}", a.id));
+                for k in 0..4 {
+                    let id = sim.truth().id[k];
+                    sim.submit_immediate(
+                        if k == 0 { BLUE } else { RED },
+                        Command::WeaponsControl {
+                            to: sim::Addressee::Unit(id),
+                            status: sim::view::WeaponsStatus::Hold,
+                        },
+                    );
+                }
+                sim.submit_immediate(BLUE, cas([2000.0, 3000.0], false));
+                let ev = run(&mut sim, 600.0);
+                let r = air_reports(&ev);
+                let hurt = (1..4).filter(|&k| sim.truth().condition[k] != sim::view::Condition::Operational).count();
+                if r.iter().any(|x| matches!(x, AirReport::In { .. }))
+                    && r.iter().any(|x| matches!(x, AirReport::Tally { .. }))
+                {
+                    eprintln!("{} {} {year}: pass flown (seed {seed}), {hurt} of 3 tanks hurt", a.id, l.name);
+                    ok = true;
+                    break;
+                }
+            }
+            if !ok {
+                failed.push(format!("{} {} {year}", a.id, l.name));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{failed:?}");
+}

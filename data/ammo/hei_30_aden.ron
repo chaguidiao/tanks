@@ -1,0 +1,27 @@
+// 30 x 113 mm B high-explosive incendiary round of the ADEN and DEFA revolver cannon (Harrier GR3 and
+// Viggen gun pods, Jaguar, French Alpha Jet). Wikipedia, Hawker Siddeley Harrier and SEPECAT Jaguar
+// (read December 2026): two 30 mm ADEN pods (Harrier), two DEFA with up to 150 rounds per gun.
+(
+    id: "hei_30_aden",
+    name: "HEI 30 MM (ADEN/DEFA)",
+    mirrors: "30 x 113 mm B HEI (ADEN / DEFA)",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1955),
+    muzzle_velocity_mps: (value: 790.0, source: "open-source summaries of the ADEN/DEFA (about 790-810 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 150.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 20.0, source: "estimate", confidence: estimate, notes: "HEI with a small shaped-charge effect: light armour only."),
+    dispersion_mrad: (value: 2.5, source: "estimate", confidence: estimate),
+    max_range_m: (value: 1800.0, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, support, infantry],
+    lethal_radius_m: (value: 4.0, source: "estimate", confidence: estimate),
+    delivery: (
+        mode: gun,
+        dive_deg: (value: 20.0, source: "estimate", confidence: estimate),
+        release_m: (value: 1200.0, source: "estimate", confidence: estimate, notes: "As the GSh-30-2 row."),
+        per_pass: 1,
+        burst_s: (value: 1.5, source: "estimate", confidence: estimate),
+        rate_rps: (value: 40.0, source: "estimate", confidence: estimate, notes: "Two revolver cannon of about 1,200-1,400 rounds per minute."),
+        risk_m: (value: 150.0, source: "estimate", confidence: estimate, notes: "As the GAU-8 and GSh-30-2."),
+    ),
+)

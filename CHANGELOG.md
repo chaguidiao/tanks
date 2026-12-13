@@ -43,6 +43,12 @@ decisions); open work is in `docs/TODO.md`.
   TYPE 99, TYPE 75, KRAB, 2S19 MSTA-S, PLZ-05 and DANA batteries with their own range, rate of fire
   and time in and out of action. National sides now fire their own nation's guns. DESIGN.md §14
   #100.
+- National attack jets: HARRIER GR3 and GR7, ALPHA JET, JAGUAR A and IS, SU-22M4, MIG-27ML, SU-25SM,
+  A-4N, AMX, Q-5, F-16, F-1, F-2, AJ 37 VIGGEN, JAS 39 GRIPEN and F-5E. National sides now call in
+  their own jets, Western ones the A-10 in years with no national type. DESIGN.md §14 #101.
+- LAHAT for the Merkava Mk 3 and Mk 4 and the GP125 for the Type 99 and 99A (gun-launched
+  missiles). WORKSHOP modules for the Leopard 2, Merkava and Challenger families. DESIGN.md §14
+  #102.
 
 ## 0.5.0 (2026-12-09)
 

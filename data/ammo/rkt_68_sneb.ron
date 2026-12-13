@@ -1,0 +1,26 @@
+// 68 mm SNEB folding-fin rocket (Matra pods of 18) with a high-explosive warhead, fired by the
+// Harrier GR3, Jaguar, Alpha Jet and later Harriers (Wikipedia, Hawker Siddeley Harrier, SEPECAT
+// Jaguar, Dassault/Dornier Alpha Jet, read December 2026: pods of 18). Figures as the 70 mm Hydra
+// row where the articles give none.
+(
+    id: "rkt_68_sneb",
+    name: "68 MM SNEB",
+    mirrors: "Matra SNEB 68 mm with HE warhead",
+    kind: he_frag,
+    in_service: (from: 1960),
+    muzzle_velocity_mps: (value: 550.0, source: "estimate", confidence: estimate, notes: "A little below the Hydra row."),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 20.0, source: "estimate", confidence: estimate, notes: "HE warhead: light vehicles only on a direct hit."),
+    dispersion_mrad: (value: 12.0, source: "estimate", confidence: estimate, notes: "Unguided area weapon, as the Hydra row."),
+    max_range_m: (value: 3000.0, source: "estimate", confidence: estimate),
+    preferred_vs: [recon, support, infantry],
+    lethal_radius_m: (value: 7.0, source: "estimate", confidence: estimate),
+    delivery: (
+        mode: rockets,
+        dive_deg: (value: 10.0, source: "estimate", confidence: estimate, notes: "As the Hydra row."),
+        release_m: (value: 2500.0, source: "estimate", confidence: estimate, notes: "As the Hydra row."),
+        per_pass: 9,
+        charge_kg: (value: 1.0, source: "estimate", confidence: estimate, notes: "As the Hydra row."),
+        risk_m: (value: 200.0, source: "estimate", confidence: estimate, notes: "As the Hydra row."),
+    ),
+)

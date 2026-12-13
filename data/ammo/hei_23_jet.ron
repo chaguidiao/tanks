@@ -1,0 +1,26 @@
+// 23 x 115 mm high-explosive incendiary round of aircraft cannon: the Nanchang Q-5's Type 23 guns
+// (Wikipedia, Nanchang Q-5 (read December 2026): two 23 mm Type 23-1, 100 rounds per gun).
+(
+    id: "hei_23_jet",
+    name: "HEI 23 MM (AIRCRAFT)",
+    mirrors: "23 x 115 mm OFZ (NR-23 / Type 23)",
+    kind: he_frag,
+    stow: autocannon,
+    in_service: (from: 1955),
+    muzzle_velocity_mps: (value: 690.0, source: "open-source summaries of the 23x115 mm round (about 680-700 m/s)", confidence: low),
+    velocity_loss_mps_per_km: (value: 180.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 12.0, source: "estimate", confidence: estimate, notes: "HEI: soft and very light targets."),
+    dispersion_mrad: (value: 3.0, source: "estimate", confidence: estimate),
+    max_range_m: (value: 1500.0, source: "estimate", confidence: estimate),
+    preferred_vs: [recon, support, infantry],
+    lethal_radius_m: (value: 3.0, source: "estimate", confidence: estimate),
+    delivery: (
+        mode: gun,
+        dive_deg: (value: 20.0, source: "estimate", confidence: estimate),
+        release_m: (value: 1000.0, source: "estimate", confidence: estimate),
+        per_pass: 1,
+        burst_s: (value: 1.5, source: "estimate", confidence: estimate),
+        rate_rps: (value: 20.0, source: "estimate", confidence: estimate, notes: "Two guns of about 600-800 rounds per minute."),
+        risk_m: (value: 150.0, source: "estimate", confidence: estimate),
+    ),
+)

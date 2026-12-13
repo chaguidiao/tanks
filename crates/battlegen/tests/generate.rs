@@ -598,6 +598,49 @@ fn national_packs_fire_their_own_artillery() {
     }
 }
 
+/// TODO NAT16: a national side's jet pair is its own nation's type for the year; a Western pack with
+/// no national type in service falls back on its base pack's A-10.
+#[test]
+fn national_packs_call_their_own_jets() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, year, jet) in [
+        ("german-army", 1990, Some("alphajet")),
+        ("german-army", 2005, Some("a10a")),
+        ("french-army", 1990, Some("jaguar_a")),
+        ("british-army", 1985, Some("harrier_gr3")),
+        ("british-army", 2000, Some("harrier_gr7")),
+        ("italian-army", 2000, Some("amx")),
+        ("israeli-army", 1979, Some("a4n")),
+        ("israeli-army", 1995, Some("f16")),
+        ("japanese-army", 1990, Some("f1_jp")),
+        ("japanese-army", 2010, Some("f2_jp")),
+        ("polish-army", 2000, Some("su22m4")),
+        ("swedish-army", 1990, Some("aj37")),
+        ("swedish-army", 2010, Some("jas39")),
+        ("chinese-army", 1990, Some("q5")),
+        ("chinese-army", 2020, None),
+        ("indian-army", 1995, Some("mig27ml")),
+        ("indian-army", 2022, Some("jaguar_is")),
+        ("iranian-army", 1990, Some("f5e")),
+        ("russian-army", 2015, Some("su25sm")),
+    ] {
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
+        prm.enemy.doctrine = pack.into();
+        prm.enemy.air = true;
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack} {year}: {e}"));
+        check(&s, &ds, baked);
+        let got = s.sides[1]
+            .air_support
+            .iter()
+            .filter_map(|a| ds.aircraft(&a.aircraft))
+            .find(|a| a.kind == sim_data::AirKind::FixedWing)
+            .map(|a| a.id.as_str());
+        assert_eq!(got, jet, "{pack} {year}");
+    }
+}
+
 /// TODO V1: a platoon short of its losses takes the field with fewer vehicles.
 #[test]
 fn a_platoon_count_fields_that_many_vehicles() {

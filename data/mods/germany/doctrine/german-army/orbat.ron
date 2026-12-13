@@ -30,8 +30,8 @@
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).
-    // National attack helicopters (TODO NAT13): German Army: the PAH-1 (1980) then the Tiger UHT (2013). Fixed wing: the base pack's until TODO NAT16.
-    aircraft: ["tiger_uht", "pah1", "a10c", "a10a"],
+    // National attack helicopters (TODO NAT13): German Army: the PAH-1 (1980) then the Tiger UHT (2013). Fixed wing (TODO NAT16): the Alpha Jet (1979-1998), the base pack's A-10 as allied air support otherwise.
+    aircraft: ["tiger_uht", "pah1", "alphajet", "a10c", "a10a"],
     // National air defence (TODO NAT14): the Gepard (1976-2010), then Stinger teams (the Roland was corps air defence: data only).
     air_defence: ["gepard", "manpads_b"],
     // Counter-battery radar (FM 3-09.12 (2002) ch. 5): AN/TPQ-37 from 1980 in the corps, AN/TPQ-36 from 1982 with the division.
