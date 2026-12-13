@@ -221,17 +221,17 @@ Evidence: `docs/PLAYTEST-2026-12-09.md` (IDs H1–H5, M1–M16 there). Client fi
 
 - [x] H1 Scenario and map lists scroll with the selection (Up/Down, wheel over the list), MORE ABOVE / MORE BELOW marks; guide scenario table lists both air scenarios
 - [x] H2 AUTO renamed **AI CMD**, two presses to hand over (the first asks on the radio), taking it back says the AI's orders stand, the result lists AI COMMAND with the assists
-- [ ] H2 follow-ups: a radio summary of what the AI changed when command comes back; keep the top bar from shifting when a scenario has no plan for the player's side
+- [x] H2 follow-ups: a radio summary of what the AI changed when command comes back; keep the top bar from shifting when a scenario has no plan for the player's side **Done 2026-12-13**: taking command back lists each platoon whose task kind or destination (over 100 m) changed, `2: NOW SET IN BATTLE POSITION, TO 046 042`, four at most then `+N MORE`, or NO PLATOON'S ORDERS CHANGED; the AI CMD button has a fixed slot (its widest label) and reads NO PLAN, dimmed, where the side has no commander AI (test `game::ai_change_tests`)
 - [x] H3 The briefing opens with each operation battle; BRIEFING in the Esc menu of every game
 - [x] H4 Shift+click on a roster row adds/removes a platoon; a plain click on a grouped selection selects that platoon alone
 - [x] H5 Enter (or RMB) finishes a phase line and closes the tool, so the next Enter is EXECUTE; Enter with fewer than two points closes it
 - [x] M1 RESUME is the last main-menu item (others never move) and is not offered after ENDEX
 - [x] M2 MOVE TO in the contact context menu
 - [x] M3 A platoon whose route is held without the player's HALT says so once on the radio, with RESUME (H)
-- [ ] M4 Line from each platoon to its battle position / route while planning
+- [x] M4 Line from each platoon to its battle position / route while planning **Done 2026-12-13**: while paused or planning, a thin dimmed line from each own platoon to its next route point, else to the battle position it was sent to; the selected platoon's line bright
 - [x] M5 The ghost order line says OFF THE MAP: ORDER REFUSED off the map, its label stays on screen, and it is hidden behind the mission-end panel
 - [x] M6 HUD panels opaque: map overlays no longer show through
-- [ ] M7 OPERATION screen: map preview and briefing in the empty space, -/+ on NEXT MISSION and MAP, say when a replacement came up
+- [x] M7 OPERATION screen: map preview and briefing in the empty space, -/+ on NEXT MISSION and MAP, say when a replacement came up **Done 2026-12-13**: NEXT BATTLE panel with the map thumbnail, the generated forces over it and the briefing (the quick battle's preview worker); -/+ beside NEXT MISSION and MAP; `REPLACEMENTS: 1 VEHICLE TO 1 TANK PLATOON` after a battle that brought one (saved as `Operation.replaced`)
 - [x] M8 The RUN BATCH hint is not shown at the end of an operation battle
 - [x] M9 Space does not restart the clock behind the mission-end panel
 - [ ] M10 Wrecks and last contacts kept on the map after the battle (or a WRECKS layer)

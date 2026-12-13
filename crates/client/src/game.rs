@@ -317,6 +317,9 @@ pub struct Game {
     ai_armed: bool,
     /// The commander AI had the player's side at some point: shown with the assists.
     ai_used: bool,
+    /// Each platoon's task and destination when the side was handed to the AI, to say what it
+    /// changed when command comes back (TODO PT2 H2 follow-ups).
+    ai_handover: Vec<PlatoonTask>,
     /// The mission-end panel is up (set by the map screen): the clock stays stopped behind it
     /// (playtest 2026-12-09 M9).
     pub end_panel_open: bool,
@@ -443,6 +446,7 @@ impl Game {
             shift_held: false,
             ai_armed: false,
             ai_used: false,
+            ai_handover: Vec::new(),
             end_panel_open: false,
             ghost: None,
             append_tool: false,
@@ -1497,16 +1501,25 @@ impl Game {
                     }
                     self.ai_armed = false;
                     self.ai_used |= on;
+                    if on {
+                        self.ai_handover = platoon_tasks(self.sim.perceived(self.side));
+                    }
                     self.sim.submit_immediate(self.side, sim::Command::AutoCommander { on });
                     self.sim.settle();
                     self.radio(
                         if on {
                             "AI CMD: THE COMMANDER AI HAS YOUR SIDE."
                         } else {
-                            "AI CMD OFF: YOU HAVE COMMAND. THE AI'S LAST ORDERS STAND; CHECK EACH PLATOON."
+                            "AI CMD OFF: YOU HAVE COMMAND. THE AI'S LAST ORDERS STAND."
                         }
                         .into(),
                     );
+                    if !on {
+                        let before = std::mem::take(&mut self.ai_handover);
+                        for line in ai_changes(&before, &platoon_tasks(self.sim.perceived(self.side))) {
+                            self.radio(line);
+                        }
+                    }
                 }
             }
             // Shift+click adds or removes a platoon (playtest 2026-12-09 H4); a plain click on a
@@ -2671,6 +2684,30 @@ impl Game {
                 }
             }
         }
+        // While paused or planning, a thin line from each own platoon to where it is going: its
+        // next route point, else the battle position it was sent to; the selected platoon's bright
+        // (playtest 2026-12-09 M4).
+        if self.paused || self.planning {
+            for pv in &pic.platoons {
+                let Some(from) = self.platoon_centre(pv.id) else { continue };
+                let to = pv.waypoints.first().copied().or_else(|| {
+                    self.graphics.iter().rev().find_map(|g| match (&g.kind, g.platoon) {
+                        (GraphicKind::Bp { centre, .. }, Some(p)) if p == pv.id => Some(*centre),
+                        _ => None,
+                    })
+                });
+                let Some(to) = to else { continue };
+                if ((to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2)).sqrt() < 50.0 {
+                    continue;
+                }
+                let c = if self.sel_platoon == Some(pv.id) {
+                    style::ROUTE
+                } else {
+                    Rgba(style::ROUTE.0, style::ROUTE.1, style::ROUTE.2, 70)
+                };
+                f.line(cam.to_screen(from), cam.to_screen(to), 1.0, c);
+            }
+        }
         // The selected platoon's plan: the draft being edited, else the plan it executes.
         self.draw_selected_plan(f, cam);
         // Platoon routes with checkpoints: solid while executing (DESIGN.md §10.3).
@@ -3196,11 +3233,20 @@ impl Game {
                 );
             }
         }
-        if self.sim.has_commander(self.side) {
+        // A fixed slot as wide as its widest label, so the bar does not shift with the label or
+        // between scenarios; NO PLAN (dimmed) where the side has no commander AI (PT2 H2).
+        let ai_slot = Rect::new(0.0, 0.0, hud::text_w("AI CMD ON", style::FONT_S) + 16.0, 0.0);
+        if !self.sim.has_commander(self.side) {
+            bar.push(
+                Button::new(ai_slot, Look::Bar, "NO PLAN", GameAction::AutoCommander)
+                    .tip("THIS SCENARIO HAS NO COMMANDER AI FOR YOUR SIDE")
+                    .enabled(false),
+            );
+        } else {
             let on = self.sim.ai_on(self.side);
             bar.push(
                 Button::new(
-                    Rect::new(0.0, 0.0, 0.0, 0.0),
+                    ai_slot,
                     Look::Bar,
                     if on {
                         "AI CMD ON"
@@ -4166,21 +4212,8 @@ impl Game {
         self.draw_hint(f, screen);
         self.draw_strip_text(f, screen);
         let side = &self.sim.side_names()[self.side.0 as usize];
-        // After the top-bar buttons: the AUTO button (F3) takes room when the side has a plan.
-        let auto_w = if self.sim.has_commander(self.side) {
-            hud::text_w(
-                if self.sim.ai_on(self.side) {
-                    "AI CMD ON"
-                } else if self.ai_armed {
-                    "AI CMD?"
-                } else {
-                    "AI CMD"
-                },
-                style::FONT_S,
-            ) + 20.0
-        } else {
-            0.0
-        };
+        // After the top-bar buttons: the AI CMD slot has a fixed width (PT2 H2).
+        let auto_w = hud::text_w("AI CMD ON", style::FONT_S) + 20.0;
         let matrix_w = hud::text_w("MATRIX", style::FONT_S) + 20.0;
         let title = format!("{side}  /  {}", self.scenario.name);
         let title_x = 470.0 + auto_w + matrix_w;
@@ -4989,5 +5022,92 @@ fn swap_platoon(c: &mut TriggerCondition, a: PlatoonId, b: PlatoonId) {
         *p = b;
     } else if *p == b {
         *p = a;
+    }
+}
+
+/// A platoon's task and destination, as the player's picture shows them (TODO PT2 H2).
+#[derive(Debug, Clone, PartialEq)]
+struct PlatoonTask {
+    id: PlatoonId,
+    callsign: String,
+    task: String,
+    dest: Option<[f64; 2]>,
+}
+
+fn platoon_tasks(p: &PerceivedWorld) -> Vec<PlatoonTask> {
+    p.platoons
+        .iter()
+        .map(|v| PlatoonTask {
+            id: v.id,
+            callsign: v.callsign.clone(),
+            task: v.task.clone(),
+            dest: v.waypoints.last().copied(),
+        })
+        .collect()
+}
+
+/// Radio lines for the platoons whose orders the commander AI changed while it had the side:
+/// one per platoon (`2: NOW SET IN BATTLE POSITION, GRID 123 456`), at most four, then `+N MORE`.
+/// A new destination more than 100 m from the old one, or a new kind of task, counts.
+fn ai_changes(before: &[PlatoonTask], now: &[PlatoonTask]) -> Vec<String> {
+    // The kind of task: its words before any figures ("PLAN CP 2/5" and "PLAN CP 3/5" are alike).
+    let kind = |t: &str| t.split(|c: char| c.is_ascii_digit()).next().unwrap_or("").trim().to_owned();
+    let changed: Vec<&PlatoonTask> = now
+        .iter()
+        .filter(|n| match before.iter().find(|b| b.id == n.id) {
+            None => true,
+            Some(b) => {
+                let moved = match (b.dest, n.dest) {
+                    (Some(a), Some(c)) => ((a[0] - c[0]).powi(2) + (a[1] - c[1]).powi(2)).sqrt() > 100.0,
+                    (None, None) => false,
+                    _ => true,
+                };
+                moved || kind(&b.task) != kind(&n.task)
+            }
+        })
+        .collect();
+    if changed.is_empty() {
+        return vec!["AI CMD: NO PLATOON'S ORDERS CHANGED.".into()];
+    }
+    let mut out: Vec<String> = changed
+        .iter()
+        .take(4)
+        .map(|n| match n.dest {
+            Some(d) => format!("{}: NOW {}, TO {}", n.callsign, n.task, format::grid(d)),
+            None => format!("{}: NOW {}", n.callsign, n.task),
+        })
+        .collect();
+    if changed.len() > 4 {
+        out.push(format!("+{} MORE: CHECK EACH PLATOON", changed.len() - 4));
+    }
+    out
+}
+
+#[cfg(test)]
+mod ai_change_tests {
+    use super::*;
+
+    fn t(id: u32, task: &str, dest: Option<[f64; 2]>) -> PlatoonTask {
+        PlatoonTask { id: PlatoonId(id), callsign: id.to_string(), task: task.into(), dest }
+    }
+
+    #[test]
+    fn the_radio_names_what_the_ai_changed_four_at_most() {
+        let before: Vec<_> = (1..=6).map(|i| t(i, "HALTED", None)).collect();
+        assert_eq!(ai_changes(&before, &before), vec!["AI CMD: NO PLATOON'S ORDERS CHANGED.".to_string()]);
+        let mut now = before.clone();
+        now[1] = t(2, "SET IN BATTLE POSITION", Some([1000.0, 2000.0]));
+        let lines = ai_changes(&before, &now);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].starts_with("2: NOW SET IN BATTLE POSITION, TO "), "{lines:?}");
+        // Progress along the same plan is no change; a new destination is.
+        let a = vec![t(1, "PLAN CP 2/5", Some([0.0, 0.0]))];
+        assert_eq!(ai_changes(&a, &[t(1, "PLAN CP 3/5", Some([50.0, 0.0]))]).len(), 1);
+        assert!(ai_changes(&a, &[t(1, "PLAN CP 3/5", Some([50.0, 0.0]))])[0].starts_with("AI CMD: NO"));
+        assert!(ai_changes(&a, &[t(1, "PLAN CP 3/5", Some([500.0, 0.0]))])[0].starts_with("1: NOW"));
+        let all: Vec<_> = (1..=6).map(|i| t(i, "MOVING", Some([0.0, 0.0]))).collect();
+        let lines = ai_changes(&before, &all);
+        assert_eq!(lines.len(), 5);
+        assert_eq!(lines[4], "+2 MORE: CHECK EACH PLATOON");
     }
 }

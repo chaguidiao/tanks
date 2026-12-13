@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 use sim_data::{BattleMission, BattleParams, DataSet, MapRef, PlatoonPick};
 
 use crate::hud::{self, Button, Look, Rect};
-use crate::menu::{self, Backdrop};
+use crate::menu::{self, Backdrop, Previews};
+use crate::quick::{MapCache, Preview};
 use crate::render::{Frame, Input, Key, P2};
 use crate::style;
 
@@ -83,6 +84,10 @@ pub struct Operation {
     /// The map chosen for the next battle (index into the operation's maps); None = the course's.
     #[serde(default)]
     pub map_pick: Option<usize>,
+    /// The platoon (index) whose lost vehicle the last replacement filled, if one came up
+    /// (playtest 2026-12-09 M7).
+    #[serde(default)]
+    pub replaced: Option<usize>,
 }
 
 /// Crew level from the battles a platoon has fought (`crew.ron` ids).
@@ -132,6 +137,7 @@ impl Operation {
             skipped: 0,
             skip: false,
             map_pick: None,
+            replaced: None,
         }
     }
 
@@ -164,9 +170,10 @@ impl Operation {
         maps()[self.map_index()].clone()
     }
 
-    /// Cycle the next battle's map.
-    pub fn next_map(&mut self) {
-        let n = (self.map_index() + 1) % maps().len();
+    /// Cycle the next battle's map (`d` = +1 or -1).
+    pub fn step_map(&mut self, d: i32) {
+        let len = maps().len() as i32;
+        let n = (self.map_index() as i32 + d).rem_euclid(len) as usize;
         self.map_pick = (n != self.course_map()).then_some(n);
     }
 
@@ -254,6 +261,7 @@ impl Operation {
             }
         }
         // One replacement after each battle, to the platoon with the most lost.
+        self.replaced = None;
         if let Some((i, j)) = self
             .platoons
             .iter()
@@ -262,6 +270,7 @@ impl Operation {
             .and_then(|(i, p)| p.vehicles.iter().position(|v| *v == VehicleState::Lost).map(|j| (i, j)))
         {
             self.platoons[i].vehicles[j] = VehicleState::Ready;
+            self.replaced = Some(i);
         }
         if won {
             self.won += 1;
@@ -323,7 +332,8 @@ pub enum OpAction {
     Year(i32),
     /// Take the course's mission or skip ahead to the one after.
     Mission,
-    Map,
+    /// Next (+1) or previous (-1) map.
+    Map(i32),
     Back,
 }
 
@@ -338,12 +348,36 @@ pub struct OperationScreen {
     ds: Arc<DataSet>,
     status: String,
     persist: bool,
+    /// The next battle generated on a worker thread for the briefing and the force overlay on
+    /// the map thumbnail (playtest 2026-12-09 M7); None without a data directory (tests).
+    preview: Option<Preview>,
+    shown: Option<(BattleParams, Result<sim_data::ScenarioDef, String>)>,
 }
 
 impl OperationScreen {
-    pub fn new(ds: Arc<DataSet>, persist: bool) -> Self {
+    pub fn new(ds: Arc<DataSet>, persist: bool, data_dir: Option<std::path::PathBuf>) -> Self {
         let op = load().unwrap_or_else(|| Operation::new(&ds, 1987, 1));
-        Self { op, ds, status: String::new(), persist }
+        let preview = data_dir.map(|d| Preview::spawn(d, ds.clone(), MapCache::default()));
+        Self { op, ds, status: String::new(), persist, preview, shown: None }
+    }
+
+    /// The worker has made a battle, so the map is on disk (its thumbnail can be made).
+    pub fn map_ready(&self) -> bool {
+        self.shown.is_some()
+    }
+
+    /// Ask the worker for the next battle when the choice changed; take what it has made.
+    fn poll_preview(&mut self) {
+        let Some(pv) = &mut self.preview else { return };
+        if let Some((p, _)) = self.op.next()
+            && pv.sent.as_ref() != Some(&p)
+        {
+            let _ = pv.tx.send(p.clone());
+            pv.sent = Some(p);
+        }
+        while let Ok(r) = pv.rx.try_recv() {
+            self.shown = Some(r);
+        }
     }
 
     fn save(&mut self) {
@@ -377,8 +411,15 @@ impl OperationScreen {
         out.push(
             Button::new(Rect::new(x + rw - 30.0, 120.0, 26.0, 26.0), Look::Bar, "+", OpAction::Year(1)).enabled(fresh),
         );
+        // -/+ beside the two choices, as beside YEAR (playtest 2026-12-09 M7).
+        for (y, minus, plus) in
+            [(150.0, OpAction::Mission, OpAction::Mission), (180.0, OpAction::Map(-1), OpAction::Map(1))]
+        {
+            out.push(Button::new(Rect::new(x + rw - 58.0, y, 26.0, 26.0), Look::Bar, "-", minus));
+            out.push(Button::new(Rect::new(x + rw - 30.0, y, 26.0, 26.0), Look::Bar, "+", plus));
+        }
         out.push(
-            Button::new(Rect::new(x, 150.0, rw, 26.0), Look::Row, "NEXT MISSION", OpAction::Mission)
+            Button::new(Rect::new(x, 150.0, rw - 60.0, 26.0), Look::Row, "NEXT MISSION", OpAction::Mission)
                 .value(if self.op.skip {
                     format!("{} (SKIPS {})", self.op.mission().label(), self.op.other_mission().label())
                 } else {
@@ -388,7 +429,7 @@ impl OperationScreen {
                 .tip("THE OPERATION'S NEXT MISSION, OR SKIP AHEAD TO THE ONE AFTER IT"),
         );
         out.push(
-            Button::new(Rect::new(x, 180.0, rw, 26.0), Look::Row, "MAP", OpAction::Map)
+            Button::new(Rect::new(x, 180.0, rw - 60.0, 26.0), Look::Row, "MAP", OpAction::Map(1))
                 .value(self.op.map().id.to_uppercase())
                 .key("P")
                 .tip("THE GROUND OF THE NEXT BATTLE"),
@@ -410,6 +451,7 @@ impl OperationScreen {
     }
 
     pub fn update(&mut self, inp: &Input) -> Option<Request> {
+        self.poll_preview();
         let b = self.buttons(inp.screen);
         let mut a = hud::clicked(&b, inp.mouse, inp.left_pressed);
         if inp.hit(Key::Escape) {
@@ -425,7 +467,7 @@ impl OperationScreen {
             a = Some(OpAction::Mission);
         }
         if inp.hit(Key::Char('p')) {
-            a = Some(OpAction::Map);
+            a = Some(OpAction::Map(1));
         }
         let a = a?;
         if b.iter().any(|x| x.action == a && !x.enabled) {
@@ -443,8 +485,8 @@ impl OperationScreen {
                 self.op.skip = !self.op.skip;
                 self.save();
             }
-            OpAction::Map => {
-                self.op.next_map();
+            OpAction::Map(d) => {
+                self.op.step_map(d);
                 self.save();
             }
             OpAction::Year(d) => {
@@ -461,7 +503,7 @@ impl OperationScreen {
         None
     }
 
-    pub fn draw(&self, f: &mut Frame, bd: &Backdrop, inp: &Input) {
+    pub fn draw(&self, f: &mut Frame, bd: &Backdrop, inp: &Input, pv: &Previews) {
         let screen = inp.screen;
         bd.draw(f, screen);
         menu::heading(
@@ -516,6 +558,13 @@ impl OperationScreen {
         }
         lines.push((String::new(), style::TEXT));
         lines.push(("O READY   R IN REPAIR (MISSES THE NEXT BATTLE)   × LOST".into(), style::TEXT_DIM));
+        // The replacement that came up after the last battle (playtest 2026-12-09 M7).
+        if let Some(i) = op.replaced.filter(|&i| i < op.platoons.len()) {
+            let name = orbat
+                .and_then(|o| o.template(&op.platoons[i].template))
+                .map_or(op.platoons[i].template.to_uppercase(), |t| t.name.clone());
+            lines.push((format!("REPLACEMENTS: 1 VEHICLE TO {} {name}", i + 1), style::AMBER));
+        }
         lines.push((String::new(), style::TEXT));
         for l in op.log.iter().rev().take(8) {
             lines.push((l.clone(), style::TEXT_DIM));
@@ -523,10 +572,51 @@ impl OperationScreen {
         for (k, (l, c)) in lines.iter().enumerate() {
             f.text(l, 40.0, 230.0 + k as f32 * 22.0, style::FONT, *c);
         }
+        self.draw_next(f, screen, pv);
         let bs = self.buttons(screen);
         menu::draw_buttons(f, &bs, inp.mouse, screen);
         if !self.status.is_empty() {
             f.text(&self.status, 40.0, screen[1] - 30.0, style::FONT_S, style::AMBER);
+        }
+    }
+
+    /// The next battle on the right: map thumbnail with the generated forces and the briefing
+    /// (playtest 2026-12-09 M7).
+    fn draw_next(&self, f: &mut Frame, screen: P2, pv: &Previews) {
+        let x0 = 600.0f32.max(screen[0] * 0.5);
+        let r = Rect::new(x0, 110.0, screen[0] - x0 - 40.0, screen[1] - 110.0 - 100.0);
+        if r.w < 240.0 || r.h < 240.0 {
+            return;
+        }
+        hud::panel(f, r);
+        let (x, w) = (r.x + 16.0, r.w - 32.0);
+        f.text("NEXT BATTLE", x, r.y + 12.0, style::FONT, style::TEXT_DIM);
+        let side = w.min(r.h * 0.55);
+        let m = Rect::new(x, r.y + 32.0, side, side);
+        pv.draw(f, &self.op.map().id, m);
+        let mut y = m.y + side + 14.0;
+        let current = self.op.next().map(|(p, _)| p);
+        match &self.shown {
+            Some((p, Ok(def))) if Some(p) == current.as_ref() => {
+                crate::quick::draw_overlay(f, def, m);
+                for l in menu::wrap(f, def.briefing.as_deref().unwrap_or(""), style::FONT_S, w) {
+                    if y > r.y + r.h - 18.0 {
+                        break;
+                    }
+                    f.text(&l, x, y, style::FONT_S, style::TEXT);
+                    y += 17.0;
+                }
+            }
+            Some((p, Err(e))) if Some(p) == current.as_ref() => {
+                for l in menu::wrap(f, &format!("CANNOT GENERATE: {e}"), style::FONT_S, w).iter().take(6) {
+                    f.text(l, x, y, style::FONT_S, style::HOSTILE);
+                    y += 18.0;
+                }
+            }
+            _ if current.is_none() => {
+                f.text("NO PLATOON READY", x, y, style::FONT_S, style::TEXT_DIM);
+            }
+            _ => f.text("GENERATING THE BRIEFING...", x, y, style::FONT_S, style::TEXT_DIM),
         }
     }
 }
@@ -575,6 +665,8 @@ mod tests {
         op.record(&outcome(vec![C::Operational; k], false, (0, 0, 0)));
         // Repaired after one battle missed.
         assert_eq!(op.platoons[0].vehicles[2], VehicleState::Ready);
+        // The replacement after battle 2 went to platoon 1, which still had a loss (M7).
+        assert_eq!(op.replaced, Some(0));
         assert_eq!(op.won, 1);
         assert_eq!(op.log.len(), 2);
     }
@@ -608,7 +700,10 @@ mod tests {
         assert_eq!(op.mission(), BattleMission::Attack);
         assert_eq!(op.other_mission(), BattleMission::Waves);
         let course = op.map().id;
-        op.next_map();
+        op.step_map(-1);
+        op.step_map(1);
+        assert_eq!(op.map().id, course, "- and + undo each other (M7)");
+        op.step_map(1);
         assert_ne!(op.map().id, course);
         let (p, fielded) = op.next().unwrap();
         assert_eq!((p.mission, p.map.id.clone()), (BattleMission::Attack, op.map().id));

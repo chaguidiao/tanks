@@ -476,7 +476,11 @@ fn run() -> Result<(), String> {
             "play" => app.screen = Screen::Scenarios(app.scenario_list(Purpose::Play)),
             "quick" => app.screen = Screen::Quick(Box::new(app.quick_setup())),
             "operation" => {
-                app.screen = Screen::Operation(Box::new(operation::OperationScreen::new(app.ds.clone(), app.persist)))
+                app.screen = Screen::Operation(Box::new(operation::OperationScreen::new(
+                    app.ds.clone(),
+                    app.persist,
+                    Some(app.data_dir.clone()),
+                )))
             }
             "workshop" => {
                 app.screen = Screen::Workshop(Box::new(workshop::Workshop::new(app.ds.clone(), None, 1987, None)))
@@ -915,12 +919,16 @@ impl App {
             Screen::Quick(q) => Some(q.p.map.id.clone()),
             Screen::Scenarios(l) => l.entries.get(l.sel).and_then(|e| e.def.as_ref().ok()).map(|d| d.map.id.clone()),
             Screen::Maps(l) => l.entries.get(l.sel).map(|e| e.map.id.clone()),
+            Screen::Operation(o) => Some(o.op.map().id.clone()),
             _ => None,
         };
         if let Some(id) = preview_of {
-            if let Screen::Quick(q) = &self.screen
-                && q.map_ready()
-            {
+            let ready = match &self.screen {
+                Screen::Quick(q) => q.map_ready(),
+                Screen::Operation(o) => o.map_ready(),
+                _ => false,
+            };
+            if ready {
                 self.previews.retry(&id);
             }
             self.previews.ensure(&mut self.gfx, &self.data_dir, &id);
@@ -1029,7 +1037,7 @@ impl App {
                 self.go(Screen::Quick(Box::new(q)));
             }
             Request::OperationResult(out) => {
-                let mut o = operation::OperationScreen::new(self.ds.clone(), self.persist);
+                let mut o = operation::OperationScreen::new(self.ds.clone(), self.persist, Some(self.data_dir.clone()));
                 o.record(&out);
                 self.go(Screen::Operation(Box::new(o)));
             }
@@ -1065,7 +1073,7 @@ impl App {
                     Some(MenuAction::Play) => self.go(Screen::Scenarios(self.scenario_list(Purpose::Play))),
                     Some(MenuAction::Quick) => self.go(Screen::Quick(Box::new(self.quick_setup()))),
                     Some(MenuAction::Operation) => self.go(Screen::Operation(Box::new(
-                        operation::OperationScreen::new(self.ds.clone(), self.persist),
+                        operation::OperationScreen::new(self.ds.clone(), self.persist, Some(self.data_dir.clone())),
                     ))),
                     Some(MenuAction::Workshop) => {
                         let w = workshop::Workshop::new(self.ds.clone(), None, 1987, None);
@@ -1273,7 +1281,7 @@ impl App {
                 }
                 Screen::Quick(q) => q.draw(f, bd, inp, previews),
                 Screen::Workshop(w) => w.draw(f, bd, inp),
-                Screen::Operation(o) => o.draw(f, bd, inp),
+                Screen::Operation(o) => o.draw(f, bd, inp, &self.previews),
             }
             match overlay {
                 Some(Overlay::Pause) => {

@@ -167,7 +167,8 @@ pub fn text_w(s: &str, size: i32) -> f32 {
 /// Lay out top-bar buttons left to right from `x`; returns the x after the last one.
 pub fn bar_row<A>(out: &mut Vec<Button<A>>, mut x: f32, items: Vec<Button<A>>) -> f32 {
     for mut b in items {
-        let w = text_w(&b.label, style::FONT_S) + 16.0;
+        // A width given in the button's rect is a minimum (a fixed slot, PT2 H2).
+        let w = (text_w(&b.label, style::FONT_S) + 16.0).max(b.r.w);
         b.r = Rect::new(x, 4.0, w, TOP_H - 8.0);
         x += w + 4.0;
         out.push(b);

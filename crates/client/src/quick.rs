@@ -146,14 +146,14 @@ fn randomisable(f: Field) -> bool {
 }
 
 /// Preview worker: generates the battle for the latest parameters on its own thread.
-struct Preview {
-    tx: mpsc::Sender<BattleParams>,
-    rx: mpsc::Receiver<(BattleParams, Result<ScenarioDef, String>)>,
-    sent: Option<BattleParams>,
+pub(crate) struct Preview {
+    pub(crate) tx: mpsc::Sender<BattleParams>,
+    pub(crate) rx: mpsc::Receiver<(BattleParams, Result<ScenarioDef, String>)>,
+    pub(crate) sent: Option<BattleParams>,
 }
 
 impl Preview {
-    fn spawn(data_dir: PathBuf, ds: Arc<DataSet>, cache: MapCache) -> Self {
+    pub(crate) fn spawn(data_dir: PathBuf, ds: Arc<DataSet>, cache: MapCache) -> Self {
         let (tx, wrx) = mpsc::channel::<BattleParams>();
         let (wtx, rx) = mpsc::channel();
         std::thread::spawn(move || {
@@ -1250,7 +1250,7 @@ fn short(s: &str, n: usize) -> String {
 
 /// Objective, the player's start and the enemy's direction on the preview (the enemy's
 /// positions are for the player to find out).
-fn draw_overlay(f: &mut Frame, def: &ScenarioDef, m: Rect) {
+pub(crate) fn draw_overlay(f: &mut Frame, def: &ScenarioDef, m: Rect) {
     let size = def.map.size_m.max(1.0);
     let to = |p: [f64; 2]| -> P2 { [m.x + (p[0] / size) as f32 * m.w, m.y + m.h - (p[1] / size) as f32 * m.h] };
     for o in &def.objectives {
