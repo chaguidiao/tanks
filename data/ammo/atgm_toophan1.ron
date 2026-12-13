@@ -1,0 +1,18 @@
+// Iranian wire-guided anti-tank missile mirroring the Toophan 1, the reverse-engineered BGM-71A
+// TOW. Wikipedia, Toophan (read December 2026): production from 1987/1988; 3.5 km; 310 m/s peak,
+// 180 m/s average; 550 mm RHA (single HEAT); SACLOS, fired from TOW launchers (TODO NAT17).
+(
+    id: "atgm_toophan1",
+    name: "ATGM TOOPHAN 1",
+    mirrors: "Toophan 1 (Iranian TOW copy)",
+    kind: heat,
+    guided: true,
+    in_service: (from: 1988),
+    muzzle_velocity_mps: (value: 180.0, source: "Wikipedia, Toophan (read December 2026): 180 m/s average (310 m/s peak)", confidence: low, notes: "The average is used: the model holds one speed over the flight."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 550.0, source: "Wikipedia, Toophan (read December 2026): 550 mm RHA", confidence: low),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "As the TOW row: same SACLOS tracking."),
+    reload_s: (value: 12.0, source: "estimate", confidence: estimate, notes: "As the TOW row."),
+    max_range_m: (value: 3500.0, source: "Wikipedia, Toophan (read December 2026): 3.5 km", confidence: low),
+    preferred_vs: [mbt],
+)

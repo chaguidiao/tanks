@@ -1,0 +1,19 @@
+// Iranian wire-guided anti-tank missile mirroring the Toophan 2, a tandem-warhead TOW copy.
+// Wikipedia, Toophan (read December 2026): revealed in 2000; 3.5 km; 760 mm RHA, tandem HEAT;
+// speed as the family's 180 m/s average (TODO NAT17).
+(
+    id: "atgm_toophan2",
+    name: "ATGM TOOPHAN 2",
+    mirrors: "Toophan 2 (Iranian tandem TOW copy)",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    in_service: (from: 2000),
+    muzzle_velocity_mps: (value: 180.0, source: "Wikipedia, Toophan (read December 2026): 180 m/s average for the family", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "a sustained rocket motor holds cruise speed", confidence: low),
+    flat_penetration_mm: (value: 760.0, source: "Wikipedia, Toophan (read December 2026): 760 mm RHA, tandem", confidence: low),
+    dispersion_mrad: (value: 0.28, source: "estimate", confidence: estimate, notes: "As the TOW row."),
+    reload_s: (value: 12.0, source: "estimate", confidence: estimate, notes: "As the TOW row."),
+    max_range_m: (value: 3500.0, source: "Wikipedia, Toophan (read December 2026): 3.5 km", confidence: low),
+    preferred_vs: [mbt],
+)

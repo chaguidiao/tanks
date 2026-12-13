@@ -574,8 +574,8 @@ fn lighter_shells_burst_over_smaller_radii() {
         1.0 > g122 && g122 > m120 && m120 > g105 && g105 > m120r && m120r > m81,
         "{g122} {m120} {g105} {m120r} {m81}"
     );
-    // 0.7 kg: about 16 m against the reference shell's 35 m lethal radius (the M252 article gives a
-    // 35 m kill radius on its own definition; the reference radius is the 155 mm estimate).
+    // 0.7 kg: about 24 m against the reference shell's 50 m lethal radius (TODO NAT20; the M252
+    // article gives a 35 m kill radius on its own definition).
     let lethal = ds.fires.effects.personnel_lethal_radius_m.get() * m81;
-    assert!((15.0..18.0).contains(&lethal), "{lethal}");
+    assert!((22.0..26.0).contains(&lethal), "{lethal}");
 }

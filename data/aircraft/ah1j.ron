@@ -1,7 +1,9 @@
 // Iranian Army attack helicopter mirroring the AH-1J International: 202 bought in 1971, 62 of them
 // able to fire TOW; M197 turret with recoil damping, stabilised gunner sight (Wikipedia, Bell AH-1
 // SuperCobra (read December 2026)). Entry year an estimate; the dimensions are the AH-1F row's.
-// After 1982 the load carries no missile: the Iranian TOW copies are not modelled (TODO).
+// From 1983 to 1987 the load carries no missile; then the Iranian TOW copies, Toophan 1 from 1988
+// and Toophan 2 from 2000 (TODO NAT17). Wikipedia, Toophan (read December 2026) has them fired
+// from TOW launchers but names no helicopter: carriage on the AH-1J is an estimate.
 (
     id: "ah1j",
     name: "AH-1J",
@@ -38,7 +40,9 @@
     max_engagement_range_m: (value: 3750.0, source: "open-source estimates: TOW range 3.75 km", confidence: medium),
     loads: [
         (name: "ANTI-ARMOUR", in_service: (from: 1975, to: 1982), items: [(ammo: "atgm_tow", count: 8), (ammo: "he_20", count: 40), (ammo: "rkt_70_hydra", count: 14)]),
-        (name: "GUN AND ROCKETS", in_service: (from: 1983), items: [(ammo: "he_20", count: 40), (ammo: "rkt_70_hydra", count: 38)]),
+        (name: "GUN AND ROCKETS", in_service: (from: 1983, to: 1987), items: [(ammo: "he_20", count: 40), (ammo: "rkt_70_hydra", count: 38)]),
+        (name: "ANTI-ARMOUR", in_service: (from: 1988, to: 1999), items: [(ammo: "atgm_toophan1", count: 8), (ammo: "he_20", count: 40), (ammo: "rkt_70_hydra", count: 14)]),
+        (name: "ANTI-ARMOUR", in_service: (from: 2000), items: [(ammo: "atgm_toophan2", count: 8), (ammo: "he_20", count: 40), (ammo: "rkt_70_hydra", count: 14)]),
     ],
     protection_mm: (value: 8.0, source: "estimate", confidence: estimate, notes: "As the AH-1F row."),
     flight: (

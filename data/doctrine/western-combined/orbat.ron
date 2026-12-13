@@ -25,6 +25,8 @@
             notes: "Two squads in two carriers (estimate: the part of the platoon with one task force). US engineer squads rode M113s; the M2 stands in as the carrier in the data."),
     ],
     batteries: ["sph155_btry"],
+    // TODO NAT20: the battalion's mortars, M120 from 1991, M252 81 mm before it (from 1987).
+    mortars: ["m120_sect", "m252_sect"],
     mines: ["at_full_width", "at_pressure"],
     // Plan AIR-SUPPORT §8: an attack helicopter team and an A-10 pair by year; air defence: the
     // M163 VADS (to 1994), else a Stinger team (FM 44-100 (2000): Stinger with the manoeuvre force).

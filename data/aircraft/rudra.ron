@@ -1,0 +1,60 @@
+// Indian Army armed helicopter mirroring the HAL Rudra (TODO NAT17). Wikipedia, HAL Rudra (read
+// December 2026): introduced 2012 (infobox), first pair delivered with IOC in February 2013 (taken);
+// 20 mm M621 on a THL-20 turret, FZ275 70 mm rockets, Mistral; the Dhruvastra anti-tank missile is
+// "induction soon", so no missile is loaded. The M621 is taken as the 20 mm gun row (he_20) and
+// the FZ275 as the Hydra row, as the CRV7 is.
+(
+    id: "rudra",
+    name: "RUDRA",
+    mirrors: "HAL Rudra (Indian Army)",
+    in_service: (from: 2013),
+    kind: helicopter,
+    length_m: (value: 15.87, source: "Wikipedia, HAL Rudra (read December 2026)", confidence: low),
+    span_m: (value: 13.2, source: "Wikipedia, HAL Rudra (read December 2026): main rotor", confidence: low),
+    height_m: (value: 4.98, source: "Wikipedia, HAL Rudra (read December 2026)", confidence: low),
+    fuselage_width_m: (value: 1.2, source: "estimate", confidence: estimate, notes: "Utility-helicopter fuselage (Dhruv)."),
+    sight_height_m: (value: 2.0, source: "estimate", confidence: estimate, notes: "Stabilised electro-optical sight in the nose."),
+    crew: 2,
+    sensors: [
+        (name: "EO SIGHT", kind: optical, in_service: (from: 2013),
+            field_of_view_deg: (value: 4.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 6.5, source: "estimate", confidence: estimate)),
+        (name: "NIGHT SIGHT (FLIR)", kind: thermal, in_service: (from: 2013),
+            field_of_view_deg: (value: 10.0, source: "estimate", confidence: estimate),
+            cycles_per_mrad: (value: 5.0, source: "estimate", confidence: estimate, notes: "Second-generation imager of the 2010s; estimate.")),
+        (name: "CREW (CANOPY)", kind: optical, in_service: (from: 2013),
+            cycles_per_mrad: (value: 1.5, source: "estimate", confidence: estimate)),
+    ],
+    fire_control: (
+        laser_rangefinder: true,
+        laser_range_error_m: (value: 10.0, source: "estimate", confidence: estimate),
+        estimated_range_error_fraction: (value: 0.1, source: "estimate", confidence: estimate),
+        ballistic_error_mrad: (value: 1.0, source: "estimate", confidence: estimate, notes: "Flexible gun on a hovering or flying aircraft."),
+        aim_error_mrad: (value: 0.35, source: "estimate", confidence: estimate, notes: "Stabilised sight on a hovering aircraft."),
+        moving_error_mrad: (value: 2.0, source: "estimate", confidence: estimate),
+        lead_error_fraction: (value: 0.3, source: "estimate", confidence: estimate),
+        lay_time_s: (value: 3.0, source: "estimate", confidence: estimate, notes: "Slew the sight onto a new target."),
+        lase_time_s: (value: 1.0, source: "estimate", confidence: estimate),
+    ),
+    gun: "M621 20 MM / 70 MM ROCKETS",
+    reload_s: (value: 2.0, source: "estimate", confidence: estimate),
+    turret_traverse_rad_s: (value: 1.2, source: "estimate", confidence: estimate),
+    max_engagement_range_m: (value: 4000.0, source: "estimate", confidence: estimate, notes: "The 70 mm rockets' reach (the Hydra row); no anti-tank missile in service."),
+    loads: [
+        (name: "GUN AND ROCKETS", in_service: (from: 2013), items: [(ammo: "he_20", count: 40), (ammo: "rkt_70_hydra", count: 48)]),
+    ],
+    protection_mm: (value: 8.0, source: "estimate", confidence: estimate, notes: "Armoured crew seats and self-sealing tanks; less than the 23 mm-proof Apache."),
+    flight: (
+        cruise_mps: (value: 68.0, source: "Wikipedia, HAL Rudra (read December 2026): cruise 245 km/h", confidence: low),
+        attack_mps: (value: 20.0, source: "estimate", confidence: estimate, notes: "Nap-of-the-earth speed among cover (FM 1-112 terrain flight)."),
+        clearance_m: (value: 10.0, source: "estimate", confidence: estimate, notes: "FM 3-04 terrain flight: nap of the earth as low as cover allows."),
+        climb_mps: (value: 4.0, source: "estimate", confidence: estimate),
+        turn_rate_rad_s: (value: 0.5, source: "estimate", confidence: estimate),
+        playtime_s: (value: 2100.0, source: "estimate", confidence: estimate),
+        turnaround_s: (value: 2400.0, source: "estimate", confidence: estimate, notes: "Fly to the FARP, rearm and refuel, fly back."),
+        response_s: (value: 900.0, source: "estimate", confidence: estimate, notes: "From a holding area or alert: about 15 min."),
+        masked_hover_m: (value: 4.0, source: "estimate", confidence: estimate, notes: "Behind the mask with the rotor below the crest."),
+        unmask_m: (value: 25.0, source: "estimate", confidence: estimate, notes: "High enough for the sight to see over a crest a few metres above the hover point."),
+    ),
+    flares: (in_service: (from: 2013), factor: (value: 0.45, source: "estimate", confidence: estimate, notes: "Self-protection suite with flares; estimate as the A129 row.")),
+)

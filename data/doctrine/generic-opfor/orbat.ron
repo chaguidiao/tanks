@@ -25,6 +25,8 @@
             notes: "Two squads in two carriers (estimate). Soviet sappers rode BTRs; the BMP stands in as the carrier in the data."),
     ],
     batteries: ["sph152_btry"],
+    // TODO NAT20: the battalion's 120 mm mortar battery (2B11 / 2S12 Sani, from 1981).
+    mortars: ["2b11_btry"],
     // Plan AIR-SUPPORT §8; FM 100-2-1 (1984): Hind and Frogfoot support the attack; the
     // regimental air defence battery's guns and missiles cover the manoeuvre units.
     aircraft: ["ka52", "mi24v", "su25"],

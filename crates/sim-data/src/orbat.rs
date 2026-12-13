@@ -50,6 +50,11 @@ pub struct Orbat {
     /// Battery types for the side's fire support, preferred first.
     #[serde(default)]
     pub batteries: Vec<String>,
+    /// The battalion's own mortars (TODO NAT20; FM 3-21.90 (2005) / FM 100-2-3: the
+    /// battalion's mortar platoon or battery fires beside the brigade's artillery): battery
+    /// types, preferred first; the first in service joins the side's fire support.
+    #[serde(default)]
+    pub mortars: Vec<String>,
     /// Mine types for a defender's minefield, preferred first.
     #[serde(default)]
     pub mines: Vec<String>,

@@ -329,7 +329,7 @@ impl DataSet {
                     return Err(bad(format!("{}: one squad per carrier at most, and squad types", t.id)));
                 }
             }
-            if let Some(b) = o.batteries.iter().find(|b| ds.fires.battery(b).is_none()) {
+            if let Some(b) = o.batteries.iter().chain(&o.mortars).find(|b| ds.fires.battery(b).is_none()) {
                 return Err(bad(format!("unknown battery '{b}'")));
             }
             if let Some(m) = o.mines.iter().find(|m| ds.obstacles.mine(m).is_none()) {

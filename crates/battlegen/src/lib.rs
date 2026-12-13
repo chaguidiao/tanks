@@ -42,6 +42,9 @@ const SCREEN_M: f64 = 1100.0;
 const PLATOON_INTERVAL_M: f64 = 320.0;
 /// Batteries stand this far behind their side's start (m).
 const BATTERY_BACK_M: f64 = 2500.0;
+/// Battalion mortars stand this far behind the side's start (m; estimate: a mortar section
+/// sits 1-2 km behind the forward companies, inside its 6-7 km reach of the objective).
+const MORTAR_BACK_M: f64 = 1200.0;
 /// How far behind the side's start a generated weapon-locating radar stands (m).
 const RADAR_BACK_M: f64 = 1500.0;
 /// The defender's minefield lies across the attacker's route this far out (m), inside the
@@ -323,21 +326,23 @@ pub fn start_time_s(t: DayTime, date: (i32, u8, u8), latitude: f64) -> u32 {
     ((hour * 60.0).round() * 60.0) as u32
 }
 
-/// The first battery type in service, behind the side's start, within reach of the objective.
+/// The first battery type of `list` in service, `back_m` behind the side's start, within reach of
+/// the objective.
 #[allow(clippy::too_many_arguments)]
 fn battery(
     ds: &DataSet,
     map: &BakedMap,
-    orbat: &Orbat,
+    list: &[String],
+    back_m: f64,
     year: i32,
     start: Vec2,
     back: Vec2,
     obj: Vec2,
     callsign: &str,
 ) -> Option<BatteryAssign> {
-    let ty = orbat.batteries.iter().filter_map(|b| ds.fires.battery(b)).find(|b| b.in_service.contains(year))?;
+    let ty = list.iter().filter_map(|b| ds.fires.battery(b)).find(|b| b.in_service.contains(year))?;
     let (w, h) = (map.elevation.width_m(), map.elevation.height_m());
-    let p = add(start, back, -BATTERY_BACK_M);
+    let p = add(start, back, -back_m);
     let p = [p[0].clamp(300.0, w - 300.0).round(), p[1].clamp(300.0, h - 300.0).round()];
     let r = dist(p, obj);
     (r >= ty.min_range_m.get() + 500.0 && r <= ty.max_range_m.get()).then(|| BatteryAssign {
@@ -638,11 +643,17 @@ pub fn generate(p: &BattleParams, ds: &DataSet, map: &BakedMap) -> Result<Scenar
     };
     let date = (p.year, p.month.clamp(1, 12), 15);
     let latitude = 50.0;
-    let fire = |f: &sim_data::ForceParams, o: &Orbat, year: i32, start: Vec2, face: Vec2, cs: &str| {
-        f.battery.then(|| battery(ds, map, o, year, start, face, obj, cs)).flatten().into_iter().collect::<Vec<_>>()
+    // The brigade's battery and the battalion's mortars (TODO NAT20), both with FIRE SUPPORT on.
+    let fire = |f: &sim_data::ForceParams, o: &Orbat, year: i32, start: Vec2, face: Vec2, n: u32| {
+        if !f.battery {
+            return Vec::new();
+        }
+        let arty = battery(ds, map, &o.batteries, BATTERY_BACK_M, year, start, face, obj, &format!("ARTY {n}"));
+        let mortars = battery(ds, map, &o.mortars, MORTAR_BACK_M, year, start, face, obj, &format!("MORTARS {n}"));
+        arty.into_iter().chain(mortars).collect::<Vec<_>>()
     };
-    let p_fire = fire(&p.player, po, py, p_anchor, p_face, "ARTY 1");
-    let e_fire = fire(&p.enemy, eo, ey, e_anchor, e_face, "ARTY 2");
+    let p_fire = fire(&p.player, po, py, p_anchor, p_face, 1);
+    let e_fire = fire(&p.enemy, eo, ey, e_anchor, e_face, 2);
     let p_radar = if p.player.radar { radar(ds, map, po, py, p_anchor, p_face, "RADAR 1") } else { Vec::new() };
     let e_radar = if p.enemy.radar { radar(ds, map, eo, ey, e_anchor, e_face, "RADAR 2") } else { Vec::new() };
     let defender_obstacles =

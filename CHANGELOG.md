@@ -56,6 +56,11 @@ decisions); open work is in `docs/TODO.md`.
   to the reference and gives only the change with range. The Russian 3BM42, 3BM46, 3BM59 and 3BM60
   were 5-18 % short of their figures; the T-90M and T-80BVM now penetrate the M1A2 SEP's hull
   front, the T-72B, T-80U and PT-91 the M1A1's front inside 2 km. Balance batch: 9 of 184 authored battles change, Blue wins 144 -> 143. DESIGN.md §14 #103.
+- Generated battles bring the battalion's mortars beside the brigade's battery (MORTARS 1/2):
+  M252, M120 or 2B11 by year. HE kills men in the open out to 50 m (was 35 m). DESIGN.md §14
+  #106.
+- National helicopters: Toophan missiles for the Iranian AH-1J, the British AH-64E (2022), the
+  Indian RUDRA and PRACHAND.
 - Tanks set in a battle position no longer fire smoke grenades when shot at (they fight from
   the position); they fire a salvo as they pull out under fire. ON CONTACT ▸ SMOKE ON
   DISPLACEMENT (AUTO / OFF), per platoon or plan leg. DESIGN.md §14 #105.

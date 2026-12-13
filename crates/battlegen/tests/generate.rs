@@ -488,6 +488,9 @@ fn national_packs_fly_their_own_helicopters() {
         ("french-army", 2020, Some("tiger_had")),
         ("british-army", 1990, Some("lynx_ah7")),
         ("british-army", 2010, Some("apache_ah1")),
+        ("british-army", 2023, Some("ah64e_uk")),
+        ("indian-army", 2015, Some("rudra")),
+        ("indian-army", 2023, Some("prachand")),
         ("italian-army", 2000, Some("a129")),
         ("turkish-army", 2000, Some("ah1w")),
         ("turkish-army", 2018, Some("t129")),
@@ -594,7 +597,36 @@ fn national_packs_fire_their_own_artillery() {
         let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack} {year}: {e}"));
         check(&s, &ds, baked);
         let got: Vec<&str> = s.sides[1].fire_support.iter().map(|b| b.battery.as_str()).collect();
-        assert_eq!(got, [battery], "{pack} {year}");
+        assert_eq!(got.first(), Some(&battery), "{pack} {year}: the brigade's battery first");
+    }
+}
+
+/// TODO NAT20: the battalion's mortars join the side's fire support by year, behind its start
+/// and closer than the brigade's battery.
+#[test]
+fn sides_bring_their_battalion_mortars() {
+    let ds = DataSet::load(&root()).unwrap();
+    let maps = maps(&ds);
+    let (m, baked) = &maps[0];
+    for (pack, year, mortars) in [
+        ("western-combined", 1985, None),
+        ("western-combined", 1988, Some("m252_sect")),
+        ("western-combined", 2000, Some("m120_sect")),
+        ("generic-opfor", 1980, None),
+        ("generic-opfor", 1990, Some("2b11_btry")),
+    ] {
+        let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
+        prm.enemy.doctrine = pack.into();
+        let s = battlegen::generate(&prm, &ds, baked).unwrap_or_else(|e| panic!("{pack} {year}: {e}"));
+        check(&s, &ds, baked);
+        let fs = &s.sides[1].fire_support;
+        let got = fs.iter().find(|b| b.callsign.starts_with("MORTARS")).map(|b| b.battery.as_str());
+        assert_eq!(got, mortars, "{pack} {year}");
+        if let (Some(arty), Some(mort)) = (fs.first(), fs.iter().find(|b| b.callsign.starts_with("MORTARS"))) {
+            let obj = s.objectives[0].centre;
+            let d = |p: [f64; 2]| (p[0] - obj[0]).hypot(p[1] - obj[1]);
+            assert!(d(mort.position) < d(arty.position), "{pack} {year}: mortars forward of the guns");
+        }
     }
 }
 

@@ -26,6 +26,8 @@
     ],
     // National artillery (TODO NAT15): the 2S3, the 2S19 Msta-S (1989).
     batteries: ["msta_btry", "sph152_btry"],
+    // TODO NAT20: the battalion's 120 mm mortar battery (2B11 / 2S12 Sani, from 1981).
+    mortars: ["2b11_btry"],
     // Plan AIR-SUPPORT §8; FM 100-2-1 (1984): Hind and Frogfoot support the attack; the
     // regimental air defence battery's guns and missiles cover the manoeuvre units.
     // National attack helicopters (TODO NAT13): Russian Army Aviation: the Mi-24V, the Mi-28N (2009) and the Ka-52 (2011). Fixed wing (TODO NAT16): the Su-25, the Su-25SM (2012).
