@@ -1,0 +1,25 @@
+// LAHAT: semi-active laser homing anti-tank missile fired from the Merkava Mk 3 and Mk 4's 120 mm
+// gun (Wikipedia, LAHAT (read December 2026): in service 1991, tandem HEAT up to 800 mm, 6-8 km from the ground, 285-300 m/s maximum,
+// 14 s to 4 km, top attack at over 30 degrees, 13 kg; designated by the firing tank or another).
+// Modelled with the firing tank's gunner holding the laser on the target to impact (operator in
+// the loop); no beam-riding receiver, so not flagged beam riding. Merkava (Wikipedia, Merkava):
+// the Mk 3 and Mk 4 guns fire it; the Mk 2's 105 mm is not said to.
+(
+    id: "atgm_lahat",
+    name: "LAHAT",
+    mirrors: "IAI LAHAT (120 mm gun-launched)",
+    kind: heat,
+    guided: true,
+    tandem: true,
+    stow: main_gun, // racked and loaded like a 120 mm round
+    in_service: (from: 1991),
+    muzzle_velocity_mps: (value: 286.0, source: "Wikipedia, LAHAT (read December 2026): 14 s to a target at 4,000 m", confidence: low),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate, notes: "Mean speed from the time of flight."),
+    flat_penetration_mm: (value: 800.0, source: "Wikipedia, LAHAT (read December 2026): up to 800 mm RHA", confidence: low),
+    dispersion_mrad: (value: 0.2, source: "estimate", confidence: estimate, notes: "Semi-active laser homing; the article gives 0.7 m CEP."),
+    reload_s: (value: 9.0, source: "estimate", confidence: estimate, notes: "Human loader plus the gunner holding the laser to impact."),
+    min_range_m: (value: 500.0, source: "estimate", confidence: estimate, notes: "No minimum in the article."),
+    max_range_m: (value: 8000.0, source: "Wikipedia, LAHAT (read December 2026): 6,000-8,000 m ground-launched", confidence: low),
+    top_attack_deg: (value: 30.0, source: "Wikipedia, LAHAT (read December 2026): impact at an angle of over 30 degrees (top-attack trajectory against armour)", confidence: low),
+    preferred_vs: [mbt],
+)

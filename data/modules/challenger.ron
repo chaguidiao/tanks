@@ -1,0 +1,32 @@
+// Workshop modules for the Challenger family (Challenger 1 / Challenger 2 mirrors; TODO NAT5). Each
+// module is a slot of a donor vehicle file, whose numbers and sources it uses unchanged. Only the
+// installed masses are new, shared out from the differences between the vehicles' masses (estimate,
+// reasoning in the notes). The CV12 engine is the same in both, so there is no powerpack slot.
+[
+    (id: "gun_120_l11", name: "120 MM L11A5 (RIFLED)", slot: main_gun, mirrors: "Royal Ordnance L11A5 120 mm rifled gun",
+        in_service: (from: 1983), donor: "challenger1", stock: ["challenger1"],
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
+    (id: "gun_120_l30", name: "120 MM L30A1 (RIFLED)", slot: main_gun, mirrors: "Royal Ordnance L30A1 120 mm rifled gun (CHARM)",
+        in_service: (from: 1998), donor: "challenger2", stock: ["challenger2"],
+        what_if: ["challenger1"],
+        what_if_note: "The L30 came with the Challenger 2's new turret; in the Challenger 1 turret it is a what-if, with the Challenger 2's racks.",
+        mass_kg: (value: 300.0, source: "estimate", confidence: estimate,
+            notes: "No public figure; a chromium-lined barrel for higher-pressure charges, taken as 0.3 t heavier.")),
+    (id: "sights_cr1", name: "CHALLENGER 1 SIGHTS (TOGS)", slot: sights, mirrors: "Tank laser sight and TOGS thermal",
+        in_service: (from: 1983), donor: "challenger1", stock: ["challenger1"],
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
+    (id: "sights_cr2", name: "CHALLENGER 2 SIGHTS (TOGS II)", slot: sights, mirrors: "Gunner's primary sight and TOGS II",
+        in_service: (from: 1998), donor: "challenger2", stock: ["challenger2"],
+        what_if: ["challenger1"],
+        what_if_note: "The Challenger 2's sights in the Challenger 1 turret: a what-if.",
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Sights: no mass difference modelled.")),
+    (id: "armour_cr1", name: "CHALLENGER 1 ARMOUR (CHOBHAM)", slot: armour, mirrors: "Chobham composite armour",
+        in_service: (from: 1983), donor: "challenger1", stock: ["challenger1"],
+        mass_kg: (value: 0.0, source: "estimate", confidence: estimate, notes: "Reference for the slot.")),
+    (id: "armour_cr2", name: "CHALLENGER 2 ARMOUR (DORCHESTER)", slot: armour, mirrors: "Dorchester second-generation Chobham armour",
+        in_service: (from: 1998), donor: "challenger2", stock: ["challenger2"],
+        what_if: ["challenger1"],
+        what_if_note: "The Challenger 2's armour on the Challenger 1: a what-if.",
+        mass_kg: (value: 1700.0, source: "estimate", confidence: estimate,
+            notes: "The Challenger 1 to 2 difference of 2.0 t (vehicle files) less 0.3 t for the L30 gun module.")),
+]

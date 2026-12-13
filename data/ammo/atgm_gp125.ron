@@ -1,0 +1,23 @@
+// GP125: 125 mm gun-launched tandem anti-tank missile of the Type 99 and Type 99A, "similar to the
+// Russian Invar", up to 5 km (Wikipedia, Type 99 tank (read December 2026)); Wikipedia, 9M119 Svir/Refleks (read December 2026): China
+// produced the Refleks for the Type 99. Beam riding, speed and penetration as the 9M119 Refleks
+// row (estimates: no Chinese figures). The Type 96 article says its gun fires missiles without
+// naming one, so the Type 96A carries none here.
+(
+    id: "atgm_gp125",
+    name: "GP125",
+    mirrors: "GP125 (Chinese 125 mm gun-launched missile, Invar class)",
+    kind: heat,
+    guided: true,
+    beam_riding: true,
+    tandem: true,
+    stow: main_gun, // racked and loaded like a 125 mm round
+    in_service: (from: 2001),
+    muzzle_velocity_mps: (value: 350.0, source: "estimate", confidence: estimate, notes: "As the 9M119 Refleks row."),
+    velocity_loss_mps_per_km: (value: 0.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 700.0, source: "estimate", confidence: estimate, notes: "As the 9M119 Refleks row; no Chinese figure."),
+    dispersion_mrad: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the 9M119 Refleks row."),
+    reload_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "Autoloader cycle plus the gunner holding the sight to impact."),
+    max_range_m: (value: 5000.0, source: "Wikipedia, Type 99 tank (read December 2026): up to 5 km", confidence: low),
+    preferred_vs: [mbt],
+)

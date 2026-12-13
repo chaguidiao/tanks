@@ -1,5 +1,6 @@
 // MBT mirroring the Israeli Merkava Mk 3 (introduced December 1989, 48 rounds; Wikipedia, Merkava, read 2026-12-09): Kasag modular armour and the 120 mm gun. The Baz fire control brought a better imager (the article gives no year; 1995 is an estimate).
 // Front engine. Values from public summaries; verify before tuning.
+// Gun-launched missiles (TODO NAT5): four in place of four of the HE/HEAT rounds (missile count an estimate).
 (
     id: "merkava3",
     name: "MERKAVA MK 3",
@@ -65,7 +66,7 @@
     ),
     armament: (
         gun: "120 MM SMOOTHBORE (MG251)",
-        load: [(ammo: "apfsds_120_m711", count: 28), (ammo: "heat_120_m325", count: 20)],
+        load: [(ammo: "apfsds_120_m711", count: 28), (ammo: "heat_120_m325", count: 16), (ammo: "atgm_lahat", count: 4, prefer_beyond_m: (value: 2500.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Gun-launched missiles are meant for targets beyond the effective range of the sabot, about 2.5 km."))],
         autoloader: false,
         reload_s: (value: 6.0, source: "estimate", confidence: estimate, notes: "Human loader from the ready rack."),
         turret_traverse_rad_s: (value: 0.6, source: "estimate", confidence: estimate),

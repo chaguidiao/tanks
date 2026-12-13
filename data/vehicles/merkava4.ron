@@ -1,5 +1,6 @@
 // MBT mirroring the Israeli Merkava Mk 4 (2004, 48 rounds); the first Mk 4M brigade with the Trophy active protection system was operational in 2011 (Wikipedia, Merkava, read 2026-12-09).
 // Front engine. Values from public summaries; verify before tuning.
+// Gun-launched missiles (TODO NAT5): four in place of four of the HE/HEAT rounds (missile count an estimate).
 (
     id: "merkava4",
     name: "MERKAVA MK 4",
@@ -68,7 +69,7 @@
     ),
     armament: (
         gun: "120 MM SMOOTHBORE (MG251-LR)",
-        load: [(ammo: "apfsds_120_m338", count: 28), (ammo: "heat_120_m325", count: 20)],
+        load: [(ammo: "apfsds_120_m338", count: 28), (ammo: "heat_120_m325", count: 16), (ammo: "atgm_lahat", count: 4, prefer_beyond_m: (value: 2500.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Gun-launched missiles are meant for targets beyond the effective range of the sabot, about 2.5 km."))],
         autoloader: false,
         reload_s: (value: 5.5, source: "estimate", confidence: estimate, notes: "Human loader fed from a 10-round electrically driven ready magazine."),
         turret_traverse_rad_s: (value: 0.7, source: "estimate", confidence: estimate),

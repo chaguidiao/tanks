@@ -1,5 +1,6 @@
 // MBT mirroring the Chinese Type 99 (ZTZ-99, 2001).
 // Chinese figures are few and largely promotional; most values are estimates of the class.
+// Gun-launched missiles (TODO NAT5): four in place of four of the HE/HEAT rounds (missile count an estimate).
 (
     id: "type99",
     name: "TYPE 99",
@@ -65,7 +66,7 @@
     ),
     armament: (
         gun: "125 MM SMOOTHBORE (ZPT-98)",
-        load: [(ammo: "apfsds_125_dtw", count: 22), (ammo: "hefrag_125_cn", count: 20)],
+        load: [(ammo: "apfsds_125_dtw", count: 22), (ammo: "hefrag_125_cn", count: 16), (ammo: "atgm_gp125", count: 4, prefer_beyond_m: (value: 2500.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Gun-launched missiles are meant for targets beyond the effective range of the sabot, about 2.5 km."))],
         autoloader: true,
         reload_s: (value: 7.5, source: "open-source summaries (Wikipedia, Type 99 tank, read 2026-12-09): 8 rounds per minute from the autoloader (22 of the 42 rounds)", confidence: low),
         turret_traverse_rad_s: (value: 0.5, source: "estimate", confidence: estimate),
