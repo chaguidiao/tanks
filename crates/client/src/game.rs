@@ -355,6 +355,11 @@ pub struct Game {
     contacts_kept: BTreeMap<sim::view::ContactId, sim::view::Contact>,
     /// WRECKS layer (after ENDEX): show the kept contacts. On by default.
     pub show_wrecks: bool,
+    /// Per aircraft (callsign): the contacts already reported destroyed when its pass began, so
+    /// it can say what the pass did (playtest 2026-12-09 M15).
+    pass_seen: BTreeMap<String, BTreeSet<sim::view::ContactId>>,
+    /// Air requests made during planning, queued for H-hour (M15).
+    air_planned: BTreeMap<u32, sim::view::AirRequest>,
     /// Platoons whose route is held (reported once on the radio; playtest 2026-12-09 M3).
     held_seen: BTreeSet<PlatoonId>,
     /// Sounds of this frame for the map screen to play (J4): what, and where on the map (None =
@@ -471,6 +476,8 @@ impl Game {
             kills_seen: BTreeSet::new(),
             contacts_kept: BTreeMap::new(),
             show_wrecks: true,
+            pass_seen: BTreeMap::new(),
+            air_planned: BTreeMap::new(),
             held_seen: BTreeSet::new(),
             sfx: Vec::new(),
             burst_heard: f64::NEG_INFINITY,
@@ -1063,12 +1070,64 @@ impl Game {
                 self.paused = true;
             }
             self.radio(t);
+            if let Some(line) = self.pass_bda(e) {
+                self.radio(line);
+            }
             if let Some(why) = self.auto_pause_for(e)
                 && !self.planning
             {
                 self.paused = true;
                 self.pause_reason = Some(why);
             }
+        }
+    }
+
+    /// Battle damage of an attack pass as the side's own picture shows it (M15): at IN the
+    /// contacts already destroyed are noted; at OFF the ones newly destroyed near the target are
+    /// reported by type, or NO EFFECT OBSERVED.
+    fn pass_bda(&mut self, e: &Event) -> Option<String> {
+        let Event::Air { side, asset, report } = e else { return None };
+        if *side != self.side {
+            return None;
+        }
+        let pic = self.sim.perceived(self.side);
+        let dead = || pic.contacts.iter().filter(|c| c.destroyed).map(|c| c.id).collect::<BTreeSet<_>>();
+        match report {
+            sim::AirReport::In { callsign, .. } => {
+                self.pass_seen.entry(callsign.clone()).or_insert_with(dead);
+                None
+            }
+            sim::AirReport::Off { callsign, .. } => {
+                let before = self.pass_seen.remove(callsign)?;
+                let (at, r) = match pic.air.iter().find(|a| a.id == *asset)?.task.as_ref()? {
+                    sim::view::AirRequest::Cas { target, .. } => (*target, 400.0),
+                    sim::view::AirRequest::AttackByFire { centre, radius_m, .. } => (*centre, radius_m + 300.0),
+                };
+                let mut kinds: BTreeMap<String, u32> = BTreeMap::new();
+                let mut claimed = Vec::new();
+                for c in pic.contacts.iter().filter(|c| c.destroyed && !before.contains(&c.id)) {
+                    if (c.pos[0] - at[0]).hypot(c.pos[1] - at[1]) <= r {
+                        claimed.push(c.id);
+                        let name = c.type_name.clone().unwrap_or_else(|| match c.kind {
+                            Some(sim::view::ContactKind::Infantry) => "SQUAD".into(),
+                            Some(sim::view::ContactKind::Supply) => "TRUCK".into(),
+                            _ => "VEHICLE".into(),
+                        });
+                        *kinds.entry(name).or_default() += 1;
+                    }
+                }
+                // A kill is reported once, by the first aircraft off after it.
+                for seen in self.pass_seen.values_mut() {
+                    seen.extend(claimed.iter().copied());
+                }
+                Some(if kinds.is_empty() {
+                    format!("{callsign}: NO EFFECT OBSERVED.")
+                } else {
+                    let list: Vec<String> = kinds.iter().map(|(k, n)| format!("{n} {k}")).collect();
+                    format!("{callsign}: BDA, {} DESTROYED.", list.join(", "))
+                })
+            }
+            _ => None,
         }
     }
 
@@ -2290,6 +2349,8 @@ impl Game {
         if self.planning {
             self.planning = false;
             self.paused = false;
+            // Planned air requests go out now; the panel shows their real state from here.
+            self.air_planned.clear();
             self.radio("EXECUTE. H-HOUR.".into());
         }
     }

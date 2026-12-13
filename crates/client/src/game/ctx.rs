@@ -34,6 +34,8 @@ pub enum MenuTarget {
     PlanLeg(u16),
     /// A contingency order (opened from its row in the selection panel).
     Trigger(u32),
+    /// The target of an air request made during planning (M15).
+    AirTarget(u32),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,6 +66,8 @@ pub enum MenuAct {
     Recover(PlatoonId),
     /// Ask air asset `id` for CAS or an attack by fire on the menu point.
     RequestAirAt(u32),
+    /// ABORT asset `id`'s mission (M15: also one requested during planning).
+    AbortAir(u32),
     /// Build an obstacle of this kind with the selected engineers (TODO D12); `true` = the line
     /// starts at the menu point.
     BuildObstacle(String, bool),
@@ -108,6 +112,9 @@ impl Game {
         }
         if let Some(c) = pic.live_contacts().find(|c| near(c.pos, 20.0)) {
             return MenuTarget::Contact(c.id);
+        }
+        if let Some((&id, _)) = self.air_planned.iter().find(|(_, r)| near(air::request_point(r), 16.0)) {
+            return MenuTarget::AirTarget(id);
         }
         for g in &pic.graphics {
             let hit = match &g.kind {
@@ -336,6 +343,10 @@ impl Game {
             MenuTarget::PlanCp(id) => self.plan_cp_menu(id),
             MenuTarget::PlanLeg(id) => self.plan_leg_menu(id),
             MenuTarget::Trigger(id) => self.trigger_menu(id),
+            MenuTarget::AirTarget(id) => {
+                let cs = self.picture().air.iter().find(|a| a.id == id).map_or("AIR".into(), |a| a.callsign.clone());
+                (format!("{cs} TARGET (AT H-HOUR)"), vec![MenuItem::new("ABORT", MenuAct::AbortAir(id))])
+            }
         }
     }
 
@@ -372,6 +383,7 @@ impl Game {
                 self.fire_kind = k;
                 self.call_for_fire(at);
             }
+            MenuAct::AbortAir(id) => self.abort_air(Some(id)),
             MenuAct::RequestAirAt(id) => {
                 if let Some(h) = self.picture().air.iter().find(|a| a.id == id).map(|a| a.helicopter) {
                     self.send_air(id, air::request_at(h, at));

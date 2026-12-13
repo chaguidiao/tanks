@@ -1942,6 +1942,7 @@ fn plan_legs(plan: &Plan, running: Option<u16>, passed: &[u16], from: Option<[f6
 mod tests {
     use std::path::PathBuf;
 
+    use sim::view::AirStatus;
     use sim_data::{MapRef, SideDef, UnitDef};
     use terrain::{AuthoringPackage, MapManifest, bake};
 
@@ -2039,6 +2040,45 @@ mod tests {
         let mut g = Game::new(sc, ds, map).unwrap();
         g.execute();
         g
+    }
+
+    /// M15: an air request made in planning shows (panel, ABORT enabled) until H-hour, and an
+    /// ABORT before H-hour takes it back so the flight stays on call.
+    #[test]
+    fn an_air_request_in_planning_shows_and_can_be_taken_back() {
+        let with_air = |sc: &mut ScenarioDef| {
+            sc.sides[0].air_support.push(sim_data::AirAssign {
+                callsign: "HOG".into(),
+                aircraft: "a10a".into(),
+                count: 2,
+                sorties: 2,
+                from_s: 0.0,
+                until_s: None,
+                response_s: Some(240.0),
+                base: [-9000.0, 1300.0],
+                load: None,
+            })
+        };
+        for abort in [true, false] {
+            let mut g = game_scenario(vec![unit("1-1", 700.0, "1")], |_| {}, with_air);
+            g.planning = true;
+            g.request_air_at(0, [800.0, 1500.0]);
+            assert!(g.air_planned.contains_key(&0));
+            let abort_btn = g.air_buttons(1.0).into_iter().find(|b| b.label == "ABORT").unwrap();
+            assert!(abort_btn.enabled, "ABORT is offered before H-hour");
+            if abort {
+                g.abort_air(Some(0));
+                assert!(g.air_planned.is_empty());
+            }
+            g.execute();
+            g.advance_ticks(40);
+            let status = g.picture().air[0].status;
+            if abort {
+                assert_eq!(status, AirStatus::OnCall, "taken back before H-hour");
+            } else {
+                assert!(matches!(status, AirStatus::EnRoute { .. }), "{status:?}");
+            }
+        }
     }
 
     fn platoons(g: &Game) -> (PlatoonId, PlatoonId) {

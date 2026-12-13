@@ -116,6 +116,7 @@ impl Game {
             },
             MenuTarget::Graphic(_) => "RMB GRAPHIC MENU: MOVE TO, CALL FIRE, MOVE / RESIZE / TURN, DELETE".into(),
             MenuTarget::Trigger(_) => String::new(),
+            MenuTarget::AirTarget(_) => "RMB AIR TARGET MENU: ABORT".into(),
             MenuTarget::Ground => match who {
                 None => "LMB SELECT · LMB DRAG BOX SELECT · RMB MENU".into(),
                 Some(w) => {

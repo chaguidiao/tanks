@@ -186,6 +186,11 @@ impl Game {
                 t + ", OVER."
             }
         };
+        // Orders given in planning go out at H-hour: the panel, the map and ABORT show the
+        // request until then (M15).
+        if self.planning {
+            self.air_planned.insert(asset, request.clone());
+        }
         self.order(Command::RequestAir { asset, request });
         self.radio(text);
     }
@@ -198,6 +203,16 @@ impl Game {
     }
 
     pub(super) fn abort_air(&mut self, asset: Option<u32>) {
+        // A request made in planning is still queued: abort it in the same queue (M15).
+        let planned =
+            asset.or_else(|| self.air_planned.keys().next().copied()).filter(|a| self.air_planned.contains_key(a));
+        if let Some(a) = planned {
+            self.air_planned.remove(&a);
+            self.sim.retract(self.side, |c| matches!(c, Command::RequestAir { asset, .. } if *asset == a));
+            let cs = self.air_asset(a).map_or("AIR".into(), |x| x.callsign.clone());
+            self.radio(format!("TO {cs}: DISREGARD THE REQUEST."));
+            return;
+        }
         let Some(a) = asset.or_else(|| self.busy_air()) else {
             self.radio("NO AIR MISSION TO ABORT.".into());
             return;
@@ -344,6 +359,15 @@ impl Game {
                     AirStatus::Lost | AirStatus::Spent => style::TEXT_DIM,
                     _ => style::TEXT,
                 };
+                // A request made in planning goes out at H-hour (M15).
+                if let Some(r) = self.air_planned.get(&a.id) {
+                    let what = format!("REQUESTED · GRID {}", format::grid(request_point(r)));
+                    return [
+                        (head, colour),
+                        ("REQUESTED, GOES AT H-HOUR".into(), style::AMBER),
+                        (what, style::TEXT_DIM),
+                    ];
+                }
                 [(head, colour), (status_text(a), style::TEXT_DIM), (task_text(a), style::TEXT_DIM)]
             })
             .collect()
@@ -365,7 +389,9 @@ impl Game {
         let mut out = Vec::new();
         for (i, a) in self.picture().air.iter().enumerate() {
             let y = r.y + 22.0 + i as f32 * ASSET_H + 3.0 * ROW_H;
-            let busy = a.task.is_some() || matches!(a.status, AirStatus::EnRoute { .. } | AirStatus::OnStation { .. });
+            let busy = a.task.is_some()
+                || matches!(a.status, AirStatus::EnRoute { .. } | AirStatus::OnStation { .. })
+                || self.air_planned.contains_key(&a.id);
             let tool = matches!(self.tool, Tool::RequestAir { asset, .. } if asset == a.id);
             let mk = |k: usize, label: &str, act: AirAct| {
                 Button::new(
@@ -410,6 +436,27 @@ impl Game {
     /// Own aircraft and the graphics of their tasks (plan AIR-SUPPORT §9).
     pub(super) fn draw_air(&self, f: &mut Frame, cam: &Camera) {
         let pic = self.picture();
+        // Requests made in planning: a dashed ring on the target until H-hour (M15).
+        for (id, r) in &self.air_planned {
+            let p = cam.to_screen(request_point(r));
+            let rad = match r {
+                AirRequest::AttackByFire { radius_m, .. } => ((*radius_m / cam.mpp) as f32).max(12.0),
+                AirRequest::Cas { .. } => 14.0,
+            };
+            let n = 24;
+            for k in (0..n).step_by(2) {
+                let a0 = k as f32 / n as f32 * std::f32::consts::TAU;
+                let a1 = (k + 1) as f32 / n as f32 * std::f32::consts::TAU;
+                f.line(
+                    [p[0] + rad * a0.cos(), p[1] + rad * a0.sin()],
+                    [p[0] + rad * a1.cos(), p[1] + rad * a1.sin()],
+                    1.5,
+                    style::AMBER,
+                );
+            }
+            let cs = pic.air.iter().find(|a| a.id == *id).map_or("AIR", |a| a.callsign.as_str());
+            f.text(&format!("{cs} (H-HOUR)"), p[0] + rad + 4.0, p[1] - 6.0, style::FONT_S, style::AMBER);
+        }
         for a in &pic.air {
             // Airspace coordination corridor and the attack run (JP 3-09.3 informal ACA).
             if let Some((from, to, hw)) = a.corridor {
@@ -536,6 +583,14 @@ fn arrow_head(f: &mut Frame, from: P2, to: P2, c: Rgba) {
     for s in [-1.0f32, 1.0] {
         let q = [to[0] - ux * 10.0 + s * uy * 5.0, to[1] - uy * 10.0 - s * ux * 5.0];
         f.line(to, q, 1.5, c);
+    }
+}
+
+/// The point a request is aimed at (CAS target, engagement-area centre).
+pub(super) fn request_point(r: &AirRequest) -> [f64; 2] {
+    match r {
+        AirRequest::Cas { target, .. } => *target,
+        AirRequest::AttackByFire { centre, .. } => *centre,
     }
 }
 

@@ -972,6 +972,15 @@ impl Sim {
         self.incoming.push(TimedCommand { tick: self.tick, side, cmd, immediate: true, generated: false });
     }
 
+    /// Take back a side's commands that are queued and not yet applied (an order given during
+    /// planning, before H-hour: M15). They never reach the log, so replays are unaffected.
+    /// Returns how many were removed.
+    pub fn retract(&mut self, side: SideId, which: impl Fn(&Command) -> bool) -> usize {
+        let before = self.incoming.len();
+        self.incoming.retain(|c| c.side != side || c.generated || !which(&c.cmd));
+        before - self.incoming.len()
+    }
+
     pub fn command_log(&self) -> &[TimedCommand] {
         &self.log
     }
