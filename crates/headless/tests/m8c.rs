@@ -45,9 +45,10 @@ fn in_the_long_defence_ammunition_decides() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
     let ds = Arc::new(DataSet::load(&dir).expect("data"));
     let mut sc = DataSet::load_scenario(&dir, "m8c-long-defence").expect("scenario");
-    // Seed 5 (was 2 until TODO D4b moved routes through the village: over seeds 1-6 Blue holds 4
-    // with logistics and 2-3 without, before and after).
-    sc.seed = 5;
+    // Seed 6 (was 2 until TODO D4b moved routes through the village, then 5 until PT2 M12 stopped
+    // tanks in their battle positions screening themselves: since then Blue holds seeds 2, 3 and
+    // 6-8 of 1-8 with logistics, and of those loses 6 without, as seeds 9 and 11).
+    sc.seed = 6;
     let (winner, _, resupplied) = play(&sc, &ds, &dir);
     assert_eq!(winner, Some(SideId(0)), "Blue holds with its logistics");
     assert!(resupplied > 0, "and the commander used them");

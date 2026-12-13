@@ -209,6 +209,11 @@ pub enum Command {
         platoon: PlatoonId,
         reaction: ai::picture::AirReaction,
     },
+    /// Smoke when the platoon leaves a set battle position under fire (M12).
+    SetDisplaceSmoke {
+        platoon: PlatoonId,
+        setting: ai::picture::DisplaceSmoke,
+    },
     /// Set what the platoon does on meeting the enemy (ATP 3-20.15 App. F battle drills).
     SetContactReaction {
         platoon: PlatoonId,

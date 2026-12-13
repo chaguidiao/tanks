@@ -184,7 +184,8 @@ A **battle drill** is a short, practised reaction to a common event. It is execu
 | Drill | Trigger | What the platoon does |
 |---|---|---|
 | **Action on contact / react to direct-fire contact** | A crew reports an enemy (Western doctrine halts; OPFOR keeps moving) | Halt, turn towards the threat, engage, report; resume when there is nothing to shoot for 45 s and no enemy shot for 20 s. Afterwards, sightings alone don't trigger it again for 150 s, so a distant static enemy can't freeze the platoon |
-| **Self-screening** | A vehicle is engaged | Fire a smoke-grenade salvo within 2 s |
+| **Self-screening** | A vehicle is engaged (not set in a battle position: there it fights from the position) | Fire a smoke-grenade salvo within 2 s |
+| **Smoke on displacement** | A tank pulls out of its battle position within a minute of being fired on | Fire a smoke-grenade salvo toward the shooter; **ON CONTACT** ▸ **SMOKE ON DISPLACEMENT** AUTO (default) or OFF, per leg in a plan as well |
 | **Break contact** | Ordered (X), or the ON CONTACT reaction | Smoke, then withdraw about 800 m away from the threat |
 | **React to indirect fire** | Artillery bursts within 150 m in the last 8 s | Moving: lift the speed limit and clear the area. Stationary: button up and hold |
 | **Occupy a battle position** | Ordered (B) | Search the area for hull-down spots, assign one per tank with dispersion, move in, report the result |

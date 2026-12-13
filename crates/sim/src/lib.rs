@@ -500,6 +500,7 @@ impl Sim {
                                 obstacle_reaction: Default::default(),
                                 obstacle_tick: None,
                                 air_reaction: Default::default(),
+                                displace_smoke: Default::default(),
                                 air_attack_tick: None,
                                 wait_lane: None,
                                 built_up: Default::default(),
@@ -1773,7 +1774,22 @@ impl Sim {
 
         // 7b. Smoke: self-screening, engine smoke, then the clouds themselves.
         let doctrines: Vec<&sim_data::DoctrinePack> = self.sides.iter().map(|s| &s.doctrine).collect();
-        smoke::units(&mut self.smoke, &mut self.world, &self.vehicles, &doctrines, &self.years, tick, &mut events);
+        let mut no_displace_smoke = vec![false; self.world.len()];
+        for p in self.platoons.iter().filter(|p| p.displace_smoke == ai::picture::DisplaceSmoke::Off) {
+            for &k in &p.members {
+                no_displace_smoke[k] = true;
+            }
+        }
+        smoke::units(
+            &mut self.smoke,
+            &mut self.world,
+            &self.vehicles,
+            &doctrines,
+            &self.years,
+            &no_displace_smoke,
+            tick,
+            &mut events,
+        );
         self.smoke.step(DT);
 
         // 8. Mobility.
@@ -2846,6 +2862,14 @@ impl Sim {
                     events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
                 }
             }
+            Command::SetDisplaceSmoke { platoon, setting } => {
+                if let Some(p) = self.platoon_mut(c.side, *platoon) {
+                    p.displace_smoke = *setting;
+                    let v = *setting;
+                    p.rewrite_leg(|l| l.smoke_on_displacement = Some(v));
+                    events.push(Event::OrderReceived { side: c.side, to: Addressee::Platoon(*platoon) });
+                }
+            }
             Command::RequestAir { asset, request } => self.request_air(c.side, *asset, request.clone(), events),
             Command::AbortAir { asset } => self.abort_air(c.side, *asset, events),
             Command::ReturnAir { asset } => self.return_air(c.side, *asset, events),
@@ -3644,6 +3668,10 @@ impl Sim {
                 h.u32(p.id.0);
                 h.u8(p.air_reaction as u8);
                 h.u64(p.air_attack_tick.unwrap_or(u64::MAX));
+            }
+            if p.displace_smoke != Default::default() {
+                h.u32(p.id.0);
+                h.u8(p.displace_smoke as u8 + 1);
             }
             if let platoon::PlatoonOrder::Build { kind, done_s, .. } = &p.order {
                 h.u32(p.id.0);

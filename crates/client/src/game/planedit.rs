@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use sim::view::{
-    AirReaction, AmbushReaction, Branch, BuiltUp, ConditionSet, ContactReaction, LegSettings, ObstacleReaction, Plan,
-    PlanStep, ShiftFire, SpeedSetting, StepAction,
+    AirReaction, AmbushReaction, Branch, BuiltUp, ConditionSet, ContactReaction, DisplaceSmoke, LegSettings,
+    ObstacleReaction, Plan, PlanStep, ShiftFire, SpeedSetting, StepAction,
 };
 use terrain::path::{Pathfinder, segment_time};
 
@@ -201,6 +201,7 @@ pub enum PlanEdit {
     ShiftFire(u16, Option<ShiftFire>),
     OnObstacle(u16, Option<ObstacleReaction>),
     OnAir(u16, Option<AirReaction>),
+    DispSmoke(u16, Option<DisplaceSmoke>),
     /// Add an action at the checkpoint (`true` = on release).
     Act(u16, bool, ActKind),
     ClearActs(u16, bool),
@@ -303,6 +304,18 @@ pub(super) const AIR_REACTIONS: [AirReaction; 2] = [AirReaction::Disperse, AirRe
 
 pub(super) const ON_AIR_TIP: &str =
     "AN AIR ATTACK ON THE PLATOON: DISPERSE OFF THE LINE OF THE ATTACK AND RETURN FIRE (DEFAULT), OR CONTINUE";
+
+/// SMOKE ON DISPLACEMENT values (M12; ATP 3-20.15 ch. 5, displacement under fire).
+pub(super) const DISPLACE_SMOKES: [DisplaceSmoke; 2] = [DisplaceSmoke::Auto, DisplaceSmoke::Off];
+
+pub(super) const DISPLACE_SMOKE_TIP: &str = "SMOKE WHEN EACH TANK PULLS OUT OF ITS BATTLE POSITION AFTER BEING FIRED ON (AUTO, DEFAULT) OR NONE; IN THE POSITION ITSELF THE CREWS DO NOT SCREEN THEIR OWN FIELDS OF FIRE";
+
+pub(super) fn displace_smoke_name(v: DisplaceSmoke) -> &'static str {
+    match v {
+        DisplaceSmoke::Auto => "AUTO",
+        DisplaceSmoke::Off => "OFF",
+    }
+}
 
 pub(super) fn air_reaction_name(r: AirReaction) -> &'static str {
     match r {
@@ -998,6 +1011,13 @@ impl Game {
                     .checked(leg.on_air_attack == Some(r)),
             );
         }
+        let mut disp = vec![keep(leg.smoke_on_displacement.is_some(), PlanEdit::DispSmoke(id, None))];
+        for v in DISPLACE_SMOKES {
+            disp.push(
+                MenuItem::new(displace_smoke_name(v), Self::pa(PlanEdit::DispSmoke(id, Some(v))))
+                    .checked(leg.smoke_on_displacement == Some(v)),
+            );
+        }
         let or_keep = |s: Option<String>| s.unwrap_or_else(|| "KEEP".into());
         vec![
             MenuItem::submenu("SPEED", speed).key("S").value(or_keep(leg.speed.map(speed_text))),
@@ -1029,6 +1049,10 @@ impl Game {
                 .key("R")
                 .value(or_keep(leg.on_air_attack.map(|r| air_reaction_name(r).into())))
                 .tip(ON_AIR_TIP),
+            MenuItem::submenu("SMOKE ON DISPLACEMENT", disp)
+                .key("D")
+                .value(or_keep(leg.smoke_on_displacement.map(|v| displace_smoke_name(v).into())))
+                .tip(DISPLACE_SMOKE_TIP),
         ]
     }
 
@@ -1431,6 +1455,7 @@ impl Game {
                     PlanEdit::ShiftFire(_, v) => s.leg.shift_fire = v,
                     PlanEdit::OnObstacle(_, v) => s.leg.on_obstacle = v,
                     PlanEdit::OnAir(_, v) => s.leg.on_air_attack = v,
+                    PlanEdit::DispSmoke(_, v) => s.leg.smoke_on_displacement = v,
                     PlanEdit::Act(_, release, k) => {
                         let a = match k {
                             ActKind::SmokeScreen => StepAction::SmokeScreen,
@@ -1908,6 +1933,9 @@ fn leg_text(l: &sim::view::LegSettings) -> String {
     }
     if let Some(r) = l.on_air_attack {
         v.push(format!("AIR {}", air_reaction_name(r)));
+    }
+    if let Some(d) = l.smoke_on_displacement {
+        v.push(format!("DISPLACE SMOKE {}", displace_smoke_name(d)));
     }
     if v.is_empty() { "KEEP".into() } else { v.join(" · ") }
 }

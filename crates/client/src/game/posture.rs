@@ -5,12 +5,15 @@
 
 use super::ctx::{MenuAct, reaction_name};
 use super::planedit::{
-    AIR_REACTIONS, AMBUSH_REACTIONS, NO_EFFECT_TIP, OBSTACLE_REACTIONS, ON_AIR_TIP, ON_OBSTACLE_TIP, PlanEdit,
-    air_reaction_name, ambush_name, ambush_short, built_up_name, obstacle_name, reaction_short, shift_fire_name,
+    AIR_REACTIONS, AMBUSH_REACTIONS, DISPLACE_SMOKE_TIP, DISPLACE_SMOKES, NO_EFFECT_TIP, OBSTACLE_REACTIONS,
+    ON_AIR_TIP, ON_OBSTACLE_TIP, PlanEdit, air_reaction_name, ambush_name, ambush_short, built_up_name,
+    displace_smoke_name, obstacle_name, reaction_short, shift_fire_name,
 };
 use super::*;
 use crate::hud::{MenuItem, PopupMenu};
-use ai::picture::{AirReaction, AmbushReaction, BuiltUp, ContactReaction, ObstacleReaction, ShiftFire, SpeedSetting};
+use ai::picture::{
+    AirReaction, AmbushReaction, BuiltUp, ContactReaction, DisplaceSmoke, ObstacleReaction, ShiftFire, SpeedSetting,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Posture {
@@ -29,6 +32,8 @@ pub enum Posture {
     OnObstacle,
     /// Sub-list of ON CONTACT (plan AIR-SUPPORT §5, decision #13).
     OnAir,
+    /// Sub-list of ON CONTACT (M12).
+    DispSmoke,
     Ammo,
 }
 
@@ -44,6 +49,7 @@ pub enum PostureVal {
     ShiftFire(ShiftFire),
     OnObstacle(ObstacleReaction),
     OnAir(AirReaction),
+    DispSmoke(DisplaceSmoke),
     Ammo(Option<AmmoKind>),
     /// Leg scope: the leg does not set this; the platoon keeps what it has.
     Keep(Posture),
@@ -71,6 +77,7 @@ impl Posture {
             Posture::ShiftFire => "NO EFFECT",
             Posture::OnObstacle => "ON OBSTACLE",
             Posture::OnAir => "ON AIR ATTACK",
+            Posture::DispSmoke => "SMOKE ON DISPLACEMENT",
             Posture::Ammo => "AMMUNITION",
         }
     }
@@ -87,7 +94,8 @@ impl Posture {
             | Posture::BuiltUp
             | Posture::ShiftFire
             | Posture::OnObstacle
-            | Posture::OnAir => 12,
+            | Posture::OnAir
+            | Posture::DispSmoke => 12,
             Posture::Ammo => 13,
         }
     }
@@ -103,6 +111,7 @@ impl Posture {
                 | Posture::ShiftFire
                 | Posture::OnObstacle
                 | Posture::OnAir
+                | Posture::DispSmoke
         )
     }
 }
@@ -195,6 +204,10 @@ impl Game {
                     let Addressee::Platoon(p) = to else { return None };
                     self.picture().platoon(p).map(|v| PostureVal::OnAir(v.air_reaction))
                 }
+                Posture::DispSmoke => {
+                    let Addressee::Platoon(p) = to else { return None };
+                    self.picture().platoon(p).map(|v| PostureVal::DispSmoke(v.displace_smoke))
+                }
                 Posture::Ammo => self.ammo_choice(to).map(|(c, _)| PostureVal::Ammo(c)),
             },
             Scope::Leg(p, id) => {
@@ -215,6 +228,7 @@ impl Game {
                     Posture::ShiftFire => leg.shift_fire.map(PostureVal::ShiftFire),
                     Posture::OnObstacle => leg.on_obstacle.map(PostureVal::OnObstacle),
                     Posture::OnAir => leg.on_air_attack.map(PostureVal::OnAir),
+                    Posture::DispSmoke => leg.smoke_on_displacement.map(PostureVal::DispSmoke),
                     Posture::Ammo => None,
                 }
             }
@@ -233,6 +247,7 @@ impl Game {
             PostureVal::ShiftFire(f) => shift_fire_name(f).into(),
             PostureVal::OnObstacle(r) => obstacle_name(r).into(),
             PostureVal::OnAir(r) => air_reaction_name(r).into(),
+            PostureVal::DispSmoke(v) => displace_smoke_name(v).into(),
             PostureVal::Ammo(k) => k.map_or("AUTO", |k| k.label()).into(),
             PostureVal::Keep(_) => "KEEP".into(),
         }
@@ -279,6 +294,7 @@ impl Game {
             Posture::ShiftFire => [ShiftFire::Shift, ShiftFire::Stay].into_iter().map(PostureVal::ShiftFire).collect(),
             Posture::OnObstacle => OBSTACLE_REACTIONS.into_iter().map(PostureVal::OnObstacle).collect(),
             Posture::OnAir => AIR_REACTIONS.into_iter().map(PostureVal::OnAir).collect(),
+            Posture::DispSmoke => DISPLACE_SMOKES.into_iter().map(PostureVal::DispSmoke).collect(),
             Posture::Ammo => {
                 let kinds = match scope {
                     Scope::Now(to) => self.ammo_choice(to).map(|(_, k)| k).unwrap_or_default(),
@@ -348,6 +364,12 @@ impl Game {
                     .key("R")
                     .value(value(Posture::OnAir))
                     .tip(ON_AIR_TIP),
+            );
+            items.push(
+                MenuItem::submenu("SMOKE ON DISPLACEMENT", self.posture_items(Posture::DispSmoke, scope))
+                    .key("D")
+                    .value(value(Posture::DispSmoke))
+                    .tip(DISPLACE_SMOKE_TIP),
             );
         }
         items
@@ -445,6 +467,7 @@ impl Game {
                     PostureVal::ShiftFire(f) => PlanEdit::ShiftFire(id, Some(f)),
                     PostureVal::OnObstacle(r) => PlanEdit::OnObstacle(id, Some(r)),
                     PostureVal::OnAir(r) => PlanEdit::OnAir(id, Some(r)),
+                    PostureVal::DispSmoke(v) => PlanEdit::DispSmoke(id, Some(v)),
                     PostureVal::Keep(Posture::Formation) => PlanEdit::Formation(id, None),
                     PostureVal::Keep(Posture::Technique) => PlanEdit::Technique(id, None),
                     PostureVal::Keep(Posture::Speed) => PlanEdit::Speed(id, None),
@@ -455,6 +478,7 @@ impl Game {
                     PostureVal::Keep(Posture::ShiftFire) => PlanEdit::ShiftFire(id, None),
                     PostureVal::Keep(Posture::OnObstacle) => PlanEdit::OnObstacle(id, None),
                     PostureVal::Keep(Posture::OnAir) => PlanEdit::OnAir(id, None),
+                    PostureVal::Keep(Posture::DispSmoke) => PlanEdit::DispSmoke(id, None),
                     PostureVal::Ammo(_) | PostureVal::Keep(Posture::Ammo) => return,
                 };
                 self.run_plan_edit(e, [0.0, 0.0]);
@@ -524,6 +548,10 @@ impl Game {
             (PostureVal::OnAir(reaction), Addressee::Platoon(platoon)) => {
                 self.order(Command::SetAirReaction { platoon, reaction });
                 self.radio(format!("TO {cs}: ON AIR ATTACK, {}.", air_reaction_name(reaction)));
+            }
+            (PostureVal::DispSmoke(setting), Addressee::Platoon(platoon)) => {
+                self.order(Command::SetDisplaceSmoke { platoon, setting });
+                self.radio(format!("TO {cs}: SMOKE ON DISPLACEMENT, {}.", displace_smoke_name(setting)));
             }
             (PostureVal::Ammo(kind), _) => {
                 self.order(Command::SelectAmmo { to, kind });

@@ -344,6 +344,9 @@ fn apply_leg(st: &PlanState, p: &mut Platoon, ctx: &mut Ctx, idx: usize) {
     if let Some(r) = leg.on_air_attack {
         p.air_reaction = r;
     }
+    if let Some(v) = leg.smoke_on_displacement {
+        p.displace_smoke = v;
+    }
     if let Some(r) = leg.on_ambush {
         p.ambush_reaction = r;
     }

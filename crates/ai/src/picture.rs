@@ -327,6 +327,8 @@ pub struct PlatoonView {
     pub obstacle_reaction: ObstacleReaction,
     /// What it does under air attack (plan AIR-SUPPORT §5).
     pub air_reaction: AirReaction,
+    /// Smoke when it leaves a set battle position under fire (M12).
+    pub displace_smoke: DisplaceSmoke,
     /// Tick of the last air attack on it.
     pub air_attack_tick: Option<u64>,
     /// Tick it last met an obstacle on its route.
@@ -508,6 +510,21 @@ pub struct LegSettings {
     pub on_obstacle: Option<ObstacleReaction>,
     #[serde(default)]
     pub on_air_attack: Option<AirReaction>,
+    #[serde(default)]
+    pub smoke_on_displacement: Option<DisplaceSmoke>,
+}
+
+/// Self-screening smoke when the platoon leaves a set battle position under fire (playtest
+/// 2026-12-09 M12; ATP 3-20.15 ch. 5, displacement: the move out of a position under fire is
+/// covered by smoke, App. F break contact). In the position itself the crews fire from it and
+/// do not screen their own fields of fire.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DisplaceSmoke {
+    /// A salvo toward the last shooter as each tank pulls out, if fired on in the last minute.
+    #[default]
+    Auto,
+    /// No smoke on leaving the position.
+    Off,
 }
 
 /// What a platoon does under air attack (plan AIR-SUPPORT §5; FM 17-15 (1996) air attack drill:

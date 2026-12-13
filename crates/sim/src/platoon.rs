@@ -178,6 +178,8 @@ pub struct Platoon {
     /// AIR-SUPPORT §5).
     pub air_reaction: ai::picture::AirReaction,
     pub air_attack_tick: Option<u64>,
+    /// Smoke on leaving a set battle position under fire (M12).
+    pub displace_smoke: ai::picture::DisplaceSmoke,
     /// Halted at obstacle `n` (index in the sim's obstacles): the held move goes on by itself
     /// once a lane through it is open.
     pub wait_lane: Option<usize>,
@@ -359,6 +361,7 @@ impl Platoon {
             obstacle_reaction: self.obstacle_reaction,
             obstacle_tick: self.obstacle_tick,
             air_reaction: self.air_reaction,
+            displace_smoke: self.displace_smoke,
             air_attack_tick: self.air_attack_tick,
             built_up: self.built_up,
             unsupported: crate::platoon_ai::unsupported(self, w, support_radius_m),

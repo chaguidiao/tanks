@@ -113,6 +113,8 @@ pub struct SmokeState {
     pub last_launch: Option<u64>,
     /// Tick a round last struck at or near the vehicle, and the bearing (compass rad) to the shooter.
     pub last_targeted: Option<(u64, f64)>,
+    /// Set in a battle position at the last vehicle-AI tick (M12: leaving it under fire smokes).
+    pub in_bp: bool,
 }
 
 /// A squad's posture (plan M8B-INFANTRY §0: three postures; occupying a building uses the
@@ -351,7 +353,13 @@ impl World {
         self.last_fired.push(None);
         self.launch.push(None);
         self.suppression.push(0.0);
-        self.smoke.push(SmokeState { salvos: 0, engine_on: false, last_launch: None, last_targeted: None });
+        self.smoke.push(SmokeState {
+            salvos: 0,
+            engine_on: false,
+            last_launch: None,
+            last_targeted: None,
+            in_bp: false,
+        });
         self.era.push(0);
         self.aps.push(0);
         self.camo.push((1.0, 1.0));

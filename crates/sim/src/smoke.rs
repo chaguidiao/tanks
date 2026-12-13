@@ -134,6 +134,9 @@ impl SmokeField {
 const REACT_WINDOW_S: f64 = 2.0;
 /// Minimum time between salvos from one vehicle (s): crews do not empty the launcher at once.
 const SALVO_INTERVAL_S: f64 = 20.0;
+/// Fired on within this long before pulling out of a battle position: the move is under fire
+/// and is screened (M12; estimate: a crew displaces in the minute after being engaged).
+const DISPLACE_WINDOW_S: f64 = 60.0;
 /// Engine smoke puffs, one per vehicle every this many ticks.
 const ENGINE_PUFF_EVERY: u64 = 20;
 
@@ -167,13 +170,19 @@ pub fn launch(
 }
 
 /// Per-tick smoke handling for vehicles: self-screening when engaged (ATP 3-20.15 App. F, react
-/// to contact: employ smoke) and engine smoke puffs behind moving vehicles.
+/// to contact: employ smoke) and engine smoke puffs behind moving vehicles. A vehicle set in a
+/// battle position does not screen itself (it fights from the position; playtest 2026-12-09
+/// M12); it fires a salvo when it pulls out of the position within `DISPLACE_WINDOW_S` of being
+/// fired on (ATP 3-20.15 ch. 5, displacement under fire), unless its platoon's SMOKE ON
+/// DISPLACEMENT is OFF (`no_displace_smoke`, by entity).
+#[allow(clippy::too_many_arguments)]
 pub fn units(
     field: &mut SmokeField,
     world: &mut World,
     vehicles: &[VehicleDef],
     doctrines: &[&DoctrinePack],
     years: &[i32],
+    no_displace_smoke: &[bool],
     tick: u64,
     events: &mut Vec<Event>,
 ) {
@@ -185,14 +194,21 @@ pub fn units(
         }
         let side: SideId = world.side[k];
         let year = years[side.0 as usize];
-        if tick.is_multiple_of(crate::VEHICLE_AI_EVERY)
-            && doctrines[side.0 as usize].smoke_when_engaged
-            && let Some((t, bearing)) = world.smoke[k].last_targeted
-            && tick.saturating_sub(t) <= react
-            && world.smoke[k].last_launch.is_none_or(|l| tick.saturating_sub(l) >= interval)
-            && launch(field, world, vehicles, k, bearing, year, tick)
-        {
-            events.push(Event::SmokeLaunched { unit: world.id[k], auto: true });
+        if tick.is_multiple_of(crate::VEHICLE_AI_EVERY) {
+            let in_bp = world.ai[k].as_ref().is_some_and(|a| a.set && a.position_note.is_some());
+            let left_bp = world.smoke[k].in_bp && !in_bp;
+            world.smoke[k].in_bp = in_bp;
+            let window = if left_bp { (DISPLACE_WINDOW_S / crate::DT) as u64 } else { react };
+            let wanted = if left_bp { !no_displace_smoke.get(k).copied().unwrap_or(false) } else { !in_bp };
+            if wanted
+                && doctrines[side.0 as usize].smoke_when_engaged
+                && let Some((t, bearing)) = world.smoke[k].last_targeted
+                && tick.saturating_sub(t) <= window
+                && world.smoke[k].last_launch.is_none_or(|l| tick.saturating_sub(l) >= interval)
+                && launch(field, world, vehicles, k, bearing, year, tick)
+            {
+                events.push(Event::SmokeLaunched { unit: world.id[k], auto: true });
+            }
         }
         if world.smoke[k].engine_on
             && (tick + world.id[k].0 as u64).is_multiple_of(ENGINE_PUFF_EVERY)

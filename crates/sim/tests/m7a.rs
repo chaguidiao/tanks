@@ -119,3 +119,75 @@ fn break_contact_withdraws_the_platoon_behind_smoke() {
     let y1 = (0..4).map(|k| sim.truth().transform[k].pos[1]).sum::<f64>() / 4.0;
     assert!(y0 - y1 > 300.0, "withdrew away from the threat: {y0} -> {y1}");
 }
+
+/// Playtest 2026-12-09 M12 (ATP 3-20.15 ch. 5, displacement): a tank set in its battle position
+/// does not screen itself when fired on (it fights from the position); pulling out of the
+/// position within a minute of being fired on, it fires a salvo, unless the platoon's SMOKE ON
+/// DISPLACEMENT is OFF.
+#[test]
+fn smoke_covers_displacement_from_a_battle_position_not_the_position_itself() {
+    for setting in [sim::view::DisplaceSmoke::Auto, sim::view::DisplaceSmoke::Off] {
+        let (ds, m) = open_map();
+        let sc = scenario(
+            DAY,
+            vec![unit("1-1", "m1a1", [800.0, 300.0], 0.0, Some("1"))],
+            // The playtest's case: a BRDM-2 at 1.5 km, which cannot hurt the tank.
+            vec![unit("R1", "brdm2", [800.0, 1800.0], 180.0, None)],
+        );
+        let mut sim = Sim::new(&sc, ds, m).unwrap();
+        let blue = sim.truth().id[0];
+        hold_all(&mut sim, &[blue]);
+        sim.submit_immediate(BLUE, Command::SetDisplaceSmoke { platoon: PlatoonId(1), setting });
+        // The contact drill would halt the displacement; this test is about the smoke.
+        sim.submit_immediate(
+            BLUE,
+            Command::SetContactReaction { platoon: PlatoonId(1), reaction: sim::view::ContactReaction::Continue },
+        );
+        sim.submit_immediate(
+            BLUE,
+            Command::OccupyPosition {
+                platoon: PlatoonId(1),
+                centre: [800.0, 320.0],
+                radius_m: 60.0,
+                facing: 0.0,
+                kind: sim::PositionKind::HullDown,
+            },
+        );
+        // Into the position (any smoke on the way in does not count).
+        let ev = run(&mut sim, 60.0);
+        assert!(
+            ev.iter().any(|e| matches!(e, Event::PlatoonReport { report: PlatoonReport::SetInPosition { .. }, .. })),
+            "set in the battle position"
+        );
+        // Fired on while set: no self-screening.
+        let ev = run(&mut sim, 90.0);
+        let fired_on = sim.truth().smoke[0].last_targeted.is_some();
+        assert!(fired_on, "the BRDM-2 engages the tank in its position");
+        assert!(
+            !ev.iter().any(|e| matches!(e, Event::SmokeLaunched { unit, .. } if *unit == blue)),
+            "no smoke from inside the battle position ({setting:?})"
+        );
+        // Red ceases fire, so only the displacement rule can smoke (a fresh hit on the move screens
+        // the tank under the ordinary react-to-contact rule); 15 s later, well inside the minute,
+        // the platoon displaces to the rear (a platoon order, as the player gives it).
+        let red = sim.truth().id[1];
+        hold_all(&mut sim, &[red]);
+        run(&mut sim, 15.0);
+        let since = sim.tick() - sim.truth().smoke[0].last_targeted.unwrap().0;
+        assert!(since < 50 * sim::TICK_HZ as u64, "fired on within the minute");
+        sim.submit_immediate(
+            BLUE,
+            Command::PlatoonMove {
+                platoon: PlatoonId(1),
+                destination: [800.0, 100.0],
+                via: vec![],
+                formation: None,
+                technique: sim_data::Technique::Traveling,
+                speed_limit_mps: None,
+            },
+        );
+        let ev = run(&mut sim, 10.0);
+        let smoked = ev.iter().any(|e| matches!(e, Event::SmokeLaunched { unit, auto: true } if *unit == blue));
+        assert_eq!(smoked, setting == sim::view::DisplaceSmoke::Auto, "smoke on displacement ({setting:?})");
+    }
+}
