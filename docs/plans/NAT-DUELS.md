@@ -53,3 +53,27 @@
 3. **Merkava Mk 3** never fires at 3.6 km or beyond though it detects (found in NAT5); probably its sights' identification range.
 4. Cold War 105, 115 and early 120 mm sabots (M60 family, Chieftain, Challenger 1, Leopard 1A5 and 2A4, Strv 122 in 1997, Type 90, Ariete) do not penetrate the T-72B's or M1A1's front at 2 km; their kills come from hits that do not penetrate (sights, gun, tracks). This matches the built-in M1 / T-72 pairings (gunnery tests) and is not changed here.
 5. Kills within 120 s against an un-penetrated front (0.2-0.3 at 2 km) come from damage to sights, gun and running gear; a scenario test with return fire is the better balance measure (the balance batch).
+
+## NAT19 re-run (2026-12-13): sabots anchored to their references
+
+Every APFSDS round with a published 2 km penetration now reaches it (DESIGN.md §14 #103). The long-rod model alone had the sourced Russian rods short of their references: 3BM42 472 / 520 mm, 3BM46 540 / 660, 3BM59 598 / 650, 3BM60 569 / 600; the fitted rods (DTW-125 included) were already on theirs. Same command and pairs as above, frozen binary and data snapshot (`out/nat19/`). Rows whose penetration chance moved by any amount or whose kill chance moved by more than 0.08 (the baseline is the table above, with the 3BM42/3BM22 users as re-run for NAT8):
+
+| Shooter | Target | Range | Pen before -> after | Kill 120 s before -> after |
+|---|---|---|---|---|
+| T-90M (3BM59) | M1A2 SEP | 2 / 3 km | 0.00 -> 0.75 / 0.00 -> 0.65 | 0.03 -> 0.62 / 0.07 -> 0.52 |
+| T-80BVM (3BM59) | M1A2 SEP | 2 / 3 km | 0.00 -> 0.79 / 0.00 -> 0.68 | 0.04 -> 0.69 / 0.05 -> 0.45 |
+| T-90M, T-80BVM | T-90A | 1 km | 0.18 -> 0.91, 0.19 -> 0.94 | 0.92 -> 1.00, 0.93 -> 1.00 |
+| T-80U, T-80UD (3BM42) | M1A1 | 1 / 2 km | 0.00 -> 0.84 / 0.00 -> 0.72 | 0.09 -> 0.70 / 0.05 -> 0.53 |
+| T-80U, T-80UD | T-72B | 1 / 2 / 3 km | 0.00 -> 1.00 / 0.68 / 0.64 | 0.18 -> 1.00 / 0.15 -> 0.96 / 0.07 -> 0.86 |
+| PT-91 (3BM42 class) | M1A1 | 1 / 2 km | 0.00 -> 0.86 / 0.00 -> 0.73 | 0.22 -> 1.00 / 0.23 -> 1.00 |
+| PT-91 | T-72B | 1 / 2 / 3 km | 0.00 -> 1.00 / 0.69 / 0.17 | 0.22 -> 1.00 / 0.23 -> 1.00 / 0.18 -> 0.72 |
+| T-84 Oplot-M | T-90A | 1 km | 0.08 -> 0.16 | 0.59 -> 0.87 |
+| Altay (MKE, 600 mm) | M1A2 SEP | 2 km | 0.72 -> 0.00 | 0.63 -> 0.03 |
+| Altay | T-90A | 2 km | 0.18 -> 0.14 | 0.92 -> 0.84 |
+| Arjun | T-72B | 2 km | 0.80 -> 0.73 | 1.00 -> 1.00 |
+
+Findings:
+1. The NAT7 order problem is gone: at 2 km against the M1A2 SEP the T-90M and T-80BVM (3BM59, 650 mm) penetrate 75-79 % of hits, the Type 96A and Type 99 (DTW-125, 630 mm) 77 %; both defeat the 600 mm hull front, neither the 760 mm turret front.
+2. The 3BM42 now does what NAT8 meant it to: 520 mm at 2 km, more inside it, so the T-72B family and the PT-91 penetrate the M1A1's front at 1-2 km (the A1's turret front still stops it at 2 km in most hits). Three sim tests that used a T-72B as a stand-in opponent for M1A1s (`m7a` smoke drill, `m7d` near-miss suppression, `m8d` breach and bridge fixtures) now use the T-72A so they still test their drills.
+3. Balance batch (23 authored scenarios, seeds 1-8, against the NAT8 batch, `out/nat19/batch_all.csv`): 9 of 184 battles differ; Blue wins 144 -> 143, Blue vehicles lost 411 -> 413, Red 1,537 -> 1,536. Largest: `m8d-deliberate-breach` Blue 6/8 -> 5/8. The authored scenarios mostly pit M1/M1A1 against T-72s at ranges and aspects where the change matters little; no retune.
+4. The Altay's drop is a knife-edge, not a change of strength: the MKE's 600 mm reference equals the SEP's 600 mm hull front estimate, and penetration needs to exceed the armour; the unanchored model gave 600.2 mm. Both figures are estimates; left as they are.

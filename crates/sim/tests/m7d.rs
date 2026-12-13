@@ -228,7 +228,8 @@ fn near_misses_from_direct_fire_suppress() {
     let sc = scenario(
         NOON,
         vec![unit("B1", "m1a1", [1200.0, 300.0], 0.0, None)],
-        vec![unit("R1", "t72b", [1200.0, 2300.0], 180.0, None)],
+        // A T-72A, whose hits on the M1A1's front glance (since NAT19 a T-72B's first hit can kill).
+        vec![unit("R1", "t72a", [1200.0, 2300.0], 180.0, None)],
     );
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let mut peak: f64 = 0.0;
@@ -553,4 +554,28 @@ fn every_battery_fires_a_mission_by_its_own_figures() {
         let splash = rep.iter().filter(|(_, r)| matches!(r, FireReport::Splash)).count();
         assert_eq!(splash, 2, "{}: {rep:?}", b.id);
     }
+}
+
+/// TODO NAT18: a battery's bursts scale from the reference shell by the cube root of its own
+/// charge (Hopkinson-Cranz, as bombs and rockets); rows without a charge are the reference.
+#[test]
+fn lighter_shells_burst_over_smaller_radii() {
+    let (ds, _) = world();
+    let reference = ds.air.reference_charge_kg.get();
+    let scale = |id: &str| sim::fires::burst_scale(ds.fires.battery(id).unwrap(), reference);
+    assert_eq!(scale("sph155_btry"), 1.0);
+    assert_eq!(scale("sph152_btry"), 1.0);
+    let (g122, m120, g105, m120r, m81) =
+        (scale("2s1_btry"), scale("m120_sect"), scale("l118_btry"), scale("2b11_btry"), scale("m252_sect"));
+    // 3.675 kg against 6.6 kg: (0.557)^(1/3) = 0.823.
+    assert!((g122 - 0.823).abs() < 0.002, "{g122}");
+    // 3.675 > 3.0 > 2.431 > 1.4 > 0.7 kg.
+    assert!(
+        1.0 > g122 && g122 > m120 && m120 > g105 && g105 > m120r && m120r > m81,
+        "{g122} {m120} {g105} {m120r} {m81}"
+    );
+    // 0.7 kg: about 16 m against the reference shell's 35 m lethal radius (the M252 article gives a
+    // 35 m kill radius on its own definition; the reference radius is the 155 mm estimate).
+    let lethal = ds.fires.effects.personnel_lethal_radius_m.get() * m81;
+    assert!((15.0..18.0).contains(&lethal), "{lethal}");
 }

@@ -34,7 +34,9 @@ fn setup(n: usize, edit: impl FnOnce(&mut ScenarioDef)) -> Sim {
     let blue: Vec<_> = (0..n)
         .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [700.0 + i as f64 * 40.0, 300.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
+    // A T-72A: its sabot does not penetrate the M1A1's front, so the drills under test play out
+    // (since NAT19 the T-72B's 3BM42 can, at about 1 km).
+    let red = vec![unit("211", "t72a", [1500.0, 2300.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     edit(&mut sc);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
@@ -463,7 +465,9 @@ fn river_setup(edit: impl FnOnce(&mut ScenarioDef)) -> Sim {
     let blue: Vec<_> = (0..4)
         .map(|i| unit(&format!("1-{}", i + 1), "m1a1", [480.0 + i as f64 * 15.0, 300.0], 0.0, Some("1")))
         .collect();
-    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
+    // A T-72A: its sabot does not penetrate the M1A1's front, so the drills under test play out
+    // (since NAT19 the T-72B's 3BM42 can, at about 1 km).
+    let red = vec![unit("211", "t72a", [1500.0, 2300.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     edit(&mut sc);
     let mut sim = Sim::new(&sc, ds, m).unwrap();
@@ -511,7 +515,8 @@ fn an_enemy_close_to_a_prepared_bridge_sets_it_off() {
             code_word: None,
             enemy_within_m: Some(400.0),
         });
-        sc.sides[1].units.push(unit("231", "t72b", [560.0, 1700.0], 180.0, Some("23")));
+        // A T-72A (see `setup`): the T-72B now stops the M1A1s before they reach the bridge.
+        sc.sides[1].units.push(unit("231", "t72a", [560.0, 1700.0], 180.0, Some("23")));
     });
     sim.submit_immediate(
         BLUE,
@@ -640,7 +645,9 @@ fn engineers_riding_in_the_carriers_get_out_and_cut_a_lane_through_the_abatis() 
             Some(&format!("1-{}", i + 1)),
         ));
     }
-    let red = vec![unit("211", "t72b", [1500.0, 2300.0], 180.0, Some("21"))];
+    // A T-72A: its sabot does not penetrate the M1A1's front, so the drills under test play out
+    // (since NAT19 the T-72B's 3BM42 can, at about 1 km).
+    let red = vec![unit("211", "t72a", [1500.0, 2300.0], 180.0, Some("21"))];
     let mut sc = scenario(10 * 3600, blue, red);
     sc.sides[1].obstacles.push(ObstacleDef { reported: true, ..obstacle("abatis", &[[0.0, 800.0], [1600.0, 800.0]]) });
     let mut sim = Sim::new(&sc, ds, m).unwrap();

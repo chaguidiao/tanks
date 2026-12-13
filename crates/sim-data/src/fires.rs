@@ -36,6 +36,12 @@ pub struct BatteryDef {
     /// Time from an observer's correction to the next volley (s): shorter than a new call.
     pub adjust_delay_s: Stat<f64>,
     pub he_rounds: u32,
+    /// Explosive filling of the battery's HE round (kg; TODO NAT18). The HE effects describe the
+    /// reference shell (`air.ron` `reference_charge_kg`, 155 mm); a burst's radii scale by the cube
+    /// root of the charge against it (Hopkinson-Cranz, as bombs and rockets). Absent = the
+    /// reference shell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell_charge_kg: Option<Stat<f64>>,
     pub smoke_rounds: u32,
     /// Smoke kind id in `smoke.ron` for a smoke round.
     pub smoke_kind: String,

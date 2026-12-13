@@ -664,6 +664,164 @@
                 front_m: (value: 400.0, source: "estimate: as the RAAMS mission (FM 20-32 (1998) ch. 7)", confidence: estimate),
                 depth_m: (value: 200.0, source: "estimate: as the RAAMS mission", confidence: estimate),
             )),
+        // TODO NAT18: lighter guns and mortars, whose bursts scale from the reference shell by their
+        // own HE charge (`shell_charge_kg`, cube root against `air.ron` reference_charge_kg).
+        //
+        // Soviet 122 mm SP battery of the 2S1 Gvozdika, the motor rifle regiment's artillery.
+        // Wikipedia, 2S1 Gvozdika (read December 2026): in service 1972; 15.3 km conventional (21.9 km
+        // extended); 5 rounds per minute maximum, 1-2 sustained; rounds carried not given. OF-462
+        // shell 3.675 kg of TNT (Wikipedia, 122 mm howitzer 2A18 (D-30), read December 2026).
+        (id: "2s1_btry", name: "122 MM SP BATTERY", mirrors: "2S1 Gvozdika battery (6 guns)",
+            in_service: (from: 1972),
+            tubes: 6,
+            min_range_m: (value: 1500, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            max_range_m: (value: 15300, source: "Wikipedia, 2S1 Gvozdika (read December 2026): 15.3 km conventional", confidence: low),
+            fdc_delay_s: (value: 90, source: "estimate", confidence: estimate, notes: "As the 152 mm row: conventional laying."),
+            volley_interval_s: (value: 12, source: "Wikipedia, 2S1 Gvozdika (read December 2026): 5 rounds per minute maximum", confidence: low),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            tof_per_km_s: (value: 3.9, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            range_error_frac: (value: 0.005, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            deflection_error_mrad: (value: 1.5, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            range_bias_frac: (value: 0.006, source: "estimate", confidence: estimate, notes: "As the 152 mm row: unregistered fire."),
+            deflection_bias_mrad: (value: 2.0, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            adjust_delay_s: (value: 25, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            // 40 rounds per gun (estimate: not in the article); the battery opens with the 155 mm row's share of its load (56 %), 18 % of it smoke.
+            he_rounds: 110,
+            shell_charge_kg: (value: 3.675, source: "Wikipedia, 122 mm howitzer 2A18 (D-30) (read December 2026): OF-462, 3.675 kg of TNT", confidence: low),
+            smoke_rounds: 24, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1800, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+                loads: 2),
+            displace: (
+                after_missions: 4,
+                displace_s: (value: 480, source: "estimate", confidence: estimate, notes: "Laid conventionally like the 2S3, a lighter vehicle."),
+                move_m: (value: 600, source: "estimate", confidence: estimate, notes: "As the 152 mm row."),
+            )),
+        // British 105 mm towed battery of the L118 light gun. Wikipedia, L118 light gun (read
+        // December 2026): British service 1976; 17.2 km (20.6 km base bleed); 12 rounds per minute
+        // rapid, 3 sustained; L31A1 HE with 2.431 kg of RDX/TNT. The US M119 is the same gun firing
+        // M1-type rounds (2.1 kg; 11.5 km with the M1, Wikipedia, M119 howitzer).
+        (id: "l118_btry", name: "105 MM LIGHT GUN BATTERY", mirrors: "L118 light gun battery (Royal Artillery, 6 guns)",
+            in_service: (from: 1976),
+            tubes: 6,
+            min_range_m: (value: 1500, source: "estimate", confidence: estimate, notes: "Shorter than the 155 mm row's: a light gun with lower charges."),
+            max_range_m: (value: 17200, source: "Wikipedia, L118 light gun (read December 2026): 17.2 km standard HE", confidence: low),
+            fdc_delay_s: (value: 75, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            volley_interval_s: (value: 8, source: "Wikipedia, L118 light gun (read December 2026): 12 rounds per minute rapid, 3 sustained", confidence: low, notes: "Between the two, rapid fire for a short mission."),
+            tof_base_s: (value: 8, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            tof_per_km_s: (value: 3.8, source: "estimate", confidence: estimate, notes: "A lighter shell at lower velocity: a little slower than the 155 mm row."),
+            range_error_frac: (value: 0.005, source: "estimate", confidence: estimate),
+            deflection_error_mrad: (value: 1.5, source: "estimate", confidence: estimate),
+            range_bias_frac: (value: 0.005, source: "estimate", confidence: estimate, notes: "Unregistered fire, as the base rows."),
+            deflection_bias_mrad: (value: 1.5, source: "estimate", confidence: estimate),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate, notes: "As the 155 mm row."),
+            // Rounds carried not given (towed: first-line ammunition on the gun tractors); 50 a gun (estimate) at the base row's share (56 %), 18 % of it smoke.
+            he_rounds: 138,
+            shell_charge_kg: (value: 2.431, source: "Wikipedia, L118 light gun (read December 2026): L31A1 HE, 2.431 kg of RDX/TNT", confidence: low),
+            smoke_rounds: 30, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1500, source: "estimate", confidence: estimate, notes: "As the base row."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 600, source: "estimate", confidence: estimate, notes: "A towed gun, lighter than the FH77 row's 900 s."),
+                move_m: (value: 800, source: "estimate", confidence: estimate, notes: "As the base row."),
+            )),
+        // US 81 mm mortar section of the M252. Wikipedia, M252 mortar (read December 2026): US
+        // service 1987; HE 91-5,935 m; 8-16 rounds per minute sustained, 20-30 for short periods;
+        // HE rounds of 4.5 kg with 0.7 kg of explosive; kill radius 35 m. The British L16 (1965-66,
+        // to 5,650 m; Wikipedia, L16 81mm mortar) is the same family. Battalion mortars answer faster
+        // than the brigade's guns and fire high-angle: longer flight, wider spread.
+        (id: "m252_sect", name: "81 MM MORTAR SECTION", mirrors: "M252 81 mm mortar section (4 tubes)",
+            in_service: (from: 1987),
+            tubes: 4,
+            min_range_m: (value: 91, source: "Wikipedia, M252 mortar (read December 2026): HE 91-5,935 m", confidence: low),
+            max_range_m: (value: 5935, source: "Wikipedia, M252 mortar (read December 2026): HE 91-5,935 m", confidence: low),
+            fdc_delay_s: (value: 45, source: "estimate", confidence: estimate, notes: "The battalion's own mortars: a short chain from the observer to the fire direction centre."),
+            volley_interval_s: (value: 4, source: "Wikipedia, M252 mortar (read December 2026): 8-16 rounds per minute sustained", confidence: low),
+            tof_base_s: (value: 10, source: "estimate", confidence: estimate),
+            tof_per_km_s: (value: 8.0, source: "estimate", confidence: estimate, notes: "High-angle fire: about 50-60 s of flight at the maximum range."),
+            range_error_frac: (value: 0.01, source: "estimate", confidence: estimate, notes: "A fin-stabilised bomb at high angle spreads more per kilometre than a gun's shell."),
+            deflection_error_mrad: (value: 4.0, source: "estimate", confidence: estimate),
+            range_bias_frac: (value: 0.01, source: "estimate", confidence: estimate, notes: "Unregistered fire, comparable to the random error."),
+            deflection_bias_mrad: (value: 4.0, source: "estimate", confidence: estimate),
+            adjust_delay_s: (value: 15, source: "estimate", confidence: estimate),
+            // Rounds held not given; 60 a tube (estimate), 18 % smoke.
+            he_rounds: 200,
+            shell_charge_kg: (value: 0.7, source: "Wikipedia, M252 mortar (read December 2026): 0.7 kg of explosive filler", confidence: low),
+            smoke_rounds: 40, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1200, source: "estimate", confidence: estimate, notes: "Bombs from the battalion's trains, a shorter trip than the brigade's."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 180, source: "estimate", confidence: estimate, notes: "Tubes brought out of action, moved a few hundred metres and laid again."),
+                move_m: (value: 300, source: "estimate", confidence: estimate),
+            )),
+        // US 120 mm mortar section of the M120 (Soltam K6; M121 on the M1064 carrier). Wikipedia,
+        // Soltam K6 (read December 2026): US service 1991; 7,240 m; 16 rounds per minute maximum, 4
+        // sustained; HE M933/M934 of about 14 kg, lethal radius 69 m. Filling not in the article.
+        (id: "m120_sect", name: "120 MM MORTAR SECTION", mirrors: "M120/M121 120 mm mortar section (4 tubes)",
+            in_service: (from: 1991),
+            tubes: 4,
+            min_range_m: (value: 200, source: "estimate", confidence: estimate, notes: "Not in the article."),
+            max_range_m: (value: 7240, source: "Wikipedia, Soltam K6 (read December 2026): 7,240 m", confidence: low),
+            fdc_delay_s: (value: 45, source: "estimate", confidence: estimate, notes: "As the 81 mm section."),
+            volley_interval_s: (value: 6, source: "Wikipedia, Soltam K6 (read December 2026): 16 rounds per minute maximum, 4 sustained", confidence: low, notes: "Between the two for a short mission."),
+            tof_base_s: (value: 10, source: "estimate", confidence: estimate),
+            tof_per_km_s: (value: 7.0, source: "estimate", confidence: estimate, notes: "High-angle fire, as the 81 mm section."),
+            range_error_frac: (value: 0.008, source: "estimate", confidence: estimate),
+            deflection_error_mrad: (value: 3.5, source: "estimate", confidence: estimate),
+            range_bias_frac: (value: 0.008, source: "estimate", confidence: estimate),
+            deflection_bias_mrad: (value: 3.5, source: "estimate", confidence: estimate),
+            adjust_delay_s: (value: 15, source: "estimate", confidence: estimate),
+            // Rounds held not given; 50 a tube (estimate), 18 % smoke.
+            he_rounds: 164,
+            shell_charge_kg: (value: 3.0, source: "estimate", confidence: estimate, notes: "The article gives no filling; the Soviet 120 mm bombs of the same mass carry 3.2-3.4 kg (Wikipedia, 2B11, read December 2026)."),
+            smoke_rounds: 36, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1200, source: "estimate", confidence: estimate, notes: "As the 81 mm section."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 150, source: "estimate", confidence: estimate, notes: "Fired from the carrier: out of action and away quickly."),
+                move_m: (value: 400, source: "estimate", confidence: estimate),
+            )),
+        // Soviet 120 mm battalion mortar battery of the 2B11 (2S12 Sani). Wikipedia, 2B11 (read
+        // December 2026): in service 1981; 0.46-7.18 km; 15 rounds per minute (12 on the 2S12
+        // page); 53-OF-843B bomb of 16 kg with 1.4 kg of explosive (the newer 3OF34 3.43 kg). The
+        // 2S12's truck carries 48 bombs per mortar.
+        (id: "2b11_btry", name: "120 MM MORTAR BATTERY", mirrors: "2B11 (2S12 Sani) battalion mortar battery (6 tubes)",
+            in_service: (from: 1981),
+            tubes: 6,
+            min_range_m: (value: 460, source: "Wikipedia, 2B11 (read December 2026): minimum 0.46 km", confidence: low),
+            max_range_m: (value: 7180, source: "Wikipedia, 2B11 (read December 2026): maximum 7.18 km", confidence: low),
+            fdc_delay_s: (value: 55, source: "estimate", confidence: estimate, notes: "The battalion's own mortars; less automated fire control than the Western sections."),
+            volley_interval_s: (value: 5, source: "Wikipedia, 2B11 (read December 2026): 15 rounds per minute; 12 on the 2S12 Sani page", confidence: low),
+            tof_base_s: (value: 10, source: "estimate", confidence: estimate),
+            tof_per_km_s: (value: 7.0, source: "estimate", confidence: estimate, notes: "High-angle fire, as the 120 mm section."),
+            range_error_frac: (value: 0.009, source: "estimate", confidence: estimate),
+            deflection_error_mrad: (value: 4.0, source: "estimate", confidence: estimate),
+            range_bias_frac: (value: 0.01, source: "estimate", confidence: estimate),
+            deflection_bias_mrad: (value: 4.0, source: "estimate", confidence: estimate),
+            adjust_delay_s: (value: 20, source: "estimate", confidence: estimate),
+            // 48 bombs a mortar on the 2S12's truck (Wikipedia, 2S12 Sani (read December 2026)) at the base row's share (56 %), 18 % of it smoke.
+            he_rounds: 132,
+            shell_charge_kg: (value: 1.4, source: "Wikipedia, 2B11 (read December 2026): 53-OF-843B, 1.4 kg of explosive", confidence: low, notes: "The period bomb; the later 3OF34 carries 3.43 kg."),
+            smoke_rounds: 29, smoke_kind: "arty_wp",
+            resupply: (
+                threshold_frac: (value: 0.25, source: "estimate", confidence: estimate, notes: "As the base rows."),
+                resupply_s: (value: 1200, source: "estimate", confidence: estimate, notes: "As the 81 mm section."),
+                loads: 2),
+            displace: (
+                after_missions: 3,
+                displace_s: (value: 240, source: "estimate", confidence: estimate, notes: "Towed mortars hooked up to their trucks and moved a few hundred metres."),
+                move_m: (value: 400, source: "estimate", confidence: estimate),
+            )),
     ],
     effects: (
         direct_radius_m: (value: 6.0, source: "estimate: a 150 mm shell has to land within a few metres to hit a vehicle's roof or tracks", confidence: estimate),

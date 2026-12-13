@@ -257,6 +257,14 @@ impl DataSet {
                 _ => {}
             }
         }
+        // A battery's own shell charge scales its bursts (TODO NAT18): it must be positive.
+        if let Some(b) = ds.fires.batteries.iter().find(|b| b.shell_charge_kg.as_ref().is_some_and(|c| c.get() <= 0.0))
+        {
+            return Err(DataError {
+                path: root.join("combat/fires.ron"),
+                message: format!("{}: shell_charge_kg must be positive", b.id),
+            });
+        }
         // Aircraft loads name known rounds; jet stores say how they are delivered (plan AIR §3.4).
         for ac in &ds.aircraft {
             let bad = |msg: String| DataError { path: root.join("aircraft"), message: format!("{}: {msg}", ac.id) };

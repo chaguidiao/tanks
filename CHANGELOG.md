@@ -52,6 +52,14 @@ decisions); open work is in `docs/TODO.md`.
 - The 3BM42 and 3BM22 sabots (T-72, T-64, T-80 families) now penetrate 520 and 420 mm at 2 km, as
   the *125 mm smoothbore ammunition* article gives (were 470 and 380). Balance batch: 7 of 184
   authored battles change, Blue losses +1 %.
+- Every sabot with a published penetration now reaches it at 2 km: the long-rod model is anchored
+  to the reference and gives only the change with range. The Russian 3BM42, 3BM46, 3BM59 and 3BM60
+  were 5-18 % short of their figures; the T-90M and T-80BVM now penetrate the M1A2 SEP's hull
+  front, the T-72B, T-80U and PT-91 the M1A1's front inside 2 km. Balance batch: 9 of 184 authored battles change, Blue wins 144 -> 143. DESIGN.md §14 #103.
+- Lighter artillery and mortars: a battery's HE shell charge sets the size of its bursts (cube
+  root against the 155 mm shell, as bombs). New 122 MM SP (2S1), 105 MM LIGHT GUN (L118), 81 MM
+  MORTAR SECTION (M252), 120 MM MORTAR SECTION (M120) and 120 MM MORTAR BATTERY (2B11) for the
+  scenario editor; the DATABASE shows each battery's charge and radii. DESIGN.md §14 #104.
 
 ## 0.5.0 (2026-12-09)
 

@@ -1,4 +1,4 @@
-// 125 mm APFSDS mirroring the Soviet 3BM46 'Svinets' (1991), a depleted-uranium monoblock rod. With the article's rod the model gives about 540 mm at 2 km against the article's ~660 mm (as for the 3BM42, TODO NAT8); the article's figure is kept as the reference.
+// 125 mm APFSDS mirroring the Soviet 3BM46 'Svinets' (1991), a depleted-uranium monoblock rod. With the article's rod the long-rod model alone gives about 540 mm at 2 km against the article's ~660 mm; since TODO NAT19 the reference anchors the model, so the round penetrates 660 mm at 2 km and the rod sets only how that falls with range.
 (
     id: "apfsds_125_3bm46",
     name: "APFSDS 3BM46",

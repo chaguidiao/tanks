@@ -1734,6 +1734,7 @@ impl Sim {
                 corridors: &corridors,
                 minefields: &mut minefields,
                 building_hits: &mut self.building_hits,
+                reference_charge_kg: self.data.air.reference_charge_kg.get(),
             };
             for (side, pos) in fires::step(&mut self.batteries, &mut fctx) {
                 self.sides[side.0 as usize].mark_destroyed(pos);
@@ -1998,8 +1999,8 @@ impl Sim {
     fn silence_jammers(&mut self, tick: u64, events: &mut Vec<Event>) {
         let Some(ce) = self.data.fires.class_effect(sim_data::VehicleClass::Support) else { return };
         let eff = &self.data.fires.effects;
-        let (direct_r, near_r) = (eff.direct_radius_m.get(), eff.near_radius_m.get());
         for imp in self.impacts.iter().filter(|i| i.tick == tick && !i.smoke) {
+            let (direct_r, near_r) = (eff.direct_radius_m.get() * imp.scale, eff.near_radius_m.get() * imp.scale);
             for j in self.comms.jammers.iter_mut().filter(|j| j.alive) {
                 let d = dist(j.pos, imp.pos);
                 if d > near_r {

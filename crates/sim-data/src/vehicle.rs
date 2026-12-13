@@ -466,7 +466,8 @@ pub struct AmmoDef {
     pub min_range_m: Option<Stat<f64>>,
     /// Round-to-round dispersion, 1σ (mrad).
     pub dispersion_mrad: Stat<f64>,
-    /// Published/estimated penetration at 2 km into RHA at normal (mm), for validation only.
+    /// Published/estimated penetration at 2 km into RHA at normal (mm). For APFSDS it anchors
+    /// the long-rod model (TODO NAT19): the model's curve is scaled through it at 2 km.
     #[serde(default)]
     pub reference_penetration_2km_mm: Option<Stat<f64>>,
     /// How a jet delivers this store on an attack pass (plan AIR-SUPPORT §3.4).

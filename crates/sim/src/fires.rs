@@ -288,6 +288,8 @@ pub struct Impact {
     pub smoke: bool,
     /// Bit per side: the burst was seen or heard close by (TODO E2); None until worked out.
     pub seen: Option<u8>,
+    /// Scale of the burst's radii against the reference shell's (TODO NAT18; 1 for smoke).
+    pub scale: f64,
 }
 
 pub struct Ctx<'a> {
@@ -315,6 +317,9 @@ pub struct Ctx<'a> {
     /// Out: every HE burst (point, scale of the artillery shell's radii) for building damage
     /// (TODO D4).
     pub building_hits: &'a mut Vec<(Vec2, f64)>,
+    /// Explosive charge of the shell the HE effects describe (kg; `air.ron`), against which a
+    /// battery's own shell scales its bursts (TODO NAT18).
+    pub reference_charge_kg: f64,
 }
 
 /// A scatterable minefield laid by a battery: centred on the aim point `at`, across the line
@@ -437,12 +442,16 @@ pub fn step(batteries: &mut [Battery], ctx: &mut Ctx) -> Vec<(SideId, Vec2)> {
                     report: FireReport::Splash,
                 });
             }
-            ctx.impacts.push(Impact { tick, pos: f.at, smoke: f.kind == FireKind::Smoke, seen: None });
+            // Calibre-dependent effects (TODO NAT18): a 105/122 mm shell or a mortar bomb bursts
+            // with the reference shell's effects over radii scaled by its charge.
+            let scale = burst_scale(&ctx.model.batteries[b.def], ctx.reference_charge_kg);
+            let smoke = f.kind == FireKind::Smoke;
+            ctx.impacts.push(Impact { tick, pos: f.at, smoke, seen: None, scale: if smoke { 1.0 } else { scale } });
             match f.kind {
                 FireKind::Smoke => ctx.smoke.add(b.smoke_kind, f.at),
                 FireKind::He => {
                     ctx.he_bursts.push((b.side, f.at));
-                    destroyed.extend(burst(ctx, b.side, Some(id), f.at, 1.0))
+                    destroyed.extend(burst(ctx, b.side, Some(id), f.at, scale))
                 }
                 FireKind::Mines => b.mines_landed += 1,
             }
@@ -515,6 +524,12 @@ fn sustain(b: &mut Battery, d: &BatteryDef, id: u32, ctx: &mut Ctx) {
     }
 }
 
+/// Scale of a battery's burst radii against the reference shell's: the cube root of the charges
+/// (TODO NAT18; Hopkinson-Cranz blast scaling, as bombs and rockets, plan AIR-SUPPORT §3.4).
+pub fn burst_scale(b: &BatteryDef, reference_charge_kg: f64) -> f64 {
+    b.shell_charge_kg.as_ref().map_or(1.0, |c| libm::cbrt(c.get() / reference_charge_kg))
+}
+
 /// An HE burst: suppression and damage to every vehicle nearby, whatever its side, and
 /// casualties among squads on the ground (plan M8B-INFANTRY §4). Own vehicles and squads hurt by
 /// it are reported as fratricide (E10: fire called on a false contact or too close to friends).
@@ -522,7 +537,7 @@ fn sustain(b: &mut Battery, d: &BatteryDef, id: u32, ctx: &mut Ctx) {
 /// root of their charge against the shell's: Hopkinson-Cranz blast scaling; plan AIR-SUPPORT
 /// §3.4). Returns (side, position) of vehicles destroyed.
 pub fn air_burst(ctx: &mut Ctx, side: SideId, at: Vec2, scale: f64) -> Vec<(SideId, Vec2)> {
-    ctx.impacts.push(Impact { tick: ctx.tick, pos: at, smoke: false, seen: None });
+    ctx.impacts.push(Impact { tick: ctx.tick, pos: at, smoke: false, seen: None, scale });
     burst(ctx, side, None, at, scale)
 }
 

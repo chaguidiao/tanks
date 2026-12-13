@@ -197,12 +197,21 @@ pub fn long_rod_penetration_mm(p: &PenetrationModel, length_mm: f64, diameter_mm
 /// Penetration into RHA at normal incidence for a round arriving at speed `v` (mm): long-rod
 /// model for APFSDS, the muzzle figure scaled by (v / v0)² for autocannon sabot (kinetic
 /// energy), a constant for shaped charges and HE (their effect does not depend on speed).
+///
+/// A sabot with a published penetration at 2 km is anchored to it (TODO NAT19, DESIGN.md §14
+/// #103): the long-rod model gives the shape over velocity (range), scaled so it passes through
+/// the reference at the 2 km striking velocity. Sourced rod geometries then no longer put rounds
+/// in the opposite order to their references (the Russian rods fall 5-18 % short of theirs).
 pub fn penetration_mm(p: &PenetrationModel, a: &AmmoDef, v: f64) -> f64 {
     let flat = || a.flat_penetration_mm.as_ref().map_or(0.0, |x| x.get());
     match a.kind {
         AmmoKind::Apfsds => {
             let (l, d, rho) = a.rod().expect("validated at load");
-            long_rod_penetration_mm(p, l, d, rho, v)
+            let raw = long_rod_penetration_mm(p, l, d, rho, v);
+            match &a.reference_penetration_2km_mm {
+                Some(r) => raw * r.get() / long_rod_penetration_mm(p, l, d, rho, velocity_at(a, 2000.0)),
+                None => raw,
+            }
         }
         AmmoKind::Apds => {
             let r = v / a.muzzle_velocity_mps.get();
@@ -1253,50 +1262,16 @@ mod tests {
     }
 
     #[test]
-    fn penetration_matches_reference_values_within_ten_percent() {
+    fn penetration_matches_reference_values() {
         let ds = ds();
-        for id in [
-            "apfsds_120a",
-            "apfsds_125b",
-            "apfsds_120_early",
-            "apfsds_105a",
-            "apfsds_105b",
-            "apfsds_125a",
-            "apfsds_120b",
-            "apfsds_125c",
-            "apfsds_105_dm33",
-            "apfsds_120_dm23",
-            "apfsds_120_dm33",
-            "apfsds_120_dm53",
-            "apfsds_105_ofl_f1",
-            "apfsds_120_ofl_f1",
-            "apfsds_120_l23",
-            "apfsds_120_l26",
-            "apfsds_120_l27",
-            "apfsds_125_dtw",
-            "apfsds_125_dtc10",
-            "apfsds_105_m111",
-            "apfsds_120_m711",
-            "apfsds_120_m338",
-            "apfsds_120_mke",
-            "apfsds_125_naiza",
-            "apfsds_100_3bm25",
-            "apfsds_100_cn",
-            "apfsds_115_3bm21",
-            "apfsds_115_3bm28",
-            "apfsds_115_3bm36",
-            "apfsds_125_3bm59",
-            "apfsds_125_3bm60",
-            "apfsds_120_m829a4",
-            "apfsds_120_k279",
-            "apfsds_120_k276",
-            "apfsds_120_type10",
-            "apfsds_120_arjun",
-        ] {
-            let a = ds.ammo(id).unwrap();
+        let sabots: Vec<_> =
+            ds.ammo.iter().filter(|a| a.kind == AmmoKind::Apfsds && a.reference_penetration_2km_mm.is_some()).collect();
+        assert!(sabots.len() > 30);
+        for a in sabots {
+            let id = &a.id;
             let p = penetration_mm(&ds.penetration, a, velocity_at(a, 2000.0));
             let reference = a.reference_penetration_2km_mm.as_ref().unwrap().get();
-            assert!((p - reference).abs() / reference < 0.10, "{id}: {p:.0} mm vs reference {reference:.0} mm");
+            assert!((p - reference).abs() / reference < 1e-9, "{id}: {p:.0} mm vs reference {reference:.0} mm");
         }
     }
 
@@ -1307,6 +1282,9 @@ mod tests {
         let p1 = penetration_mm(&ds.penetration, &a, 1400.0);
         let p2 = penetration_mm(&ds.penetration, &a, 1600.0);
         assert!(p2 > p1);
+        // Without the reference anchor (NAT19), which would scale the longer rod back to it.
+        let mut a = a;
+        a.reference_penetration_2km_mm = None;
         let mut longer = a.clone();
         longer.rod_length_mm.as_mut().unwrap().value *= 1.2;
         assert!(penetration_mm(&ds.penetration, &longer, 1500.0) > penetration_mm(&ds.penetration, &a, 1500.0));

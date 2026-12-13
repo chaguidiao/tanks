@@ -80,7 +80,9 @@ fn engaged_crews_screen_themselves() {
     let sc = scenario(
         DAY,
         vec![unit("B1", "m1a1", [800.0, 300.0], 0.0, None)],
-        vec![unit("R1", "t72b", [800.0, 1400.0], 180.0, None)],
+        // The T-72A's sabot does not penetrate the M1A1's front at 1.1 km, so the M1 lives to
+        // react; since NAT19 the T-72B's 3BM42 (520 mm at 2 km) can kill it with the first round.
+        vec![unit("R1", "t72a", [800.0, 1400.0], 180.0, None)],
     );
     let mut sim = Sim::new(&sc, ds, m).unwrap();
     let ids = [sim.truth().id[0], sim.truth().id[1]];

@@ -1026,7 +1026,7 @@ fn ammo_sheet(ds: &DataSet, a: &AmmoDef) -> Sheet {
         l.push(stat("BEHIND-ARMOUR EFFECT", b, |x| format!("× {x:.2} KILL OUTCOMES")));
     }
     if let Some(p) = &a.reference_penetration_2km_mm {
-        l.push(stat("PUBLISHED PENETRATION, 2 KM", p, |x| format!("{x:.0} MM RHA (VALIDATION ONLY)")));
+        l.push(stat("PUBLISHED PENETRATION, 2 KM", p, |x| format!("{x:.0} MM RHA (MODEL ANCHOR)")));
     }
     if let Some(d) = &a.delivery {
         l.push(section("AIR DELIVERY (ATTACK PASS)"));
@@ -1534,6 +1534,26 @@ fn combat_sheet(ds: &DataSet, k: usize) -> Option<Sheet> {
                     ),
                 ]
                 .into_iter()
+                .chain(b.shell_charge_kg.iter().flat_map(|c| {
+                    // TODO NAT18: radii scale from the reference shell by the cube root of the charge.
+                    let k = (c.get() / ds.air.reference_charge_kg.get()).cbrt();
+                    let e = &ds.fires.effects;
+                    [
+                        section("HE SHELL"),
+                        stat("EXPLOSIVE FILLING", c, |x| format!("{x:.2} KG")),
+                        calc("BURST RADII SCALE", format!("× {k:.2}"), "cbrt(charge / reference shell charge)"),
+                        calc(
+                            "LETHAL RADIUS (MEN IN THE OPEN)",
+                            format!("{:.0} M", e.personnel_lethal_radius_m.get() * k),
+                            "reference radius × scale",
+                        ),
+                        calc(
+                            "NEAR ZONE RADIUS (VEHICLES)",
+                            format!("{:.0} M", e.near_radius_m.get() * k),
+                            "reference radius × scale",
+                        ),
+                    ]
+                }))
                 .chain(b.resupply.iter().flat_map(|r| {
                     [
                         section("RESUPPLY"),
