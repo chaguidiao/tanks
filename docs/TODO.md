@@ -207,6 +207,18 @@ Evidence and context: `docs/PLAYTEST-2026-11-06.md`. Worked through 2026-11-06, 
 ## PT2 — Playtest findings (2026-12-09, version 0.5.0)
 Evidence: `docs/PLAYTEST-2026-12-09.md` (IDs H1–H5, M1–M16 there). Client fixes done 2026-12-09 on `release-0.5.0`; no sim change, golden hash unchanged.
 
+**Defaults for the open items (user, 2026-12-13: no strong opinions; the next agent takes the lead and decides what works best, starting from these).** General rule: favour the newcomer, never change an existing player's saved settings, keep sim changes behind a doctrine citation and a balance batch.
+- *H2 follow-ups:* when command comes back, one radio line per platoon whose order the AI changed (`2: NOW DEFEND BP 3`), at most four, then `+N MORE`; the top bar keeps a fixed slot and shows `NO PLAN` (dimmed) instead of shifting.
+- *M4:* while the game is paused or a plan is being drawn, a thin dimmed line from each own platoon to its BP / next route point; the selected platoon's line bright. No option.
+- *M7:* map thumbnail and the next battle's briefing in the empty area; -/+ beside NEXT MISSION and MAP; a status line `REPLACEMENTS: 2 TANKS (1 PLT)` when one came up.
+- *M10:* after ENDEX the map keeps wrecks (dimmed wreck symbol) and last-seen contacts (`LAST SEEN`, faded) from the side's own picture (fog of war holds); a WRECKS layer, on by default, hides them.
+- *M11:* the BP tool warns `MOST TANKS MASKED: NO FIELD OF FIRE` when more than half are masked; labels follow ATP 3-20.15: TURRET-DOWN only where the commander can observe, MASKED where nobody sees the area.
+- *M12 (sim, hash):* default only when the platoon displaces from a set BP under fire (ATP 3-20.15: smoke to break contact); a per-leg SMOKE ON DISPLACEMENT setting (AUTO / OFF); balance batch before and after.
+- *M13:* first find why Red barely fires (seeds 1-4, AAR); fix the cause in AI or scenario setup rather than numbers; aim for Blue winning most but not all runs.
+- *M14:* AUTO-PAUSE on FIRST CONTACT and on LOSS by default for a new options file only; scripted CLI runs (`--advance` etc.) ignore auto-pause.
+- *M15:* after each pass the flight reports what the side's own picture shows (`HOG 1: OFF, 1 TANK DESTROYED, 1 DAMAGED` / `NO EFFECT OBSERVED`); a request made in planning draws a dashed target ring with ABORT in its context menu.
+- *Low list:* the agent's judgement.
+
 - [x] H1 Scenario and map lists scroll with the selection (Up/Down, wheel over the list), MORE ABOVE / MORE BELOW marks; guide scenario table lists both air scenarios
 - [x] H2 AUTO renamed **AI CMD**, two presses to hand over (the first asks on the radio), taking it back says the AI's orders stand, the result lists AI COMMAND with the assists
 - [ ] H2 follow-ups: a radio summary of what the AI changed when command comes back; keep the top bar from shifting when a scenario has no plan for the player's side
