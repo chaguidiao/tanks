@@ -350,6 +350,11 @@ pub struct Game {
     radio_char_w: Cell<f32>,
     /// Contacts the side has seen destroyed, kept after they drop out of the picture.
     kills_seen: BTreeSet<sim::view::ContactId>,
+    /// Every contact the side has had, as last reported: after ENDEX the map keeps wrecks and
+    /// last-seen positions that the picture has aged out (playtest 2026-12-09 M10).
+    contacts_kept: BTreeMap<sim::view::ContactId, sim::view::Contact>,
+    /// WRECKS layer (after ENDEX): show the kept contacts. On by default.
+    pub show_wrecks: bool,
     /// Platoons whose route is held (reported once on the radio; playtest 2026-12-09 M3).
     held_seen: BTreeSet<PlatoonId>,
     /// Sounds of this frame for the map screen to play (J4): what, and where on the map (None =
@@ -464,6 +469,8 @@ impl Game {
             radio_back: 0,
             radio_char_w: Cell::new(style::FONT_S as f32 * 0.5),
             kills_seen: BTreeSet::new(),
+            contacts_kept: BTreeMap::new(),
+            show_wrecks: true,
             held_seen: BTreeSet::new(),
             sfx: Vec::new(),
             burst_heard: f64::NEG_INFINITY,
@@ -978,6 +985,10 @@ impl Game {
             self.recorder.observe(&self.sim, &events);
             for e in events {
                 self.on_event(&e);
+            }
+            // Each tick: a long scripted advance would otherwise outlast the picture's expiry.
+            for c in &self.sim.perceived(self.side).contacts {
+                self.contacts_kept.insert(c.id, c.clone());
             }
         }
         self.prune_pending();
@@ -2879,6 +2890,37 @@ impl Game {
                 style::FONT,
                 Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, fade),
             );
+        }
+        // After ENDEX: wrecks and last-seen contacts the picture has aged out (M10), dimmed, from
+        // the side's own reports (fog of war holds).
+        if self.ended.is_some() && self.show_wrecks {
+            let dim = Rgba(style::HOSTILE.0, style::HOSTILE.1, style::HOSTILE.2, 90);
+            for c in self.contacts_kept.values().filter(|c| !pic.contacts.iter().any(|x| x.id == c.id)) {
+                if c.airborne() || c.kind == Some(sim::view::ContactKind::Emitter) {
+                    continue;
+                }
+                let p = cam.to_screen(c.pos);
+                if c.kind == Some(sim::view::ContactKind::Infantry) {
+                    symbols::hostile_infantry(f, p, dim, symbols::SQUAD_SCALE);
+                } else if c.level == ContactLevel::Detected {
+                    symbols::unknown_frame(f, p, Rgba(214, 196, 110, 90));
+                } else {
+                    symbols::hostile_armour(f, p, dim);
+                }
+                let tag = if c.destroyed {
+                    symbols::destroyed(f, p, Rgba(220, 200, 180, 110));
+                    format!("WRECK {}", c.type_name.as_deref().unwrap_or(""))
+                } else {
+                    format!("LAST SEEN {}", format::clock(self.scenario.start_time_s as f64 + c.last_report_s))
+                };
+                f.text(
+                    tag.trim_end(),
+                    p[0] + 18.0,
+                    free_label_y(&mut labels, p[0] + 18.0, p[1] - 5.0),
+                    style::FONT,
+                    dim,
+                );
+            }
         }
         // Enemy batteries located by radar, with the age of the location (F14).
         // Newest first; an older location of the same position (within the merge distance) is

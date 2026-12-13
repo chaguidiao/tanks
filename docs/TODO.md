@@ -234,7 +234,7 @@ Evidence: `docs/PLAYTEST-2026-12-09.md` (IDs H1–H5, M1–M16 there). Client fi
 - [x] M7 OPERATION screen: map preview and briefing in the empty space, -/+ on NEXT MISSION and MAP, say when a replacement came up **Done 2026-12-13**: NEXT BATTLE panel with the map thumbnail, the generated forces over it and the briefing (the quick battle's preview worker); -/+ beside NEXT MISSION and MAP; `REPLACEMENTS: 1 VEHICLE TO 1 TANK PLATOON` after a battle that brought one (saved as `Operation.replaced`)
 - [x] M8 The RUN BATCH hint is not shown at the end of an operation battle
 - [x] M9 Space does not restart the clock behind the mission-end panel
-- [ ] M10 Wrecks and last contacts kept on the map after the battle (or a WRECKS layer)
+- [x] M10 Wrecks and last contacts kept on the map after the battle (or a WRECKS layer) **Done 2026-12-13**: the game keeps every contact as last reported (client memory, from the side's own picture, so fog of war holds); after ENDEX the ones the picture has aged out are drawn dimmed, `WRECK T-72B` or `LAST SEEN 06:19:57`; a WRECKS top-bar toggle (on by default) appears once the battle is over
 - [ ] M11 Warn when most tanks of a BP are MASKED; relabel TURRET-DOWN for what the crew sees (`ai::position`)
 - [ ] M12 Smoke launched from a set BP when engaged: check ATP 3-20.15 for the defence and add a per-leg setting (sim, hash)
 - [ ] M13 HOLD THE VILLAGE too easy (Red fired 1 round): check with seeds 1–4 before tuning

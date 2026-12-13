@@ -32,6 +32,8 @@ pub enum ScreenAction {
     Layer(BaseLayer),
     Contours,
     Grid,
+    /// WRECKS layer after the battle (M10).
+    Wrecks,
     Help,
     Menu,
     Bake,
@@ -338,6 +340,17 @@ impl MapScreen {
             b("CONTOURS", ScreenAction::Contours).key("F5").tip("CONTOUR LINES").active(self.view.contours),
             b("GRID", ScreenAction::Grid).key("F6").tip("1 KM GRID").active(self.view.grid),
         ];
+        // WRECKS layer once the battle is over (playtest 2026-12-09 M10).
+        if let Mode::Game { game, .. } = &self.mode
+            && game.ended.is_some()
+            && game.aar.is_none()
+        {
+            items.push(
+                b("WRECKS", ScreenAction::Wrecks)
+                    .tip("AFTER THE BATTLE: WRECKS AND LAST-SEEN CONTACTS FROM YOUR SIDE'S REPORTS")
+                    .active(game.show_wrecks),
+            );
+        }
         match &self.mode {
             Mode::Game { from_editor: Some(_), .. } => {
                 items.push(b("EDITOR", ScreenAction::BackToEditor).key("F9").tip("BACK TO THE SCENARIO EDITOR"));
@@ -479,6 +492,11 @@ impl MapScreen {
             ScreenAction::Layer(b) => self.view.base = b,
             ScreenAction::Contours => self.view.contours = !self.view.contours,
             ScreenAction::Grid => self.view.grid = !self.view.grid,
+            ScreenAction::Wrecks => {
+                if let Mode::Game { game, .. } = &mut self.mode {
+                    game.show_wrecks = !game.show_wrecks;
+                }
+            }
             ScreenAction::Help => return Some(Request::Help),
             ScreenAction::Menu => return Some(Request::Menu),
             ScreenAction::MainMenu => return Some(Request::MainMenu),
