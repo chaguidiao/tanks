@@ -534,7 +534,7 @@ Sparse: radio clicks, squelch, terse synthesised or recorded callouts (optional)
 | M8 | v1.x | Real-world import (DEM/OSM), resupply, **Tier 2** (§13.2) |
 | M9 | v1.5 | **Tier 3** (§13.2): speculative systems as data/era packs |
 
-### 13.1 Implementation status (2026-10-11, last updated 2026-12-09)
+### 13.1 Implementation status (2026-10-11, last updated 2026-12-13)
 
 **Open work:** the "Deferred" columns and notes below are history; the live, consolidated list of everything not yet done is `docs/TODO.md`.
 
@@ -662,6 +662,8 @@ Sparse: radio clicks, squelch, terse synthesised or recorded callouts (optional)
 **Helicopter firing positions (2026-12-08, TODO AS9, `wp/sim3`):** self-chosen positions within 3 km of the engagement area that see it from the unmask height (through the trees: sight transmittance at least 0.5), standing off; the commander gives a BP 3 km from the target behind its own position; a BP from which nothing of the area is seen is given up. `air-helo-defence` seeds 1-16: AH-64 34 shots, Mi-24 7 (neither fired before); Blue 13/16 (11/16 before).
 
 **Two scenarios and breach-drill fixes (2026-12-08, TODO I2, `wp/content`):** MECHANISED ASSAULT (`cw-mech-assault`, Blue AI 3 of seeds 1-4) and ENGINEERS FORWARD (`cw-engineers-forward`, Blue AI 5 of seeds 1-8). The breach drill now hands a failed breach to the platoon's next asset, the commander gives lanes only to platoons with a breach kit when there are any, and carriers take their engineers to within 150 m of the obstacle before dismounting them (§14 row #79).
+
+**National forces (2026-12-09 to 2026-12-13; TODO NAT1-NAT16, §14 #95-102).** Data only, no new mechanisms: 41 national tanks, their carriers, scouts and rounds (NAT1, NAT9-NAT11); then each national pack's own attack helicopters (16, with HOT, PARS 3 LR, HJ-8E, HJ-10, UMTAS), air defence (11 vehicles, 9 missile teams), 152/155 mm batteries (15) and attack jets (18), the LAHAT and GP125 gun-launched missiles, and WORKSHOP modules for the Leopard 2, Merkava and Challenger. Each batch has a battlegen test that the packs pick their own types by year and a sim test that every type fights (helicopters fire in each load period, air defence engages, batteries fire by their own figures, jets fly a pass with each load). Built-in packs unchanged. NAT8 raised the 3BM42 / 3BM22 to the article's 520 / 420 mm (balance batch: 7 of 184 battles differ, Blue losses +1 %). Duel record of the national tanks in `docs/plans/NAT-DUELS.md`. Golden hash unchanged throughout. Open: NAT2, NAT4, NAT6, NAT12, NAT17-NAT19.
 
 ### 13.2 Feature tiers (review of 2026-10-13)
 

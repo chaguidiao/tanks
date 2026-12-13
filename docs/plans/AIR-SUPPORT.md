@@ -203,6 +203,8 @@ Each CAS pass opens an **informal airspace coordination area** (JP 3-09.3: separ
 | 17 | Hash and determinism | **One `air` stream; air state hashed only when present; golden hash unchanged; `SIM_VERSION` bump for the new commands** |
 | 18 | Exit | **Two scenarios on `uplands`, 1987: CAS in the attack, attack helicopters in the defence**, with the tests in §11, plus quick-battle coverage of every mission with air on |
 
+*Update 2026-12-13 to decision #16 (TODO NAT13, NAT14, NAT16): national types added as data after the first build: attack helicopters, air defence vehicles and missile teams, and attack jets including the Harrier GR3 and GR7 (a Wikipedia source set was found); interdiction aircraft (Tornado, Su-24, Su-34, JH-7, Mirage 2000D) stay out as decided.*
+
 ## 13. Order of work (each about one commit)
 
 1. Sources read (§Sources), `REFERENCES.md` section; data: `data/aircraft/*.ron` (aircraft with dates, speeds, endurance, playtime, turnaround, protection, sensors, loads by date), aircraft weapons in `data/ammo/` (with delivery blocks and risk-estimate distances), per-munition HE effects, the `aircraft` damage table, air defence vehicles and missile teams; loader tests; DATABASE rows.
