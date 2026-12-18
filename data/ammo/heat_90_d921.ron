@@ -1,0 +1,15 @@
+// 90 mm HEAT of the AML-90's low-velocity D921 gun: a fin-stabilised shaped charge (TODO NAT4).
+(
+    id: "heat_90_d921",
+    name: "HEAT 90 D921",
+    mirrors: "90 mm fin-stabilised HEAT for the DEFA D921 / GIAT F1",
+    kind: heat,
+    in_service: (from: 1961),
+    muzzle_velocity_mps: (value: 760.0, source: "Wikipedia, Panhard AML (read December 2026): 760 m/s", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 320.0, source: "Wikipedia, Panhard AML (read December 2026): 320 mm of RHA", confidence: low),
+    dispersion_mrad: (value: 0.8, source: "estimate", confidence: estimate, notes: "Low-velocity fin-stabilised round."),
+    preferred_vs: [mbt, ifv, recon, support],
+    lethal_radius_m: (value: 6.0, source: "estimate", confidence: estimate, notes: "Secondary fragment effect of a HEAT round."),
+    charge_kg: (value: 0.6, source: "estimate", confidence: estimate, notes: "No figure in the article; below the 105 mm OCC's 780 g."),
+)

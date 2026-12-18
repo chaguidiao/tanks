@@ -90,3 +90,27 @@ Same command, frontal, 100 trials. Pen 1/2/3 km; kill within 120 s at 1 / 2 / 3 
 | STRV 103C | 1990 | M1A1 | 0.00 / 0.00 / 0.00 | 0.01 / 0.04 / 0.01 |
 
 As finding 4: the period's 105 mm rounds do not defeat either front; the kills are sights, gun and running gear. The Swedish sabots of the period have no public figures (stand-ins named in the vehicle files).
+
+## NAT4 (2026-12-18): older fleets
+
+Same command, frontal, 100 trials; T-72B and M1A1 as references, the T-72A and M1 for the two tanks that left service before those entered. Pen 1/2/3 km; kill within 120 s at 1 / 2 / 3 km (`-` = no shot at that range).
+
+| Shooter | Year | Target | Pen 1/2/3 km | Kill 1/2/3 km |
+|---|---|---|---|---|
+| LEOPARD 1A3 | 1987 | T-72B | 0.00 / 0.00 / 0.00 | 0.15 / 0.13 / 0.03 |
+| LEOPARD 1A3 | 1987 | M1A1 | 0.00 / 0.00 / 0.00 | 0.00 / 0.01 / 0.00 |
+| LEOPARD 1A2 (IT) | 1987 | T-72B | 0.00 / 0.00 / 0.00 | 0.15 / 0.13 / 0.03 |
+| AMX-30B | 1981 | T-72A | 0.00 / 0.00 / 0.00 | 0.10 / 0.09 / 0.01 |
+| AMX-30B | 1981 | M1 | 0.00 / 0.00 / 0.00 | 0.01 / 0.00 / 0.00 |
+| CHIEFTAIN MK 5 | 1983 | T-72A | 0.00 / 0.00 / 0.00 | 0.17 / 0.16 / 0.01 |
+| CHIEFTAIN MK 5 | 1983 | M1 | 0.81 / 0.00 / 0.00 | 0.61 / 0.03 / 0.00 |
+| TYPE 74 | 1987 | T-72B | 0.00 / 0.00 / 0.00 | 0.13 / 0.11 / 0.05 |
+| K1 | 1987 | T-72B | 0.86 / 0.00 / 0.00 | 1.00 / 0.29 / 0.23 |
+| K1 | 1987 | M1A1 | 0.00 / 0.00 / 0.00 | 0.28 / 0.28 / 0.20 |
+| TYPE 88B | 1988 | T-72B | 0.00 / 0.00 / - | 0.15 / 0.08 / 0.00 |
+| TYPE 85-IIAP | 1992 | T-72B | 0.00 / 0.00 / - | 0.09 / 0.12 / 0.00 |
+| MAGACH 6B | 1987 | T-72B | 0.67 / 0.00 / 0.00 | 0.99 / 0.08 / 0.08 |
+| MAGACH 6B | 1987 | M1A1 | 0.00 / 0.00 / 0.00 | 0.04 / 0.02 / 0.03 |
+| AML-90 | 1987 | T-72B | 0.00 / - / - | 0.09 / 0.00 / 0.00 |
+
+The duel shooter is halted, so the Italian Leopard's missing stabiliser does not show (same results as the 1A3). The Type 88B and Type 85-IIAP keep the Type 69-II's 2.5 km engagement range (estimate), hence no shot at 3 km. As in NAT7, the period 105 mm rounds do not defeat the T-72B or M1A1 fronts; kills come from sights, gun and running gear.

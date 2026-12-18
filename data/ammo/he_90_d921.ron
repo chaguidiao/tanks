@@ -1,0 +1,15 @@
+// 90 mm fin-stabilised high explosive of the AML-90's D921 gun (TODO NAT4).
+(
+    id: "he_90_d921",
+    name: "HE 90 D921",
+    mirrors: "90 mm fin-stabilised HE for the DEFA D921 / GIAT F1",
+    kind: he_frag,
+    in_service: (from: 1961),
+    muzzle_velocity_mps: (value: 650.0, source: "open-source summaries (Wikipedia, Panhard AML, read December 2026): about 650 m/s (extract)", confidence: low),
+    velocity_loss_mps_per_km: (value: 60.0, source: "estimate", confidence: estimate),
+    flat_penetration_mm: (value: 40.0, source: "estimate: blast and fragments defeat light armour only", confidence: estimate, notes: "Not penetration in the KE sense."),
+    dispersion_mrad: (value: 0.9, source: "estimate", confidence: estimate),
+    preferred_vs: [ifv, recon, infantry, support, aircraft],
+    lethal_radius_m: (value: 12.0, source: "estimate", confidence: estimate, notes: "Blast and fragments of the shell."),
+    charge_kg: (value: 0.9, source: "estimate", confidence: estimate),
+)

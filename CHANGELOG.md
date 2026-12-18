@@ -59,6 +59,9 @@ decisions); open work is in `docs/TODO.md`.
 - Generated battles bring the battalion's mortars beside the brigade's battery (MORTARS 1/2):
   M252, M120 or 2B11 by year. HE kills men in the open out to 50 m (was 35 m). DESIGN.md §14
   #106.
+- Older fleets (TODO NAT4): Leopard 1A3, Italian Leopard 1A2, AMX-30B, Chieftain Mk 5, Type 74, K1, Type 88B,
+  Type 85-IIAP, Magach 6B, the AML-90 armoured car and the M113A1, so every national pack fields its own vehicles
+  from 1975.
 - STRV 103B and 103C for the Swedish pack: no turret, the gun laid by turning the whole tank and
   tilting the suspension. The K2's and Type 10's suspension tilt is now its own figure. DESIGN.md
   §14 #107.

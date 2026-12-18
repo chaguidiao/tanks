@@ -407,8 +407,9 @@ fn national_packs_field_their_own_tanks() {
         ("iranian-army", "generic-opfor", 2000, &["zulfiqar1"][..]),
         // TODO NAT9: the older fleets fill the years before the national tanks.
         ("israeli-army", "western-combined", 1980, &["m60a3"][..]),
-        ("chinese-army", "generic-opfor", 1990, &["type69_ii"][..]),
-        ("pakistani-army", "western-combined", 1995, &["t80ud"][..]),
+        ("chinese-army", "generic-opfor", 1986, &["type69_ii"][..]),
+        ("pakistani-army", "western-combined", 1990, &["t80ud"][..]),
+        ("pakistani-army", "western-combined", 1995, &["type85_iiap"][..]),
         ("iranian-army", "generic-opfor", 1982, &["t72a"][..]),
         ("british-army", "western-combined", 1984, &["chieftain"][..]),
         // TODO NAT10: batch B packs.
@@ -421,6 +422,15 @@ fn national_packs_field_their_own_tanks() {
         ("polish-army", "western-combined", 2000, &["pt91"][..]),
         ("ukrainian-army", "generic-opfor", 2015, &["t84_oplot_m"][..]),
         ("indian-army", "generic-opfor", 2010, &["arjun"][..]),
+        // TODO NAT4: the older fleets of the years before.
+        ("german-army", "western-combined", 1980, &["leopard1a3"][..]),
+        ("french-army", "western-combined", 1980, &["amx30b"][..]),
+        ("british-army", "western-combined", 1980, &["chieftain_mk5"][..]),
+        ("italian-army", "western-combined", 1982, &["leopard1a2_it"][..]),
+        ("japanese-army", "western-combined", 1985, &["type74"][..]),
+        ("korean-army", "western-combined", 1990, &["k1"][..]),
+        ("chinese-army", "generic-opfor", 1990, &["type88b"][..]),
+        ("israeli-army", "western-combined", 1982, &["magach6b"][..]),
     ] {
         let p = ds.doctrine_pack(pack).unwrap_or_else(|| panic!("{pack}"));
         let b = ds.doctrine_pack(base).unwrap();
