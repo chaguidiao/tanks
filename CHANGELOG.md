@@ -59,6 +59,9 @@ decisions); open work is in `docs/TODO.md`.
 - Generated battles bring the battalion's mortars beside the brigade's battery (MORTARS 1/2):
   M252, M120 or 2B11 by year. HE kills men in the open out to 50 m (was 35 m). DESIGN.md §14
   #106.
+- Russian and Chinese doctrine (TODO NAT6): the two packs now fight to their public US Army descriptions (ATP 7-100.1,
+  ATP 7-100.3): wider Russian dispersion, heavier fires, attack from the march, a manoeuvre defence and early
+  counterattacks; Chinese massed fires, envelopment and defence in depth. DESIGN.md §14 #108.
 - Older fleets (TODO NAT4): Leopard 1A3, Italian Leopard 1A2, AMX-30B, Chieftain Mk 5, Type 74, K1, Type 88B,
   Type 85-IIAP, Magach 6B, the AML-90 armoured car and the M113A1, so every national pack fields its own vehicles
   from 1975.

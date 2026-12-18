@@ -389,6 +389,33 @@ fn a_doctrine_pack_from_a_mod_fields_its_own_force() {
     assert!(!tanks.is_empty() && tanks.iter().all(|v| *v == "t80b" || *v == "t64b"), "{tanks:?}");
 }
 
+/// TODO NAT6: the Russian and Chinese packs are the generic OPFOR with the differences their public
+/// ATPs (7-100.1, 7-100.3) support, and keep everything else.
+#[test]
+fn national_doctrine_packs_differ_from_their_base_where_sourced() {
+    let ds = DataSet::load(&root()).unwrap();
+    let base = ds.doctrine_pack("generic-opfor").unwrap();
+    let rus = ds.doctrine_pack("russian-army").unwrap();
+    let chn = ds.doctrine_pack("chinese-army").unwrap();
+    let volleys = |d: &sim_data::DoctrinePack| d.fire_support.as_ref().unwrap().volleys;
+    let coa = |d: &sim_data::DoctrinePack| d.coa.clone().unwrap();
+    assert_eq!((volleys(base), volleys(rus), volleys(chn)), (3, 5, 4));
+    assert!(rus.spacing_m.get() > base.spacing_m.get());
+    assert!(rus.assault.as_ref().unwrap().sync_timeout_s.get() < base.assault.as_ref().unwrap().sync_timeout_s.get());
+    let (bd, rd) = (base.defence.as_ref().unwrap(), rus.defence.as_ref().unwrap());
+    assert!(rd.displace_contact_range_m.get() > bd.displace_contact_range_m.get());
+    assert!(rd.reserve_commit_losses.get() < bd.reserve_commit_losses.get());
+    assert!(coa(chn).attack.envelop.get() > coa(base).attack.envelop.get());
+    for d in [rus, chn] {
+        assert!(coa(d).defend.in_depth.get() > coa(base).defend.in_depth.get());
+        assert!(d.source.contains("ATP 7-100") && d.source.contains("generic-opfor"), "{}", d.source);
+        // Unchanged where the ATPs say nothing different.
+        assert_eq!(d.engagement_range_m.get(), base.engagement_range_m.get());
+        assert_eq!(d.halt_on_contact, base.halt_on_contact);
+    }
+    assert_eq!(chn.spacing_m.get(), base.spacing_m.get());
+}
+
 /// National orders of battle (mods with `inherit.ron`): each keeps its base doctrine and fields
 /// its own tanks in a year they are in service.
 #[test]
@@ -434,7 +461,10 @@ fn national_packs_field_their_own_tanks() {
     ] {
         let p = ds.doctrine_pack(pack).unwrap_or_else(|| panic!("{pack}"));
         let b = ds.doctrine_pack(base).unwrap();
-        assert_eq!(p.spacing_m.get(), b.spacing_m.get(), "{pack} keeps {base}'s doctrine");
+        // TODO NAT6: the Russian and Chinese packs carry their own sourced doctrine.
+        if !matches!(pack, "russian-army" | "chinese-army") {
+            assert_eq!(p.spacing_m.get(), b.spacing_m.get(), "{pack} keeps {base}'s doctrine");
+        }
         assert!(p.source.contains(base), "{pack}: {}", p.source);
         let mut prm = params(m, BattleMission::Defend, 3, year, Mix::Tanks);
         prm.enemy.doctrine = pack.into();
