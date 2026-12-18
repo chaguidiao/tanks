@@ -3,7 +3,7 @@
 (
     id: "merkava2",
     name: "MERKAVA MK 2",
-    mirrors: "Merkava Mk 2 (M68 105 mm, Matador fire control)",
+    mirrors: "Merkava Mk 2 (M64 105 mm, the licence-built M68)",
     in_service: (from: 1983),
     class: mbt,
     dimensions: (

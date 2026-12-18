@@ -4,7 +4,7 @@
 (
     id: "merkava3",
     name: "MERKAVA MK 3",
-    mirrors: "Merkava Mk 3 (MG251 120 mm, Knight fire control)",
+    mirrors: "Merkava Mk 3 (MG251 120 mm, Baz fire control)",
     in_service: (from: 1990),
     class: mbt,
     dimensions: (
@@ -66,7 +66,7 @@
     ),
     armament: (
         gun: "120 MM SMOOTHBORE (MG251)",
-        load: [(ammo: "apfsds_120_m711", count: 28), (ammo: "heat_120_m325", count: 16), (ammo: "atgm_lahat", count: 4, prefer_beyond_m: (value: 2500.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Gun-launched missiles are meant for targets beyond the effective range of the sabot, about 2.5 km."))],
+        load: [(ammo: "apfsds_120_m711", count: 28), (ammo: "heat_120_m325", count: 14), (ammo: "atgm_lahat", count: 4, prefer_beyond_m: (value: 2500.0, source: "estimate (plan M8B-AT-TEAMS §5)", confidence: estimate, notes: "Gun-launched missiles are meant for targets beyond the effective range of the sabot, about 2.5 km."))],
         autoloader: false,
         reload_s: (value: 6.0, source: "estimate", confidence: estimate, notes: "Human loader from the ready rack."),
         turret_traverse_rad_s: (value: 0.6, source: "estimate", confidence: estimate),
