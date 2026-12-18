@@ -1,4 +1,4 @@
-// MBT mirroring the South Korean K2 Black Panther (first six in service June 2014): three crew, a 16-round bustle autoloader, the 55-calibre CN08 and an in-arm suspension that kneels and tilts (here only a larger gun depression: no new mechanism, TODO NAT12).
+// MBT mirroring the South Korean K2 Black Panther (first six in service June 2014): three crew, a 16-round bustle autoloader, the 55-calibre CN08 and an in-arm suspension that kneels and tilts (TODO NAT12: the tilt adds to the gun's depression).
 // Values from the article (read 2026-12-09); fire control, protection and suspension are extracts.
 (
     id: "k2",
@@ -35,8 +35,9 @@
         fuel_per_kwh_l: (value: 0.29, source: "estimate", confidence: estimate, notes: "Diesel SFC ~240 g/kWh, density 0.84 kg/L."),
     ),
     gun: (
-        depression_rad: (value: -0.1745, source: "estimate", confidence: estimate, notes: "Includes the suspension's tilt (extract: 40 cm of hull height change)."),
+        depression_rad: (value: -0.1212, source: "estimate", confidence: estimate, notes: "The gun alone, about 7 deg; with the tilt below the total stays the 10 deg used before TODO NAT12."),
         elevation_rad: (value: 0.4189, source: "open-source summaries (Wikipedia, K2 Black Panther, read 2026-12-09): up to 24 deg with the suspension (extract)", confidence: low),
+        tilt_rad: (value: 0.0533, source: "Wikipedia, K2 Black Panther (read December 2026): the suspension tilts the chassis or lowers it by 40 cm", confidence: low, notes: "40 cm at one end of the 7.5 m hull: atan(0.4 / 7.5) = 3.1 deg."),
     ),
     crew: 3,
     sensors: [

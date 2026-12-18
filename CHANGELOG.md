@@ -59,6 +59,9 @@ decisions); open work is in `docs/TODO.md`.
 - Generated battles bring the battalion's mortars beside the brigade's battery (MORTARS 1/2):
   M252, M120 or 2B11 by year. HE kills men in the open out to 50 m (was 35 m). DESIGN.md §14
   #106.
+- STRV 103B and 103C for the Swedish pack: no turret, the gun laid by turning the whole tank and
+  tilting the suspension. The K2's and Type 10's suspension tilt is now its own figure. DESIGN.md
+  §14 #107.
 - National helicopters: Toophan missiles for the Iranian AH-1J, the British AH-64E (2022), the
   Indian RUDRA and PRACHAND.
 - Tanks set in a battle position no longer fire smoke grenades when shot at (they fight from

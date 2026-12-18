@@ -195,11 +195,12 @@ impl AircraftDef {
                 fuel_per_kwh_l: na(0.0),
                 wheeled: None,
             },
-            gun: GunLimits { depression_rad: na(1.2), elevation_rad: na(0.3) },
+            gun: GunLimits { depression_rad: na(1.2), elevation_rad: na(0.3), tilt_rad: None },
             crew: self.crew,
             sensors: self.sensors.clone(),
             fire_control: self.fire_control.clone(),
             armament: ArmamentDef {
+                hull_laid: false,
                 gun: self.gun.clone(),
                 load: load.items.clone(),
                 autoloader: true,

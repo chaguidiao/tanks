@@ -8,7 +8,7 @@
     source: "ATP 3-20.15 (2025) ch. 1 and FM 17-15 (1996) ch. 1 (tank platoon); FM 3-21.71 (2002) ch. 1 (Bradley platoon); FM 17-98 (1999) ch. 1 (scout sections)",
     templates: [
         (id: "tank", name: "TANK PLATOON", role: tank, vehicles: 4,
-            prefer: ["strv122", "leopard2a4"],
+            prefer: ["strv122", "strv103c", "strv103b", "leopard2a4"],
             source: "estimate: a tank platoon of four tanks (estimate)",
             notes: "The Strv 121 was the Leopard 2A4 (data's leopard2a4)."),
         (id: "mech", name: "MECH PLATOON", role: mech, vehicles: 4,

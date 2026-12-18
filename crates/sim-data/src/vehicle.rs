@@ -237,6 +237,11 @@ pub struct ArmamentDef {
     /// Time between rounds once the gun is laid (s).
     pub reload_s: Stat<f64>,
     pub turret_traverse_rad_s: Stat<f64>,
+    /// The gun is fixed in the hull (TODO NAT12: Strv 103): laid in traverse by turning the
+    /// whole vehicle, so it fires only along the hull; a halted crew turns the hull onto its
+    /// target. `turret_traverse_rad_s` is then the hull's turn rate in laying.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hull_laid: bool,
     /// Maximum range the crew will engage at (m).
     pub max_engagement_range_m: Stat<f64>,
     /// Range out to which the crew engages vehicles (m; TODO D13c); none = as any target. A
@@ -569,4 +574,16 @@ pub struct WheeledDef {
 pub struct GunLimits {
     pub depression_rad: Stat<f64>,
     pub elevation_rad: Stat<f64>,
+    /// Suspension that tilts the hull (TODO NAT12: K2, Type 10, Strv 103): adds to the
+    /// depression and elevation the gun can reach, so the crew can use a reverse slope or
+    /// a hull-down position the gun alone could not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_rad: Option<Stat<f64>>,
+}
+
+impl GunLimits {
+    /// Depression available with the suspension's tilt (negative rad).
+    pub fn depression_with_tilt(&self) -> f64 {
+        self.depression_rad.get() - self.tilt_rad.as_ref().map_or(0.0, |t| t.get())
+    }
 }

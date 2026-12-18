@@ -35,8 +35,9 @@
         fuel_per_kwh_l: (value: 0.29, source: "estimate", confidence: estimate, notes: "Diesel SFC ~240 g/kWh, density 0.84 kg/L."),
     ),
     gun: (
-        depression_rad: (value: -0.1745, source: "estimate", confidence: estimate, notes: "Includes the height-adjusting suspension's tilt (no figure in the article)."),
+        depression_rad: (value: -0.1222, source: "estimate", confidence: estimate, notes: "The gun alone, about 7 deg; with the tilt below the total stays the 10 deg used before TODO NAT12."),
         elevation_rad: (value: 0.2618, source: "estimate", confidence: estimate),
+        tilt_rad: (value: 0.0523, source: "estimate", confidence: estimate, notes: "Hydropneumatic height adjustment (Wikipedia, Type 10 (read December 2026): no figure); taken as the K2's 3 deg."),
     ),
     crew: 3,
     sensors: [

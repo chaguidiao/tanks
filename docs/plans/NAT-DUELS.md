@@ -77,3 +77,16 @@ Findings:
 2. The 3BM42 now does what NAT8 meant it to: 520 mm at 2 km, more inside it, so the T-72B family and the PT-91 penetrate the M1A1's front at 1-2 km (the A1's turret front still stops it at 2 km in most hits). Three sim tests that used a T-72B as a stand-in opponent for M1A1s (`m7a` smoke drill, `m7d` near-miss suppression, `m8d` breach and bridge fixtures) now use the T-72A so they still test their drills.
 3. Balance batch (23 authored scenarios, seeds 1-8, against the NAT8 batch, `out/nat19/batch_all.csv`): 9 of 184 battles differ; Blue wins 144 -> 143, Blue vehicles lost 411 -> 413, Red 1,537 -> 1,536. Largest: `m8d-deliberate-breach` Blue 6/8 -> 5/8. The authored scenarios mostly pit M1/M1A1 against T-72s at ranges and aspects where the change matters little; no retune.
 4. The Altay's drop is a knife-edge, not a change of strength: the MKE's 600 mm reference equals the SEP's 600 mm hull front estimate, and penetration needs to exceed the armour; the unanchored model gave 600.2 mm. Both figures are estimates; left as they are.
+
+## NAT12 (2026-12-13): Strv 103B and 103C
+
+Same command, frontal, 100 trials. Pen 1/2/3 km; kill within 120 s at 1 / 2 / 3 km.
+
+| Shooter | Year | Target | Pen 1/2/3 km | Kill 1/2/3 km |
+|---|---|---|---|---|
+| STRV 103B (L52-class APDS) | 1985 | T-72B | 0.00 / 0.00 / 0.00 | 0.19 / 0.13 / 0.04 |
+| STRV 103B | 1985 | M1A1 | 0.00 / 0.00 / 0.00 | 0.06 / 0.02 / 0.00 |
+| STRV 103C (M735 stand-in) | 1990 | T-72B | 0.00 / 0.00 / 0.00 | 0.31 / 0.18 / 0.10 |
+| STRV 103C | 1990 | M1A1 | 0.00 / 0.00 / 0.00 | 0.01 / 0.04 / 0.01 |
+
+As finding 4: the period's 105 mm rounds do not defeat either front; the kills are sights, gun and running gear. The Swedish sabots of the period have no public figures (stand-ins named in the vehicle files).

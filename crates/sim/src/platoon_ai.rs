@@ -1152,7 +1152,8 @@ fn assign_positions(
         facing,
         hull_height: v.dimensions.hull_height_m.get(),
         sight_height: v.dimensions.sight_height_m.get(),
-        gun_depression: -v.gun.depression_rad.get(),
+        // With a tilting suspension's extra depression (TODO NAT12).
+        gun_depression: -v.gun.depression_with_tilt(),
         turret_down: kind == PositionKind::TurretDown,
     };
     let g = Ground::new(ctx.map, ctx.td);

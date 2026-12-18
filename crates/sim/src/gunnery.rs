@@ -820,6 +820,10 @@ pub struct FireEvent {
     pub projectile: Projectile,
 }
 
+/// A hull-laid gun fires when the hull points within this of the target (rad; about 0.6 deg:
+/// the sight's fine traverse, an estimate).
+const HULL_LAY_TOLERANCE: f64 = 0.01;
+
 /// Advance every gun by one tick. Returns rounds fired this tick.
 #[allow(clippy::too_many_arguments)]
 pub fn step(
@@ -921,8 +925,21 @@ pub fn step(
             g.turret = crate::wrap(g.turret + d.clamp(-traverse * DT, traverse * DT));
             continue;
         };
-        let d = crate::wrap(br - g.turret);
-        g.turret = crate::wrap(g.turret + d.clamp(-traverse * DT, traverse * DT));
+        if def.armament.hull_laid {
+            // A gun fixed in the hull (TODO NAT12, Strv 103): it points where the hull does; a
+            // halted crew turns the hull onto the target with the tracks.
+            g.turret = heading;
+            if speed < 0.5
+                && world.ai[k].as_ref().is_some_and(|a| matches!(a.order, crate::world::Order::Idle))
+                && let Some(m) = world.mobility[k].as_mut()
+            {
+                m.cmd_heading = br;
+            }
+        } else {
+            let d = crate::wrap(br - g.turret);
+            g.turret = crate::wrap(g.turret + d.clamp(-traverse * DT, traverse * DT));
+        }
+        let g = world.gun[k].as_mut().expect("checked");
         g.phase = match g.phase {
             Phase::Laying { left } if left > DT => Phase::Laying { left: left - DT },
             Phase::Laying { .. } => {
@@ -934,6 +951,10 @@ pub fn step(
             Phase::Lasing { .. } | Phase::Ready => Phase::Ready,
         };
         if g.phase != Phase::Ready || g.rounds() == 0 || g.coax_target.is_some() || tick < g.loading_until {
+            continue;
+        }
+        // A hull-laid gun fires only along the hull (TODO NAT12).
+        if def.armament.hull_laid && crate::wrap(br - heading).abs() > HULL_LAY_TOLERANCE {
             continue;
         }
         // Fire.
