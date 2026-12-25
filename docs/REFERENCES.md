@@ -52,6 +52,13 @@ A reading list grouped by subsystem. ★ = read first. Public sources only — n
 - Older fleets (TODO NAT4, 2026-12-18): Leopard 1A3 and Italian 1A2, AMX-30B, Chieftain Mk 5, Type 74, K1, Type 88B, Type 85-IIAP, Magach 6B, AML-90, M113A1, from the Wikipedia articles listed in `docs/plans/NAT-RESEARCH.md` batch H. The *Leopard 2*, *Leclerc (tank)* and *Merkava* articles re-read verbatim to the end on 2026-12-18 (TODO NAT2).
 - Manufacturer brochures, defence-expo data sheets, Jane's Armour & Artillery (older editions) — cite edition/year per stat.
 
+### Vehicle side views (`data/drawings`, DESIGN.md §14 #109)
+Measured, not copied; per-drawing source in each file.
+- US Army TRADOC, *Worldwide Equipment Guide* (2001): line drawings and dimensions of Soviet, Chinese and Western vehicles.
+- US Army Center of Military History, *The Whirlwind War* (1995), appendix of equipment drawings (BMP-2, AML-90, ZSU-23-4, M2/M3 Bradley).
+- US National War College clip art and a US Army CVR(T) recognition card, via Wikimedia Commons (public domain).
+- Wikimedia Commons drawings by A. Proietti (M1A1, M88A2) and NisiLerdi (AMX-10 RC), share-alike: used for measurements only; T-84 Oplot by Roysma (public domain).
+
 ## Ballistics & terminal effects
 - **R. L. McCoy, *Modern Exterior Ballistics*** (1999) — point-mass trajectory, drag.
 - **Carlucci & Jacobson, *Ballistics: Theory and Design of Guns and Ammunition*** (CRC, 3rd ed. 2018) — interior/exterior/terminal overview.

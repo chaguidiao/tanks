@@ -12,6 +12,7 @@ use sim_data::{
     SquadDef, Stat, VehicleDef,
 };
 
+use crate::drawings::{self, Drawing};
 use crate::hud::{self, Button, Look, Rect};
 use crate::menu::{self, Backdrop};
 use crate::render::{Frame, Input, Key, P2, Rgba};
@@ -96,35 +97,20 @@ pub enum Line {
     Swatch([u8; 3]),
     /// Formation diagrams: name and slots (right, forward) in spacing units.
     Formations(Vec<(String, Vec<(f64, f64)>)>),
-    /// Side and top profile from the hull dimensions (hull length, width, height, hull roof
-    /// height), and the pinned vehicle's for comparison.
-    Silhouette(Dims, Option<Dims>),
+    /// Side view (`data/drawings`, only vehicles with a checked reference), and the pinned
+    /// vehicle's for comparison.
+    SideView(SideView, Option<&'static Drawing>),
 }
 
-/// Hull dimensions (m) a silhouette is drawn from.
+/// The drawing of a vehicle; `configured`: a workshop configuration, drawn as its base vehicle.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Dims {
-    pub length: f64,
-    pub width: f64,
-    pub height: f64,
-    pub hull_height: f64,
-    /// Drawn with a turret above the hull roof: not trucks or recovery vehicles (playtest
-    /// 2026-12-09: the ATZ-5 had one).
-    pub turret: bool,
+pub struct SideView {
+    pub drawing: &'static Drawing,
+    pub configured: bool,
 }
 
-impl Dims {
-    pub fn of(v: &VehicleDef) -> Self {
-        let d = &v.dimensions;
-        Dims {
-            length: d.hull_length_m.get(),
-            width: d.width_m.get(),
-            height: d.height_m.get(),
-            hull_height: d.hull_height_m.get(),
-            turret: !matches!(v.class, sim_data::VehicleClass::Support | sim_data::VehicleClass::Recovery),
-        }
-    }
-}
+/// Stands inside every vehicle picture (user, 2026-12-25).
+const DRAWING_DISCLAIMER: &str = "ESTIMATE FROM PUBLIC SOURCES. NOT TO SCALE AND NOT AN ACCURATE MODEL OF THE VEHICLE.";
 
 impl Line {
     fn height(&self) -> f32 {
@@ -133,7 +119,7 @@ impl Line {
             Line::Row { .. } | Line::Text(_) => 20.0,
             Line::Swatch(_) => 26.0,
             Line::Formations(_) => 120.0,
-            Line::Silhouette(..) => 150.0,
+            Line::SideView(..) => SIDE_VIEW_H + 10.0,
         }
     }
 }
@@ -556,7 +542,6 @@ pub fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
     let fc = &v.fire_control;
     let mut l = vec![
         section("DIMENSIONS"),
-        Line::Silhouette(Dims::of(v), None),
         stat("HULL LENGTH", &v.dimensions.hull_length_m, m),
         stat("WIDTH", &v.dimensions.width_m, m),
         stat("HEIGHT", &v.dimensions.height_m, m),
@@ -593,6 +578,10 @@ pub fn vehicle_sheet(ds: &DataSet, v: &VehicleDef) -> Sheet {
         stat("FUEL PER KWH", &mo.fuel_per_kwh_l, |x| format!("{x:.2} L/KWH")),
         calc("FUEL AT FULL POWER", format!("{:.0} L/H", kw * mo.fuel_per_kwh_l.get()), "ENGINE KW · FUEL PER KWH"),
     ];
+    // Only where a public side view passed the scale check; the numbers stand alone otherwise.
+    if let Some(drawing) = drawings::of(&v.id) {
+        l.insert(1, Line::SideView(SideView { drawing, configured: v.id.contains('~') }, None));
+    }
     // Supply trucks: cargo instead of weapons (M8c tailgate resupply).
     let armed = !a.load.is_empty();
     if let Some(c) = &v.cargo {
@@ -1806,10 +1795,8 @@ impl Database {
         {
             let o = vehicle_sheet(ds, v);
             for l in &mut s.lines {
-                if let (Line::Silhouette(_, c), Some(Line::Silhouette(a, _))) =
-                    (l, o.lines.iter().find(|x| matches!(x, Line::Silhouette(..))))
-                {
-                    *c = Some(*a);
+                if let Line::SideView(_, c) = l {
+                    *c = drawings::of(&v.id);
                 }
             }
             s.sub = format!("{}   |   BESIDE: {}", s.sub, v.name.to_uppercase());
@@ -1894,7 +1881,12 @@ pub fn draw_sheet_cmp(f: &mut Frame, s: &Sheet, other: Option<&Sheet>, d: Rect, 
                     f.text(&hex, x + VALUE_X + 92.0, y + 4.0, style::FONT_S, style::TEXT);
                 }
                 Line::Formations(fs) => draw_formations(f, x, y, w, fs),
-                Line::Silhouette(a, b) => draw_silhouette(f, x, y, w, a, b.as_ref()),
+                Line::SideView(a, b) => {
+                    if row.contains(mouse) {
+                        hover = Some(line);
+                    }
+                    draw_side_view(f, Rect::new(x, y, w, SIDE_VIEW_H), a, *b);
+                }
             }
         }
         y += h;
@@ -1917,6 +1909,10 @@ pub fn draw_sheet_cmp(f: &mut Frame, s: &Sheet, other: Option<&Sheet>, d: Rect, 
             Some(Line::Row { label, origin: Origin::Calc(formula), .. }) => {
                 (format!("{label} · DERIVED"), format!("FORMULA: {formula}"))
             }
+            Some(Line::SideView(v, _)) => (
+                format!("SIDE VIEW · CONFIDENCE {}", format!("{:?}", v.drawing.confidence).to_uppercase()),
+                format!("SOURCE: {}. NOTE: {}", v.drawing.source, v.drawing.notes),
+            ),
             Some(Line::Row { label, .. }) => (label.clone(), "AS GIVEN IN THE DATA FILE.".into()),
             _ => (
                 "SOURCES".into(),
@@ -1929,47 +1925,66 @@ pub fn draw_sheet_cmp(f: &mut Frame, s: &Sheet, other: Option<&Sheet>, d: Rect, 
     }
 }
 
-/// Schematic side and top profiles from the hull dimensions (no turret data exists: the turret
-/// is the part above the hull roof, 40 % of the hull long, set a little behind the middle).
-/// A pinned vehicle is overlaid as an outline on the same scale.
-fn draw_silhouette(f: &mut Frame, x: f32, y: f32, w: f32, a: &Dims, b: Option<&Dims>) {
-    let both = |g: fn(&Dims) -> f64| b.map_or(g(a), |b| g(a).max(g(b)));
-    let half = w / 2.0 - 24.0;
-    let scale = (half / both(|d| d.length) as f32).min(100.0 / both(|d| d.height).max(both(|d| d.width)) as f32);
-    let base = y + 124.0;
-    let mid = y + 66.0;
-    let ox2 = x + w / 2.0 + 10.0;
-    let draw = |f: &mut Frame, d: &Dims, fill: bool, col: Rgba| {
-        let (l, hh, h, wd) =
-            (d.length as f32 * scale, d.hull_height as f32 * scale, d.height as f32 * scale, d.width as f32 * scale);
-        let tl = l * 0.4;
-        // Without a turret the body is drawn to the full height (cab, tank body, crane).
-        let body = if d.turret { hh } else { h };
-        let mut boxes = vec![(x + 4.0, base - body, l, body), (ox2, mid - wd / 2.0, l, wd)];
-        if d.turret {
-            boxes.push((x + 4.0 + l * 0.38, base - h, tl, (h - hh).max(1.0)));
-        }
-        for (rx, ry, rw, rh) in boxes {
-            if fill {
-                f.rect(rx, ry, rw, rh, Rgba(col.0, col.1, col.2, 80));
-            }
-            f.rect_lines(rx, ry, rw, rh, col);
-        }
-        if d.turret {
-            f.circle_lines([ox2 + l * 0.58, mid], (wd * 0.32).min(tl * 0.6), col);
+const SIDE_VIEW_H: f32 = 300.0;
+
+/// Wireframe side view with its disclaimer, facing right. A pinned vehicle's outline is laid
+/// over it from the same hull rear and ground line.
+fn draw_side_view(f: &mut Frame, r: Rect, v: &SideView, other: Option<&Drawing>) {
+    f.rect_lines(r.x, r.y, r.w, r.h, style::PANEL_EDGE);
+    let d = v.drawing;
+    let mut label = String::from("SIDE VIEW");
+    if v.configured {
+        label += "   |   BASE VEHICLE, WITHOUT WORKSHOP MODULES";
+    }
+    if let Some(s) = &d.shows {
+        label += &format!("   |   SHOWN: {s}");
+    }
+    f.text(&label, r.x + 10.0, r.y + 8.0, style::FONT_S, style::TEXT_DIM);
+    if other.is_some() {
+        f.text("BESIDE: OUTLINE ONLY", r.x + 10.0, r.y + 26.0, style::FONT_S, style::AMBER);
+    }
+    let note = menu::wrap(f, DRAWING_DISCLAIMER, style::FONT_S, r.w - 20.0);
+    let note_h = note.len() as f32 * 18.0;
+    for (n, t) in note.iter().enumerate() {
+        f.text(t, r.x + 10.0, r.y + r.h - 6.0 - note_h + n as f32 * 18.0, style::FONT_S, style::AMBER);
+    }
+    // Picture area between the label and the disclaimer.
+    let top = r.y + if other.is_some() { 48.0 } else { 32.0 };
+    let base = r.y + r.h - note_h - 18.0;
+    let (mut lo, mut hi) = d.bounds();
+    if let Some((l, h)) = other.map(Drawing::bounds) {
+        lo = [lo[0].min(l[0]), lo[1].min(l[1])];
+        hi = [hi[0].max(h[0]), hi[1].max(h[1])];
+    }
+    let scale = ((r.w - 40.0) / (hi[0] - lo[0])).min((base - top) / hi[1].max(0.1));
+    let ox = r.x + (r.w - (hi[0] - lo[0]) * scale) / 2.0 - lo[0] * scale;
+    let at = |p: [f32; 2]| [ox + p[0] * scale, base - p[1] * scale];
+    let path = |f: &mut Frame, pts: &[[f32; 2]], width: f32, c: Rgba| {
+        for s in pts.windows(2) {
+            f.line(at(s[0]), at(s[1]), width, c);
         }
     };
-    draw(f, a, true, style::FRIENDLY);
-    if let Some(b) = b {
-        draw(f, b, false, style::AMBER);
+    f.line([r.x + 10.0, base], [r.x + r.w - 10.0, base], 1.0, style::PANEL_EDGE);
+    for p in &d.detail {
+        path(f, p, 1.0, DETAIL);
     }
-    f.line([x, base], [x + w / 2.0 - 10.0, base], 1.0, style::PANEL_EDGE);
-    let bar = 5.0 * scale;
-    f.line([x + w - bar - 4.0, base], [x + w - 4.0, base], 1.0, style::TEXT_DIM);
-    f.text("5 M", x + w - bar - 4.0, base - 16.0, style::FONT_S, style::TEXT_DIM);
-    f.text("SIDE", x + 4.0, y, style::FONT_S, style::TEXT_DIM);
-    f.text("TOP (SCHEMATIC; TURRET FROM HULL ROOF HEIGHT)", ox2, y, style::FONT_S, style::TEXT_OFF);
+    for (w, c) in d.rollers.iter().map(|w| (w, DETAIL)).chain(d.wheels.iter().map(|w| (w, style::FRIENDLY))) {
+        for p in w.arcs() {
+            path(f, &p, 1.0, c);
+        }
+    }
+    for p in &d.outline {
+        path(f, p, 2.0, style::FRIENDLY);
+    }
+    if let Some(o) = other {
+        for p in &o.outline {
+            path(f, p, 1.0, style::AMBER);
+        }
+    }
 }
+
+/// Secondary lines of a side view.
+const DETAIL: Rgba = Rgba(82, 122, 146, 255);
 
 /// Small slot diagrams, leader ringed, direction of travel up.
 fn draw_formations(f: &mut Frame, x: f32, y: f32, w: f32, fs: &[(String, Vec<(f64, f64)>)]) {
@@ -2043,6 +2058,22 @@ mod tests {
         let v = entries(&ds, Tab::Vehicles, None).iter().find(|e| ds.vehicles[e.0].id == "m728").unwrap().0;
         let cev = rows(&sheet(&ds, Tab::Vehicles, v).unwrap());
         assert!(cev.contains(&("ENGAGES VEHICLES TO".into(), "NEVER".into())), "{cev:?}");
+    }
+
+    #[test]
+    fn only_vehicles_with_a_checked_reference_have_a_picture() {
+        let ds = ds();
+        let has = |id: &str| {
+            let s = vehicle_sheet(&ds, ds.vehicle(id).unwrap());
+            s.lines.iter().any(|l| matches!(l, Line::SideView(..)))
+        };
+        assert!(has("m1a1") && has("t72b") && has("m3_bradley"));
+        assert!(!has("t90a"), "its reference shows the earlier cast turret");
+        assert!(!has("ural4320"));
+        let mut v = ds.vehicle("m1a1").unwrap().clone();
+        v.id = "m1a1~test".into();
+        let s = vehicle_sheet(&ds, &v);
+        assert!(s.lines.iter().any(|l| matches!(l, Line::SideView(v, _) if v.configured)));
     }
 
     #[test]

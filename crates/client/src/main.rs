@@ -18,6 +18,7 @@
 
 mod aar;
 mod database;
+mod drawings;
 mod editor;
 mod format;
 mod game;

@@ -6,6 +6,12 @@ decisions); open work is in `docs/TODO.md`.
 
 ## Unreleased
 
+### Vehicle side views
+- The DATABASE shows wireframe side views instead of boxes and circles, for the 23 vehicles whose
+  public reference drawing passed a scale check. The other vehicles show their numbers alone.
+  Every picture says that it is an estimate from public sources, not to scale and not an accurate
+  model. DESIGN.md §14 #109.
+
 ### National tank fleets
 - Seventeen main battle tanks from eight nations: LEOPARD 1A5, 2A4 and 2A6 (Germany); AMX-30B2
   and LECLERC (France); CHALLENGER 1 and 2 (UK); TYPE 96A, 99 and 99A (China); MERKAVA MK 2, 3
