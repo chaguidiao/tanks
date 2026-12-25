@@ -7,8 +7,10 @@
     in_service: (from: 1981),
     class: recon,
     dimensions: (
-        hull_length_m: (value: 6.24, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09)", confidence: medium),
-        width_m: (value: 2.78, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09)", confidence: medium),
+        hull_length_m: (value: 6.35, source: "US Army TRADOC, Worldwide Equipment Guide (2015) p. 343: 6.35 m; army-guide.com, AMX-10RC (read 2026-12-25): hull 6,357 mm", confidence: medium,
+            notes: "Wikipedia gives 6.24 m; on the measured side view 6.35 m puts the muzzle at 9.14 m (published 9.15 m), 6.24 m at 8.98 m."),
+        width_m: (value: 2.95, source: "US Army TRADOC, Worldwide Equipment Guide (2015) p. 343 and army-guide.com, AMX-10RC (read 2026-12-25): 2.95 m", confidence: medium,
+            notes: "Wikipedia gives 2.78 m, which is the tracked AMX-10P's width."),
         height_m: (value: 2.56, source: "open-source summaries (Wikipedia, AMX-10 RC, read 2026-12-09)", confidence: medium),
         hull_height_m: (value: 1.6, source: "estimate from published side views", confidence: estimate),
         sight_height_m: (value: 2.3, source: "estimate from published side views", confidence: estimate),

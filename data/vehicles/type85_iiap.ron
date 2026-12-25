@@ -9,8 +9,10 @@
     in_service: (from: 1992),
     class: mbt,
     dimensions: (
-        hull_length_m: (value: 6.325, source: "Wikipedia, Type 80/88 main battle tank (read December 2026): hull 6.325 m", confidence: medium),
-        width_m: (value: 3.372, source: "Wikipedia, Type 80/88 main battle tank (read December 2026): 3.372 m", confidence: medium),
+        hull_length_m: (value: 6.325, source: "Wikipedia, Type 80/88 main battle tank (read December 2026): hull 6.325 m", confidence: medium,
+            notes: "Family figure, checked 2026-12-25: no source read gives the 85-IIAP its own hull length; 10.28 m (Worldwide Equipment Guide 2001, Type 85-IIM) is with the gun."),
+        width_m: (value: 3.45, source: "US Army TRADOC, Worldwide Equipment Guide (2001) p. 164, Type 85-IIM: 3.45 m", confidence: medium,
+            notes: "The Type 80/88 is 3.372 m wide."),
         height_m: (value: 2.29, source: "Wikipedia, Type 80/88 main battle tank (read December 2026): 2.29 m", confidence: medium),
         hull_height_m: (value: 1.4, source: "estimate from published side views", confidence: estimate),
         sight_height_m: (value: 2.15, source: "estimate from published side views", confidence: estimate),

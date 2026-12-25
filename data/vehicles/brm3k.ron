@@ -11,7 +11,8 @@
     in_service: (from: 1995),
     class: recon,
     dimensions: (
-        hull_length_m: (value: 7.14, source: "open-source summaries (Wikipedia, BMP-3, 2026): BMP-3 hull", confidence: low),
+        hull_length_m: (value: 6.73, source: "US Army TRADOC, Worldwide Equipment Guide (2001) p. 99 and p. 116: the BRM-3K is a variant of the BMP-3; the BMP-3's chassis length", confidence: low,
+            notes: "The guide gives 6.10 m for the BRM-3K itself and the Russian Wikipedia article 7.02 m (unsourced); neither fits a BMP-3 hull of 6.73 m."),
         width_m: (value: 3.2, source: "open-source summaries (Wikipedia, BMP-3, 2026): BMP-3 hull", confidence: low),
         height_m: (value: 2.4, source: "open-source summaries (Wikipedia, BMP-3, 2026): BMP-3; the BRM-3K turret is of similar height", confidence: low),
         hull_height_m: (value: 1.7, source: "estimate from published side views", confidence: estimate,

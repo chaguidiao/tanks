@@ -55,6 +55,7 @@ A reading list grouped by subsystem. ★ = read first. Public sources only — n
 ### Vehicle side views (`data/drawings`, DESIGN.md §14 #109)
 Measured, not copied; per-drawing source in each file.
 - US Army TRADOC, *Worldwide Equipment Guide* (2001): line drawings and dimensions of Soviet, Chinese and Western vehicles.
+- army-guide.com (AMX-10RC) and militaryfactory.com (BTR-80), read 2026-12-25: hull dimensions checked against the Worldwide Equipment Guide (TODO NAT22).
 - US Army Center of Military History, *The Whirlwind War* (1995), appendix of equipment drawings (BMP-2, AML-90, ZSU-23-4, M2/M3 Bradley).
 - US National War College clip art and a US Army CVR(T) recognition card, via Wikimedia Commons (public domain).
 - Wikimedia Commons drawings by A. Proietti (M1A1, M88A2) and NisiLerdi (AMX-10 RC), share-alike: used for measurements only; T-84 Oplot by Roysma (public domain).

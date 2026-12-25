@@ -7,7 +7,8 @@
     in_service: (from: 1987),
     class: ifv,
     dimensions: (
-        hull_length_m: (value: 7.14, source: "open-source summaries (Wikipedia, BMP-3, read 2026-12-09)", confidence: medium),
+        hull_length_m: (value: 6.73, source: "US Army TRADOC, Worldwide Equipment Guide (2001) p. 99: chassis length 6.73 m", confidence: medium,
+            notes: "Without the gun; 7.14 m (Wikipedia) is the length with the gun. The side view in the same guide has the gun reaching 5.5 % beyond the hull: 6.73 m gives 7.10 m overall and a 2.41 m roof, a 7.14 m hull would give 7.53 m and 2.55 m. The Russian article calls 7.14 m the hull."),
         width_m: (value: 3.2, source: "open-source summaries (Wikipedia, BMP-3, read 2026-12-09)", confidence: medium),
         height_m: (value: 2.4, source: "open-source summaries (Wikipedia, BMP-3, read 2026-12-09)", confidence: medium),
         hull_height_m: (value: 1.6, source: "estimate from published side views", confidence: estimate),

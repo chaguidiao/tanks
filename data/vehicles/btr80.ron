@@ -7,7 +7,8 @@
     in_service: (from: 1986),
     class: ifv,
     dimensions: (
-        hull_length_m: (value: 7.7, source: "open-source summaries (Wikipedia, BTR-80, read 2026-12-09)", confidence: medium),
+        hull_length_m: (value: 7.65, source: "militaryfactory.com and Russian Wikipedia, BTR-80 (read 2026-12-25): 7.65 m", confidence: medium,
+            notes: "English Wikipedia rounds to 7.7 m; US Army TRADOC, Worldwide Equipment Guide (2015) p. 212 gives 7.55 m, and 7.65 m for the BTR-80A."),
         width_m: (value: 2.9, source: "open-source summaries (Wikipedia, BTR-80, read 2026-12-09)", confidence: medium),
         height_m: (value: 2.41, source: "open-source summaries (Wikipedia, BTR-80, read 2026-12-09)", confidence: medium),
         hull_height_m: (value: 1.9, source: "estimate from published side views", confidence: estimate),
